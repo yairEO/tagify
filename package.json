@@ -31,13 +31,13 @@
   "scripts": {
     "start": "rollup -c -w",
     "build": "rollup -c",
-    "version": "rollup -c && git add -u",
+    "version": "rollup -c && playwright test --project=dist && git add -u",
     "prepublishOnly": "pjv",
-    "test": "pnpm exec playwright test",
+    "test": "playwright test --project=chromium",
+    "test:browsers": "playwright test --project=chromium --project=firefox --project=webkit",
+    "test:dist": "rollup -c && playwright test --project=dist",
+    "test:fuzz": "playwright test --project=fuzz",
     "serve": "npx http-server -o index.html -c-1"
-  },
-  "jest": {
-    "preset": "jest-puppeteer"
   },
   "author": "Yair Even-Or <vsync.design@gmail.com>",
   "main": "./dist/tagify.js",
@@ -78,6 +78,7 @@
     "@playwright/test": "^1.65.1",
     "@rollup/plugin-terser": "^1.0.2",
     "@types/node": "^26.6.11",
+    "fast-check": "4.11.0",
     "nunjucks": "3.2.4",
     "rollup": "4.68.9",
     "rollup-plugin-banner2": "^1.3.1"

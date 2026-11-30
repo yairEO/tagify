@@ -1,79 +1,34 @@
 // @ts-check
-const { defineConfig, devices } = require('@playwright/test');
+const { defineConfig, devices } = require('@playwright/test')
 
-/**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
- */
-// require('dotenv').config();
+// The projects are the ways to run the suite; the "test" scripts of package.json choose between them.
+// The option `bundle` is defined in tests/support/fixtures.js
+const chrome = devices['Desktop Chrome']
+const withoutFuzz = { grepInvert: /@fuzz/ }
 
-/**
- * @see https://playwright.dev/docs/test-configuration
- */
 module.exports = defineConfig({
-  testDir: './tests',
-  /* Run tests in files in parallel */
-  fullyParallel: true,
-  /* Fail the build on CI if you accidentally left test.only in the source code. */
-  forbidOnly: !!process.env.CI,
-  /* Retry on CI only */
-  retries: process.env.CI ? 2 : 0,
-  /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 1 : undefined,
-  /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: 'html',
-  /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
-  use: {
-    /* Base URL to use in actions like `await page.goto('/')`. */
-    // baseURL: 'http://127.0.0.1:3000',
-
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: 'on-first-retry',
-  },
-
-  /* Configure projects for major browsers */
-  projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+    testDir: './tests',
+    fullyParallel: true,
+    forbidOnly: !!process.env.CI,
+    retries: process.env.CI ? 2 : 0,
+    // locally: the HTML report in playwright-report/, which never opens by itself (`pnpm exec playwright show-report`).
+    // In CI: failures as annotations, and a "blob" per job that the workflow merges into one HTML report for all jobs
+    reporter: process.env.CI ? [['github'], ['blob']] : [['list'], ['html', { open: 'never' }]],
+    use: {
+        trace: 'on-first-retry',
     },
 
-    // {
-    //   name: 'firefox',
-    //   use: { ...devices['Desktop Firefox'] },
-    // },
+    projects: [
+        // the sources of src/, loaded as ES modules: no build is needed
+        { name: 'chromium', ...withoutFuzz, use: chrome },
+        { name: 'firefox', ...withoutFuzz, use: { ...devices['Desktop Firefox'] } },
+        { name: 'webkit', ...withoutFuzz, use: { ...devices['Desktop Safari'] } },
 
-    // {
-    //   name: 'webkit',
-    //   use: { ...devices['Desktop Safari'] },
-    // },
+        // the minified bundle that gets published. It has to be built first: `pnpm run test:dist` does both
+        { name: 'dist', ...withoutFuzz, use: { ...chrome, bundle: 'dist' } },
 
-    /* Test against mobile viewports. */
-    // {
-    //   name: 'Mobile Chrome',
-    //   use: { ...devices['Pixel 5'] },
-    // },
-    // {
-    //   name: 'Mobile Safari',
-    //   use: { ...devices['iPhone 12'] },
-    // },
-
-    /* Test against branded browsers. */
-    // {
-    //   name: 'Microsoft Edge',
-    //   use: { ...devices['Desktop Edge'], channel: 'msedge' },
-    // },
-    // {
-    //   name: 'Google Chrome',
-    //   use: { ...devices['Desktop Chrome'], channel: 'chrome' },
-    // },
-  ],
-
-  /* Run your local dev server before starting the tests */
-  // webServer: {
-  //   command: 'npm run start',
-  //   url: 'http://127.0.0.1:3000',
-  //   reuseExistingServer: !process.env.CI,
-  // },
-});
-
+        // random sequences of actions (the tests tagged @fuzz): slow, and different on every run.
+        // Never retried: a retry would use another random sequence and hide the one that failed
+        { name: 'fuzz', grep: /@fuzz/, retries: 0, use: chrome },
+    ],
+})
