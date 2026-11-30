@@ -58,9 +58,10 @@ class TagifyDriver {
     }
 
     // real key presses, one character at a time (fill() would skip the keydown handlers).
-    // Both type() and press() go to Tagify's input. While a tag is being edited, use `page.keyboard` instead
-    async type(text) {
-        await this.input.pressSequentially(text)
+    // Both type() and press() go to Tagify's input. While a tag is being edited, use `page.keyboard` instead.
+    // `options` are those of pressSequentially(), e.g. { delay: 60 } for a pause between the characters
+    async type(text, options) {
+        await this.input.pressSequentially(text, options)
     }
 
     async press(key) {
