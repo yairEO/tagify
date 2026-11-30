@@ -363,6 +363,15 @@ export default {
 
             var s = this.trim(e.target.textContent);
 
+            // What the key must not do by itself is prevented here, at once. Further down it is prevented again, but only
+            // after the "beforeKeyDown" hook has resolved, and a browser may have done the key's own action by then
+            if( _s.mode != 'mix' ){
+                var listHandlesKey = this.state.dropdown.visible && _s.dropdown.position != 'manual';
+
+                if( !listHandlesKey && (e.key == 'Enter' || (e.key == 'Tab' && _s.addTagOn.includes('tab') && (this.state.autoCompleteData || s))) )
+                    e.preventDefault()
+            }
+
             this.trigger("keydown", {event:e})
 
             _s.hooks.beforeKeyDown(e, {tagify:this})
