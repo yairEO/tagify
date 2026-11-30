@@ -1,0 +1,169 @@
+name: Tests
+
+on:
+  push:
+    branches: [master, next]
+  pull_request:
+  workflow_dispatch:
+
+# a newer push to the same branch or pull request cancels the run of the older one
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # the projects of playwright.config.js, and the browser each one needs
+        include:
+          - { project: chromium, browser: chromium }
+          - { project: firefox, browser: firefox }
+          - { project: webkit, browser: webkit }
+          - { project: dist, browser: chromium }
+          - { project: fuzz, browser: chromium }
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Build the bundle
+        if: matrix.project == 'dist'
+        run: pnpm run build
+
+      - name: Run the tests
+        run: pnpm exec playwright test --project=${{ matrix.project }}
+        env:
+          # in CI every job writes its results to blob-report/ (see playwright.config.js), under a name of its own
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.project }}.zip
+
+      - name: Hand the results to the report job
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: blob-report-${{ matrix.project }}
+          path: blob-report/
+          retention-days: 1
+          # there are no results when a step before the tests failed
+          if-no-files-found: ignore
+
+  # one HTML report for all five jobs, and a link to it in the list of checks of the commit or pull request
+  report:
+    name: report
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    permissions:
+      contents: read
+      # to add the "Playwright report" link to the commit. A pull request from a fork never gets this permission
+      statuses: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Collect the results of the test jobs
+        uses: actions/download-artifact@v8
+        with:
+          path: all-blob-reports
+          pattern: blob-report-*
+          merge-multiple: true
+
+      - name: Merge them into one HTML report
+        id: merge
+        run: |
+          if [ ! -d all-blob-reports ]; then
+            echo "No test job produced results. See the logs of the test jobs." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          pnpm exec playwright merge-reports --reporter html ./all-blob-reports
+
+          # the page of the report as one file with a name of its own: GitHub shows such a file in the browser
+          cp playwright-report/index.html playwright-report.html
+          echo "done=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the report page
+        id: page
+        if: steps.merge.outputs.done
+        uses: actions/upload-artifact@v7
+        with:
+          path: playwright-report.html
+          archive: false
+          retention-days: 7
+
+      - name: Upload the complete report, with traces
+        if: steps.merge.outputs.done
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+      - name: Link the report
+        if: steps.merge.outputs.done
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          # for a pull request: the commit that was pushed, not the merge commit the tests ran on
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          TESTS: ${{ needs.test.result }}
+          REPORT_URL: ${{ steps.page.outputs.artifact-url }}
+        run: |
+          {
+            echo "### Playwright report"
+            echo
+            echo "**[Open the report]($REPORT_URL)**: the results of all five jobs, with errors and steps. You must be signed in to GitHub."
+            echo
+            echo "The traces of failed tests are in the complete report. To open it on your machine, run these two commands in the project folder:"
+            echo
+            echo '```'
+            echo "gh run download $RUN_ID -R $REPOSITORY -n playwright-report -D playwright-report"
+            echo "pnpm exec playwright show-report"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # the entry "Playwright report" in the list of checks; its "Details" link opens the report
+          state=failure
+          if [ "$TESTS" = success ]; then state=success; fi
+
+          gh api "repos/$REPOSITORY/statuses/$COMMIT" \
+            -f state="$state" \
+            -f context="Playwright report" \
+            -f description="Open the HTML report of this run" \
+            -f target_url="$REPORT_URL" \
+            > /dev/null || echo "::notice::The link was not added to the checks: a pull request from a fork has no permission for that. The link is on the summary page of this run."

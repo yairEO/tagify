@@ -1,0 +1,36 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index c7ad152..cc56cb1 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -363,6 +363,15 @@ export default {
+ 
+             var s = this.trim(e.target.textContent);
+ 
++            // What the key must not do by itself is prevented here, at once. Further down it is prevented again, but only
++            // after the "beforeKeyDown" hook has resolved, and a browser may have done the key's own action by then
++            if( _s.mode != 'mix' ){
++                var listHandlesKey = this.state.dropdown.visible && _s.dropdown.position != 'manual';
++
++                if( !listHandlesKey && (e.key == 'Enter' || (e.key == 'Tab' && _s.addTagOn.includes('tab') && (this.state.autoCompleteData || s))) )
++                    e.preventDefault()
++            }
++
+             this.trigger("keydown", {event:e})
+ 
+             _s.hooks.beforeKeyDown(e, {tagify:this})
+diff --git a/src/parts/suggestions.js b/src/parts/suggestions.js
+index 1df4fbd..29c1fd9 100644
+--- a/src/parts/suggestions.js
++++ b/src/parts/suggestions.js
+@@ -52,6 +52,11 @@ export default {
+                     isMixMode = _s.mode == 'mix',
+                     isSelectMode = _s.mode == 'select';
+ 
++                // prevented here, at once, for the same reason as in the "keydown" handler of the input:
++                // Enter always, and Tab when it is about to complete the highlighted suggestion (the condition of that case below)
++                if( e.key == 'Enter' || (e.key == 'Tab' && !isMixMode && !isSelectMode && selectedElm && (!_s.autoComplete.rightKey || !_s.autoComplete.tabKey) && !this.state.editing && selectedElmData) )
++                    e.preventDefault()
++
+                 _s.hooks.beforeKeyDown(e, {tagify:this})
+                     .then(result => {
+                         switch( e.key ){
