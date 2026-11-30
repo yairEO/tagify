@@ -5,7 +5,7 @@
 //   node openspec/changes/overhaul-test-suite/check-scenarios.mjs dropdown 2   one batch of it
 //   node openspec/changes/overhaul-test-suite/check-scenarios.mjs deferred     the deferred rows (task group 10)
 //
-// A row is done when written.md (next to this file) has a line for it:
+// A row is done when a file of the folder written/ (next to this file; one file per area) has a line for it:
 //
 //   dropdown 2.7 | <the title of its test, or a part of the title that is written literally in the spec file>
 //   dropdown 2.8 | NOT WRITTEN: <why no test could be written>
@@ -51,16 +51,18 @@ if (onlyArea && !areas.includes(onlyArea)) {
     process.exit(1)
 }
 
-// ---- written.md: row id -> title, or "NOT WRITTEN: reason"
+// ---- written/*.md: row id -> title, or "NOT WRITTEN: reason". One file per area, so that areas written on different
+// branches never edit the same file
 const written = {}
-const writtenFile = path.join(here, 'written.md')
+const writtenFolder = path.join(here, 'written')
 
-if (fs.existsSync(writtenFile))
-    for (const line of fs.readFileSync(writtenFile, 'utf8').split(/\r?\n/)) {
-        const match = line.match(/^([\w-]+ \d+\.\d+)\s*\|\s*(.+?)\s*$/)
+if (fs.existsSync(writtenFolder))
+    for (const name of fs.readdirSync(writtenFolder).filter(name => name.endsWith('.md') && name != 'README.md'))
+        for (const line of fs.readFileSync(path.join(writtenFolder, name), 'utf8').split(/\r?\n/)) {
+            const match = line.match(/^([\w-]+ \d+\.\d+)\s*\|\s*(.+?)\s*$/)
 
-        if (match) written[match[1]] = match[2]
-    }
+            if (match) written[match[1]] = match[2]
+        }
 
 // ---- the spec files: their text, and the issue numbers that start the titles of their tests
 const specs = {}
@@ -85,9 +87,9 @@ const inAnyTitle = number => Object.values(specs).some(spec => spec.numbers.has(
 function problemOf(row) {
     const title = written[row.id]
 
-    if (!title) return 'no line in written.md'
+    if (!title) return 'no line in written/'
     if (/^NOT WRITTEN:/.test(title)) return null
-    if (!Object.values(specs).some(spec => spec.text.includes(title))) return `the title given in written.md is in no spec file: "${title}"`
+    if (!Object.values(specs).some(spec => spec.text.includes(title))) return `the title given in written/ is in no spec file: "${title}"`
 
     for (const number of row.numbers) {
         const own = specs[row.spec + '.spec.js']?.numbers.has(number)

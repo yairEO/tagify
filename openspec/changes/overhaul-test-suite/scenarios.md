@@ -27,7 +27,7 @@ The tests this change adds, one row per test. `tasks.md` has one task per batch 
 | `defect (throws)` | the same: an uncaught error in the page is always a defect |
 | `firefox`, `webkit` or `chromium` | `test.fail(browserName == 'firefox', '<what Today says happens in that engine>')` |
 | `skip webkit: …` | `test.skip(browserName == 'webkit', '<the reason>')` |
-| `readme` (recipes only) | none: the README is the faulty side. The test runs the corrected code that Notes gives; if Notes gives none, no test is written and `written.md` says `NOT WRITTEN` |
+| `readme` (recipes only) | none: the README is the faulty side. The test runs the corrected code that Notes gives; if Notes gives none, no test is written and `written/recipes.md` says `NOT WRITTEN` |
 
 - **Notes** holds what the author of the test must know: a setting that must be set, a state to wait for, `page.clock`, the commit of the fix.
 - **When your test comes out differently from "Today"**, your test is not doing what the row describes. Rule 6 of `tasks.md` says what to do; it never is to change the mark.
@@ -1163,11 +1163,11 @@ The column "Area" names the spec file the test goes into.
 
 ## Found while writing tests
 
-Rows of the batches above whose test came out differently from "Today" and could not be made to match (rule 6 of `tasks.md`). Empty at the start. One line each: `` - `<area> <batch>.<row>`: the row says <…>; the test shows <…> ``. They are decided with the deferred rows, in task 10.1.
+Rows of the batches above whose test came out differently from "Today" and could not be made to match (rule 6 of `tasks.md`). They are not listed here: each area keeps them in its own file `written/<area>.md`, under a heading of this name, so that task groups written on different branches do not edit the same lines. They are decided with the deferred rows, in task 10.1.
 
 ## Not written
 
-Issues and rows for which no test can be written, each with the reason. Rule 6 of `tasks.md` may add lines in the form `- #123 <reason>`.
+What the verification could not run, each with the reason. Rows that turn out to be impossible to write while the tests are written are recorded in `written/<area>.md` as `NOT WRITTEN`.
 
 - none: every row of the three areas was run in the three engines
 - none: every row of the input was run. The scrollbar row is written with a dispatched `mousedown`, because no engine draws a scrollbar a real mouse could press.

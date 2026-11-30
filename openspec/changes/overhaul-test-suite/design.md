@@ -178,7 +178,7 @@ For whoever writes the tests this turns a judgement into a comparison: the test 
 
 **Open questions come last.** For 61 rows nobody has decided which side is right. They are not in the batches. They are listed in the section "Deferred" of `scenarios.md`, the maintainer decides them in one sitting (task 10.1), and their tests are the last group of tasks. The 676 settled rows do not wait for them.
 
-**Completeness is checked by a script, row by row.** `written.md` gets one line per row with the title of its test, and `check-scenarios.mjs` checks that every row of a batch has such a line, that the title exists in a spec file, and that the issue numbers of the row start a test title.
+**Completeness is checked by a script, row by row.** a file per area in `written/` gets one line per row with the title of its test, and `check-scenarios.mjs` checks that every row of a batch has such a line, that the title exists in a spec file, and that the issue numbers of the row start a test title.
 
 **What the catalogue does not contain.** The 693 closed issues that no commit mentions and that have no bug label were not read; some of them will describe real bugs. The 37 issues about the wrappers are left out with the wrappers (Non-Goals). Open issues are not included: a test for one is a test for a known defect, and belongs with its fix.
 
@@ -186,7 +186,7 @@ For whoever writes the tests this turns a judgement into a comparison: the test 
 
 *Alternative rejected: one file, `regressions.spec.js`, for all tests that come from issues.* 415 unrelated tests in one file, far from the other tests of the same feature. The number in the title finds a test wherever it is.
 
-*Alternative rejected: an ID per row, repeated in a comment above its test.* Comments that point into an archived folder. The link from a row to its test is kept in `written.md`, which is archived with the catalogue.
+*Alternative rejected: an ID per row, repeated in a comment above its test.* Comments that point into an archived folder. The link from a row to its test is kept in the files of `written/`, which are archived with the catalogue.
 
 *Alternative rejected: leave the open questions in the batches, marked in the tests, with a checkpoint after every task group.* It was the plan before; it spreads 61 decisions over six sittings and puts unfinished business into every spec file. Deferred, the settled part can be finished and merged without a single open mark.
 
@@ -255,7 +255,7 @@ Why one merged report: five reports would mean five downloads to answer "what fa
 
 **Permissions.** The `test` jobs, which run the code of a pull request, keep `contents: read` only. `report` has `statuses: write` in addition. For a pull request from a fork GitHub gives every job a read-only token whatever the file says, so the status cannot be set there: the step prints a notice and the link is on the summary page only. The maintainer's own pull requests (`next` into `master`, a feature branch into `next`) get the entry in the checks.
 
-**What was verified and what was not.** Verified locally: with `CI=1` two projects each wrote their own result file, `merge-reports` built one report from them, and its `index.html` has no reference to another file (it holds its script, styles and data), so it is a page that works alone. Without the folder next to it, its links to traces and screenshots lead nowhere; that is why the complete report is uploaded too. Not verified: that GitHub displays this page in the browser when its link is opened. GitHub's announcement of non-zipped artifacts (2026-02-26) says HTML files without linked CSS or JS are displayed; whether a page with inline script is, only a real run shows. Task 2.1 checks it, and task 2.2 is the fallback: the status then links to the summary page, which has the download link and the two commands.
+**What was verified and what was not.** Verified locally: with `CI=1` two projects each wrote their own result file, `merge-reports` built one report from them, and its `index.html` has no reference to another file (it holds its script, styles and data), so it is a page that works alone. Without the folder next to it, its links to traces and screenshots lead nowhere; that is why the complete report is uploaded too. Verified on 2026-11-30 in pull request #1516, the first run of the workflow: all six jobs passed, the entry `Playwright report` appeared in the checks, and its link displayed the report in the browser with the tests of all projects, so the fallback of task 2.2 was not needed. Before that run it was not verified that GitHub displays this page in the browser when its link is opened. GitHub's announcement of non-zipped artifacts (2026-02-26) says HTML files without linked CSS or JS are displayed; whether a page with inline script is, only a real run shows. Task 2.1 checks it, and task 2.2 is the fallback: the status then links to the summary page, which has the download link and the two commands.
 
 The action versions are the latest major releases on 2026-11-28 (`actions/download-artifact@v8` is the first that reads non-zipped artifacts). pnpm 12 and Node 24 are what the lockfile was written with and what the maintainer runs.
 
