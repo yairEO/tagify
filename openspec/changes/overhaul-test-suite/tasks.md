@@ -107,13 +107,13 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 ## 4. Suggestions: dropdown and select mode
 
-- [ ] 4.1 `dropdown`, batch 1 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 1`. Every test gives a `whitelist` in `init`. `dropdown.highlightFirst` is on by default, so the first suggestion is active as soon as the list shows.
+- [x] 4.1 `dropdown`, batch 1 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 1`. Every test gives a `whitelist` in `init`. `dropdown.highlightFirst` is on by default, so the first suggestion is active as soon as the list shows.
 
-- [ ] 4.2 `dropdown`, batch 2 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 2`.
+- [x] 4.2 `dropdown`, batch 2 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 2`.
 
-- [ ] 4.3 `dropdown`, batch 3 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 3`.
+- [x] 4.3 `dropdown`, batch 3 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 3`.
 
-- [ ] 4.4 `dropdown`, batch 4 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 4" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 4`.
+- [x] 4.4 `dropdown`, batch 4 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 4" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 4`.
 
 - [ ] 4.5 `dropdown`, batch 5 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 5" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 5`.
 
