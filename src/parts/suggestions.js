@@ -52,6 +52,11 @@ export default {
                     isMixMode = _s.mode == 'mix',
                     isSelectMode = _s.mode == 'select';
 
+                // prevented here, at once, for the same reason as in the "keydown" handler of the input:
+                // Enter always, and Tab when it is about to complete the highlighted suggestion (the condition of that case below)
+                if( e.key == 'Enter' || (e.key == 'Tab' && !isMixMode && !isSelectMode && selectedElm && (!_s.autoComplete.rightKey || !_s.autoComplete.tabKey) && !this.state.editing && selectedElmData) )
+                    e.preventDefault()
+
                 _s.hooks.beforeKeyDown(e, {tagify:this})
                     .then(result => {
                         switch( e.key ){
