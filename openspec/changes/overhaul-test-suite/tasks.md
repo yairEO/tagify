@@ -87,13 +87,13 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 - [x] 3.3 `validation`, batch 3 of 3 (3 rows). Write a test in `tests/validation.spec.js` for each row of "validation, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `validation 3`.
 
-- [ ] 3.4 `edit-tags`, batch 1 of 4 (15 rows). Write a test in `tests/edit-tags.spec.js` for each row of "edit-tags, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `edit-tags 1`. While a tag is being edited the focus is in the tag: keys go through `page.keyboard`, as the helper `retype()` of the spec file does.
+- [x] 3.4 `edit-tags`, batch 1 of 4 (15 rows). Write a test in `tests/edit-tags.spec.js` for each row of "edit-tags, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `edit-tags 1`. While a tag is being edited the focus is in the tag: keys go through `page.keyboard`, as the helper `retype()` of the spec file does.
 
-- [ ] 3.5 `edit-tags`, batch 2 of 4 (15 rows). Write a test in `tests/edit-tags.spec.js` for each row of "edit-tags, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `edit-tags 2`.
+- [x] 3.5 `edit-tags`, batch 2 of 4 (15 rows). Write a test in `tests/edit-tags.spec.js` for each row of "edit-tags, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `edit-tags 2`.
 
-- [ ] 3.6 `edit-tags`, batch 3 of 4 (15 rows). Write a test in `tests/edit-tags.spec.js` for each row of "edit-tags, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `edit-tags 3`.
+- [x] 3.6 `edit-tags`, batch 3 of 4 (15 rows). Write a test in `tests/edit-tags.spec.js` for each row of "edit-tags, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `edit-tags 3`.
 
-- [ ] 3.7 `edit-tags`, batch 4 of 4 (2 rows). Write a test in `tests/edit-tags.spec.js` for each row of "edit-tags, batch 4" in `scenarios.md`. The batch check (rule 7) applies, with `edit-tags 4`.
+- [x] 3.7 `edit-tags`, batch 4 of 4 (2 rows). Write a test in `tests/edit-tags.spec.js` for each row of "edit-tags, batch 4" in `scenarios.md`. The batch check (rule 7) applies, with `edit-tags 4`.
 
 - [x] 3.8 `add-tags`, batch 1 of 2 (15 rows). Write a test in `tests/add-tags.spec.js` for each row of "add-tags, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `add-tags 1`.
 
