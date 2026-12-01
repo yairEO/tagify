@@ -163,13 +163,13 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 - [x] 6.5 `focus`, batch 2 of 2 (1 rows). Write a test in `tests/focus.spec.js` for each row of "focus, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `focus 2`.
 
-- [ ] 6.6 `events`, batch 1 of 4 (15 rows). Write a test in `tests/events.spec.js` for each row of "events, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `events 1`. Events fired while Tagify is created are recorded through the `callbacks` setting; the native `change` events of the field are in `t.changes()` from before the creation.
+- [x] 6.6 `events`, batch 1 of 4 (15 rows). Write a test in `tests/events.spec.js` for each row of "events, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `events 1`. Events fired while Tagify is created are recorded through the `callbacks` setting; the native `change` events of the field are in `t.changes()` from before the creation.
 
-- [ ] 6.7 `events`, batch 2 of 4 (15 rows). Write a test in `tests/events.spec.js` for each row of "events, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `events 2`.
+- [x] 6.7 `events`, batch 2 of 4 (15 rows). Write a test in `tests/events.spec.js` for each row of "events, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `events 2`.
 
-- [ ] 6.8 `events`, batch 3 of 4 (15 rows). Write a test in `tests/events.spec.js` for each row of "events, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `events 3`.
+- [x] 6.8 `events`, batch 3 of 4 (15 rows). Write a test in `tests/events.spec.js` for each row of "events, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `events 3`.
 
-- [ ] 6.9 `events`, batch 4 of 4 (5 rows). Write a test in `tests/events.spec.js` for each row of "events, batch 4" in `scenarios.md`. The batch check (rule 7) applies, with `events 4`.
+- [x] 6.9 `events`, batch 4 of 4 (5 rows). Write a test in `tests/events.spec.js` for each row of "events, batch 4" in `scenarios.md`. The batch check (rule 7) applies, with `events 4`.
 
 - [ ] 6.10 `api`, batch 1 of 4 (15 rows). Write a test in `tests/api.spec.js` for each row of "api, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `api 1`. Methods are called through `t.run(tagify => …)`.
 
