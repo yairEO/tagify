@@ -195,13 +195,13 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 - [x] 7.6 `readonly`, batch 3 of 3 (1 rows). Write a test in `tests/readonly.spec.js` for each row of "readonly, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `readonly 3`.
 
-- [ ] 7.7 `templates`, batch 1 of 2 (15 rows). Write a test in `tests/templates.spec.js` for each row of "templates, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `templates 1`. A test that overrides class names builds its own locators from its own names: the driver's selectors come from the defaults.
+- [x] 7.7 `templates`, batch 1 of 2 (15 rows). Write a test in `tests/templates.spec.js` for each row of "templates, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `templates 1`. A test that overrides class names builds its own locators from its own names: the driver's selectors come from the defaults.
 
-- [ ] 7.8 `templates`, batch 2 of 2 (15 rows). Write a test in `tests/templates.spec.js` for each row of "templates, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `templates 2`.
+- [x] 7.8 `templates`, batch 2 of 2 (15 rows). Write a test in `tests/templates.spec.js` for each row of "templates, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `templates 2`.
 
-- [ ] 7.9 Create `tests/helpers.spec.js`. It has no rows in `scenarios.md`; rule 7 applies with its points 3 and 4 only. These are unit tests that run in the page: get the module with `page.evaluate(() => import('/src/parts/helpers.js').then(...))` after `mount('<input>')`. Skip the file in the `dist` project with `test.skip(({ bundle }) => bundle == 'dist', 'unit tests of source modules')`. One table-driven test per exported function of `src/parts/helpers.js` that needs no caret and no layout: `sameStr`, `removeCollectionProp`, `omit`, `decode`, `minify`, `removeTextChildNodes`, `getfirstTextNode`, `escapeHTML`, `isObject`, `extend`, `concatWithoutDups`, `unaccent`, `getUID`, `isNodeTag`, `isWithinNodeTag`, `parseHTML`. Expected values come from reading each function. Also `logger`: `log` and `warn` print with the `[Tagify]:` prefix, and print nothing when `window.TAGIFY_DEBUG` is `false`.
+- [x] 7.9 Create `tests/helpers.spec.js`. It has no rows in `scenarios.md`; rule 7 applies with its points 3 and 4 only. These are unit tests that run in the page: get the module with `page.evaluate(() => import('/src/parts/helpers.js').then(...))` after `mount('<input>')`. Skip the file in the `dist` project with `test.skip(({ bundle }) => bundle == 'dist', 'unit tests of source modules')`. One table-driven test per exported function of `src/parts/helpers.js` that needs no caret and no layout: `sameStr`, `removeCollectionProp`, `omit`, `decode`, `minify`, `removeTextChildNodes`, `getfirstTextNode`, `escapeHTML`, `isObject`, `extend`, `concatWithoutDups`, `unaccent`, `getUID`, `isNodeTag`, `isWithinNodeTag`, `parseHTML`. Expected values come from reading each function. Also `logger`: `log` and `warn` print with the `[Tagify]:` prefix, and print nothing when `window.TAGIFY_DEBUG` is `false`.
 
-- [ ] 7.10 Run `pnpm run test:browsers`, then `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first two exit 0.
+- [x] 7.10 Run `pnpm run test:browsers`, then `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first two exit 0.
 
 ## 8. The README's recipes
 
