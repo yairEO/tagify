@@ -37,3 +37,338 @@ test('#570 removing a tag that contains "&" updates the field', async ({ mount }
     await t.expectTags('c')
     expect(await t.events('remove')).toHaveLength(1)
 })
+
+test('#570 removing a suggested tag that contains "&" empties the field and offers it again', async ({ mount }) => {
+    const t = await mount('<input>', el => new Tagify(el, { whitelist: ['a & b', 'c'], dropdown: { enabled: 0 } }))
+
+    await t.input.click()
+    await t.suggestion('a & b').click()
+    await t.expectTags('a & b')
+    await t.forgetEvents()
+
+    await t.tag('a & b').locator(sel.tagX).click()
+    await t.expectTags()
+    if (!await t.dropdown.isVisible()) await t.input.click()
+
+    await expect(t.original).toHaveValue('')
+    expect(await t.changes()).toEqual([''])
+    await expect(t.suggestions).toHaveText(['a & b', 'c'])
+})
+
+test.describe('Backspace', () => {
+    test('#422 removes the last tag, and "remove" gives its value, its index and the value without it', async ({ mount, page }) => {
+        const t = await mount('<input value="a, b">', el => {
+            const tagify = new Tagify(el)
+
+            window.removed = []
+            tagify.on('remove', e => window.removed.push({ value: e.detail.data.value, index: e.detail.index, tags: tagify.value.map(tag => tag.value) }))
+
+            return tagify
+        })
+
+        await t.input.click()
+        await t.press('Backspace')
+
+        await t.expectTags('a')
+        expect(await page.evaluate(() => window.removed)).toEqual([{ value: 'b', index: 1, tags: ['a'] }])
+    })
+
+    test('#76 a second Backspace after the last tag is gone removes nothing and throws nothing', async ({ mount }) => {
+        const t = await mount('<input value="a">')
+
+        await t.press('Backspace')
+        await expect(t.tags).toHaveCount(0)
+        await t.press('Backspace')
+
+        await t.expectTags()
+        expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'a' } }])
+    })
+
+    test('#910 Backspace deletes typed spaces first, and removes a tag only in an empty input', async ({ mount, browserName }) => {
+        test.fail(browserName == 'firefox', 'the second Backspace, the one that deletes the last typed character, also removes tag `b`')
+
+        const t = await mount('<input value="a,b">')
+
+        await t.press('Space')
+        await t.press('Space')
+        await t.press('Backspace')
+        await t.press('Backspace')
+
+        await expect.poll(() => t.input.evaluate(input => input.textContent)).toBe('')
+        await t.expectTags('a', 'b')
+        expect(await t.events('remove')).toEqual([])
+
+        await t.press('Backspace')
+
+        await t.expectTags('a')
+        expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'b' } }])
+    })
+
+    test('deletes a typed character and leaves the tags', async ({ mount }) => {
+        const t = await mount('<input value="a,b">')
+
+        await t.type('xy')
+        await t.press('Backspace')
+
+        await expect(t.input).toHaveText('x')
+        await t.expectTags('a', 'b')
+        expect(await t.events('remove')).toEqual([])
+    })
+
+    test('#188 with `backspace: false` removes no tag', async ({ mount }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { backspace: false }))
+
+        await t.press('Backspace')
+        await t.press('Backspace')
+
+        await t.expectTags('a', 'b')
+        expect(await t.events('remove')).toEqual([])
+    })
+})
+
+test('#794 with `duplicates`, the X of the last of two equal tags removes that one, and "remove" gives its index', async ({ mount, page }) => {
+    const t = await mount('<input>', el => {
+        const tagify = new Tagify(el, { duplicates: true })
+
+        tagify.addTags('foo,bar,fan,bar')
+        window.removedIndexes = []
+        tagify.on('remove', e => window.removedIndexes.push(e.detail.index))
+
+        return tagify
+    })
+
+    await t.expectTags('foo', 'bar', 'fan', 'bar')
+    await t.tags.nth(3).locator(sel.tagX).click()
+
+    await t.expectTags('foo', 'bar', 'fan')
+    expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'bar' } }])
+    expect(await page.evaluate(() => window.removedIndexes)).toEqual([3])
+})
+
+test.describe('the `beforeRemoveTag` hook', () => {
+    for (const outcome of ['reject', 'resolve'])
+        test(`#418 the tag stays while the promise of the hook is pending, and after it is settled with ${outcome}`, async ({ mount, page }) => {
+            const t = await mount('<input value="a, b">', el => new Tagify(el, {
+                hooks: { beforeRemoveTag: () => new Promise((resolve, reject) => { window.settle = { resolve, reject } }) },
+            }))
+
+            await t.tag('a').locator(sel.tagX).click()
+            await expect.poll(() => page.evaluate(() => !!window.settle)).toBe(true)
+
+            await t.expectTags('a', 'b')
+            expect(await t.events('remove')).toEqual([])
+
+            await page.evaluate(outcome => { window.settle[outcome]() }, outcome)
+
+            if (outcome == 'reject') {
+                await t.expectTags('a', 'b')
+                expect(await t.events('remove')).toEqual([])
+            }
+            else {
+                await t.expectTags('b')
+                expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'a' } }])
+            }
+        })
+
+    test('is called with the tags to remove, as { node, idx, data }, and with { tagify }', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b,c">', el => {
+            window.calls = []
+
+            const tagify = new Tagify(el, {
+                hooks: {
+                    beforeRemoveTag: (tags, extra) => {
+                        window.calls.push({
+                            tags: tags.map(tag => ({ keys: Object.keys(tag).sort(), isTagElement: tag.node === tagify.getTagElms()[tag.idx], idx: tag.idx, value: tag.data.value })),
+                            extraKeys: Object.keys(extra),
+                            isTagify: extra.tagify === tagify,
+                        })
+
+                        return Promise.resolve()
+                    },
+                },
+            })
+
+            return tagify
+        })
+
+        await t.run(tagify => { tagify.removeTags(['a', 'b']) })
+        await t.expectTags('c')
+        await t.press('Backspace')
+        await t.expectTags()
+
+        expect(await page.evaluate(() => window.calls)).toEqual([
+            {
+                tags: [
+                    { keys: ['data', 'idx', 'node'], isTagElement: true, idx: 0, value: 'a' },
+                    { keys: ['data', 'idx', 'node'], isTagElement: true, idx: 1, value: 'b' },
+                ],
+                extraKeys: ['tagify'],
+                isTagify: true,
+            },
+            {
+                tags: [{ keys: ['data', 'idx', 'node'], isTagElement: true, idx: 0, value: 'c' }],
+                extraKeys: ['tagify'],
+                isTagify: true,
+            },
+        ])
+    })
+})
+
+test.describe('removeTags()', () => {
+    // each row: the title, the call, the tags left, the values "remove" fires for, and the native "change" events (when the row asks)
+    const cases = [
+        ['removeTags() without an argument removes the last tag', tagify => { tagify.removeTags() }, ['a', 'b'], ['c']],
+        ['removeTags() with a tag element removes that tag', tagify => { tagify.removeTags(tagify.getTagElms()[1]) }, ['a', 'c'], ['b']],
+        ['removeTags() with a value removes the tag of that value', tagify => { tagify.removeTags('a') }, ['b', 'c'], ['a']],
+        ['removeTags() with an array of a value and a tag element removes both, with one "change"', tagify => { tagify.removeTags(['a', tagify.getTagElms()[2]]) }, ['b'], ['a', 'c'], ['[{"value":"b"}]']],
+    ]
+
+    for (const [title, call, left, removed, changes] of cases)
+        test(title, async ({ mount }) => {
+            const t = await mount('<input value="a,b,c">')
+
+            await t.run(call)
+
+            await t.expectTags(...left)
+            expect(await t.events('remove')).toEqual(removed.map(value => ({ type: 'remove', data: { value } })))
+            if (changes) expect(await t.changes()).toEqual(changes)
+        })
+
+    test('with `silent` removes only the tag element: the value and the field keep it, and no event fires', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">')
+
+        await t.run(tagify => { tagify.removeTags('a', true) })
+
+        await expect(t.tags).toHaveText(['b'])
+        expect(await t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['a', 'b'])
+        expect(JSON.parse(await t.original.inputValue()).map(tag => tag.value)).toEqual(['a', 'b'])
+        expect(await t.events('remove', 'change')).toEqual([])
+        expect(await t.changes()).toEqual([])
+    })
+})
+
+test('removeAllTags({ withoutChangeEvent: true }) empties the field without a "change" event', async ({ mount }) => {
+    const t = await mount('<input value="a,b">')
+
+    await t.run(tagify => { tagify.removeAllTags({ withoutChangeEvent: true }) })
+
+    await t.expectTags()
+    await expect(t.original).toHaveValue('')
+    expect(await t.changes()).toEqual([])
+    expect(await t.events('change')).toEqual([])
+})
+
+test.describe('#1444 focus after a click on the X button', () => {
+    test('#1444 with `focusInputOnRemove: false` the tag is removed, the input does not get the focus and the tags do not scroll', async ({ mount, page }) => {
+        const t = await mount('<style>.tagify{ width:200px; flex-wrap:nowrap; overflow-x:auto }</style><input value="a,b,c,d,e,f,g,h">', el => new Tagify(el, { focusInputOnRemove: false }))
+
+        await t.tag('a').locator(sel.tagX).click()
+
+        await t.expectTags('b', 'c', 'd', 'e', 'f', 'g', 'h')
+        expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'a' } }])
+        expect(await t.run(tagify => document.activeElement === tagify.DOM.input)).toBe(false)
+        expect(await t.run(tagify => tagify.DOM.scope.scrollLeft)).toBe(0)
+    })
+
+    test('#1444 by default the tag is removed and the input gets the focus', async ({ mount }) => {
+        const t = await mount('<input value="a,b">')
+
+        await t.tag('a').locator(sel.tagX).click()
+
+        await t.expectTags('b')
+        await expect(t.input).toBeFocused()
+    })
+})
+
+test('#310 the X of a refused tag removes only that element, and the accepted tags stay out of the suggestions', async ({ mount }) => {
+    const t = await mount('<input value="item1, something, item2">', el => new Tagify(el, { whitelist: ['item1', 'item2', 'item3'], enforceWhitelist: true, keepInvalidTags: true }))
+
+    await expect(t.invalidTags).toHaveCount(1)
+    await t.invalidTags.locator(sel.tagX).click()
+
+    await expect(t.invalidTags).toHaveCount(0)
+    await expect(t.tags).toHaveCount(2)
+    await t.expectTags('item1', 'item2')
+
+    await t.type('item')
+    await expect(t.suggestions).toHaveText(['item3'])
+})
+
+test('#423 a tag chosen from suggestions loaded on input can be removed at once', async ({ mount }) => {
+    const t = await mount('<input>', el => {
+        const tagify = new Tagify(el, { whitelist: [] })
+
+        tagify.on('input', e => {
+            tagify.whitelist = ['aaa', 'bbb']
+            tagify.dropdown.show(e.detail.value)
+        })
+
+        return tagify
+    })
+
+    await t.type('aa')
+    await t.suggestion('aaa').click()
+    await t.tag('aaa').locator(sel.tagX).click()
+
+    await t.expectTags()
+    expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'aaa' } }])
+})
+
+test('#1417 an X button with several class names in `classNames.tagX` removes its tag', async ({ mount }) => {
+    const t = await mount('<input value="a,b">', el => new Tagify(el, { classNames: { tagX: 'tagify__tag__removeBtn btn-close extra' } }))
+    const x = t.tag('a').locator(sel.tagX)
+
+    await expect(x).toContainClass('tagify__tag__removeBtn btn-close extra')
+    await x.click()
+
+    await t.expectTags('b')
+    expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'a' } }])
+})
+
+test('#1127 a tag that is being hidden after its removal does not come back when an edit ends, and can be added again', async ({ mount, page }) => {
+    const t = await mount('<input value="1,2">', el => new Tagify(el, { editTags: { clicks: 1 } }))
+
+    // the hide transition of the removed tag must still run when the edit ends: the clock of the page stands still
+    await page.clock.install()
+    await page.clock.pauseAt(Date.now() + 2000)
+
+    await t.tag('1').locator(sel.tagX).click()
+    await expect(t.tag('1')).toContainClass('tagify__tag--hide')
+    await t.tag('2').locator(sel.tagText).click()
+    await expect(t.tag('2')).toContainClass('tagify__tag--editable')
+    await page.keyboard.press('Enter')
+    await page.clock.runFor(50)
+
+    await expect(t.tag('1')).toHaveCount(1)
+    expect(await t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['2'])
+
+    await page.clock.runFor(1000)
+    await page.clock.resume()
+    await t.run(tagify => { tagify.addTags('1') })
+
+    await t.expectTags('2', '1')
+    expect(await t.events('invalid')).toEqual([])
+})
+
+test('removeTags() takes the length of the hide transition as its third argument', async ({ mount, page }) => {
+    const t = await mount('<input value="a,b,c">')
+
+    // without a clock that stands still, the check at 450 ms depends on timing
+    await page.clock.install()
+    await page.clock.pauseAt(Date.now() + 2000)
+
+    await t.run(tagify => tagify.removeTags('a', false, 0))
+    await expect(t.tag('a')).toHaveCount(0)
+
+    await t.run(tagify => tagify.removeTags('b', false, 500))
+    await expect(t.tag('b')).toContainClass('tagify__tag--hide')
+    expect(await t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['c'])
+
+    await page.clock.runFor(450)
+    await expect(t.tag('b')).toHaveCount(1)
+    await page.clock.runFor(100)
+    await expect(t.tag('b')).toHaveCount(0)
+
+    await page.clock.resume()
+    await t.expectTags('c')
+})
