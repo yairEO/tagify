@@ -183,11 +183,11 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 ## 7. The field, its states and its markup
 
-- [ ] 7.1 `original-field`, batch 1 of 3 (15 rows). Write a test in `tests/original-field.spec.js` for each row of "original-field, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `original-field 1`. Each test gets a fresh browser context, so `localStorage` starts empty; mounting twice in one test keeps it.
+- [x] 7.1 `original-field`, batch 1 of 3 (15 rows). Write a test in `tests/original-field.spec.js` for each row of "original-field, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `original-field 1`. Each test gets a fresh browser context, so `localStorage` starts empty; mounting twice in one test keeps it.
 
-- [ ] 7.2 `original-field`, batch 2 of 3 (15 rows). Write a test in `tests/original-field.spec.js` for each row of "original-field, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `original-field 2`.
+- [x] 7.2 `original-field`, batch 2 of 3 (15 rows). Write a test in `tests/original-field.spec.js` for each row of "original-field, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `original-field 2`.
 
-- [ ] 7.3 `original-field`, batch 3 of 3 (8 rows). Write a test in `tests/original-field.spec.js` for each row of "original-field, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `original-field 3`.
+- [x] 7.3 `original-field`, batch 3 of 3 (8 rows). Write a test in `tests/original-field.spec.js` for each row of "original-field, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `original-field 3`.
 
 - [ ] 7.4 `readonly`, batch 1 of 3 (15 rows). Write a test in `tests/readonly.spec.js` for each row of "readonly, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `readonly 1`.
 
