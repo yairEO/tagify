@@ -140,6 +140,227 @@ test.describe('the initial value', () => {
         await expect(t.scope).toHaveClass(new RegExp(sel.mixMode.slice(1)))
         expect(await t.changes()).toEqual([])
     })
+
+    test('#237 a tag with a space in its value is one tag, after its text', async ({ mount }) => {
+        const t = await mount('<textarea>This is [[My label]]</textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@/, enforceWhitelist: true, whitelist: ['My label'] }))
+
+        await t.expectTags('My label')
+        expect(await t.run(tagify => {
+            const before = tagify.getTagElms()[0].previousSibling
+
+            return before.nodeType == Node.TEXT_NODE && before.data
+        })).toBe('This is ')
+        await expect(t.original).toHaveValue(containing('This is [[{"value":"My label"}]]'))
+    })
+
+    test('#378 a tag with an id and a prefix loads without an error and keeps its data', async ({ mount }) => {
+        const t = await mount('<textarea>[[{"id":717,"value":"Test","prefix":"@"}]]</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/ }))
+
+        await t.expectTags('Test')
+        expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ id: 717, value: 'Test', prefix: '@' }])
+        await expect(t.original).toHaveValue(containing('[[{"id":717,"value":"Test","prefix":"@"}]]'))
+    })
+
+    test('#385 text without tags stays as it is', async ({ mount }) => {
+        const t = await mount('<textarea>1+2</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.expectTags()
+        expect(await t.run(tagify => tagify.DOM.input.textContent)).toBe('1+2')
+        await expect(t.original).toHaveValue(fieldValue('1+2'))
+    })
+
+    test('#392 tags on two lines keep the line break', async ({ mount }) => {
+        const t = await mount('<textarea>[[a]] one\n[[b]] two</textarea>', el => new Tagify(el, { mode: 'mix', whitelist: ['a', 'b'] }))
+
+        await t.expectTags('a', 'b')
+        await expect(t.original).toHaveValue(fieldValue('[[{"value":"a"}]] one\n[[{"value":"b"}]] two'))
+    })
+
+    test('#896 repeated tags on three lines stay, and text typed at the end lands there', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]] one\n[[a]] two\n[[b]] three</textarea>', el => new Tagify(el, { mode: 'mix', duplicates: true, whitelist: ['a', 'b'] }))
+
+        await t.expectTags('a', 'a', 'b')
+
+        await t.caret('end')
+        await page.keyboard.type('x')
+
+        await t.expectTags('a', 'a', 'b')
+        await expect(t.original).toHaveValue(fieldValue('[[{"value":"a"}]] one\n[[{"value":"a"}]] two\n[[{"value":"b"}]] threex', { zws: true }))
+    })
+
+    test('#621 with `mixTagsInterpolator` "{{ }}", values in it become tags, numbers too', async ({ mount }) => {
+        const t = await mount('<textarea>issue {{101}} and {{test}}</textarea>', el => new Tagify(el, {
+            mode: 'mix', pattern: /{{/, mixTagsInterpolator: ['{{', '}}'], enforceWhitelist: true, duplicates: true, whitelist: ['test', '101'],
+        }))
+
+        await t.expectTags('101', 'test')
+        await expect(t.original).toHaveValue(containing('{{{"value":"101"}}}'))
+        await expect(t.original).toHaveValue(containing('{{{"value":"test"}}}'))
+    })
+
+    test('#707 #279 with `mixTagsInterpolator` "{{ }}", the field is written with it', async ({ mount }) => {
+        const t = await mount('<textarea>Hi {{homer}} there</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/, mixTagsInterpolator: ['{{', '}}'], whitelist: ['homer'] }))
+
+        await t.expectTags('homer')
+        expect(await t.run(tagify => {
+            const tag = tagify.getTagElms()[0]
+
+            return [tag.previousSibling.data, tag.nextSibling.data]
+        })).toEqual(['Hi ', ' there'])
+        expect(await t.run(tagify => tagify.settings.mixTagsInterpolator)).toEqual(['{{', '}}'])
+        await expect(t.original).toHaveValue(fieldValue('Hi {{{"value":"homer"}}} there'))
+        await expect(t.original).not.toHaveValue(containing('[['))
+    })
+
+    // the child nodes of the input, as text: the data of a text node, `<tag:value>` for a tag, `<BR>` for a line break
+    const childNodes = t => t.run(tagify => [...tagify.DOM.input.childNodes].map(node => {
+        const { tag, tagText } = tagify.settings.classNames
+
+        if (node.nodeType == Node.TEXT_NODE) return node.data
+
+        return node.matches('.' + tag) ? `<tag:${node.querySelector('.' + tagText).textContent}>` : `<${node.nodeName}>`
+    }))
+
+    test('#1137 the space after a tag at the start is kept as a text node', async ({ mount }) => {
+        const t = await mount('<textarea>[[{"value":"a"}]] </textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.expectTags('a')
+        expect(await childNodes(t)).toEqual(['​', '<tag:a>', ' ', '<BR>'])
+        await expect(t.original).toHaveValue(containing('[[{"value":"a"}]]'))
+    })
+
+    test('#982 the spaces at both ends of the text are kept', async ({ mount }) => {
+        const t = await mount('<textarea> hello [[a]] world </textarea>', el => new Tagify(el, { mode: 'mix', trim: false }))
+
+        await t.expectTags('a')
+        expect(await t.run(tagify => {
+            const tag = tagify.getTagElms()[0]
+
+            return [tag.previousSibling.data, tag.nextSibling.data]
+        })).toEqual([' hello ', ' world '])
+        await expect(t.original).toHaveValue(' hello [[{"value":"a"}]] world ')
+    })
+
+    test('#1231 two adjacent tags have a U+200B before each, so the caret can go between them', async ({ mount }) => {
+        const t = await mount('<textarea>[[{"value":"a"}]][[{"value":"b"}]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.expectTags('a', 'b')
+        expect(await childNodes(t)).toEqual(['​', '<tag:a>', '​', '<tag:b>', '<BR>'])
+        await expect(t.original).toHaveValue(containing('[[{"value":"a"}]]'))
+        await expect(t.original).toHaveValue(containing('[[{"value":"b"}]]'))
+    })
+
+    test('`originalInputValueFormat` gets each tag and writes what it returns', async ({ mount }) => {
+        const t = await mount('<textarea>[[a]] text</textarea>', el => new Tagify(el, { mode: 'mix', originalInputValueFormat: tag => tag.value }))
+
+        await t.expectTags('a')
+        await expect(t.original).toHaveValue(fieldValue('[[a]] text'))
+    })
+})
+
+test.describe('methods', () => {
+    test('loadOriginalValues() replaces the content, and fires no "change"', async ({ mount }) => {
+        const t = await mount('<textarea>old [[x]] text</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.run(tagify => { tagify.loadOriginalValues('[[a]] and [[b]]') })
+
+        await t.expectTags('a', 'b')
+        await expect(t.input).toHaveText(/^​?a and b$/)
+        await expect(t.original).toHaveValue(fieldValue('[[{"value":"a"}]] and [[{"value":"b"}]]'))
+        expect(await t.changes()).toEqual([])
+    })
+
+    test('parseMixTags() and getMixedTagsAsString() are inverse', async ({ mount }) => {
+        const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix' }))
+        const s = 'one [[{"value":"a"}]] two [[{"value":"b"}]] three'
+
+        expect(await t.run((tagify, s) => { tagify.parseMixTags(s); return tagify.getMixedTagsAsString() }, s)).toBe(s)
+
+        await t.expectTags('a', 'b')
+        await expect(t.original).toHaveValue(fieldValue(s))
+    })
+
+    test('removeAllTags() clears the text too, and fires one "change"', async ({ mount }) => {
+        const t = await mount('<textarea>hello [[a]] and [[b]] end</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.run(tagify => { tagify.removeAllTags() })
+
+        await t.expectTags()
+        await expect(t.input).toHaveText('')
+        await expect(t.original).toHaveValue('')
+        expect(await t.changes()).toEqual([''])
+    })
+
+    test('insertAfterTag() puts a text node right after the tag', async ({ mount }) => {
+        const t = await mount('<textarea>[[a]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        const result = await t.run(tagify => {
+            const tag = tagify.getTagElms()[0]
+            const n1 = tagify.insertAfterTag(tag, 'zz')
+            const first = { text: n1.nodeType == Node.TEXT_NODE, data: n1.data, next: tag.nextSibling == n1 }
+            const n2 = tagify.insertAfterTag(tag)
+
+            return [first, { text: n2.nodeType == Node.TEXT_NODE, data: n2.data, next: tag.nextSibling == n2, setting: tagify.settings.mixMode.insertAfterTag }]
+        })
+
+        expect(result).toEqual([
+            { text: true, data: 'zz', next: true },
+            // the default `mixMode.insertAfterTag` is a no-break space
+            { text: true, data: ' ', next: true, setting: ' ' },
+        ])
+        await t.expectTags('a')
+        await expect(t.original).toHaveValue(containing('[[{"value":"a"}]]'))
+    })
+})
+
+test.describe('settings', () => {
+    test('without `pattern`, "@" opens the suggestions', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix', whitelist: ['a', 'b'], dropdown: { enabled: 0 } }))
+
+        await t.caret('end')
+        await page.keyboard.type('@')
+        await listShown(t)
+
+        await expect(t.suggestions).toHaveText(['a', 'b'])
+        await t.expectTags()
+        await expect(t.original).toHaveValue(fieldValue('@'))
+    })
+
+    test('a `pattern` given as a string works like the regular expression', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix', pattern: '@', whitelist: ['abc', 'b'], dropdown: { enabled: 1 } }))
+
+        await t.caret('end')
+        await page.keyboard.type('@a')
+        await listShown(t)
+        await t.suggestion('abc').click()
+
+        await t.expectTags('abc')
+        expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'abc', prefix: '@' }])
+        await expect(t.original).toHaveValue(containing('[[{"value":"abc","prefix":"@"}]]'))
+    })
+
+    // each case: `mixMode.insertAfterTag`, the text before, how the caret gets to the end, and the field afterwards
+    const inserted = [
+        [' -- ', 'go ', 'go [[{"value":"abc","prefix":"@"}]] -- x', async t => { await t.input.click(); await t.page.keyboard.press('Control+End') }],
+        ['', '', '[[{"value":"abc","prefix":"@"}]]x', t => t.caret('end')],
+    ]
+
+    for (const [insertAfterTag, text, field, putCaret] of inserted)
+        test(`\`mixMode.insertAfterTag: '${insertAfterTag}'\` is what follows a tag made of a suggestion`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${text}</textarea>`,
+                (el, insertAfterTag) => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['abc'], dropdown: { enabled: 1 }, mixMode: { insertAfterTag } }), insertAfterTag)
+
+            await putCaret(t)
+            await page.keyboard.type('@a')
+            await listShown(t)
+            await t.suggestion('abc').click()
+            await caretAfterTag(t, 'abc')
+            await page.keyboard.type('x')
+
+            await t.expectTags('abc')
+            await expect(t.original).toHaveValue(fieldValue(field, { zws: !text }))
+        })
 })
 
 test.describe('choosing a suggestion', () => {
@@ -336,6 +557,172 @@ test.describe('removing tags', () => {
 
         await t.expectTags('c')
         await expect(t.original).toHaveValue(fieldValue('onree [[{"value":"c"}]] four'))
+    })
+
+    test('#470 #362 #330 Backspace deletes a tag just made of a suggestion, and the caret stays in the input', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@|#/, whitelist: ['a', 'b'], dropdown: { enabled: 1, highlightFirst: true } }))
+
+        await t.caret('end')
+        await page.keyboard.type('#a')
+        await listShown(t)
+        await expect(t.suggestion('a')).toHaveClass(active)
+        await page.keyboard.press('Enter')
+        await listClosed(t)
+        await caretAfterTag(t, 'a')
+        // the no-break space after the tag, then the tag
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press('Backspace')
+        await page.keyboard.type('z')
+
+        await t.expectTags()
+        await expect(t.input).toContainText('z')
+        await expect(t.original).toHaveValue(containing('z'))
+        await expect(t.original).not.toHaveValue(containing('[['))
+    })
+
+    test('#430 #384 Backspace after the second of two adjacent tags removes only it, and the next presses the first', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]][[b]]</textarea>', el => new Tagify(el, { mode: 'mix', whitelist: ['a', 'b'] }))
+
+        await t.caret({ after: 'b' })
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags('a')
+        await expect(t.input).toContainText('a')
+        await expect(t.original).toHaveValue(containing('[[{"value":"a"}]]'))
+        await expect(t.original).not.toHaveValue(containing('"b"'))
+
+        // the U+200B between the tags goes first
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+
+        await t.expectTags()
+        await expect(t.original).not.toHaveValue(containing('[['))
+    })
+
+    test('#516 after Backspace deleted a tag with a space, a suggestion chosen next becomes a tag', async ({ mount, page }) => {
+        const t = await mount('<textarea>foo [[Homer simpson]] bar</textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@|#/, whitelist: ['Homer simpson', 'Lisa'], dropdown: { enabled: 1 } }))
+
+        await t.caret('end')
+        // " bar" and the tag
+        for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace')
+
+        await t.expectTags()
+
+        await page.keyboard.type('#Li')
+        await listShown(t)
+        await t.suggestion('Lisa').click()
+
+        await t.expectTags('Lisa')
+        await expect(t.original).toHaveValue(containing('[[{"value":"Lisa","prefix":"#"}]]'))
+        await expect(t.original).not.toHaveValue(containing('#Li'))
+    })
+
+    test('#329 Backspace deletes only the characters typed after a tag and its text', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['homer', 'bart'], dropdown: { enabled: 1, highlightFirst: true } }))
+
+        await t.caret('end')
+        await page.keyboard.type('@homer')
+        await listShown(t)
+        await expect(t.suggestions.first()).toHaveClass(active)
+        await page.keyboard.press('Enter')
+        await listClosed(t)
+        await caretAfterTag(t, 'homer')
+        await page.keyboard.type(' hello @ba')
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+
+        await t.expectTags('homer')
+        await expect(t.input).toContainText('hello')
+        await expect(t.original).toHaveValue(/^​?\[\[\{"value":"homer","prefix":"@"\}\]\]\s+hello\s*$/)
+    })
+
+    test('#837 Backspace at the end of the last line leaves the earlier lines untouched', async ({ mount, page, browserName }) => {
+        test.fail(browserName == 'firefox', 'each Enter left two line breaks, the value is `aaa\\n\\nbbb\\n\\n\\n`')
+
+        const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret('end')
+        await page.keyboard.type('aaa')
+        await page.keyboard.press('Enter')
+        await page.keyboard.type('bbb')
+        await page.keyboard.press('Enter')
+        await page.keyboard.type('c')
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags()
+        await expect(t.scope.locator(sel.tagHide)).toHaveCount(0)
+        await expect.poll(async () => (await t.original.inputValue()).trim()).toBe('aaa\nbbb')
+    })
+
+    test('#713 #658 Backspace at the start of the input changes nothing', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello [[a]] world\nsecond [[b]]</textarea>', el => new Tagify(el, { mode: 'mix', whitelist: ['a', 'b'] }))
+
+        await clickText(t, 'hello')
+        await page.keyboard.press('Control+Home')
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+
+        await t.expectTags('a', 'b')
+        expect(await t.events('remove')).toEqual([])
+        await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"a"}]] world\nsecond [[{"value":"b"}]]'))
+    })
+
+    test('#778 #678 typing and deleting fast after the text never removes a tag', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello [[a]] world</textarea>', el => new Tagify(el, { mode: 'mix', whitelist: ['a'] }))
+
+        await t.caret('end')
+        for (let i = 0; i < 10; i++) {
+            await page.keyboard.type(' ')
+            await page.keyboard.press('Backspace')
+            await page.keyboard.type('x')
+            await page.keyboard.press('Backspace')
+        }
+
+        await t.expectTags('a')
+        expect(await t.events('remove')).toEqual([])
+        await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"a"}]] world'))
+    })
+
+    test('#762 Delete at the end of the input deletes nothing', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello [[a]] world</textarea>', el => new Tagify(el, { mode: 'mix', whitelist: ['a'] }))
+
+        await t.caret('end')
+        for (let i = 0; i < 5; i++) await page.keyboard.press('Delete')
+
+        await t.expectTags('a')
+        expect(await t.events('remove')).toEqual([])
+        await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"a"}]] world'))
+    })
+
+    test('#475 with `backspace: false`, Backspace after a tag does not remove it', async ({ mount, page, browserName }) => {
+        test.fail(browserName == 'firefox', 'the tag is deleted, and two characters of the text with it (`hell`)')
+
+        const t = await mount('<textarea>hello [[a]]</textarea>', el => new Tagify(el, { mode: 'mix', backspace: false, whitelist: ['a'] }))
+
+        await t.caret({ after: 'a' })
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+
+        await expect(t.tags).toHaveCount(1)
+        await t.expectTags('a')
+        await expect(t.original).toHaveValue(containing('hello [[{"value":"a"}]]'))
+    })
+
+    test('#234 after deleting all the content, the suggestions are offered again', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[Homer simpson]] hello</textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@|#/, whitelist: ['Homer simpson', 'Milhouse'], dropdown: { enabled: 1 } }))
+
+        await t.input.focus()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.press('Delete')
+
+        await t.expectTags()
+
+        await page.keyboard.type('#hom')
+        await listShown(t)
+        await expect(t.suggestion('Homer simpson')).toBeVisible()
+        await expect(t.original).toHaveValue(containing('#hom'))
+        await expect(t.original).not.toHaveValue(containing('[['))
     })
 })
 
@@ -842,4 +1229,94 @@ test('#1214 an edited tag of a mix field is accepted', async ({ mount, page }) =
     await expect(t.invalidTags).toHaveCount(0)
     expect(await t.events('invalid')).toEqual([])
     await expect(t.original).toHaveValue(containing('"value":"homerx"'))
+})
+
+test('#434 a space and Backspace after two tags with a prefix in their template keep the tags and open no list', async ({ mount, page }) => {
+    const t = await mount('<textarea></textarea>', el => new Tagify(el, {
+        mode: 'mix', pattern: /#/, whitelist: ['a', 'b'], dropdown: { enabled: 1 },
+        templates: {
+            // the default template, with the prefix printed before the value
+            tag(tagData, { settings: _s }) {
+                return `<tag title="${tagData.value}" contenteditable='false' tabIndex="-1" class="${_s.classNames.tag} ${tagData.class || ''}" ${this.getAttributes(tagData)}>
+                    <x title='' tabIndex="-1" class="${_s.classNames.tagX}" role='button' aria-label='remove tag'></x>
+                    <div><span class="${_s.classNames.tagText}">${tagData.prefix || ''}${tagData.value}</span></div>
+                </tag>`
+            },
+        },
+    }))
+
+    await t.caret('end')
+    await page.keyboard.type('#a')
+    await listShown(t)
+    await expect(t.suggestions.first()).toHaveClass(active)
+    await page.keyboard.press('Enter')
+    await listClosed(t)
+    await caretAfterTag(t, '#a')
+
+    await page.keyboard.type('#b')
+    await listShown(t, 2)
+    await expect(t.suggestions.first()).toHaveClass(active)
+    await page.keyboard.press('Enter')
+    await listClosed(t)
+    await caretAfterTag(t, '#b')
+    await t.forgetEvents()
+
+    await page.keyboard.type(' ')
+    await page.keyboard.press('Backspace')
+
+    // not t.expectTags(): the text of the tags has the prefix, their values do not
+    await expect(t.tags).toHaveText(['#a', '#b'])
+    expect(await t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['a', 'b'])
+    expect(await t.events('dropdown:show')).toEqual([])
+    await expect(t.original).toHaveValue(containing('[[{"value":"a","prefix":"#"}]]'))
+    await expect(t.original).toHaveValue(containing('[[{"value":"b","prefix":"#"}]]'))
+})
+
+test('#1000 content wrapped in an element by the browser stays in the field', async ({ mount }) => {
+    const t = await mount('<textarea>hello world</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+    // what the browser's "Writing Direction" menu makes of the content
+    await t.run(tagify => {
+        tagify.DOM.input.innerHTML = '<div style="direction: rtl;">hello world</div>'
+        tagify.DOM.input.firstChild.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+
+    // after Tagify's delayed update
+    expect(await t.settled(tagify => tagify.DOM.originalInput.value)).toContain('hello world')
+    await t.expectTags()
+    await expect(t.original).toHaveValue(containing('hello world'))
+})
+
+test('#986 bold and italic keys add no markup to the field and lose no text', async ({ mount, page }) => {
+    const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+    await t.caret('end')
+    await page.keyboard.type('hello world')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('ControlOrMeta+b')
+    await page.keyboard.press('ControlOrMeta+i')
+    await page.keyboard.press('End')
+    await page.keyboard.type('!')
+
+    await t.expectTags()
+    await expect.poll(async () => (await t.original.inputValue()).trim()).toBe('hello world!')
+})
+
+test.describe('Chrome on Android', () => {
+    test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36' })
+
+    test('#1154 Backspace on all the selected text deletes it without an error', async ({ mount, page, browserName }) => {
+        test.skip(browserName != 'chromium', 'the code path needs a Chrome-on-Android user agent, so the test is for chromium only')
+
+        const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret('end')
+        await page.keyboard.type('abc')
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.press('Backspace')
+
+        await expect(t.input).toHaveText('')
+        await t.expectTags()
+        await expect(t.original).toHaveValue(fieldValue(''))
+    })
 })
