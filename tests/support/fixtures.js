@@ -134,6 +134,23 @@ class TagifyDriver {
         return this.page.evaluate(([index, fn, arg]) => new Function(`return (${fn})`)()(window.tagifies[index], arg), [this.index, fn.toString(), arg])
     }
 
+    // starts recording every tag element that is added to the <tags> element from now on, also one that is removed again
+    // at once (a refused tag is shown for a moment). addedTags() gives the texts of those tags, oldest first
+    async watchTags() {
+        await this.run(tagify => {
+            const tagClass = tagify.settings.classNames.tag.split(' ')[0]
+
+            tagify.testAddedTags = []
+            new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => {
+                if (node.classList?.contains(tagClass)) tagify.testAddedTags.push(node.textContent.trim())
+            }))).observe(tagify.DOM.scope, { childList: true })
+        })
+    }
+
+    addedTags() {
+        return this.run(tagify => tagify.testAddedTags)
+    }
+
     // Tagify writes the field and fires "change" UPDATE_DELAY ms after the last change, from a timer. A timer set
     // later with the same delay fires later, so after this wait that update has run.
     // While `page.clock` is paused no timer fires, and this (with events() and changes()) never answers: let the time
