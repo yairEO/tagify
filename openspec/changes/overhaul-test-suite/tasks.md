@@ -153,15 +153,15 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 ## 6. Keyboard, focus, events and API
 
-- [ ] 6.1 `keyboard`, batch 1 of 3 (15 rows). Write a test in `tests/keyboard.spec.js` for each row of "keyboard, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `keyboard 1`.
+- [x] 6.1 `keyboard`, batch 1 of 3 (15 rows). Write a test in `tests/keyboard.spec.js` for each row of "keyboard, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `keyboard 1`.
 
-- [ ] 6.2 `keyboard`, batch 2 of 3 (15 rows). Write a test in `tests/keyboard.spec.js` for each row of "keyboard, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `keyboard 2`.
+- [x] 6.2 `keyboard`, batch 2 of 3 (15 rows). Write a test in `tests/keyboard.spec.js` for each row of "keyboard, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `keyboard 2`.
 
-- [ ] 6.3 `keyboard`, batch 3 of 3 (5 rows). Write a test in `tests/keyboard.spec.js` for each row of "keyboard, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `keyboard 3`.
+- [x] 6.3 `keyboard`, batch 3 of 3 (5 rows). Write a test in `tests/keyboard.spec.js` for each row of "keyboard, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `keyboard 3`.
 
-- [ ] 6.4 `focus`, batch 1 of 2 (15 rows). Write a test in `tests/focus.spec.js` for each row of "focus, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `focus 1`. A scenario with several fields returns an array of instances from `init`; `t.other(1)` drives the second.
+- [x] 6.4 `focus`, batch 1 of 2 (15 rows). Write a test in `tests/focus.spec.js` for each row of "focus, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `focus 1`. A scenario with several fields returns an array of instances from `init`; `t.other(1)` drives the second.
 
-- [ ] 6.5 `focus`, batch 2 of 2 (1 rows). Write a test in `tests/focus.spec.js` for each row of "focus, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `focus 2`.
+- [x] 6.5 `focus`, batch 2 of 2 (1 rows). Write a test in `tests/focus.spec.js` for each row of "focus, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `focus 2`.
 
 - [ ] 6.6 `events`, batch 1 of 4 (15 rows). Write a test in `tests/events.spec.js` for each row of "events, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `events 1`. Events fired while Tagify is created are recorded through the `callbacks` setting; the native `change` events of the field are in `t.changes()` from before the creation.
 
