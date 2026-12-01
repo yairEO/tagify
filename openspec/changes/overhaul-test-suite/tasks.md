@@ -133,11 +133,11 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 ## 5. Mix mode and paste
 
-- [ ] 5.1 `mix-mode`, batch 1 of 6 (15 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 1`. Read `.cursor/docs/events--mix-mode--tag-deletion.md` and `.cursor/docs/paste-as-tags-mix-mode.md` first; they describe the intended behaviour. Every test mounts a `<textarea>` with `mode: 'mix'`. The field does not hold a JSON array in this mode, so each test asserts both `t.expectTags(...)` and `expect(t.original).toHaveValue(...)`. Place the caret with `t.caret()` and then type with `page.keyboard`.
+- [x] 5.1 `mix-mode`, batch 1 of 6 (15 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 1`. Read `.cursor/docs/events--mix-mode--tag-deletion.md` and `.cursor/docs/paste-as-tags-mix-mode.md` first; they describe the intended behaviour. Every test mounts a `<textarea>` with `mode: 'mix'`. The field does not hold a JSON array in this mode, so each test asserts both `t.expectTags(...)` and `expect(t.original).toHaveValue(...)`. Place the caret with `t.caret()` and then type with `page.keyboard`.
 
-- [ ] 5.2 `mix-mode`, batch 2 of 6 (15 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 2`.
+- [x] 5.2 `mix-mode`, batch 2 of 6 (15 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 2`.
 
-- [ ] 5.3 `mix-mode`, batch 3 of 6 (15 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 3`.
+- [x] 5.3 `mix-mode`, batch 3 of 6 (15 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 3`.
 
 - [ ] 5.4 `mix-mode`, batch 4 of 6 (15 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 4" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 4`.
 
