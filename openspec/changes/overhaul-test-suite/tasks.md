@@ -81,11 +81,11 @@ The batches are independent of each other: any batch can be done without the oth
 
 Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, each already run, with its expected outcome in the columns "Today" and "Mark". Rules 4 to 7 apply to every one of them.
 
-- [ ] 3.1 `validation`, batch 1 of 3 (15 rows). Write a test in `tests/validation.spec.js` for each row of "validation, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `validation 1`. Invalid tags that are still shown are asserted with `t.invalidTags`; `t.expectTags()` counts only the accepted ones.
+- [x] 3.1 `validation`, batch 1 of 3 (15 rows). Write a test in `tests/validation.spec.js` for each row of "validation, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `validation 1`. Invalid tags that are still shown are asserted with `t.invalidTags`; `t.expectTags()` counts only the accepted ones.
 
-- [ ] 3.2 `validation`, batch 2 of 3 (15 rows). Write a test in `tests/validation.spec.js` for each row of "validation, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `validation 2`.
+- [x] 3.2 `validation`, batch 2 of 3 (15 rows). Write a test in `tests/validation.spec.js` for each row of "validation, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `validation 2`.
 
-- [ ] 3.3 `validation`, batch 3 of 3 (3 rows). Write a test in `tests/validation.spec.js` for each row of "validation, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `validation 3`.
+- [x] 3.3 `validation`, batch 3 of 3 (3 rows). Write a test in `tests/validation.spec.js` for each row of "validation, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `validation 3`.
 
 - [ ] 3.4 `edit-tags`, batch 1 of 4 (15 rows). Write a test in `tests/edit-tags.spec.js` for each row of "edit-tags, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `edit-tags 1`. While a tag is being edited the focus is in the tag: keys go through `page.keyboard`, as the helper `retype()` of the spec file does.
 
@@ -95,9 +95,9 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 - [ ] 3.7 `edit-tags`, batch 4 of 4 (2 rows). Write a test in `tests/edit-tags.spec.js` for each row of "edit-tags, batch 4" in `scenarios.md`. The batch check (rule 7) applies, with `edit-tags 4`.
 
-- [ ] 3.8 `add-tags`, batch 1 of 2 (15 rows). Write a test in `tests/add-tags.spec.js` for each row of "add-tags, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `add-tags 1`.
+- [x] 3.8 `add-tags`, batch 1 of 2 (15 rows). Write a test in `tests/add-tags.spec.js` for each row of "add-tags, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `add-tags 1`.
 
-- [ ] 3.9 `add-tags`, batch 2 of 2 (8 rows). Write a test in `tests/add-tags.spec.js` for each row of "add-tags, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `add-tags 2`.
+- [x] 3.9 `add-tags`, batch 2 of 2 (8 rows). Write a test in `tests/add-tags.spec.js` for each row of "add-tags, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `add-tags 2`.
 
 - [ ] 3.10 `remove-tags`, batch 1 of 2 (15 rows). Write a test in `tests/remove-tags.spec.js` for each row of "remove-tags, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `remove-tags 1`.
 

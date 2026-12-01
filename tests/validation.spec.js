@@ -1,15 +1,22 @@
-import { test, expect } from './support/fixtures'
+import { test, expect, sel } from './support/fixtures'
 import texts from '../src/parts/texts'
 
+// the value and the reason of each "invalid" event fired since mount() or the last forgetEvents()
+const invalids = async t => (await t.events('invalid')).map(event => [event.data.value, event.message])
+
 test.describe('a refused value', () => {
-    // each rule: the settings (a function, because a RegExp cannot travel to the page as data), a value it refuses,
-    // and the reason Tagify gives. The field starts with the tag "a" in every case
+    // each rule: what the field has besides its value, the settings (a function, because a RegExp cannot travel to the
+    // page as data), a value it refuses, the reason Tagify gives, and why the test fails with it today (nothing when it
+    // works). The field starts with the tag "a" in every case
     const rules = [
-        ['a duplicate', el => new Tagify(el), 'a', texts.duplicate],
-        ['a blacklisted value', el => new Tagify(el, { blacklist: ['bad'] }), 'bad', texts.notAllowed],
-        ['a value that does not match `pattern`', el => new Tagify(el, { pattern: /^[a-z]+$/ }), 'B1', texts.pattern],
-        ['one tag more than `maxTags`', el => new Tagify(el, { maxTags: 1 }), 'b', texts.exceed],
-        ['a value outside an enforced whitelist', el => new Tagify(el, { whitelist: ['a', 'b'], enforceWhitelist: true }), 'zzz', texts.notAllowed],
+        ['a duplicate', '', el => new Tagify(el), 'a', texts.duplicate],
+        ['a blacklisted value', '', el => new Tagify(el, { blacklist: ['bad'] }), 'bad', texts.notAllowed],
+        ['a value that does not match `pattern`', '', el => new Tagify(el, { pattern: /^[a-z]+$/ }), 'B1', texts.pattern],
+        ['a value that does not match the `pattern` attribute', ' pattern="^[a-z]+$"', el => new Tagify(el), 'B1', texts.pattern],
+        ['a value that does not match `pattern` given as a string', '', el => new Tagify(el, { pattern: '^[a-z]+$' }), 'B1', texts.pattern,
+            'the string is ignored and `B1` becomes a tag, in all four ways'],
+        ['one tag more than `maxTags`', '', el => new Tagify(el, { maxTags: 1 }), 'b', texts.exceed],
+        ['a value outside an enforced whitelist', '', el => new Tagify(el, { whitelist: ['a', 'b'], enforceWhitelist: true }), 'zzz', texts.notAllowed],
     ]
 
     // each way a value can arrive after the field was created
@@ -19,19 +26,24 @@ test.describe('a refused value', () => {
         ['given to addTags()', (t, value) => t.run((tagify, value) => { tagify.addTags(value) }, value)],
     ]
 
-    for (const [rule, init, refused, reason] of rules) {
+    for (const [rule, attributes, init, refused, reason, defect] of rules) {
         for (const [way, arrive] of ways)
-            test(`${rule}, ${way}, adds no tag and fires "invalid" with the reason`, async ({ mount }) => {
-                const t = await mount('<input value="a">', init)
+            test(`${rule}, ${way}, adds no tag, fires "invalid" with the reason and leaves the input empty`, async ({ mount }) => {
+                test.fail(!!defect, defect)
+
+                const t = await mount(`<input value="a"${attributes}>`, init)
 
                 await arrive(t, refused)
 
                 await t.expectTags('a')
-                expect((await t.events('invalid')).map(event => [event.data.value, event.message])).toEqual([[refused, reason]])
+                expect(await invalids(t)).toEqual([[refused, reason]])
+                await expect(t.input).toHaveText('')
             })
 
         test(`${rule}, in the initial value, becomes no tag`, async ({ mount }) => {
-            const t = await mount(`<input value="a,${refused}">`, init)
+            test.fail(!!defect, defect)
+
+            const t = await mount(`<input value="a,${refused}"${attributes}>`, init)
 
             await t.expectTags('a')
         })
@@ -56,16 +68,196 @@ test.describe('`pattern`', () => {
 
             await t.expectTags('apple')
         })
+
+    // the pattern given as a setting, or as the attribute
+    for (const [how, html, init] of [
+        ['a setting', '<input>', el => new Tagify(el, { pattern: /^\d+$/, keepInvalidTags: true })],
+        ['the attribute', '<input pattern="^\\d+$">', el => new Tagify(el, { keepInvalidTags: true })],
+    ])
+        test(`#74 #30 given as ${how}, with \`keepInvalidTags\`, keeps only the mismatching typed tag marked`, async ({ mount }) => {
+            const t = await mount(html, init)
+
+            await t.type('12')
+            await t.press('Enter')
+            await t.expectTags('12')
+            await t.forgetEvents()
+
+            await t.type('ab')
+            await t.press('Enter')
+
+            await expect(t.invalidTags).toHaveText(['ab'])
+            expect(await invalids(t)).toEqual([['ab', texts.pattern]])
+            await t.expectTags('12')
+        })
+
+    test('the attribute wins over the setting', async ({ mount }) => {
+        const t = await mount('<input pattern="^[a-z]+$">', el => new Tagify(el, { pattern: /^\d+$/ }))
+
+        await t.run(tagify => { tagify.addTags('abc'); tagify.addTags('123') })
+
+        await t.expectTags('abc')
+        expect(await invalids(t)).toEqual([['123', texts.pattern]])
+    })
 })
 
-test('`keepInvalidTags` keeps a refused tag, marked, and out of the value', async ({ mount }) => {
-    const t = await mount('<input value="a">', el => new Tagify(el, { keepInvalidTags: true }))
+test.describe('duplicates', () => {
+    test('#50 a typed duplicate fires "invalid", is shown marked, and is then removed', async ({ mount }) => {
+        const t = await mount('<input>')
 
-    await t.run(tagify => { tagify.addTags(['a']) })
+        await t.type('a')
+        await t.press('Enter')
+        await t.expectTags('a')
+        await t.forgetEvents()
 
-    await expect(t.invalidTags).toHaveText(['a'])
-    await expect(t.invalidTags).toHaveAttribute('title', texts.duplicate)
-    await t.expectTags('a')
+        await t.type('a')
+        await t.press('Enter')
+
+        await expect(t.invalidTags).toHaveText(['a'])
+        expect(await invalids(t)).toEqual([['a', texts.duplicate]])
+        await expect(t.tags).toHaveCount(1)
+        await t.expectTags('a')
+    })
+
+    test('#59 with `duplicates` a typed duplicate becomes a tag', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { duplicates: true }))
+
+        await t.type('a')
+        await t.press('Enter')
+        await t.expectTags('a')                     // the next key only after Tagify finished with the Enter
+        await t.type('a')
+        await t.press('Enter')
+
+        await t.expectTags('a', 'a')
+        await expect(t.invalidTags).toHaveCount(0)
+        expect(await t.events('invalid')).toEqual([])
+        expect(await t.events('add')).toHaveLength(2)
+    })
+})
+
+test.describe('`maxTags`', () => {
+    test('#13 a tag beyond the maximum fires "invalid", is shown marked, and is then removed', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { maxTags: 2 }))
+
+        await t.run(tagify => { tagify.addTags(['a', 'b', 'c']) })
+
+        await expect(t.invalidTags).toHaveText(['c'])
+        expect(await invalids(t)).toEqual([['c', texts.exceed]])
+        await expect(t.tags).toHaveCount(2)
+        await t.expectTags('a', 'b')
+    })
+
+    test('#152 the scope has the class `tagify--hasMaxTags` only while the maximum is reached', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { maxTags: 2 }))
+        const hasMaxTags = new RegExp(`(^|\\s)${sel.hasMaxTags.slice(1)}(\\s|$)`)
+
+        await expect(t.scope).not.toHaveClass(hasMaxTags)
+
+        await t.run(tagify => { tagify.addTags(['a', 'b']) })
+        await expect(t.scope).toHaveClass(hasMaxTags)
+
+        await t.run(tagify => { tagify.removeTags('b') })
+        await expect(t.scope).not.toHaveClass(hasMaxTags)
+    })
+})
+
+test.describe('`keepInvalidTags`', () => {
+    test('#78 a kept duplicate stays marked after 1.5 s, and the field holds only the valid tag', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input value="a">', el => new Tagify(el, { keepInvalidTags: true }))
+
+        await page.clock.pauseAt(Date.now() + 60_000)
+        await t.run(tagify => { tagify.addTags('a') })
+        await page.clock.runFor(1500)
+
+        await expect(t.tags).toHaveCount(2)
+        await expect(t.tags.nth(1)).toHaveClass(new RegExp(sel.tagNotAllowed.slice(1)))
+        await expect(t.tags.nth(1)).toHaveAttribute('title', texts.duplicate)
+        await expect(t.tags.nth(1)).toHaveAttribute('aria-invalid', 'true')
+        await t.expectTags('a')
+        await expect(t.original).toHaveValue('[{"value":"a"}]')
+    })
+
+    test('without it a refused tag is shown for about one second', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input value="a">')
+
+        await page.clock.pauseAt(Date.now() + 60_000)
+        await t.run(tagify => { tagify.addTags('a') })
+
+        await expect(t.tags).toHaveCount(2)
+        await expect(t.tags.nth(1)).toHaveClass(new RegExp(sel.tagNotAllowed.slice(1)))
+
+        await page.clock.runFor(900)
+        await expect(t.tags).toHaveCount(2)
+        await expect(t.tags.nth(1)).toHaveClass(new RegExp(sel.tagNotAllowed.slice(1)))
+
+        await page.clock.runFor(600)
+        await expect(t.tags).toHaveCount(1)
+        await t.expectTags('a')
+    })
+
+    // each reason: the field, the settings, the value given to addTags(), and the reason
+    const reasons = [
+        ['an empty value', '<input>', el => new Tagify(el, { keepInvalidTags: true, transformTag: d => { d.value = '' } }), 'x', texts.empty],
+        ['too many tags', '<input value="a">', el => new Tagify(el, { keepInvalidTags: true, maxTags: 1 }), 'b', texts.exceed],
+        ['a pattern mismatch', '<input>', el => new Tagify(el, { keepInvalidTags: true, pattern: /^[a-z]+$/ }), 'B1', texts.pattern],
+        ['a duplicate', '<input value="a">', el => new Tagify(el, { keepInvalidTags: true }), 'a', texts.duplicate],
+        ['a blacklisted value', '<input>', el => new Tagify(el, { keepInvalidTags: true, blacklist: ['bad'] }), 'bad', texts.notAllowed],
+        ['a value outside an enforced whitelist', '<input>', el => new Tagify(el, { keepInvalidTags: true, enforceWhitelist: true, whitelist: ['a'] }), 'zzz', texts.notAllowed],
+    ]
+
+    for (const [reason, html, init, value, title] of reasons)
+        test(`a tag kept for ${reason} is marked, with the reason as its title`, async ({ mount }) => {
+            const t = await mount(html, init)
+
+            await t.run((tagify, value) => { tagify.addTags(value) }, value)
+
+            await expect(t.invalidTags).toHaveCount(1)
+            await expect(t.invalidTags).toHaveAttribute('title', title)
+            await expect(t.invalidTags).toHaveAttribute('aria-invalid', 'true')
+        })
+
+    test('#816 #401 removing the original of a kept duplicate makes the duplicate valid', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { keepInvalidTags: true }))
+
+        await t.run(tagify => { tagify.addTags(['aaa', 'bbb', 'aaa']) })
+        await expect(t.invalidTags).toHaveAttribute('title', texts.duplicate)
+
+        await t.tag('aaa').first().locator(sel.tagX).click()
+
+        await expect(t.tags).toHaveCount(2)
+        await expect(t.invalidTags).toHaveCount(0)
+        await t.expectTags('bbb', 'aaa')
+    })
+
+    test('removing a tag makes a tag kept for `maxTags` valid', async ({ mount }) => {
+        const t = await mount('<input value="a,b,c,d">', el => new Tagify(el, { maxTags: 3, keepInvalidTags: true }))
+
+        await expect(t.invalidTags).toHaveAttribute('title', texts.exceed)
+
+        await t.tag('a').locator(sel.tagX).click()
+
+        await expect(t.tags).toHaveCount(3)
+        await expect(t.invalidTags).toHaveCount(0)
+        await t.expectTags('b', 'c', 'd')
+    })
+
+    test('#459 editing the original of a kept duplicate makes the duplicate valid', async ({ mount, page }) => {
+        const t = await mount('<input>', el => new Tagify(el, { keepInvalidTags: true }))
+
+        await t.run(tagify => { tagify.addTags(['a', 'b', 'a']) })
+        await expect(t.invalidTags).toHaveCount(1)
+
+        await t.tags.first().dblclick()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('c')
+        await page.keyboard.press('Enter')
+
+        await expect(t.invalidTags).toHaveCount(0)
+        await t.expectTags('c', 'b', 'a')
+    })
 })
 
 test('with `createInvalidTags: false` a refused value stays in the input', async ({ mount }) => {
@@ -79,4 +271,344 @@ test('with `createInvalidTags: false` a refused value stays in the input', async
     await t.events()                        // let Tagify finish with the Enter before the input is read
     await expect(t.input).toHaveText('a')
     await t.expectTags('a')
+})
+
+test('#1074 with `createInvalidTags: false` a value that does not match `pattern` creates no tag and stays in the input', async ({ mount }) => {
+    test.fail(true, 'no tag element is created, but the input is emptied')
+
+    const t = await mount('<input>', el => new Tagify(el, { createInvalidTags: false, pattern: /^\d+$/ }))
+
+    await t.watchTags()
+    await t.type('abc')
+    await t.press('Enter')
+
+    await t.events()                        // let Tagify finish with the Enter before the input is read
+    expect(await t.addedTags()).toEqual([])
+    await expect(t.input).toHaveText('abc')
+
+    await t.press('ControlOrMeta+a')
+    await t.type('123')
+    await t.press('Enter')
+
+    await t.expectTags('123')
+    expect(await t.addedTags()).toEqual(['123'])
+})
+
+test.describe('`skipInvalid`', () => {
+    test('#1303 with an enforced whitelist, a refused value never becomes a tag element and fires no "invalid"', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { skipInvalid: true, enforceWhitelist: true, whitelist: ['a'] }))
+
+        await t.watchTags()
+        await t.type('zzz')
+        await t.press('Enter')
+        await t.run(tagify => { tagify.addTags(['a', 'zzz']) })
+
+        await t.expectTags('a')
+        expect(await t.addedTags()).toEqual(['a'])
+        expect(await t.events('invalid')).toEqual([])
+    })
+
+    test('the third parameter of addTags() skips a refused value', async ({ mount }) => {
+        const t = await mount('<input value="a">')
+
+        await t.watchTags()
+        await t.run(tagify => { tagify.addTags('a', false, true) })
+
+        expect(await t.events('invalid')).toEqual([])
+        expect(await t.addedTags()).toEqual([])
+
+        await t.run(tagify => { tagify.addTags(['a', 'b'], false, true) })
+
+        await t.expectTags('a', 'b')
+        expect(await t.addedTags()).toEqual(['b'])
+    })
+})
+
+test.describe('`validate`', () => {
+    test('#702 a string returned by `validate` refuses the tag, with the string as the reason', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { validate: d => /^\d{2}\/\d{2}$/.test(d.value) || 'bad date' }))
+
+        await t.type('12/24')
+        await t.press('Enter')
+        await t.expectTags('12/24')
+        await t.forgetEvents()
+
+        await t.type('foo')
+        await t.press('Enter')
+
+        await expect(t.invalidTags).toHaveText(['foo'])
+        await expect(t.invalidTags).toHaveAttribute('title', 'bad date')
+        expect(await invalids(t)).toEqual([['foo', 'bad date']])
+        await expect(t.tags).toHaveCount(1)
+        await t.expectTags('12/24')
+    })
+
+    // each row: what `validate` returns, whether "x" is accepted, and the reason it gives (only a string gives one)
+    const results = [
+        ['true', el => new Tagify(el, { keepInvalidTags: true, validate: () => true }), true],
+        ['false', el => new Tagify(el, { keepInvalidTags: true, validate: () => false }), false],
+        ['a string', el => new Tagify(el, { keepInvalidTags: true, validate: () => 'nope' }), false, 'nope'],
+    ]
+
+    for (const [result, init, accepted, reason] of results)
+        test(`with \`keepInvalidTags\`, \`validate\` returning ${result} decides whether the tag is valid`, async ({ mount }) => {
+            const t = await mount('<input>', init)
+
+            await t.run(tagify => { tagify.addTags('x') })
+
+            if (accepted) {
+                await t.expectTags('x')
+                expect(await t.events('invalid')).toEqual([])
+                return
+            }
+
+            await expect(t.invalidTags).toHaveText(['x'])
+            await expect(t.invalidTags).toHaveAttribute('aria-invalid', 'true')
+            await t.expectTags()
+            expect(await t.events('invalid')).toHaveLength(1)
+
+            if (reason) {
+                await expect(t.invalidTags).toHaveAttribute('title', reason)
+                expect(await invalids(t)).toEqual([['x', reason]])
+            }
+        })
+})
+
+test.describe('`transformTag`', () => {
+    test('a value that `transformTag` empties is refused as empty and removed', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { transformTag: tag => { if (isNaN(new Date(tag.value))) tag.value = '' } }))
+
+        await t.type('foo')
+        await t.press('Enter')
+
+        expect(await invalids(t)).toEqual([['', texts.empty]])
+        await expect(t.tags).toHaveCount(0)
+        await t.expectTags()
+    })
+
+    test('#932 a value that `transformTag` turns into a duplicate is refused as a duplicate', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { transformTag: d => { d.value = d.value.replace(/ +/g, '') } }))
+
+        await t.type('123')
+        await t.press('Enter')
+        await t.expectTags('123')
+        await t.forgetEvents()
+
+        await t.type('1 2 3')
+        await t.press('Enter')
+
+        expect(await invalids(t)).toEqual([['123', texts.duplicate]])
+        await expect(t.tags).toHaveCount(1)
+        await t.expectTags('123')
+    })
+})
+
+test('#174 the blacklist ignores case', async ({ mount }) => {
+    const t = await mount('<input>', el => new Tagify(el, { blacklist: ['foo'], keepInvalidTags: true }))
+
+    await t.run(tagify => { tagify.addTags('FOO') })
+
+    expect(await invalids(t)).toEqual([['FOO', texts.notAllowed]])
+    await expect(t.invalidTags).toHaveText(['FOO'])
+    await t.expectTags()
+})
+
+// each row: the `dropdown.caseSensitive` setting, the tags after "A" is added, and the "invalid" events
+for (const [caseSensitive, tags, refused] of [
+    [false, ['a'], [['A', texts.duplicate]]],
+    [true, ['a', 'A'], []],
+])
+    test(`a duplicate that differs in case is refused unless \`dropdown.caseSensitive\` is on (${caseSensitive})`, async ({ mount }) => {
+        const t = await mount('<input value="a">', (el, caseSensitive) => new Tagify(el, { dropdown: { caseSensitive } }), caseSensitive)
+
+        await t.run(tagify => { tagify.addTags('A') })
+
+        await t.expectTags(...tags)
+        expect(await invalids(t)).toEqual(refused)
+    })
+
+test.describe('an enforced whitelist', () => {
+    test('#818 a value of the initial value outside it is kept marked', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input value="a,b,x">', el => new Tagify(el, { enforceWhitelist: true, whitelist: ['a', 'b'], keepInvalidTags: true }))
+
+        await page.clock.runFor(2000)
+
+        await expect(t.tags).toHaveCount(3)
+        await expect(t.invalidTags).toHaveText(['x'])
+        await expect(t.invalidTags).toHaveAttribute('aria-invalid', 'true')
+        await expect(t.invalidTags).toHaveAttribute('title', texts.notAllowed)
+        await t.expectTags('a', 'b')
+    })
+
+    test('#736 a typed value that matches only the `name` of an item is refused and removed when the field loses focus', async ({ mount, page }) => {
+        const t = await mount('<input><button>outside</button>', el => new Tagify(el, {
+            enforceWhitelist: true,
+            whitelist: [{ value: 'a', name: 'A' }, { value: 'b', name: 'B' }],
+        }))
+
+        await t.input.click()
+        await t.type('ABC')
+        await page.getByRole('button', { name: 'outside' }).click()
+
+        await expect(t.invalidTags).toHaveText(['ABC'])
+        expect(await invalids(t)).toEqual([['ABC', texts.notAllowed]])
+        await expect(t.tags).toHaveCount(0)
+        await t.expectTags()
+        await expect(t.input).toHaveText('')
+    })
+
+    test('a tag gets the properties of its whitelist item, from the initial value, typed and from addTags()', async ({ mount }) => {
+        const t = await mount('<input value="c">', el => new Tagify(el, {
+            enforceWhitelist: true,
+            whitelist: [{ value: 'a', id: 1 }, { value: 'b', id: 2 }, { value: 'c', id: 3 }],
+        }))
+
+        await t.type('a')
+        await t.press('Enter')
+        await t.expectTags('c', 'a')                // the typed tag first, so that the order is known
+        await t.run(tagify => { tagify.addTags('b') })
+
+        const expected = [{ value: 'c', id: 3 }, { value: 'a', id: 1 }, { value: 'b', id: 2 }]
+
+        await t.expectTags('c', 'a', 'b')
+        expect(await t.run(tagify => tagify.getCleanValue())).toEqual(expected)
+        expect(JSON.parse(await t.original.inputValue())).toEqual(expected)
+    })
+
+    test('#129 a chosen suggestion whose whitelist value ends with a space stays a valid tag', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input>', el => new Tagify(el, { enforceWhitelist: true, whitelist: ['Test '], dropdown: { enabled: 1 } }))
+
+        await t.type('Te')
+        await t.listReady()
+        await t.suggestion('Test').click()
+        await page.clock.runFor(1500)
+
+        await expect(t.tags).toHaveCount(1)
+        await expect(t.invalidTags).toHaveCount(0)
+        expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'Test' }])
+    })
+})
+
+test('#154 a value refused for `maxTags` is valid once there is room, and the whitelist is left unchanged', async ({ mount, page }) => {
+    await page.clock.install()
+
+    const t = await mount('<input>', el => {
+        window.whitelist = [{ value: 'A', code: 'a' }, { value: 'B', code: 'b' }]
+
+        return new Tagify(el, { maxTags: 1, whitelist: window.whitelist })
+    })
+
+    await t.run(tagify => { tagify.addTags('A') })
+    await t.run(tagify => { tagify.addTags('B') })
+    expect(await invalids(t)).toEqual([['B', texts.exceed]])
+    await expect(t.tags).toHaveCount(1)
+
+    await t.run(tagify => { tagify.removeTags('A') })
+    await expect(t.tags).toHaveCount(0)
+
+    await t.run(tagify => { tagify.addTags('B') })
+    await page.clock.runFor(1500)
+
+    await t.expectTags('B')
+    await expect(t.invalidTags).toHaveCount(0)
+    expect(await page.evaluate(() => window.whitelist)).toEqual([{ value: 'A', code: 'a' }, { value: 'B', code: 'b' }])
+})
+
+test.describe('an edited tag, with `editTags.keepInvalid: false`', () => {
+    test('#842 that does not match `pattern` leaves edit mode, marked with the reason', async ({ mount, page }) => {
+        const t = await mount('<input value="123">', el => new Tagify(el, { keepInvalidTags: true, pattern: /^\d+$/, editTags: { clicks: 2, keepInvalid: false } }))
+        const tag = t.tags.first()
+
+        await tag.dblclick()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('abc')
+        await page.keyboard.press('Enter')
+
+        await expect(tag).not.toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+        await expect(tag.locator(sel.tagText)).toHaveText('abc')
+        await expect(tag).toHaveClass(new RegExp(sel.tagNotAllowed.slice(1)))
+        await expect(tag).toHaveAttribute('title', texts.pattern)
+        await t.expectTags()
+        expect(await invalids(t)).toEqual([['abc', texts.pattern]])
+    })
+
+    test('#832 that was kept for `maxTags` leaves edit mode, still marked with the reason', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b,c,d">', el => new Tagify(el, { maxTags: 3, keepInvalidTags: true, editTags: { clicks: 2, keepInvalid: false } }))
+        const tag = t.tags.nth(3)
+
+        await expect(tag).toHaveAttribute('title', texts.exceed)
+
+        await tag.dblclick()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('e')
+        await page.keyboard.press('Enter')
+
+        await expect(tag).not.toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+        await expect(tag.locator(sel.tagText)).toHaveText('e')
+        await expect(tag).toHaveClass(new RegExp(sel.tagNotAllowed.slice(1)))
+        await expect(tag).toHaveAttribute('title', texts.exceed)
+        await t.expectTags('a', 'b', 'c')
+        expect(JSON.parse(await t.original.inputValue())).toHaveLength(3)
+    })
+})
+
+test('#474 replaceTag() with `__isValid` set to a reason marks the tag and takes it out of the value', async ({ mount }) => {
+    const t = await mount('<input value="foo">')
+
+    await t.run(tagify => {
+        const tagElm = tagify.getTagElms()[0]
+
+        tagify.replaceTag(tagElm, { ...tagify.getSetTagData(tagElm), __isValid: 'not on server' })
+    })
+
+    await expect(t.tags).toHaveCount(1)
+    await expect(t.invalidTags).toHaveCount(1)
+    await expect(t.invalidTags).toHaveAttribute('title', 'not on server')
+    await expect(t.invalidTags).toHaveAttribute('aria-invalid', 'true')
+    await t.expectTags()
+    await expect(t.original).toHaveValue('')
+})
+
+test('a refused text is marked in the input while it is typed, and Enter shows it as a tag for a moment', async ({ mount }) => {
+    const t = await mount('<input value="a">')
+    const invalidInput = new RegExp(sel.inputInvalid.slice(1))
+
+    await t.type('a')
+
+    await expect(t.input).toHaveClass(invalidInput)
+    await expect(t.input).toHaveText('a')
+
+    await t.watchTags()
+    await t.press('Enter')
+
+    await expect(t.input).toHaveText('')
+    await expect(t.input).not.toHaveClass(invalidInput)
+    expect(await t.addedTags()).toEqual(['a'])
+    await expect(t.tags).toHaveCount(1)
+    await t.expectTags('a')
+})
+
+test.describe('the `data-blacklist` and `data-whitelist` attributes', () => {
+    test('`data-blacklist` refuses its values', async ({ mount }) => {
+        const t = await mount('<input data-blacklist="x,y">')
+
+        await t.run(tagify => { tagify.addTags('x'); tagify.addTags('y'); tagify.addTags('z') })
+
+        await t.expectTags('z')
+        expect(await invalids(t)).toEqual([['x', texts.notAllowed], ['y', texts.notAllowed]])
+    })
+
+    test('`data-whitelist` is the whitelist, which `enforceWhitelist` enforces', async ({ mount }) => {
+        const t = await mount('<input data-whitelist="x,y">', el => new Tagify(el, { enforceWhitelist: true }))
+
+        await t.run(tagify => { tagify.addTags('x'); tagify.addTags('z') })
+
+        expect(await t.run(tagify => tagify.settings.whitelist)).toEqual(['x', 'y'])
+        await t.expectTags('x')
+        expect(await invalids(t)).toEqual([['z', texts.notAllowed]])
+    })
 })
