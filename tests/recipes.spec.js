@@ -825,4 +825,518 @@ test.describe('FAQ', () => {
         await t.expectTags('bbb')
         expect(await t.run(tagify => tagify.whitelist)).toEqual(['aaa', 'bbb', 'ccc'])
     })
+
+    test('FAQ: Double-click tag fires both "edit" & "click" custom events, a click handler that waits 400 ms does its work after a single click and not after a double-click', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input value="a,b">', el => {
+            const tagify = new Tagify(el)
+            let clickTimeout
+
+            window.works = 0
+
+            function work() {
+                window.works++
+            }
+
+            // the working form of the issue's idea: the click waits, and the start of an edit cancels it
+            tagify.on('click', () => { clearTimeout(clickTimeout); clickTimeout = setTimeout(work, 400) })
+                .on('edit:start', () => clearTimeout(clickTimeout))
+
+            return tagify
+        })
+
+        await t.tag('a').dblclick()
+        await page.clock.runFor(1000)
+
+        expect(await t.run(() => window.works)).toBe(0)
+        // what the title of the FAQ says: a double-click fires both, the clicks first
+        expect((await t.events('click', 'edit:start', 'dblclick')).map(event => event.type)).toEqual(['click', 'click', 'edit:start', 'dblclick'])
+
+        await page.keyboard.press('Escape')
+        await t.tag('b').click()
+        await page.clock.runFor(1000)
+
+        expect(await t.run(() => window.works)).toBe(1)
+    })
+
+    // each case: the argument given to show() (none: no argument), and the suggestions then shown
+    const shown = [
+        ['somevalue', ['somevalue 1', 'somevalue 2']],
+        [null, ['somevalue 1', 'other', 'somevalue 2']],
+    ]
+
+    for (const [value, list] of shown)
+        test(`FAQ: Manualy open the suggestions dropdown, dropdown.show.call(tagify${value ? ", '" + value + "'" : ''}) shows ${JSON.stringify(list)} without the focus, and a click adds one`, async ({ mount }) => {
+            const t = await mount('<input>', el => new Tagify(el, { whitelist: ['somevalue 1', 'other', 'somevalue 2'] }))
+
+            await t.run((tagify, value) => { value ? tagify.dropdown.show.call(tagify, value) : tagify.dropdown.show.call(tagify) }, value)
+
+            await expect(t.suggestions).toHaveText(list)
+            await expect(t.dropdown).toBeVisible()
+            await expect(t.input).not.toBeFocused()
+
+            await t.listReady()
+            await t.suggestion('somevalue 2').click()
+
+            await t.expectTags('somevalue 2')
+        })
+
+    test('FAQ: Render your own suggestions dropdown, a list with the position "manual" moved into an element of the page filters and adds', async ({ mount, page }) => {
+        const t = await mount('<input><div id="mine"></div>', el => {
+            // from docs/examples/src/manual-suggestions: the issue gives no code
+            var tagify = new Tagify(el, {
+                whitelist: ['apple', 'banana', 'cherry'],
+                dropdown: { position: 'manual', maxItems: Infinity, enabled: 0, classname: 'customSuggestionsList' },
+                enforceWhitelist: true,
+            })
+
+            tagify.dropdown.show()
+            document.querySelector('#mine').appendChild(tagify.DOM.dropdown)
+
+            return tagify
+        })
+        // t.dropdown and t.suggestions look for the class this list does not have
+        const list = page.locator('#mine .customSuggestionsList')
+        const items = list.locator(sel.dropdownItem)
+
+        await expect(items).toHaveText(['apple', 'banana', 'cherry'])
+        await expect(list).not.toHaveClass(new RegExp(`\\b${sel.dropdown.slice(1)}\\b`))
+        await expect(list).not.toHaveAttribute('style')
+
+        await t.type('an')
+        await expect(items).toHaveText(['banana'])
+        await t.listReady()
+        await items.filter({ hasText: 'banana' }).click()
+
+        await t.expectTags('banana')
+        await expect(page.locator('#mine .customSuggestionsList')).toHaveCount(1)
+    })
+
+    test.describe('FAQ: Always show dropdown', () => {
+        // the reporter's settings: the maintainer gives no recipe
+        const always = el => new Tagify(el, {
+            dropdown: { enabled: 0 },
+            enforceWhitelist: true,
+            whitelist: ['A# .NET', 'A# (Axiom)', 'A-0 System', 'A+', 'A++', 'ABAP', 'ABC', 'ABC ALGOL', 'ABSET', 'ABSYS', 'ACC', 'Accent'],
+        })
+
+        test('FAQ: Always show dropdown, a click opens the list and typing filters it while the input keeps the focus', async ({ mount }) => {
+            const t = await mount('<input>', always)
+
+            await t.input.click()
+            await expect(t.suggestions).toHaveCount(10)
+
+            await t.type('ab')
+
+            await expect(t.input).toBeFocused()
+            await expect(t.input).toHaveText('ab')
+            await expect(t.suggestions).toHaveText(['ABAP', 'ABC', 'ABC ALGOL', 'ABSET', 'ABSYS'])
+        })
+
+        test('FAQ: Always show dropdown, after Enter adds a suggestion ArrowDown opens the list again', async ({ mount }) => {
+            const t = await mount('<input>', always)
+
+            await t.input.click()
+            await t.listReady()
+            await t.press('ArrowDown')
+            await t.press('Enter')
+
+            await t.expectTags('A# (Axiom)')
+            await expect(t.input).toBeFocused()
+
+            await t.settled(() => {})
+            await t.press('ArrowDown')
+
+            await expect(t.suggestions).toHaveCount(10)
+            await expect(t.suggestions.first()).toHaveText('A# .NET')
+        })
+    })
+
+    test.describe('FAQ: Limit the length of a tag value (minimum & maximum)', () => {
+        test('FAQ: Limit the length of a tag value (minimum & maximum), `pattern: /^.{0,20}$/` refuses a tag of 21 characters', async ({ mount }) => {
+            const t = await mount('<input>', inputElm => new Tagify(inputElm, { pattern: /^.{0,20}$/ }))
+
+            await t.run(tagify => { tagify.addTags(['a'.repeat(21), 'b'.repeat(20)]) })
+
+            await t.expectTags('b'.repeat(20))
+            expect((await t.events('invalid')).map(event => [event.data.value, event.message])).toEqual([['a'.repeat(21), 'pattern mismatch']])
+        })
+
+        test('FAQ: Limit the length of a tag value (minimum & maximum), `pattern: /^.{3,20}$/` refuses a typed tag of 2 characters', async ({ mount }) => {
+            const t = await mount('<input>', inputElm => new Tagify(inputElm, { pattern: /^.{3,20}$/ }))
+
+            await t.type('ab')
+            await expect(t.input).toHaveClass(new RegExp(sel.inputInvalid.slice(1)))
+            await t.press('Enter')
+
+            expect((await t.events('invalid')).map(event => [event.data.value, event.message])).toEqual([['ab', 'pattern mismatch']])
+            await t.expectTags()
+
+            await t.type('abc')
+            await t.press('Enter')
+
+            await t.expectTags('abc')
+        })
+    })
+
+    test('FAQ: *Mixed mode* initial value, the [[…]] of the textarea become tags', async ({ mount }) => {
+        const t = await mount('<textarea>[[cartman]] and [[kyle]] do not know [[homer simpson]]</textarea>', el => new Tagify(el, {
+            mode: 'mix',
+            enforceWhitelist: true,
+            whitelist: ['cartman', 'kyle', 'homer simpson'],
+        }))
+
+        await t.expectTags('cartman', 'kyle', 'homer simpson')
+        expect(await t.input.evaluate(input => input.textContent.replace(/​/g, ''))).toBe('cartman and kyle do not know homer simpson')
+        await expect(t.original).toHaveValue('[[{"value":"cartman"}]] and [[{"value":"kyle"}]] do not know [[{"value":"homer simpson"}]]')
+    })
+
+    test('FAQ: Random colors for each tag, `transformTag` gives every tag a color of its own as `--tag-bg`', async ({ mount }) => {
+        const t = await mount('<input>', el => {
+            // getRandomColor() of docs/examples/src/advance-options/advance-options.js
+            function getRandomColor() {
+                function rand(min, max) {
+                    return min + Math.random() * (max - min)
+                }
+
+                var h = rand(1, 360) | 0,
+                    s = rand(40, 70) | 0,
+                    l = rand(65, 72) | 0
+
+                return 'hsl(' + h + ',' + s + '%,' + l + '%)'
+            }
+
+            function transformTag(tagData) {
+                tagData.color = getRandomColor()
+                tagData.style = '--tag-bg:' + tagData.color
+            }
+
+            return new Tagify(el, { transformTag })
+        })
+
+        await t.type('a')
+        await t.press('Enter')
+        await t.expectTags('a')
+        await t.run(tagify => { tagify.addTags(['b']) })
+
+        await t.expectTags('a', 'b')
+
+        const tags = await t.tags.evaluateAll(tags => tags.map(tag => ({
+            color: tag.getAttribute('color'),
+            style: tag.getAttribute('style'),
+            variable: tag.style.getPropertyValue('--tag-bg'),
+        })))
+        const value = await t.run(tagify => tagify.value.map(({ value, color, style }) => ({ value, color, style })))
+        const field = JSON.parse(await t.original.inputValue())
+
+        for (const [index, tag] of tags.entries()) {
+            expect(tag.color).toMatch(/^hsl\(\d+,\d+%,\d+%\)$/)
+            expect(tag.style).toBe('--tag-bg:' + tag.color)
+            expect(tag.variable).toBe(tag.color)
+            expect(value[index]).toEqual({ value: ['a', 'b'][index], color: tag.color, style: tag.style })
+            expect(field[index]).toEqual({ value: ['a', 'b'][index], color: tag.color, style: tag.style })
+        }
+    })
+
+    test('FAQ: Format input value for server side, `originalInputValueFormat` writes the field as an array of the values', async ({ mount }) => {
+        const t = await mount(`<input value='["a","b"]'>`, el => new Tagify(el, { originalInputValueFormat: v => JSON.stringify(v.map(i => i.value)) }))
+
+        await t.expectTags('a', 'b')
+        await expect(t.original).toHaveValue('["a","b"]')
+
+        await t.type('c')
+        await t.press('Enter')
+
+        await t.expectTags('a', 'b', 'c')
+        await expect(t.original).toHaveValue('["a","b","c"]')
+        expect(await t.changes()).toEqual(['["a","b","c"]'])
+    })
+
+    test('FAQ: Scroll all tags within one line, instead of growing vertically, the tags stay in one row and the field scrolls', async ({ mount, page }) => {
+        const t = await mount('<div style="width:400px"><input></div>')
+
+        // the issue's CSS (no wrapping, `overflow: auto`) with the `max-width` it lacks: without it the field grows as
+        // wide as its tags and nothing scrolls
+        await page.addStyleTag({ content: '.tagify { overflow: auto; flex-wrap: nowrap; max-width: 100%; }' })
+        await t.run(tagify => { tagify.addTags(Array.from({ length: 60 }, (_, index) => 'tag' + index)) })
+
+        await expect(t.tags).toHaveCount(60)
+        expect(new Set(await t.tags.evaluateAll(tags => tags.map(tag => tag.getBoundingClientRect().top))).size).toBe(1)
+        expect((await t.scope.boundingBox()).width).toBe(400)
+        expect(await t.scope.evaluate(scope => scope.scrollWidth > scope.clientWidth)).toBe(true)
+    })
+
+    test('FAQ: propagate `change` event, the "change" of the field reaches listeners on the field, its form and the document', async ({ mount, page }) => {
+        const t = await mount('<form><input name="tags"></form><button>outside</button>', el => {
+            const tagify = new Tagify(el)
+
+            window.heard = []
+
+            for (const [where, target] of [['field', el], ['form', el.form], ['document', document]])
+                target.addEventListener('change', e => window.heard.push({ where, name: e.target.name, value: e.target.value, isTheField: e.target === el, bubbles: e.bubbles }))
+
+            return tagify
+        })
+
+        await t.type('a')
+        await t.press('Enter')
+        await page.getByRole('button', { name: 'outside' }).click()
+        await t.events()
+
+        const heard = where => ({ where, name: 'tags', value: '[{"value":"a"}]', isTheField: true, bubbles: true })
+
+        expect(await t.run(() => window.heard)).toEqual([heard('field'), heard('form'), heard('document')])
+    })
+
+    // each case: how the tag is added
+    const additions = [
+        ['typed', async t => { await t.type('test'); await t.press('Enter') }],
+        ['added with addTags()', async t => { await t.run(tagify => { tagify.addTags(['test']) }) }],
+    ]
+
+    for (const [how, add] of additions)
+        test(`FAQ: Manually update tag data after it was added, replaceTag() in the "add" listener gives a tag ${how} its new data`, async ({ mount }) => {
+            const t = await mount('<input>', el => {
+                const tagify = new Tagify(el)
+
+                tagify.on('add', e => {
+                    tagify.replaceTag(tagify.getTagElms()[e.detail.index], { id: '32', value: e.detail.data.value, __isValid: true })
+                })
+
+                return tagify
+            })
+
+            await add(t)
+
+            await t.expectTags('test')
+            await expect(t.tags).toHaveCount(1)
+            await expect(t.invalidTags).toHaveCount(0)
+            await expect(t.tag('test')).toHaveAttribute('id', '32')
+            expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ id: '32', value: 'test' }])
+            await expect(t.original).toHaveValue('[{"id":"32","value":"test"}]')
+        })
+
+    test('FAQ: Ajax Whitelist with "enforceWhitelist" setting enabled, the loaded whitelist plus the tags keeps the tags valid and a loaded suggestion can be added', async ({ mount }) => {
+        const t = await mount('<input value="a1,b1">', inputElm => {
+            // a stand-in for the request: it waits until the test answers it
+            window.requests = []
+
+            function getWhitelistFromServer() {
+                return new Promise(resolve => window.requests.push(resolve))
+            }
+
+            var tagify = new Tagify(inputElm, {
+                whitelist: ['a1', 'b1'],
+                enforceWhitelist: true,
+            })
+
+            tagify.on('input', onTagifyInput)
+
+            // the issue's code, with its first line corrected (it has `function async onTagifyInput(){`)
+            async function onTagifyInput(e){
+                // clear current whitelist
+                tagify.settings.whitelist.length = 0; // reset current whitelist
+                // show loader & hide suggestions dropdown (if opened)
+                tagify.loading(true).dropdown.hide.call(tagify)
+
+                var newWhitelist = await getWhitelistFromServer()
+
+                // replace tagify "whitelist" array values with new values
+                // and add back the ones already choses as Tags
+                tagify.settings.whitelist.push(...newWhitelist, ...tagify.value)
+
+                // render the suggestions dropdown
+                tagify.loading(false).dropdown.show.call(tagify, e.detail.value);
+            }
+
+            return tagify
+        })
+
+        await t.type('c')
+
+        await expect.poll(() => t.run(() => window.requests.length)).toBe(1)
+        await expect(t.scope).toHaveClass(new RegExp(sel.scopeLoading.slice(1)))
+        await expect(t.dropdown).toHaveCount(0)
+        expect(await t.run(tagify => tagify.whitelist)).toEqual([])
+
+        await t.run(() => { window.requests[0](['c1', 'c2', 'd1']) })
+
+        await expect(t.suggestions).toHaveText(['c1', 'c2'])
+        await expect(t.scope).not.toHaveClass(new RegExp(sel.scopeLoading.slice(1)))
+        await t.expectTags('a1', 'b1')
+        await expect(t.invalidTags).toHaveCount(0)
+
+        await t.listReady()
+        await t.suggestion('c2').click()
+
+        await t.expectTags('a1', 'b1', 'c2')
+        await expect(t.invalidTags).toHaveCount(0)
+    })
+
+    test('FAQ: Custom (multiple) tag validation & AJAX, the "add" events of a paste are collected into one batch after 200 ms', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input>', el => {
+            const tagify = new Tagify(el)
+
+            window.batches = []
+
+            tagify.on('add', onAddTag)
+
+            const waitForAllTags = ((allTags, timeout) => {
+                const validate = () => {
+                    // call ajax once and send "allTags": here it is recorded
+                    window.batches.push(allTags.map(data => data.value))
+                    // reset "allTags"
+                    allTags.length = 0
+                }
+
+                return data => {
+                    clearTimeout(timeout)
+                    timeout = setTimeout(validate, 200)
+                    allTags.push(data)
+                }
+            })([])
+
+            function onAddTag(e) {
+                waitForAllTags(e.detail.data)
+            }
+
+            return tagify
+        })
+
+        await t.paste('a,b,c')
+        await t.expectTags('a', 'b', 'c')
+        await page.clock.runFor(200)
+
+        expect(await t.events('add')).toHaveLength(3)
+        expect(await t.run(() => window.batches)).toEqual([['a', 'b', 'c']])
+    })
+
+    test('FAQ: Custom (multiple) tag validation & AJAX, removeAllTags() and addTags() of the transformed tags replace them with one "change"', async ({ mount }) => {
+        const t = await mount('<input value="1,2,3">')
+
+        await t.run(tagify => {
+            const transformed = tagify.value.map(tag => ({ value: 'user ' + tag.value, uid: +tag.value }))
+
+            tagify.removeAllTags()
+            tagify.addTags(transformed)
+        })
+
+        await t.expectTags('user 1', 'user 2', 'user 3')
+        for (const uid of ['1', '2', '3']) await expect(t.tag('user ' + uid)).toHaveAttribute('uid', uid)
+        await expect(t.original).toHaveValue('[{"value":"user 1","uid":1},{"value":"user 2","uid":2},{"value":"user 3","uid":3}]')
+        expect(await t.changes()).toEqual(['[{"value":"user 1","uid":1},{"value":"user 2","uid":2},{"value":"user 3","uid":3}]'])
+    })
+
+    for (const text of ['a\nb\r\nc', 'a\nb\nc', 'a\r\nb\r\nc'])
+        test(`FAQ: Make tags from pasted multi-line text, \`delimiters: ",|\\n|\\r"\` makes three tags of ${JSON.stringify(text)}`, async ({ mount }) => {
+            const t = await mount('<input>', el => new Tagify(el, { delimiters: ',|\n|\r' }))
+
+            await t.paste(text)
+
+            await t.expectTags('a', 'b', 'c')
+            await expect(t.input).toHaveText('')
+        })
+
+    test('FAQ: Change automatic title tooltips for invalid tags, `TEXTS` set on the instance gives the reason and the title of a duplicate', async ({ mount }) => {
+        const t = await mount('<input value="a">', el => {
+            const myTagify = new Tagify(el, { keepInvalidTags: true })
+
+            myTagify.TEXTS = { empty: 'E', exceed: 'X', pattern: 'P', duplicate: 'my duplicate text', notAllowed: 'N' }
+
+            return myTagify
+        })
+
+        await t.run(tagify => { tagify.addTags(['a']) })
+
+        expect((await t.events('invalid')).map(event => [event.data.value, event.message])).toEqual([['a', 'my duplicate text']])
+        await expect(t.invalidTags).toHaveCount(1)
+        await expect(t.invalidTags).toHaveAttribute('title', 'my duplicate text')
+    })
+
+    test.describe('FAQ: Create a submenu for the suggestions dropdown', () => {
+        // the issue gives no code: this is built from its advice, a `createListHTML` of one's own that groups the items
+        const grouped = el => {
+            const tagify = new Tagify(el, {
+                whitelist: [{ value: 'apple', group: 'fruit' }, { value: 'banana', group: 'fruit' }, { value: 'carrot', group: 'vegetable' }],
+                dropdown: { enabled: 0 },
+            })
+
+            tagify.dropdown.createListHTML = suggestions => {
+                const groups = {}
+
+                suggestions.forEach(item => (groups[item.group] ||= []).push(item))
+
+                return Object.entries(groups).map(([name, items]) =>
+                    '<div class="group"><h4>' + name + '</h4>' + items.map(item => tagify.settings.templates.dropdownItem.apply(tagify, [item, tagify])).join('') + '</div>'
+                ).join('')
+            }
+
+            return tagify
+        }
+
+        test('FAQ: Create a submenu for the suggestions dropdown, the items are listed in their groups and a click adds one', async ({ mount }) => {
+            const t = await mount('<input>', grouped)
+            const groups = t.dropdown.locator('.group')
+
+            await t.input.click()
+
+            await expect(groups.locator('h4')).toHaveText(['fruit', 'vegetable'])
+            await expect(groups.first().locator(sel.dropdownItem)).toHaveText(['apple', 'banana'])
+
+            await t.listReady()
+            await t.suggestion('carrot').click()
+
+            await t.expectTags('carrot')
+            await expect(t.original).toHaveValue('[{"value":"carrot","group":"vegetable"}]')
+        })
+
+        test('FAQ: Create a submenu for the suggestions dropdown, ArrowDown walks the items across the groups and Enter adds one', async ({ mount }) => {
+            const t = await mount('<input>', grouped)
+
+            await t.input.click()
+            await expect(t.suggestion('apple')).toHaveClass(active)
+            await t.listReady()
+
+            await t.press('ArrowDown')
+            await expect(t.suggestion('banana')).toHaveClass(active)
+            await t.press('ArrowDown')
+            await expect(t.suggestion('carrot')).toHaveClass(active)
+            await t.press('Enter')
+
+            await t.expectTags('carrot')
+        })
+
+        test('FAQ: Create a submenu for the suggestions dropdown, typing leaves the groups of the matching items', async ({ mount }) => {
+            const t = await mount('<input>', grouped)
+            const groups = t.dropdown.locator('.group')
+
+            await t.type('an')
+
+            await expect(groups.locator('h4')).toHaveText(['fruit'])
+            await expect(groups.locator(sel.dropdownItem)).toHaveText(['banana'])
+        })
+    })
+
+    // each case: whether the rule of the FAQ is added to the page
+    for (const hidden of [true, false])
+        test(`FAQ: Hide placeholder if tags exist, ${hidden ? 'with' : 'without'} the rule the placeholder of a field with a tag is ${hidden ? 'hidden' : 'shown'}`, async ({ mount, page }) => {
+            const t = await mount('<input placeholder="type here" value="a">')
+
+            if (hidden) await page.addStyleTag({ content: '.tagify__tag + .tagify__input::before{ display:none }' })
+
+            await t.input.click()
+
+            const before = property => t.input.evaluate((input, property) => getComputedStyle(input, '::before')[property], property)
+
+            if (hidden) expect(await before('display')).toBe('none')
+            else {
+                expect(await before('content')).toBe('"type here"')
+                expect(await before('display')).toBe('block')
+                // it fades in
+                await expect.poll(() => before('opacity')).toBe('1')
+            }
+        })
 })
