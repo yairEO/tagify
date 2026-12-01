@@ -30,6 +30,8 @@ The tests this change adds, one row per test. `tasks.md` has one task per batch 
 | `readme` (recipes only) | none: the README is the faulty side. The test runs the corrected code that Notes gives; if Notes gives none, no test is written and `written/recipes.md` says `NOT WRITTEN` |
 
 - **Notes** holds what the author of the test must know: a setting that must be set, a state to wait for, `page.clock`, the commit of the fix.
+- **"Helper wishes" in a Notes cell** means a wait that the row needs and that the driver did not have when the row was run. There are two. *The list is ready*: Tagify draws the suggestions before it binds their key and click listeners, so a key or a click that comes at once can be lost, and in Firefox can crash the page; wait for the `dropdown:show` event of that opening (it fires after the binding). *The list is closed*: for 100 ms after the list closed, Tagify still counts it as open; wait until `tagify.state.dropdown.visible` is false. `tests/mix-mode.spec.js` has both as `listShown()` and `listClosed()`; the first other spec file that needs them moves them into the driver (rule 4 of `tasks.md`).
+- **In mix mode, the space Tagify puts after a new tag is a no-break space** (U+00A0), in the input and in the field. Where a row shows a plain space directly after a tag that was just added, expect the no-break space.
 - **When your test comes out differently from "Today"**, your test is not doing what the row describes. Rule 6 of `tasks.md` says what to do; it never is to change the mark.
 
 ## Rows per area
