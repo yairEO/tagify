@@ -103,7 +103,7 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 - [x] 3.11 `remove-tags`, batch 2 of 2 (6 rows). Write a test in `tests/remove-tags.spec.js` for each row of "remove-tags, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `remove-tags 2`.
 
-- [ ] 3.12 Run `pnpm run test:browsers`, then `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first two exit 0.
+- [x] 3.12 Run `pnpm run test:browsers`, then `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first two exit 0.
 
 ## 4. Suggestions: dropdown and select mode
 
