@@ -66,6 +66,19 @@ class TagifyDriver {
             .toBeGreaterThanOrEqual(count)
     }
 
+    // stops the clock of the page: from here on it moves only by `page.clock.runFor(…)`, so that the times between the
+    // actions of a test cannot depend on how loaded the machine is. Needs `page.clock.install()` before mount()
+    async pauseClock() {
+        await this.page.clock.pauseAt(Date.now() + 60_000)
+    }
+
+    // lets the timers that are due run (among them Tagify's delayed update) and the clock go on, so that expectTags(),
+    // events() and changes() can answer again
+    async resumeClock() {
+        await this.page.clock.runFor(1000)
+        await this.page.clock.resume()
+    }
+
     // real key presses, one character at a time (fill() would skip the keydown handlers).
     // Both type() and press() go to Tagify's input. While a tag is being edited, use `page.keyboard` instead.
     // `options` are those of pressSequentially(), e.g. { delay: 60 } for a pause between the characters

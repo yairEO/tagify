@@ -94,6 +94,7 @@ test.describe('the Tab key', () => {
         await t.press('Tab')
 
         await expect(page.getByRole('button', { name: 'next' })).toBeFocused()
+        await expect(t.input).toHaveText('')
         await t.expectTags()
     })
 })

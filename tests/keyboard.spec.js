@@ -1,4 +1,9 @@
-import { test, expect } from './support/fixtures'
+import { test, expect, sel } from './support/fixtures'
+
+const active = new RegExp(sel.dropdownItemActive.slice(1))
+
+// For 100 ms after the list closed, Tagify still counts it as open, so the tests that depend on the time between keys
+// stop the clock of the page (t.pauseClock()) and move it with `page.clock.runFor()`
 
 test.describe('the Tab key', () => {
     test('#1480 moves to the next field when nothing is typed', async ({ mount, page }) => {
@@ -74,6 +79,48 @@ test.describe('the `beforeKeyDown` hook', () => {
             await expect(t.input).toHaveText('foo')
             await expect(t.input).toBeFocused()
             await t.expectTags('a')
+            // the "keydown" event still fired for each key: the three typed characters, and the key itself
+            expect(await t.events('keydown')).toHaveLength(4)
+        })
+
+    // each row: the field, the key the hook rejects, what is typed first, and the tags that must stay
+    const rejected = [
+        ['<input value="a,b">', 'Backspace', '', ['a', 'b']],
+        ['<input>', 'Escape', 'abc', []],
+    ]
+
+    for (const [html, key, typed, tags] of rejected)
+        test(`when it rejects ${key} only, ${key} does nothing`, async ({ mount }) => {
+            const t = await mount(html, (el, key) => new Tagify(el, { hooks: { beforeKeyDown: e => e.key == key ? Promise.reject() : Promise.resolve() } }), key)
+
+            await t.input.click()
+            if (typed) await t.type(typed)
+            await t.press(key)
+
+            await expect(t.input).toBeFocused()
+            await expect(t.input).toHaveText(typed)
+            await t.expectTags(...tags)
+            expect(await t.events('add', 'remove')).toEqual([])
+        })
+
+    for (const key of ['ArrowDown', 'Enter'])
+        test(`when it rejects ${key} in an open list, the key does nothing and nothing is thrown`, async ({ mount }) => {
+            test.fail(true, 'the page reports an unhandled promise rejection: the list\'s own `keydown` handler calls the hook without a `catch` (suggestions.js)')
+
+            const t = await mount('<input>', (el, key) => new Tagify(el, {
+                whitelist: ['apple', 'banana'],
+                dropdown: { enabled: 0 },
+                hooks: { beforeKeyDown: e => e.key == key ? Promise.reject() : Promise.resolve() },
+            }), key)
+
+            await t.input.click()
+            await expect(t.suggestion('apple')).toHaveClass(active)
+            await t.listReady()
+            await t.press(key)
+
+            await expect(t.suggestion('apple')).toHaveClass(active)
+            await t.expectTags()
+            expect(await t.events('add')).toEqual([])
         })
 })
 
@@ -88,4 +135,499 @@ test('values typed and confirmed one right after the other, with suggestions ope
     }
 
     await t.expectTags('apple', 'banana')
+})
+
+test.describe('Tab and Enter with suggestions', () => {
+    test('#1475 #121 Tab adds the typed text and keeps the focus, and on an empty input moves to the next field', async ({ mount, page }) => {
+        const t = await mount('<input><input id="next">')
+
+        await t.type('abc')
+        await t.press('Tab')
+        await t.expectTags('abc')
+        await expect(t.input).toBeFocused()
+
+        await t.type('def')
+        await t.press('Tab')
+        await t.expectTags('abc', 'def')
+        await expect(t.input).toBeFocused()
+
+        await t.press('Tab')
+        await expect(page.locator('#next')).toBeFocused()
+        await t.expectTags('abc', 'def')
+    })
+
+    test('#1331 Enter adds the typed text, empties the input and leaves no tag in edit mode', async ({ mount, page }) => {
+        const messages = []
+
+        page.on('console', message => messages.push(message.text()))
+
+        const t = await mount('<input>')
+
+        await t.type('abc')
+        await t.press('Enter')
+
+        await t.expectTags('abc')
+        await expect(t.input).toHaveText('')
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+        expect(messages.filter(text => text.includes('Cannot find element in Tag template'))).toEqual([])
+    })
+
+    for (const [how, settings] of [['by default', {}], ['with `autoComplete.tabKey: true`', { autoComplete: { tabKey: true } }]])
+        test(`#1276 #90 ${how}, Tab on a highlighted suggestion completes the text, and a second Tab adds the tag, keeping the focus`, async ({ mount, page }) => {
+            await page.clock.install()
+
+            const t = await mount('<input><input id="next">', (el, settings) => new Tagify(el, { whitelist: ['javascript'], ...settings }), settings)
+
+            await t.pauseClock()
+            await t.type('ja')
+            await page.clock.runFor(50)
+            await expect(t.input).toHaveAttribute('data-suggest', 'vascript')
+            await expect(t.suggestion('javascript')).toHaveClass(active)
+            await t.listReady()
+
+            await t.press('Tab')
+            await page.clock.runFor(150)
+            await expect(t.input).toHaveText('javascript')
+            await expect(t.tags).toHaveCount(0)
+            await expect(t.dropdown).toHaveCount(0)
+            await expect(t.input).toBeFocused()
+
+            await t.press('Tab')
+            await page.clock.runFor(150)
+            await expect(t.input).toBeFocused()
+
+            await t.resumeClock()
+            await t.expectTags('javascript')
+            await expect(t.input).toBeFocused()
+        })
+
+    test('Enter right after Tab completed a suggestion adds it', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input>', el => new Tagify(el, { whitelist: ['apple', 'banana'] }))
+
+        await t.pauseClock()
+        await t.type('ap')
+        await page.clock.runFor(50)
+        await t.listReady()
+        await t.press('Tab')
+        await expect(t.input).toHaveText('apple')
+        await page.clock.runFor(50)
+        await t.press('Enter')
+        await page.clock.runFor(300)
+
+        await t.resumeClock()
+        await t.expectTags('apple')
+    })
+
+    test('#1348 Tab in a field whose list opened on the click throws nothing', async ({ mount }) => {
+        const t = await mount('<input><button>next</button>', el => new Tagify(el, { whitelist: ['a', 'b'], dropdown: { enabled: 0 } }))
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(2)
+        await t.listReady()
+        await t.press('Tab')
+
+        // the fixture fails the test on an uncaught error; this waits until Tagify's delayed work has run
+        await t.events()
+    })
+
+    test('#638 Tab with no highlighted suggestion and nothing typed adds nothing and moves to the next field', async ({ mount, page }) => {
+        const t = await mount('<input><button>next</button>', el => new Tagify(el, {
+            whitelist: [{ value: 'aaa' }, { value: 'bbb' }],
+            dropdown: { enabled: 0, highlightFirst: false },
+        }))
+
+        await t.input.focus()
+        await expect(t.suggestions).toHaveCount(2)
+        await expect(t.dropdown.locator(sel.dropdownItemActive)).toHaveCount(0)
+        await t.listReady()
+        await page.keyboard.press('Tab')
+
+        await expect(page.getByRole('button', { name: 'next' })).toBeFocused()
+        await expect(t.input).toHaveText('')
+        expect(await t.run(tagify => tagify.value)).toEqual([])
+        expect(await t.events('add')).toEqual([])
+        await t.expectTags()
+    })
+
+    test('Tab with no highlighted suggestion adds the typed text and moves to the next field', async ({ mount, page, browserName }) => {
+        test.fail(browserName == 'firefox', 'the tag is added, then the focus comes back to Tagify\'s input')
+
+        const t = await mount('<input><button>next</button>', el => new Tagify(el, { whitelist: ['apple', 'banana'], dropdown: { highlightFirst: false } }))
+
+        await t.type('ap')
+        await expect(t.suggestion('apple')).toBeVisible()
+        await t.listReady()
+        await t.press('Tab')
+
+        await t.expectTags('ap')
+        await expect(page.getByRole('button', { name: 'next' })).toBeFocused()
+    })
+
+    test('#733 Tab on a suggestion with "<" and ">" completes its exact text, and Enter adds it', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input>', el => new Tagify(el, {
+            whitelist: ['aa', 'bb (b)', 'cc <c>', 'dd <', 'ee >', 'ff <>'],
+            dropdown: { enabled: 1, highlightFirst: false },
+        }))
+
+        await t.pauseClock()
+        await t.type('cc')
+        await page.clock.runFor(50)
+        await t.listReady()
+        await t.press('ArrowDown')
+        await expect(t.suggestion('cc <c>')).toHaveClass(active)
+
+        await t.press('Tab')
+        await page.clock.runFor(150)
+        expect(await t.input.evaluate(input => [input.textContent, input.children.length])).toEqual(['cc <c>', 0])
+
+        await t.press('Enter')
+        await t.resumeClock()
+        await t.expectTags('cc <c>')
+    })
+
+    test('#732 with `mapValueTo`, Tab completes the mapped text, and Enter adds the item with its value', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input>', el => new Tagify(el, {
+            tagTextProp: 'name',
+            whitelist: [{ value: '100', name: 'Italy' }, { value: '200', name: 'France' }],
+            dropdown: { enabled: 1, mapValueTo: 'name', searchKeys: ['name'], highlightFirst: true },
+        }))
+
+        await t.pauseClock()
+        await t.type('it')
+        await page.clock.runFor(50)
+        await expect(t.suggestions.first()).toHaveClass(active)
+        await t.listReady()
+
+        await t.press('Tab')
+        await page.clock.runFor(150)
+        await expect(t.input).toHaveText('Italy')
+
+        await t.press('Enter')
+        await t.resumeClock()
+        await expect(t.tags).toHaveText(['Italy'])
+        await expect(t.original).toHaveValue('[{"value":"100","name":"Italy"}]')
+        expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: '100', name: 'Italy' }])
+    })
+
+    // each row: how the suggestion `bb` becomes the one ArrowRight adds
+    const toBB = [
+        ['typed', async t => {
+            await t.type('b')
+            await expect(t.suggestions).toHaveText(['bb'])
+            await t.listReady()
+        }],
+        ['highlighted with ArrowDown', async t => {
+            await t.input.click()
+            await expect(t.suggestion('aa')).toHaveClass(active)
+            await t.listReady()
+            await t.press('ArrowDown')
+        }],
+    ]
+
+    for (const [how, reach] of toBB)
+        test(`#1351 with \`autoComplete.rightKey\`, ArrowRight adds the suggestion ${how}, once`, async ({ mount }) => {
+            const t = await mount('<input>', el => new Tagify(el, {
+                autoComplete: { rightKey: true },
+                whitelist: ['aa', 'bb', 'cc'],
+                dropdown: { enabled: 0, highlightFirst: true },
+            }))
+
+            await reach(t)
+            await expect(t.suggestion('bb')).toHaveClass(active)
+            await t.press('ArrowRight')
+
+            await t.expectTags('bb')
+            await expect(t.input).toHaveText('')
+            expect(await t.events('add')).toEqual([{ type: 'add', data: { value: 'bb' } }])
+        })
+
+    test('#1251 #1103 with `dropdown.position: "manual"`, Enter and Tab add the typed text', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { whitelist: ['a'], dropdown: { position: 'manual', enabled: 0 } }))
+
+        await t.type('foo')
+        await t.press('Enter')
+        await t.expectTags('foo')
+
+        await t.type('bar')
+        await t.press('Tab')
+        await t.expectTags('foo', 'bar')
+    })
+
+    test('#1155 Enter on suggestions that arrived right after the first Enter adds the highlighted one, once', async ({ mount }) => {
+        const t = await mount('<input>', el => {
+            const tagify = new Tagify(el, { whitelist: [], dropdown: { highlightFirst: true } })
+
+            // stands in for suggestions that arrive right after Enter
+            tagify.on('keydown', e => {
+                if (e.detail.event.key == 'Enter') setTimeout(() => { tagify.whitelist = ['foo', 'foobar']; tagify.dropdown.show('foo') })
+            })
+
+            return tagify
+        })
+
+        await t.type('foo')
+        await t.press('Enter')
+        await expect(t.suggestions).toHaveCount(2)
+        await t.expectTags()
+        await t.listReady()
+
+        await t.press('Enter')
+        await t.expectTags('foo')
+        expect(await t.events('add')).toHaveLength(1)
+        expect(await t.events('invalid')).toEqual([])
+    })
+})
+
+test.describe('the arrow keys, Backspace and Escape', () => {
+    // the children of the scope in their order: the text of a tag, or "input" for Tagify's input
+    const order = t => t.run(tagify => [...tagify.DOM.scope.children].map(child =>
+        child == tagify.DOM.input ? 'input' : child.querySelector('.' + tagify.settings.classNames.tagText)?.textContent ?? child.nodeName))
+
+    test('#1032 Backspace in one field removes nothing from another field', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b"><input>', el => [...document.querySelectorAll('input')].map(field =>
+            new Tagify(field, { whitelist: ['a', 'b', 'c'], dropdown: { enabled: false } })))
+        const b = t.other(1)
+
+        await t.input.click()
+        await b.input.click()
+        await b.type('xy')
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+
+        await expect(b.input).toHaveText('')
+        await b.expectTags()
+        await t.expectTags('a', 'b')
+        expect(await t.events('remove')).toEqual([])
+    })
+
+    test('#591 ArrowLeft moves the caret inside the typed text', async ({ mount, page }) => {
+        const t = await mount('<input>')
+
+        await t.type('abcd')
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.type('X')
+        await page.keyboard.type('Y')
+
+        await expect(t.input).toHaveText('abXYcd')
+    })
+
+    test('Backspace after ArrowLeft removes the tag right before the input', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b,c">')
+
+        await t.input.click()
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags('a', 'c')
+        expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'b' } }])
+    })
+
+    test('ArrowLeft and ArrowRight move the empty input between the tags, keeping the focus', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b,c">')
+
+        await t.input.click()
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.press('ArrowLeft')
+        await expect.poll(() => order(t)).toEqual(['a', 'input', 'b', 'c'])
+        await expect(t.input).toBeFocused()
+
+        await page.keyboard.press('ArrowRight')
+        await expect.poll(() => order(t)).toEqual(['a', 'b', 'input', 'c'])
+        await expect(t.input).toBeFocused()
+    })
+
+    // each row: the settings, and where ArrowLeft leaves the empty input
+    const left = [
+        ['by default', {}, 'moves it between the two tags', ['a', 'input', 'b']],
+        ['with `allowCaretBetweenTags: false`', { allowCaretBetweenTags: false }, 'leaves it after the last tag', ['a', 'b', 'input']],
+    ]
+
+    for (const [how, settings, where, expected] of left)
+        test(`${how}, ArrowLeft in the empty input ${where}, which keeps the focus`, async ({ mount, page }) => {
+            const t = await mount('<input value="a,b">', (el, settings) => new Tagify(el, settings), settings)
+
+            await t.input.click()
+            await page.keyboard.press('ArrowLeft')
+
+            await expect.poll(() => order(t)).toEqual(expected)
+            await expect(t.input).toBeFocused()
+        })
+
+    test('Escape closes the list and keeps the typed text and the focus', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { whitelist: ['apple', 'banana'] }))
+
+        await t.type('ap')
+        await expect(t.suggestion('apple')).toBeVisible()
+        await t.listReady()
+        await t.press('Escape')
+
+        await expect(t.dropdown).toHaveCount(0)
+        await expect(t.input).toHaveText('ap')
+        await expect(t.input).toBeFocused()
+        await t.expectTags()
+    })
+
+    test('Escape with no list leaves the field, which adds the typed text', async ({ mount, browserName }) => {
+        test.fail(browserName == 'firefox', 'the tag is added, then the focus comes back to Tagify\'s input')
+
+        const t = await mount('<input>')
+
+        await t.type('abc')
+        await t.press('Escape')
+
+        await t.expectTags('abc')
+        await expect(t.input).not.toBeFocused()
+        expect(await t.events('blur')).toHaveLength(1)
+    })
+
+    test('#539 Enter during an IME composition adds no tag; after it, Enter adds the composed text', async ({ mount, page }) => {
+        const t = await mount('<input>')
+        const dispatch = (type, init) => t.input.evaluate((input, [type, init]) =>
+            input.dispatchEvent(type == 'keydown' ? new KeyboardEvent(type, { ...init, bubbles: true, cancelable: true }) : new CompositionEvent(type, { bubbles: true })), [type, init])
+
+        await t.input.click()
+        await page.keyboard.insertText('かな')
+        await dispatch('compositionstart')
+        await dispatch('keydown', { key: 'Enter' })
+
+        await expect(t.input).toHaveText('かな')
+        await t.expectTags()
+        expect(await t.events('add')).toEqual([])
+
+        await dispatch('compositionend')
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('かな')
+    })
+
+    test('the `beforeKeyDown` hook is called after the "keydown" event, with the key event and the instance', async ({ mount, page }) => {
+        const t = await mount('<input>', el => {
+            window.calls = []
+
+            const tagify = new Tagify(el, {
+                hooks: {
+                    beforeKeyDown(e, data) {
+                        window.calls.push('hook')
+                        window.hookGot = { isKeyboardEvent: e instanceof KeyboardEvent, key: e.key, isTagify: data.tagify == window.tagify }
+                        return Promise.resolve()
+                    },
+                },
+            })
+
+            tagify.on('keydown', () => window.calls.push('keydown'))
+
+            return tagify
+        })
+
+        await t.press('a')
+
+        await expect.poll(() => page.evaluate(() => window.calls)).toEqual(['keydown', 'hook'])
+        expect(await page.evaluate(() => window.hookGot)).toEqual({ isKeyboardEvent: true, key: 'a', isTagify: true })
+    })
+
+    test('#803 with `a11y.focusableTags`, the tags can be focused, and Backspace on one removes it and focuses the next', async ({ mount, page, browserName }) => {
+        test.skip(browserName == 'webkit', 'Backspace outside an editable element navigates back in Playwright\'s WebKit and unloads the page')
+
+        const t = await mount('<input value="a,b,c">', el => new Tagify(el, { a11y: { focusableTags: true } }))
+
+        await expect(t.tags).toHaveCount(3)
+        for (const element of await t.tags.all()) await expect(element).toHaveAttribute('tabindex', '0')
+        for (const element of await t.scope.locator(sel.tagX).all()) await expect(element).toHaveAttribute('tabindex', '0')
+
+        await t.tag('a').focus()
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags('b', 'c')
+        expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'a' } }])
+        await expect(t.tag('b')).toBeFocused()
+    })
+
+    test('#1295 Backspace and removeTags() in an empty field with `enforceWhitelist` throw and log nothing', async ({ mount, page }) => {
+        const messages = []
+
+        page.on('console', message => messages.push(message.text()))
+
+        const t = await mount('<input>', el => new Tagify(el, { enforceWhitelist: true, whitelist: ['a'] }))
+
+        await t.input.click()
+        await t.press('Backspace')
+        await t.run(tagify => { tagify.removeTags() })
+
+        await t.events()        // until Tagify's delayed work has run
+        await t.expectTags()
+        expect(messages.filter(text => text.includes("tag element doesn't exist"))).toEqual([])
+    })
+})
+
+test.describe('accessibility', () => {
+    test('with `a11y.focusableTags`, Backspace on the last tag removes it and focuses the input', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b,c">', el => new Tagify(el, { a11y: { focusableTags: true } }))
+
+        await t.tag('c').focus()
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags('a', 'b')
+        await expect(t.input).toBeFocused()
+    })
+
+    test('with `a11y.focusableTags`, Enter on a focused tag starts editing it', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { a11y: { focusableTags: true } }))
+
+        await t.tag('a').focus()
+        await page.keyboard.press('Enter')
+
+        await expect(t.tag('a').locator(sel.tagText)).toBeFocused()
+        expect(await t.events('edit:start')).toHaveLength(1)
+
+        await page.keyboard.type('x')
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('ax', 'b')
+    })
+
+    test('by default, Tab and Shift+Tab skip the tags and their buttons', async ({ mount, page }) => {
+        const t = await mount('<button>before</button><input value="a,b"><button>next</button>')
+        const before = page.getByRole('button', { name: 'before' })
+        const next = page.getByRole('button', { name: 'next' })
+
+        await expect(t.tags).toHaveCount(2)
+        for (const element of await t.tags.all()) await expect(element).toHaveAttribute('tabindex', '-1')
+        for (const element of await t.scope.locator(sel.tagX).all()) await expect(element).toHaveAttribute('tabindex', '-1')
+
+        await before.focus()
+        await page.keyboard.press('Tab')
+        await expect(t.input).toBeFocused()
+        await page.keyboard.press('Tab')
+        await expect(next).toBeFocused()
+        await page.keyboard.press('Shift+Tab')
+        await expect(t.input).toBeFocused()
+        await page.keyboard.press('Shift+Tab')
+        await expect(before).toBeFocused()
+    })
+
+    // each row: the settings, and the label of the input they give
+    const labels = [
+        ['with `a11y.inputAriaLabel`', { a11y: { inputAriaLabel: 'My tags' } }, 'My tags'],
+        ['by default', {}, 'Tags input field'],
+    ]
+
+    for (const [how, settings, label] of labels)
+        test(`${how}, the input, the × buttons and the list have their roles and labels`, async ({ mount }) => {
+            const t = await mount('<input value="a">', (el, settings) => new Tagify(el, { whitelist: ['apple'], dropdown: { enabled: 0 }, ...settings }), settings)
+
+            await expect(t.input).toHaveAttribute('role', 'textbox')
+            await expect(t.input).toHaveAttribute('aria-label', label)
+            await expect(t.tag('a').locator(sel.tagX)).toHaveAttribute('role', 'button')
+            await expect(t.tag('a').locator(sel.tagX)).toHaveAttribute('aria-label', 'remove tag')
+
+            await t.input.click()
+            await expect(t.suggestion('apple')).toHaveAttribute('role', 'option')
+            await expect(t.dropdown).toHaveAttribute('role', 'listbox')
+        })
 })
