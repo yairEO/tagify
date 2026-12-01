@@ -1,4 +1,7 @@
-import { test, expect } from './support/fixtures'
+import { test, expect, sel } from './support/fixtures'
+
+// the names of the attributes of an element, sorted
+const attributeNames = locator => locator.evaluate(element => element.getAttributeNames().sort())
 
 test('#1417 the remove button works when `classNames.tagX` holds two classes', async ({ mount }) => {
     const t = await mount('<input value="a,b">', el => new Tagify(el, { classNames: { tagX: 'tagify__tag__removeBtn extra' } }))
@@ -10,14 +13,16 @@ test('#1417 the remove button works when `classNames.tagX` holds two classes', a
 
 test.describe('a value with HTML in it is shown as text', () => {
     test('#1411 through addTags()', async ({ mount, page }) => {
-        const value = '<b>x</b><img src=x onerror="window.__xss=1">'
+        const value = '<b>x</b><img src=x onerror="window.__xss=1"><script>window.__xss=2</script>'
         const t = await mount('<input>')
 
         await t.run((tagify, value) => { tagify.addTags([{ value }]) }, value)
 
         await t.expectTags(value)
-        await expect(t.tags.locator('b, img')).toHaveCount(0)
+        await expect(t.tags).toHaveAttribute('title', value)
+        await expect(t.tags.locator('b, img, script')).toHaveCount(0)
         expect(await page.evaluate(() => window.__xss)).toBeUndefined()
+        expect(await t.run(tagify => tagify.value[0].value)).toBe(value)
     })
 
     test('#1411 through loadOriginalValues()', async ({ mount }) => {
@@ -27,4 +32,608 @@ test.describe('a value with HTML in it is shown as text', () => {
 
         await t.expectTags('<Something>')
     })
+
+    test('typed markup becomes a tag that shows it as text', async ({ mount, page }) => {
+        const value = '<img src=x onerror="window.__xss=1">'
+        const t = await mount('<input>')
+
+        await t.type(value)
+        await t.press('Enter')
+
+        await t.expectTags(value)
+        await expect(t.scope.locator('img')).toHaveCount(0)
+        expect(await page.evaluate(() => window.__xss)).toBeUndefined()
+    })
+
+    test('a suggestion with markup shows it as text, and clicking it adds it as a tag', async ({ mount, page }) => {
+        const value = '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>'
+        const t = await mount('<input>', (el, value) => new Tagify(el, { whitelist: [value, 'b'], dropdown: { enabled: 0 } }), value)
+
+        await t.input.click()
+        await t.listReady()
+
+        await expect(t.suggestions.first()).toHaveText(value)
+        await expect(t.suggestions.first()).toHaveAttribute('value', value)
+        await expect(t.dropdown.locator('img, script')).toHaveCount(0)
+
+        await t.suggestions.first().click()
+
+        await t.expectTags(value)
+        expect(await page.evaluate(() => window.__xss)).toBeUndefined()
+    })
+})
+
+test.describe('the attributes of a tag', () => {
+    test('#228 the properties of the tag data become attributes of the tag', async ({ mount }) => {
+        const t = await mount('<input>')
+
+        await t.run(tagify => { tagify.addTags([{ code: '1234', value: 'this is an example', title: 'this is other example', type: 'words' }]) })
+
+        await t.expectTags('this is an example')
+        await expect(t.tags).toHaveAttribute('value', 'this is an example')
+        await expect(t.tags).toHaveAttribute('title', 'this is other example')
+        await expect(t.tags).toHaveAttribute('code', '1234')
+        await expect(t.tags).toHaveAttribute('type', 'words')
+        await expect(t.tags).toHaveClass(/^\s*tagify__tag\s*$/)
+        expect(await attributeNames(t.tags)).toEqual(['class', 'code', 'contenteditable', 'tabindex', 'title', 'type', 'value'])
+    })
+
+    test('#391 an apostrophe in the value is kept in the text and the title', async ({ mount }) => {
+        const value = "It's time to go home"
+        const t = await mount('<input>')
+
+        await t.run((tagify, value) => { tagify.addTags(value) }, value)
+
+        await t.expectTags(value)
+        await expect(t.tags.locator(sel.tagText)).toHaveText(value)
+        await expect(t.tags).toHaveAttribute('title', value)
+        expect(await attributeNames(t.tags)).toEqual(['class', 'contenteditable', 'tabindex', 'title', 'value'])
+    })
+})
+
+test('#209 a suggestion with an apostrophe is one plain item, and clicking it adds it', async ({ mount }) => {
+    const t = await mount('<input>', el => new Tagify(el, { whitelist: ["it's", 'b', 'c'], dropdown: { enabled: 0 } }))
+
+    await t.input.click()
+    await t.listReady()
+
+    await expect(t.suggestions).toHaveCount(3)
+    // all three have the same parent, and none holds an element
+    expect(await t.suggestions.evaluateAll(items => ({
+        parents: new Set(items.map(item => item.parentElement)).size,
+        children: items.map(item => item.children.length),
+    }))).toEqual({ parents: 1, children: [0, 0, 0] })
+    await expect(t.suggestions.first()).toHaveAttribute('value', "it's")
+    await expect(t.suggestions.first()).toHaveText("it's")
+
+    await t.suggestions.first().click()
+
+    await t.expectTags("it's")
+})
+
+test('#701 "&" in a suggestion is never shown escaped while the arrow keys move through the list', async ({ mount }) => {
+    const t = await mount('<input>', el => new Tagify(el, { whitelist: ['Banking & Finance', 'Books'], dropdown: { enabled: 1, highlightFirst: false } }))
+
+    await t.type('Ban')
+    await t.listReady()
+
+    for (const key of ['ArrowDown', 'ArrowUp', 'ArrowDown', 'ArrowUp', 'ArrowDown']) {
+        await t.press(key)
+
+        await expect(t.suggestions).toHaveText(['Banking & Finance'])
+        await expect(t.input).toHaveAttribute('data-suggest', 'king & Finance')
+        await expect(t.input).not.toHaveAttribute('data-suggest', /amp;/)
+    }
+
+    await t.press('Enter')
+
+    await t.expectTags('Banking & Finance')
+})
+
+test('#872 a ">" in a property of a suggestion adds no stray element to the list', async ({ mount }) => {
+    const t = await mount('<input>', el => new Tagify(el, {
+        whitelist: [{ value: 'Item a', info: 'x' }, { value: 'Item b', info: 'a > b' }, { value: 'Item c', info: 'y' }],
+        dropdown: { enabled: 0 },
+    }))
+
+    await t.input.focus()
+
+    await expect(t.suggestions).toHaveText(['Item a', 'Item b', 'Item c'])
+    await expect(t.suggestions.nth(1)).toHaveAttribute('info', 'a > b')
+    expect(await t.dropdown.locator(sel.dropdownWrapper).evaluate((wrapper, [header, item]) =>
+        [...wrapper.children].map(child => child.matches(header) ? 'header' : child.matches(item) ? 'item' : child.outerHTML),
+    [sel.dropdownHeader, sel.dropdownItem])).toEqual(['header', 'item', 'item', 'item'])
+})
+
+test('#563 custom `classNames` replace the default ones everywhere', async ({ mount, page }) => {
+    // the list counts as open for 100 ms after it closed, and ArrowDown does not open it during that time
+    await page.clock.install()
+
+    const t = await mount('<input>', el => new Tagify(el, {
+        classNames: { namespace: 'my-tags', input: 'my-input', tag: 'my-tag', tagX: 'my-tag__x', tagText: 'my-tag__text', focus: 'my-focus', dropdown: 'my-dd', dropdownItem: 'my-dd__item' },
+        whitelist: ['apple'],
+        dropdown: { enabled: 0, highlightFirst: false },
+    }))
+
+    // the driver's locators are built from the default class names: these are built from the custom ones
+    const scope = page.locator('tags.my-tags')
+    const input = scope.locator('.my-input')
+    const tag = scope.locator('.my-tag')
+    const list = page.locator('.my-dd')
+
+    await input.pressSequentially('a')
+    await input.press('Enter')
+    await t.expectTags('a')
+
+    await page.clock.runFor(200)
+    await input.press('ArrowDown')
+
+    await expect(scope).toHaveClass(/(^|\s)my-focus(\s|$)/)
+    await expect(tag).toHaveCount(1)
+    await expect(tag.locator('.my-tag__text')).toHaveText('a')
+    await expect(list.locator('.my-dd__item')).toHaveCount(1)
+
+    const replaced = [sel.namespace, sel.input, sel.tag, sel.tagX, sel.tagText, sel.focus, sel.dropdown, sel.dropdownItem]
+
+    expect(await page.evaluate(selector => document.querySelectorAll(selector).length, replaced.join(', '))).toBe(0)
+
+    await tag.locator('.my-tag__x').dispatchEvent('click')
+
+    await t.expectTags()
+})
+
+test('#726 custom `classNames.selectMode` and `classNames.mixMode` replace the default mode classes', async ({ mount }) => {
+    const t = await mount('<input><textarea></textarea>', el => [
+        new Tagify(el, { mode: 'select', classNames: { selectMode: 'my-select' } }),
+        new Tagify(document.querySelector('textarea'), { mode: 'mix', classNames: { mixMode: 'my-mix' } }),
+    ])
+
+    await expect(t.scope).toHaveClass(/(^|\s)my-select(\s|$)/)
+    await expect(t.scope).not.toHaveClass(/tagify--select/)
+    await expect(t.other(1).scope).toHaveClass(/(^|\s)my-mix(\s|$)/)
+    await expect(t.other(1).scope).not.toHaveClass(/tagify--mix/)
+})
+
+test.describe('`templates`', () => {
+    test('#1050 `templates.tag` gets the instance as `this` and as its second argument', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, {
+            templates: {
+                tag(tagData, second) {
+                    window.tagCall = { self: this, second, count: arguments.length }
+
+                    const { classNames } = second.settings
+
+                    return `<tag title="${tagData.value}" contenteditable="false" class="${classNames.tag} custom-tag" ${this.getAttributes(tagData)}>
+                        <x class="${classNames.tagX}" role="button" aria-label="remove tag"></x>
+                        <div><span class="${classNames.tagText}">${tagData.value}</span></div>
+                    </tag>`
+                },
+            },
+        }))
+
+        await t.run(tagify => { tagify.addTags('a') })
+
+        await t.expectTags('a')
+        await expect(t.tags).toHaveClass(/(^|\s)custom-tag(\s|$)/)
+        expect(await t.run(tagify => {
+            const { self, second, count } = window.tagCall
+
+            return { thisIsTagify: self === tagify, secondIsTagify: second === tagify, hasSettings: 'settings' in second, count }
+        })).toEqual({ thisIsTagify: true, secondIsTagify: true, hasSettings: true, count: 2 })
+    })
+
+    test('a custom `templates.tag` is used for initial, typed and edited tags', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, {
+            templates: {
+                tag(tagData) {
+                    const _s = this.settings
+
+                    return `<tag title="${tagData.title || tagData.value}" contenteditable='false' tabIndex="-1" class="${_s.classNames.tag} ${tagData.class || ''}" ${this.getAttributes(tagData)}>
+                        <x title='' tabIndex="-1" class="${_s.classNames.tagX}" role='button' aria-label='remove tag'></x>
+                        <div>
+                            <em class="mark">#</em>
+                            <span autocapitalize="false" autocorrect="off" spellcheck='false' class="${_s.classNames.tagText}">${tagData[_s.tagTextProp] || tagData.value}</span>
+                        </div>
+                    </tag>`
+                },
+            },
+        }))
+
+        const everyTagIsMarked = async count => {
+            await expect(t.tags).toHaveCount(count)
+            await expect(t.tags.locator('em.mark')).toHaveCount(count)
+        }
+
+        await t.type('b')
+        await t.press('Enter')
+        await t.expectTags('a', 'b')
+        await everyTagIsMarked(2)
+
+        await t.tag('b').locator(sel.tagText).dblclick()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('c')
+        await page.keyboard.press('Enter')
+        await t.expectTags('a', 'c')
+        await everyTagIsMarked(2)
+
+        await t.tag('a').locator(sel.tagX).click()
+        await t.expectTags('c')
+        await everyTagIsMarked(1)
+    })
+
+    test('a custom `templates.dropdownItem` is used, and the data of its items is kept in the tags', async ({ mount, page }) => {
+        // the list counts as open for 100 ms after it closed, and ArrowDown does not open it during that time
+        await page.clock.install()
+
+        const t = await mount('<input>', el => new Tagify(el, {
+            whitelist: [{ value: 'apple', color: 'red' }, { value: 'banana', color: 'yellow' }],
+            dropdown: { enabled: 0 },
+            templates: {
+                dropdownItem(item) {
+                    return `<div ${this.getAttributes(item)} class="${this.settings.classNames.dropdownItem} my-item" tabindex="0" role="option"><b>${item.color}</b> <span>${item.value}</span></div>`
+                },
+            },
+        }))
+
+        await t.input.click()
+        await t.listReady()
+
+        await expect(t.dropdown.locator('.my-item b')).toHaveText(['red', 'yellow'])
+
+        await t.dropdown.locator('.my-item', { hasText: 'banana' }).click()
+        await t.expectTags('banana')
+
+        await page.clock.runFor(200)
+        await t.press('ArrowDown')
+        await t.listReady(2)
+        await t.press('Enter')
+
+        await t.expectTags('banana', 'apple')
+        expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'banana', color: 'yellow' }, { value: 'apple', color: 'red' }])
+    })
+
+    test('a custom `templates.wrapper` is used, and tags go between its own content and the input', async ({ mount }) => {
+        const t = await mount('<input class="mine" value="a">', el => new Tagify(el, {
+            templates: {
+                wrapper(input, _s) {
+                    return `<tags class="${_s.classNames.namespace} ${input.className}" data-custom="yes" tabIndex="-1"><i class="lead">Tags:</i>${this.settings.templates.input.call(this)}​</tags>`
+                },
+            },
+        }))
+
+        const children = () => t.scope.evaluate(scope => [...scope.children].map(child => child.tagName))
+
+        await expect(t.scope).toHaveAttribute('data-custom', 'yes')
+        await expect(t.scope.locator('i.lead')).toHaveCount(1)
+        await t.expectTags('a')
+
+        await t.type('b')
+        await t.press('Enter')
+        await t.expectTags('a', 'b')
+        expect(await children()).toEqual(['I', 'TAG', 'TAG', 'SPAN'])
+
+        await t.tag('a').locator(sel.tagX).click()
+        await t.expectTags('b')
+        expect(await children()).toEqual(['I', 'TAG', 'SPAN'])
+    })
+
+    test('a custom `templates.input` is used, and typing and Backspace work in it', async ({ mount }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, {
+            templates: {
+                input() {
+                    const _s = this.settings
+
+                    return `<span contenteditable data-can-editable tabIndex="0" data-placeholder="​" aria-placeholder=""
+                        class="${_s.classNames.input} my-input" data-custom="yes" role="textbox"
+                        aria-label="${_s.a11y.inputAriaLabel}" aria-autocomplete="both" aria-multiline="false"></span>`
+                },
+            },
+        }))
+
+        await expect(t.input).toHaveClass(/(^|\s)my-input(\s|$)/)
+        await expect(t.input).toHaveAttribute('data-custom', 'yes')
+
+        await t.type('b')
+        await t.press('Enter')
+        await t.expectTags('a', 'b')
+
+        await t.press('Backspace')
+        await t.expectTags('a')
+    })
+})
+
+test.describe('`templates.dropdownItemNoMatch`', () => {
+    const noMatch = el => new Tagify(el, {
+        whitelist: ['apple', 'banana'],
+        dropdown: { enabled: 1 },
+        templates: {
+            dropdownItemNoMatch(data) {
+                return `<div class="${this.settings.classNames.dropdownItem} no-match" value="noMatch" tabindex="0" role="option">No suggestion for: <strong>${data.value}</strong></div>`
+            },
+        },
+    })
+
+    test('is the one item of the list when nothing matches, and "dropdown:noMatch" fires', async ({ mount }) => {
+        const t = await mount('<input>', noMatch)
+
+        await t.type('zz')
+
+        await expect(t.suggestions).toHaveText(['No suggestion for: zz'])
+        await expect(t.suggestions).toHaveClass(/(^|\s)no-match(\s|$)/)
+        // it fires for every typed character that matches nothing: "z", then "zz"
+        expect(await t.events('dropdown:noMatch')).toContainEqual(expect.objectContaining({ type: 'dropdown:noMatch', value: 'zz' }))
+    })
+
+    test('is not shown when something matches', async ({ mount }) => {
+        const t = await mount('<input>', noMatch)
+
+        await t.type('ap')
+
+        await expect(t.suggestions).toHaveText(['apple'])
+        await expect(t.dropdown.locator('.no-match')).toHaveCount(0)
+    })
+})
+
+test.describe('custom `templates.dropdown` and `templates.dropdownContent`', () => {
+    const custom = el => new Tagify(el, {
+        whitelist: ['apple', 'banana'],
+        dropdown: { enabled: 0 },
+        templates: {
+            dropdown(settings) {
+                const _sd = settings.dropdown
+
+                return `<div class="${settings.classNames.dropdown} ${_sd.classname}" role="listbox" aria-labelledby="dropdown" dir="${_sd.RTL ? 'rtl' : ''}" data-custom="yes">
+                    <div data-selector='tagify-suggestions-wrapper' class="${settings.classNames.dropdownWrapper}"></div>
+                </div>`
+            },
+            dropdownContent(HTMLContent) {
+                return `<section class="my-wrap">${HTMLContent}</section>`
+            },
+        },
+    })
+
+    for (const [how, choose] of [
+        ['a click', t => t.suggestion('banana').click()],
+        ['the keys', async t => { await t.press('ArrowDown'); await t.press('Enter') }],
+    ])
+        test(`are used, and ${how} on a suggestion adds it`, async ({ mount }) => {
+            const t = await mount('<input>', custom)
+
+            await t.input.click()
+            await t.listReady()
+
+            await expect(t.dropdown).toHaveAttribute('data-custom', 'yes')
+            await expect(t.dropdown.locator('section.my-wrap ' + sel.dropdownItem)).toHaveText(['apple', 'banana'])
+
+            await choose(t)
+
+            await t.expectTags('banana')
+        })
+})
+
+test.describe('parseTemplate()', () => {
+    test('turns the markup that a function returns into an element', async ({ mount }) => {
+        const t = await mount('<input>')
+
+        expect(await t.run(tagify => {
+            const element = tagify.parseTemplate(d => '<b>' + d.x + '</b>', [{ x: 1 }])
+
+            return { tagName: element.tagName, text: element.textContent }
+        })).toEqual({ tagName: 'B', text: '1' })
+    })
+
+    test('with the name of a template, gives a tag element that is not in the document', async ({ mount }) => {
+        const t = await mount('<input>')
+
+        expect(await t.run(tagify => {
+            const element = tagify.parseTemplate('tag', [{ value: 'x' }, tagify])
+
+            return {
+                tagName: element.tagName,
+                isTag: element.classList.contains('tagify__tag'),
+                value: element.getAttribute('value'),
+                text: element.textContent.trim(),
+                inDocument: document.contains(element),
+            }
+        })).toEqual({ tagName: 'TAG', isTag: true, value: 'x', text: 'x', inDocument: false })
+    })
+})
+
+test.describe('the default markup', () => {
+    test('of the scope and the input', async ({ mount }) => {
+        const t = await mount('<input>')
+
+        expect(await t.scope.evaluate(scope => ({ tagName: scope.tagName, nextIsTheField: scope.nextElementSibling == window.tagify.DOM.originalInput })))
+            .toEqual({ tagName: 'TAGS', nextIsTheField: true })
+        await expect(t.scope).toHaveAttribute('tabindex', '-1')
+        for (const name of ['tagify', 'tagify--noTags', 'tagify--empty'])
+            await expect(t.scope).toHaveClass(new RegExp(`(^|\\s)${name}(\\s|$)`))
+
+        expect(await t.input.evaluate(input => input.tagName)).toBe('SPAN')
+        await expect(t.input).toHaveClass(/(^|\s)tagify__input(\s|$)/)
+        await expect(t.input).toHaveAttribute('contenteditable')
+        for (const [name, value] of [
+            ['tabindex', '0'],
+            ['role', 'textbox'],
+            ['aria-label', 'Tags input field'],
+            ['aria-autocomplete', 'both'],
+            ['aria-multiline', 'false'],
+            ['autocapitalize', 'false'],
+            ['autocorrect', 'off'],
+            ['aria-placeholder', ''],
+            ['data-placeholder', '​'],
+        ])
+            await expect(t.input).toHaveAttribute(name, value)
+
+        await expect(t.scope).toMatchAriaSnapshot(`
+            - textbox "Tags input field"
+        `)
+
+        await t.run(tagify => { tagify.addTags(['a', 'b']) })
+        await t.expectTags('a', 'b')
+
+        await expect(t.scope).toMatchAriaSnapshot(`
+            - button "remove tag": ×
+            - text: a
+            - button "remove tag": ×
+            - text: b
+            - textbox "Tags input field"
+        `)
+    })
+
+    test('of a tag', async ({ mount }) => {
+        const t = await mount('<input>')
+
+        await t.run(tagify => { tagify.addTags('a') })
+        await t.expectTags('a')
+
+        const tag = t.tag('a')
+
+        expect(await tag.evaluate(tag => tag.tagName)).toBe('TAG')
+        for (const [name, value] of [['title', 'a'], ['value', 'a'], ['contenteditable', 'false'], ['tabindex', '-1']])
+            await expect(tag).toHaveAttribute(name, value)
+        await expect(tag).toHaveClass(/^\s*tagify__tag\s*$/)
+
+        expect(await tag.evaluate(tag => [...tag.children].map(child => child.tagName))).toEqual(['X', 'DIV'])
+
+        const x = tag.locator('> x')
+
+        await expect(x).toHaveClass(/^\s*tagify__tag__removeBtn\s*$/)
+        for (const [name, value] of [['role', 'button'], ['aria-label', 'remove tag'], ['tabindex', '-1'], ['title', '']])
+            await expect(x).toHaveAttribute(name, value)
+
+        expect(await tag.locator('> div').evaluate(div => [...div.children].map(child => child.tagName + '.' + child.className))).toEqual(['SPAN.tagify__tag-text'])
+
+        const text = tag.locator('> div > span')
+
+        for (const [name, value] of [['autocapitalize', 'false'], ['autocorrect', 'off'], ['spellcheck', 'false']])
+            await expect(text).toHaveAttribute(name, value)
+    })
+
+    test('of the suggestions list', async ({ mount }) => {
+        // attribute assertions only: an aria snapshot of the list crashes the page in Playwright's Firefox
+        const t = await mount('<input>', el => new Tagify(el, { whitelist: [{ value: 'apple', id: 7 }, 'banana'], dropdown: { enabled: 0 } }))
+
+        await t.input.click()
+        await t.listReady()
+
+        expect(await t.dropdown.evaluate(list => list.parentElement == document.body)).toBe(true)
+        await expect(t.dropdown).toHaveAttribute('role', 'listbox')
+
+        const [first, second] = [t.suggestions.nth(0), t.suggestions.nth(1)]
+
+        for (const [name, value] of [['role', 'option'], ['tabindex', '0'], ['value', 'apple'], ['id', '7'], ['aria-selected', 'true']])
+            await expect(first).toHaveAttribute(name, value)
+        await expect(first).toHaveClass(/(^|\s)tagify__dropdown__item(\s|$)/)
+        await expect(first).toHaveClass(/(^|\s)tagify__dropdown__item--active(\s|$)/)
+        await expect(second).not.toHaveAttribute('aria-selected')
+        await expect(t.scope).toHaveAttribute('aria-expanded', 'true')
+    })
+})
+
+test.describe('the placeholder', () => {
+    test('#1476 with `userInput: false`, the placeholder is shown and the input keeps its size', async ({ mount }) => {
+        const t = await mount('<input placeholder="Pick one">', el => new Tagify(el, { userInput: false }))
+
+        await expect(t.input).toHaveAttribute('data-placeholder', 'Pick one')
+
+        const box = await t.input.boundingBox()
+
+        expect(box.height).toBeGreaterThanOrEqual(27)
+        expect(box.width).toBeGreaterThan(40)
+        expect(await t.input.evaluate(input => getComputedStyle(input, '::before').content)).toBe('"Pick one"')
+    })
+
+    test('#150 without a placeholder, the empty field is as high as one with a tag', async ({ mount }) => {
+        const t = await mount('<input><input value="a">', () => [...document.querySelectorAll('input')].map(input => new Tagify(input)))
+
+        await expect(t.input).toHaveAttribute('data-placeholder', '​')
+        await expect(t.input).toHaveAttribute('aria-placeholder', '')
+        await t.other(1).expectTags('a')
+
+        const [empty, withTag] = [await t.scope.boundingBox(), await t.other(1).scope.boundingBox()]
+
+        expect(empty.height).toBeCloseTo(withTag.height, 1)
+    })
+
+    // each row: the field, and the placeholder Tagify's input shows with `placeholder: 'Type here'`
+    const cases = [
+        ['<input>', 'Type here'],
+        ['<input placeholder="From attr">', 'From attr'],
+    ]
+
+    for (const [html, placeholder] of cases)
+        test(`#322 the setting "placeholder" with the field ${html} gives the input the placeholder "${placeholder}"`, async ({ mount }) => {
+            const t = await mount(html, el => new Tagify(el, { placeholder: 'Type here' }))
+
+            await expect(t.input).toHaveAttribute('data-placeholder', placeholder)
+            await expect(t.input).toHaveAttribute('aria-placeholder', placeholder)
+        })
+})
+
+test('#48 the scope takes the classes of the field, and the field is moved out of sight', async ({ mount }) => {
+    const t = await mount('<input class="form-control foo" value="a">')
+
+    for (const name of ['tagify', 'form-control', 'foo'])
+        await expect(t.scope).toHaveClass(new RegExp(`(^|\\s)${name}(\\s|$)`))
+
+    const field = await t.original.evaluate(field => ({
+        display: getComputedStyle(field).display,
+        position: getComputedStyle(field).position,
+        right: field.getBoundingClientRect().right,
+    }))
+
+    expect(field.display).not.toBe('none')
+    expect(field.position).toBe('absolute')
+    expect(field.right).toBeLessThan(0)
+    await expect(t.original).not.toBeInViewport()
+})
+
+test('#1386 the input has no `spellcheck` attribute', async ({ mount }) => {
+    const t = await mount('<input>')
+
+    await expect(t.input).not.toHaveAttribute('spellcheck')
+})
+
+test('#1353 the input and the text of a tag turn off autocapitalize and autocorrect', async ({ mount }) => {
+    const t = await mount('<input value="a">')
+
+    await t.expectTags('a')
+    await expect(t.input).toHaveAttribute('autocapitalize', 'false')
+    await expect(t.input).toHaveAttribute('autocorrect', 'off')
+
+    const text = t.tag('a').locator(sel.tagText)
+
+    for (const [name, value] of [['autocapitalize', 'false'], ['autocorrect', 'off'], ['spellcheck', 'false']])
+        await expect(text).toHaveAttribute(name, value)
+})
+
+test('#1004 the scope of a select field has `spellcheck="false"`, and that of another field none', async ({ mount }) => {
+    const t = await mount('<input><input>', () => {
+        const [select, other] = document.querySelectorAll('input')
+
+        return [new Tagify(select, { mode: 'select', whitelist: ['a', 'b'] }), new Tagify(other)]
+    })
+
+    await expect(t.scope).toHaveAttribute('spellcheck', 'false')
+    await expect(t.other(1).scope).not.toHaveAttribute('spellcheck')
+})
+
+test('with `dropdown.RTL`, the field and the list are laid out right to left', async ({ mount, page }) => {
+    const t = await mount('<div dir="rtl" style="width:600px"><input value="a"></div>', el => new Tagify(el, { whitelist: ['apple', 'banana'], dropdown: { enabled: 0, RTL: true } }))
+
+    expect(await t.scope.evaluate(scope => getComputedStyle(scope).direction)).toBe('rtl')
+    await t.expectTags('a')
+    expect((await t.tag('a').boundingBox()).x).toBeGreaterThan((await t.input.boundingBox()).x)
+
+    await t.input.click()
+    await t.listReady()
+
+    await expect(t.dropdown).toHaveAttribute('dir', 'rtl')
+    // the list is placed after it shows
+    await expect.poll(() => page.evaluate(() => {
+        const [scope, list] = [window.tagify.DOM.scope, window.tagify.DOM.dropdown].map(element => element.getBoundingClientRect())
+
+        return [Math.round(list.left - scope.left), Math.round(list.right - scope.right)]
+    })).toEqual([0, 0])
 })
