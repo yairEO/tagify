@@ -57,6 +57,15 @@ class TagifyDriver {
         return this.suggestions.filter({ hasText: new RegExp(`^\\s*${escapeRegExp(text)}\\s*$`) })
     }
 
+    // waits until the suggestions list that just opened can be used. Tagify draws the list before it binds the list's
+    // key and click listeners, so a key or a click that comes at once can get lost; "dropdown:show" fires after the
+    // binding. `count` is which opening to wait for, counted since mount() or the last forgetEvents()
+    async listReady(count = 1) {
+        await expect
+            .poll(() => this.run(tagify => tagify.testEvents.filter(event => event.type == 'dropdown:show').length))
+            .toBeGreaterThanOrEqual(count)
+    }
+
     // real key presses, one character at a time (fill() would skip the keydown handlers).
     // Both type() and press() go to Tagify's input. While a tag is being edited, use `page.keyboard` instead.
     // `options` are those of pressSequentially(), e.g. { delay: 60 } for a pause between the characters

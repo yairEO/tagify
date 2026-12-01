@@ -367,6 +367,7 @@ test.describe('the highlighted suggestion', () => {
         await t.type('bra')
         await expect(t.suggestions).toHaveCount(2)
         await expect(t.dropdown.locator(sel.dropdownItemActive)).toHaveCount(0)
+        await t.listReady()                     // Enter is handled by the list: it must be listening
         await t.press('Enter')
 
         await t.expectTags('bra')
