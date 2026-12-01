@@ -1,6 +1,36 @@
-import { test, expect } from './support/fixtures'
+import { test, expect, sel } from './support/fixtures'
 
 const FIELD = '<input value="tag1,tag2">'
+
+// an `init` that records the `pastedText` of every "paste" event in `window.pasted` (t.events() does not keep it)
+const recordPastes = (el, settings) => {
+    window.pasted = []
+
+    return new Tagify(el, settings).on('paste', event => window.pasted.push(event.detail.pastedText))
+}
+
+const pastedTexts = t => t.page.evaluate(() => window.pasted)
+
+// the text of the field, without the spaces Tagify may add around it
+const fieldText = t => t.original.inputValue().then(value => value.trim())
+
+// dispatches on Tagify's input a cancelable paste event whose clipboard holds `data` ({ type: text }), and returns
+// whether it was prevented. Firefox reads only the `dataType` and `data` of the event: there it carries the text/plain part
+async function dispatchPaste(t, data) {
+    await t.input.focus()
+
+    return t.input.evaluate((node, data) => {
+        const clipboardData = new DataTransfer()
+
+        for (const [type, text] of Object.entries(data)) clipboardData.setData(type, text)
+
+        const event = new ClipboardEvent('paste', { clipboardData, dataType: 'text/plain', data: data['text/plain'], bubbles: true, cancelable: true })
+
+        node.dispatchEvent(event)
+
+        return event.defaultPrevented
+    }, data)
+}
 
 test('pasting text with delimiters adds one tag per part and fires "paste" once', async ({ mount }) => {
     const t = await mount(FIELD)
@@ -54,4 +84,304 @@ test('pasted values are validated like typed ones', async ({ mount }) => {
 
     await t.expectTags('tag1', 'tag2', 'ok')
     expect((await t.events('invalid')).map(event => [event.data.value, event.message])).toEqual([['tag1', 'already exists'], ['bad', 'not allowed']])
+})
+
+test.describe('pasting as tags', () => {
+    test('#535 pasted text with delimiters becomes tags at once, and "paste" gives the pasted text', async ({ mount }) => {
+        const t = await mount('<input>', recordPastes)
+
+        await t.paste('a, b, c')
+
+        await t.expectTags('a', 'b', 'c')
+        await expect(t.input).toHaveText('')
+        expect(await t.events('paste')).toHaveLength(1)
+        expect(await pastedTexts(t)).toEqual(['a, b, c'])
+    })
+
+    test('pasting a value next to an existing tag adds it, and fires "add" and "paste" once', async ({ mount }) => {
+        const t = await mount('<input value="a">', recordPastes)
+
+        await t.paste('foo')
+
+        await t.expectTags('a', 'foo')
+        expect(await t.events('add')).toHaveLength(1)
+        expect(await t.events('paste')).toHaveLength(1)
+        expect(await pastedTexts(t)).toEqual(['foo'])
+    })
+
+    test('pasting three lines into an empty field adds one tag per line', async ({ mount }) => {
+        test.fail(true, 'one tag whose value contains the line breaks')
+
+        const t = await mount('<input>')
+
+        await t.paste('a\nb\nc')
+
+        await t.expectTags('a', 'b', 'c')
+    })
+
+    test('#267 pasted lines of e-mail addresses become one tag each, and a repeated one is refused', async ({ mount }) => {
+        test.fail(true, 'one tag whose value is the four lines')
+
+        const t = await mount('<input>', el => new Tagify(el, { delimiters: ',| |:', keepInvalidTags: true, duplicates: false }))
+
+        await t.paste('example@fake.com\nexample2@fake.com\nexample@fake.com\nexample3@fake.com')
+
+        await t.expectTags('example@fake.com', 'example2@fake.com', 'example3@fake.com')
+        await expect(t.invalidTags).toHaveText(['example@fake.com'])
+        await expect(t.tags).toHaveCount(4)
+    })
+
+    test('#160 with line breaks among the `delimiters`, pasted lines become one tag each', async ({ mount }) => {
+        // the RegExp source [,\n\r]
+        const t = await mount('<input>', recordPastes, { delimiters: '[,\\n\\r]' })
+
+        await t.paste('a\nb\r\nc')
+
+        await t.expectTags('a', 'b', 'c')
+        expect(await t.events('paste')).toHaveLength(1)
+    })
+
+    test('#668 text typed before a paste joins the pasted text in one tag', async ({ mount }) => {
+        const t = await mount('<input>')
+
+        await t.type('ABC')
+        await t.paste('123456789')
+
+        await t.expectTags('ABC123456789')
+        await expect(t.input).toHaveText('')
+        expect(await t.events('add')).toHaveLength(1)
+    })
+
+    test('#376 an HTML paste becomes a tag of its plain text, with no markup', async ({ mount }) => {
+        const t = await mount('<input>')
+
+        await dispatchPaste(t, { 'text/html': '<b>bold</b>', 'text/plain': 'bold' })
+
+        await t.expectTags('bold')
+        await expect(t.scope.locator('b')).toHaveCount(0)
+    })
+
+    test('#804 a paste is prevented, and what `hooks.beforePaste` resolves with becomes the tags', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { hooks: { beforePaste: (event, { pastedText }) => Promise.resolve(pastedText.toUpperCase()) } }))
+
+        expect(await dispatchPaste(t, { 'text/plain': 'a,b' })).toBe(true)
+
+        await t.expectTags('A', 'B')
+        await expect(t.input).toHaveText('')
+        expect(await t.events('paste')).toHaveLength(1)
+    })
+
+    test('#804 a paste is prevented, and when `hooks.beforePaste` rejects nothing is pasted', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { hooks: { beforePaste: () => Promise.reject() } }))
+
+        expect(await dispatchPaste(t, { 'text/plain': 'a,b' })).toBe(true)
+
+        await t.expectTags()
+        await expect(t.input).toHaveText('')
+        expect(await t.events('paste')).toEqual([])
+    })
+
+    test('`hooks.beforePaste` is called once with the event and an object of `tagify`, `pastedText` and `clipboardData`', async ({ mount, page }) => {
+        const t = await mount('<input>', el => {
+            window.hookCalls = []
+
+            return new Tagify(el, {
+                hooks: {
+                    beforePaste(...args) {
+                        const [event, data] = args
+
+                        window.hookCalls.push({ count: args.length, type: event.type, keys: Object.keys(data).sort(), isTheInstance: data.tagify === window.tagify, pastedText: data.pastedText })
+
+                        return Promise.resolve()
+                    },
+                },
+            })
+        })
+
+        await t.paste('x')
+
+        await t.expectTags('x')
+        await t.events()
+        expect(await page.evaluate(() => window.hookCalls)).toEqual([
+            { count: 2, type: 'paste', keys: ['clipboardData', 'pastedText', 'tagify'], isTheInstance: true, pastedText: 'x' },
+        ])
+    })
+})
+
+test.describe('with `pasteAsTags: false`', () => {
+    test('#826 a paste with a delimiter adds no tag, and the input stays editable', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { pasteAsTags: false }))
+
+        await t.paste('a,b')
+
+        await expect(t.input).toHaveText('a,b')
+        await t.expectTags()
+        expect(await t.events('add')).toEqual([])
+        await expect(t.input).toBeEditable()
+
+        await t.press('Enter')
+        await t.expectTags('a', 'b')
+    })
+
+    // each case: how it is said in the title, and the `dropdown` setting (none: the default `enabled: 2`)
+    const dropdowns = [
+        ['`dropdown.enabled: 1`', { enabled: 1 }],
+        ['the default `dropdown.enabled`', null],
+    ]
+
+    for (const [name, dropdown] of dropdowns)
+        test(`#1266 pasted text opens the matching suggestions, with ${name}`, async ({ mount }) => {
+            const t = await mount('<input>', recordPastes, { pasteAsTags: false, whitelist: ['apple', 'apricot'], ...(dropdown && { dropdown }) })
+
+            await t.paste('ap')
+
+            await expect(t.suggestions).toHaveText(['apple', 'apricot'])
+            await expect(t.input).toHaveText('ap')
+            await t.expectTags()
+            expect(await t.events('paste')).toHaveLength(1)
+        })
+
+    test('#141 an HTML paste puts only its plain text in the input', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { pasteAsTags: false }))
+
+        await dispatchPaste(t, { 'text/plain': 'duplicates', 'text/html': '<span style="background:yellow">duplicates</span>' })
+
+        await expect(t.input).toHaveText('duplicates')
+        await expect(t.input.locator('*')).toHaveCount(0)
+
+        await t.press('Enter')
+        await t.expectTags('duplicates')
+    })
+})
+
+test.describe('in mix mode', () => {
+    test('#631 #589 a paste without a whitelisted value is inserted as text, without an error', async ({ mount }) => {
+        const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@|#/, whitelist: ['a'] }))
+
+        await t.paste('User auth')
+
+        await expect(t.input).toHaveText('User auth')
+        await expect.poll(() => fieldText(t)).toBe('User auth')
+        expect(await t.events('paste')).toHaveLength(1)
+    })
+
+    test('#505 pasted text joins the text typed before it', async ({ mount }) => {
+        const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.type('abc')
+        await t.paste('def')
+
+        await expect.poll(() => fieldText(t)).toBe('abcdef')
+    })
+
+    // each case: how it is said in the title, the extra settings, the tags, and the field afterwards
+    const mentions = [
+        ['become tags with `pasteAsTags`', { pasteAsTags: true }, ['cartman', 'kyle'],
+            'Hello [[{"value":"cartman","prefix":"@"}]] and [[{"value":"kyle","prefix":"@"}]], but not @invalid'],
+        ['stay text without `pasteAsTags`', {}, [], 'Hello @cartman and @kyle, but not @invalid'],
+    ]
+
+    for (const [name, settings, tags, field] of mentions)
+        test(`#1486 pasted mentions of whitelisted values ${name}`, async ({ mount }) => {
+            const t = await mount('<textarea></textarea>', (el, settings) => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['cartman', 'kyle'], ...settings }), settings)
+
+            await t.input.click()
+            await t.paste('Hello @cartman and @kyle, but not @invalid')
+
+            await t.expectTags(...tags)
+            expect(await t.run(tagify => tagify.value.map(tag => tag.prefix))).toEqual(tags.map(() => '@'))
+            await expect.poll(() => fieldText(t)).toBe(field)
+        })
+})
+
+test.describe('refused pastes', () => {
+    test('a pasted duplicate is refused with "already exists", and the rest is added', async ({ mount }) => {
+        const t = await mount('<input value="a">')
+
+        await t.paste('a, ok')
+
+        await t.expectTags('a', 'ok')
+        expect((await t.events('invalid')).map(event => [event.data.value, event.message])).toEqual([['a', 'already exists']])
+    })
+
+    test('a pasted blacklisted value is refused with "not allowed", and the rest is added', async ({ mount }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, { blacklist: ['bad'] }))
+
+        await t.paste('bad, ok')
+
+        await t.expectTags('a', 'ok')
+        expect((await t.events('invalid')).map(event => [event.data.value, event.message])).toEqual([['bad', 'not allowed']])
+    })
+
+    test('with `userInput: false` a paste is prevented and changes nothing', async ({ mount }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, { userInput: false, whitelist: ['a', 'b'] }))
+
+        expect(await dispatchPaste(t, { 'text/plain': 'foo' })).toBe(true)
+
+        await t.expectTags('a')
+        await expect(t.input).toHaveText('')
+        expect(await t.events('paste', 'add', 'invalid')).toEqual([])
+    })
+
+    // each case: how it is said in the title, the field, the settings, and whether the test calls setReadonly(true)
+    const readonly = [
+        ['with the `readonly` attribute', '<input value="a" readonly>', {}, false],
+        ['after `setReadonly(true)`', '<input value="a">', { dropdown: { enabled: 2 } }, true],
+    ]
+
+    for (const [name, html, settings, setReadonly] of readonly)
+        test(`a paste into a read-only field changes nothing, ${name}`, async ({ mount }) => {
+            const t = await mount(html, (el, settings) => new Tagify(el, settings), settings)
+
+            if (setReadonly) await t.run(tagify => { tagify.setReadonly(true) })
+
+            // the event is prevented only after setReadonly(): with the attribute no listener is bound
+            await t.paste('foo')
+
+            await t.expectTags('a')
+            await expect(t.input).toHaveText('')
+            expect(await t.events('paste', 'add', 'invalid')).toEqual([])
+        })
+
+    test('#895 a drop on the input is prevented and changes nothing', async ({ mount }) => {
+        const t = await mount('<input value="a">')
+
+        const prevented = await t.input.evaluate(node => {
+            const dataTransfer = new DataTransfer()
+
+            dataTransfer.setData('text/html', '<b>dropped</b>')
+            dataTransfer.setData('text/plain', 'dropped')
+
+            const event = new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true })
+
+            node.dispatchEvent(event)
+
+            return event.defaultPrevented
+        })
+
+        expect(prevented).toBe(true)
+        await expect(t.input).toHaveText('')
+        await t.expectTags('a')
+    })
+})
+
+test('#1167 text pasted into a new empty tag is kept when the focus leaves it', async ({ mount, page }) => {
+    const t = await mount('<input><button>outside</button>')
+
+    await t.run(tagify => { tagify.addEmptyTag() })
+    await t.paste('hello', t.tags.first().locator(sel.tagText))
+    await page.getByRole('button', { name: 'outside' }).click()
+
+    await t.expectTags('hello')
+})
+
+test('#1429 in select mode, a pasted whitelisted value becomes the selected tag, and "paste" fires once', async ({ mount }) => {
+    const t = await mount('<input>', recordPastes, { mode: 'select', enforceWhitelist: true, whitelist: ['foo', 'bar'] })
+
+    await t.input.click()
+    await t.paste('foo')
+
+    await t.expectTags('foo')
+    expect(await t.events('paste')).toHaveLength(1)
+    expect(await pastedTexts(t)).toEqual(['foo'])
 })
