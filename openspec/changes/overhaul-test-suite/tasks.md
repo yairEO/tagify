@@ -123,13 +123,13 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 - [x] 4.8 `dropdown`, batch 8 of 8 (5 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 8" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 8`.
 
-- [ ] 4.9 `select-mode`, batch 1 of 3 (15 rows). Write a test in `tests/select-mode.spec.js` for each row of "select-mode, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `select-mode 1`. Every test uses `mode: 'select'` with a `whitelist`. Some behaviour here depends on the time since the last action: the spec file has an example that controls the clock.
+- [x] 4.9 `select-mode`, batch 1 of 3 (15 rows). Write a test in `tests/select-mode.spec.js` for each row of "select-mode, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `select-mode 1`. Every test uses `mode: 'select'` with a `whitelist`. Some behaviour here depends on the time since the last action: the spec file has an example that controls the clock.
 
-- [ ] 4.10 `select-mode`, batch 2 of 3 (15 rows). Write a test in `tests/select-mode.spec.js` for each row of "select-mode, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `select-mode 2`.
+- [x] 4.10 `select-mode`, batch 2 of 3 (15 rows). Write a test in `tests/select-mode.spec.js` for each row of "select-mode, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `select-mode 2`.
 
-- [ ] 4.11 `select-mode`, batch 3 of 3 (12 rows). Write a test in `tests/select-mode.spec.js` for each row of "select-mode, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `select-mode 3`.
+- [x] 4.11 `select-mode`, batch 3 of 3 (12 rows). Write a test in `tests/select-mode.spec.js` for each row of "select-mode, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `select-mode 3`.
 
-- [ ] 4.12 Run `pnpm run test:browsers`, then `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first two exit 0.
+- [x] 4.12 Run `pnpm run test:browsers`, then `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first two exit 0.
 
 ## 5. Mix mode and paste
 

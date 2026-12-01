@@ -1,10 +1,87 @@
-import { test, expect } from './support/fixtures'
+import { test, expect, sel } from './support/fixtures'
+
+const active = new RegExp(sel.dropdownItemActive.slice(1))
 
 // select mode: at most one tag, chosen from the list like in a <select>
 const select = (el, settings) => new Tagify(el, { mode: 'select', whitelist: ['apple', 'banana', 'cherry'], ...settings })
 
+// the text of the selected value. A click on it, not on the scope: with a short value the centre of the scope is the
+// X button, and a click there removes the tag
+const valueText = t => t.scope.locator(sel.tagText)
+
+// the list listens to keys from a timer set when it opens, and "dropdown:show" is fired from a timer set after that one:
+// once the event fired, a key reaches the list
+const listListens = t => expect.poll(() => t.run(tagify => tagify.testEvents.some(event => event.type == 'dropdown:show'))).toBe(true)
+
+const eventTypes = async (t, ...types) => (await t.events(...types)).map(event => event.type)
+const editEvents = async t => (await eventTypes(t)).filter(type => type.startsWith('edit:'))
+
+// the warnings and errors the page logs from now on. Firefox warns that `cloneEvent` reads deprecated properties of the
+// event: that is not what these tests are about
+function consoleProblems(page) {
+    const messages = []
+
+    page.on('console', message => {
+        if (['warning', 'error'].includes(message.type()) && !/deprecated/i.test(message.text())) messages.push(message.text())
+    })
+
+    return messages
+}
+
+test('creating it on a field with a value gives the scope its class, one tag, and fires no "change"', async ({ mount }) => {
+    const t = await mount('<input value="a">', select, { whitelist: ['a', 'b'] })
+
+    await expect(t.scope).toHaveClass(new RegExp(sel.selectMode.slice(1)))
+    await t.expectTags('a')
+    expect(await t.changes()).toEqual([])
+})
+
+test('#1147 without a `dropdown` setting, a click opens the list and a click on an item selects it, once', async ({ mount }) => {
+    const t = await mount('<input>', el => new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] }))
+
+    await t.input.click()
+    await expect(t.suggestions).toHaveCount(2)
+    await t.suggestion('b').click()
+
+    await t.expectTags('b')
+    await expect(t.dropdown).toHaveCount(0)
+    expect(await eventTypes(t, 'dropdown:select', 'add')).toEqual(['dropdown:select', 'add'])
+    expect(await t.changes()).toEqual(['[{"value":"b"}]'])
+    expect(await editEvents(t)).toEqual([])
+})
+
+test.describe('#1432 a click opens the list, without a warning', () => {
+    // each row: the field, and what is clicked
+    const cases = [
+        ['an empty field', '<input>', t => t.input],
+        ['a field with a value', '<input value="a">', valueText],
+    ]
+
+    for (const [title, html, target] of cases)
+        test(`#1432 a click on ${title} opens the list, without a warning`, async ({ mount, page }) => {
+            const messages = consoleProblems(page)
+            const t = await mount(html, select, { whitelist: ['a', 'b'] })
+
+            await target(t).click()
+
+            await expect(t.suggestions).toHaveText(['a', 'b'])
+            await t.events()
+            expect(messages).toEqual([])
+        })
+})
+
+test('reaching the field with Tab focuses its input and opens the list', async ({ mount, page }) => {
+    const t = await mount('<button>before</button><input>', select, { whitelist: ['a', 'b'] })
+
+    await page.getByRole('button', { name: 'before' }).focus()
+    await page.keyboard.press('Tab')
+
+    await expect(t.input).toBeFocused()
+    await expect(t.suggestions).toHaveText(['a', 'b'])
+})
+
 test('#1437 clicking a field with an empty whitelist throws nothing', async ({ mount, page }) => {
-    test.fail(true, 'the click throws "Cannot read properties of undefined (reading `closest`)" in onDoubleClickScope: there is no tag element yet')
+    test.fail(true, 'throws `Cannot read properties of undefined (reading \'closest\')`')
 
     // it throws only when the click comes within 500 ms of the focus, so the clock of the page stands still
     await page.clock.install()
@@ -13,9 +90,28 @@ test('#1437 clicking a field with an empty whitelist throws nothing', async ({ m
 
     await page.clock.pauseAt(Date.now() + 60_000)
     await t.input.click()
-    await page.clock.runFor(50)
+    await page.clock.runFor(300)
+    await t.type('a')
 
     await expect(t.input).toBeFocused()
+})
+
+test('a second click on the empty input, within 500 ms of the focus and after Escape, throws nothing and opens the list again', async ({ mount, page }) => {
+    test.fail(true, 'throws the error of #1437 and the list stays closed')
+
+    await page.clock.install()
+
+    const t = await mount('<input>', select, { whitelist: ['a', 'b'] })
+
+    await page.clock.pauseAt(Date.now() + 60_000)
+    await t.input.click()
+    await page.clock.runFor(50)
+    await t.press('Escape')
+    await page.clock.runFor(200)
+    await t.input.click()
+    await page.clock.runFor(50)
+
+    await expect(t.suggestions).toHaveCount(2)
 })
 
 test('#1400 #894 Backspace deletes one character while filtering', async ({ mount }) => {
@@ -53,16 +149,153 @@ test.describe('choosing another option', () => {
         await t.expectTags('banana')
         expect((await t.events()).map(event => event.type).filter(type => type.startsWith('edit:'))).toEqual([])
     })
+
+    test('#1142 choosing twice in an empty field fires "change" twice, never with an empty value', async ({ mount, page }) => {
+        // the pause after each selection: for 100 ms after the list closed, Tagify still counts it as open
+        await page.clock.install()
+
+        const t = await mount('<input>', select, { whitelist: ['a', 'b'] })
+
+        await t.input.click()
+        await t.suggestion('a').click()
+        await page.clock.runFor(300)
+        await valueText(t).click()
+        await t.suggestion('b').click()
+        await page.clock.runFor(300)
+
+        await t.expectTags('b')
+        expect(await t.changes()).toEqual(['[{"value":"a"}]', '[{"value":"b"}]'])
+    })
+
+    test('a click on the text of the value, then on another item, fires no "edit:…" event, and "change" once', async ({ mount }) => {
+        test.fail(true, '`edit:start`, `edit:beforeUpdate` and `edit:updated` fire')
+
+        const t = await mount('<input value="a">', select, { whitelist: ['a', 'b'] })
+
+        await valueText(t).click()
+        await t.suggestion('b').click()
+
+        await t.expectTags('b')
+        expect(await editEvents(t)).toEqual([])
+        expect(await t.events('dropdown:select')).toHaveLength(1)
+        expect(await t.changes()).toEqual(['[{"value":"b"}]'])
+    })
+})
+
+test.describe('the keyboard and the list', () => {
+    test('Enter on the highlighted option selects it, and fires "add" once', async ({ mount }) => {
+        const t = await mount('<input>', select)
+
+        await t.input.click()
+        await t.type('b')
+        await expect(t.suggestions).toHaveText(['banana'])
+        await expect(t.suggestion('banana')).toHaveClass(active)
+        await t.press('Enter')
+
+        await t.expectTags('banana')
+        await expect(t.input).toHaveText('')
+        expect((await t.events('add')).map(event => event.data.value)).toEqual(['banana'])
+    })
+
+    test('ArrowDown moves the highlight to the next option, and Enter selects it', async ({ mount }) => {
+        const t = await mount('<input>', select)
+
+        await t.input.click()
+        await expect(t.suggestion('apple')).toHaveClass(active)
+        await t.press('ArrowDown')
+        await expect(t.suggestion('banana')).toHaveClass(active)
+        await t.press('Enter')
+
+        await t.expectTags('banana')
+    })
+
+    test('Escape closes the list and keeps the value', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', select, { whitelist: ['a', 'b'] })
+
+        await valueText(t).click()
+        await expect(t.suggestions).toHaveCount(2)
+        await listListens(t)
+        await page.keyboard.press('Escape')
+
+        await expect(t.dropdown).toHaveCount(0)
+        await t.expectTags('a')
+    })
+})
+
+test.describe('typed text', () => {
+    // each row: how the typing ends
+    const endings = [
+        ['Enter', (t, page) => t.press('Enter')],
+        ['a click outside', (t, page) => page.mouse.click(700, 500)],
+    ]
+
+    for (const [ending, end] of endings)
+        test(`text that matches no option becomes the value on ${ending}`, async ({ mount, page }) => {
+            // for 100 ms after the list closed, Tagify still counts it as open and leaves the key to it. The clock stands
+            // still and moves only by runFor(), so that a loaded machine cannot shift these times
+            await page.clock.install()
+
+            const t = await mount('<input>', select, { whitelist: ['a', 'b'] })
+
+            await page.clock.pauseAt(Date.now() + 60_000)
+            await t.input.click()
+            await page.clock.runFor(50)
+            await t.type('xyz')
+            await page.clock.runFor(300)
+            await end(t, page)
+            await page.clock.runFor(1000)
+            await page.clock.resume()
+
+            await t.expectTags('xyz')
+            expect(await t.events('add')).toHaveLength(1)
+        })
+
+    for (const [ending, end] of endings)
+        test(`#466 with \`enforceWhitelist\`, text that matches no option is discarded on ${ending}`, async ({ mount, page }) => {
+            await page.clock.install()
+
+            const t = await mount('<input>', select, { enforceWhitelist: true, whitelist: ['aaa', 'bbb'] })
+
+            await page.clock.pauseAt(Date.now() + 60_000)
+            await t.input.click()
+            await page.clock.runFor(50)
+            await t.type('zzz')
+            await page.clock.runFor(300)
+            await end(t, page)
+            await page.clock.runFor(1000)
+            await page.clock.resume()
+
+            await t.expectTags()
+            await expect(t.tags).toHaveCount(0)
+            await expect(t.input).toHaveText('')
+            expect(await t.events('add')).toEqual([])
+        })
+
+    test('Enter right after the typing, while the clock stands still, selects the text', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input>', select, { whitelist: ['a', 'b'] })
+
+        await page.clock.pauseAt(Date.now() + 60_000)
+        await t.input.click()
+        await page.clock.runFor(50)
+        await t.type('xyz')
+        await page.clock.runFor(20)
+        await t.press('Enter')
+        await page.clock.runFor(1000)
+
+        await t.expectTags('xyz')
+    })
 })
 
 test('#903 #390 with `enforceWhitelist`, Tab on text that matches nothing discards it and moves to the next field', async ({ mount, page }) => {
-    test.fail(true, 'nothing is selected, but the focus stays in the field')
+    test.fail(true, 'nothing is selected and the text is cleared, but the focus stays in Tagify\'s input')
 
     // What Tab does here depends on how much time passed since the typing: in Firefox it does leave the field after a
     // pause of two seconds. So the test controls the clock of the page: it stands still, and moves only by runFor()
     await page.clock.install()
 
-    const t = await mount('<input><button>next</button>', select, { enforceWhitelist: true })
+    const t = await mount('<input><button>next</button>', select, { enforceWhitelist: true, whitelist: ['a', 'b'] })
 
     await page.clock.pauseAt(Date.now() + 60_000)
     await t.input.click()
@@ -73,17 +306,422 @@ test('#903 #390 with `enforceWhitelist`, Tab on text that matches nothing discar
     await page.clock.runFor(1000)
 
     await t.expectTags()
+    await expect(t.input).toHaveText('')
     await expect(page.getByRole('button', { name: 'next' })).toBeFocused()
 })
 
-test('Enter on the highlighted option selects it, and fires "add" once', async ({ mount }) => {
-    const t = await mount('<input>', select)
+// puts the caret at the end of the text of the value, as a click there does not do in every engine
+const caretAtEndOfValue = t => valueText(t).evaluate(text => {
+    const range = document.createRange()
+
+    range.selectNodeContents(text)
+    range.collapse(false)
+    getSelection().removeAllRanges()
+    getSelection().addRange(range)
+})
+
+test.describe('leaving the field', () => {
+    test('#1296 #313 Tab while the list is open moves to the next field and closes the list', async ({ mount, page }) => {
+        const t = await mount('<input><button>next</button>', select, { whitelist: ['a', 'b'] })
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(2)
+        await t.press('Tab')
+
+        await expect(page.getByRole('button', { name: 'next' })).toBeFocused()
+        await t.expectTags()
+        await expect(t.dropdown).toHaveCount(0)
+        expect(await t.events('dropdown:hide')).toHaveLength(1)
+        await expect(t.scope).not.toHaveClass(new RegExp(sel.focus.slice(1)))
+    })
+
+    test('#394 #390 Tab after a selection moves to the next field, which keeps the focus', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input><input id="next">', select, { whitelist: ['a', 'b'] })
+
+        await t.input.click()
+        await t.suggestion('a').click()
+        // the input is hidden after the selection: the key goes to wherever the focus is
+        await page.keyboard.press('Tab')
+
+        await expect(page.locator('#next')).toBeFocused()
+        await page.clock.runFor(500)
+        await expect(page.locator('#next')).toBeFocused()
+        expect(await t.events('add')).toHaveLength(1)
+        await t.expectTags('a')
+    })
+
+    test('#903 with `enforceWhitelist`, Tab after a selection moves to the next field', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input><input id="next">', select, { enforceWhitelist: true, whitelist: ['a', 'b'] })
+
+        await t.input.click()
+        await t.suggestion('a').click()
+        await page.clock.runFor(200)
+        await page.keyboard.press('Tab')
+
+        await expect(page.locator('#next')).toBeFocused()
+        await t.expectTags('a')
+    })
+
+    test('#1340 a click outside closes the list and keeps the value', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', select, { whitelist: ['a', 'b'] })
+
+        await valueText(t).click()
+        await expect(t.suggestions).toHaveCount(2)
+        await page.mouse.click(700, 500)
+
+        await expect(t.dropdown).toHaveCount(0)
+        await expect(t.scope).not.toHaveClass(new RegExp(sel.focus.slice(1)))
+        await t.expectTags('a')
+    })
+
+    // selects `item`, clicks outside and lets 1.5 s pass: the selection must still be there
+    async function selectAndLeave(mount, page, whitelist, item) {
+        await page.clock.install()
+
+        const t = await mount('<input>', select, { whitelist })
+
+        await t.input.click()
+        await t.suggestion(item).click()
+        await page.mouse.click(700, 500)
+        await page.clock.runFor(1500)
+
+        await t.expectTags(item)
+
+        return t
+    }
+
+    test('#1056 the selection stays after a click outside', async ({ mount, page }) => {
+        await selectAndLeave(mount, page, ['a', 'b'], 'a')
+    })
+
+    test('#1192 the selection 0 stays after a click outside, and the field stays valid', async ({ mount, page }) => {
+        const t = await selectAndLeave(mount, page, [{ value: 0 }, { value: 1 }, { value: 2 }], '0')
+
+        await expect(t.scope).not.toHaveClass(new RegExp(sel.tagInvalid.slice(1)))
+    })
+
+    test('#561 the window losing and getting back the focus after a selection keeps it, and the list closed', async ({ mount, page }) => {
+        const t = await mount('<input>', select, { whitelist: ['a', 'b', 'c'] })
+
+        await t.input.click()
+        await t.suggestion('b').click()
+        await t.expectTags('b')
+        await page.evaluate(() => { window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus')) })
+
+        await t.expectTags('b')
+        await expect(t.dropdown).toHaveCount(0)
+        expect(await t.events('dropdown:hide')).toHaveLength(1)
+    })
+})
+
+test.describe('clearing and changing the value with Backspace', () => {
+    test('with `backspace: "edit"`, Backspace in the empty field while the list is open throws nothing', async ({ mount }) => {
+        test.fail(true, 'throws `Cannot read properties of undefined (reading \'querySelector\')`')
+
+        const t = await mount('<input>', select, { backspace: 'edit', whitelist: ['a', 'b'] })
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(2)
+        await listListens(t)
+        await t.press('Backspace')
+        await t.events()                    // the list edits the tag from a timer: let it run before the test ends
+
+        await t.expectTags()
+    })
+
+    test('Backspace with the list open, after reaching the value with Tab, clears the selection', async ({ mount, page, browserName }) => {
+        test.skip(browserName == 'webkit', 'the tag is removed during the keydown, the focus drops to <body>, and Backspace then navigates back')
+
+        const t = await mount('<button>before</button><input value="apple">', select, { whitelist: ['apple', 'banana'] })
+
+        await page.getByRole('button', { name: 'before' }).focus()
+        await page.keyboard.press('Tab')
+        await expect(t.suggestions).toHaveCount(2)
+        await listListens(t)
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags()
+        expect(await t.events('remove')).toHaveLength(1)
+        expect(await t.changes()).toEqual([''])
+    })
+
+    test('deleting the whole text of the value and leaving the field clears the selection', async ({ mount, page }) => {
+        const t = await mount('<input value="apple">', select, { whitelist: ['apple', 'banana'] })
+
+        await valueText(t).click()
+        await caretAtEndOfValue(t)
+        for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace')
+        await expect(valueText(t)).toHaveText('')
+        await page.mouse.click(700, 500)
+
+        await t.expectTags()
+        expect(await t.events('remove')).toHaveLength(1)
+        expect(await t.changes()).toEqual([''])
+    })
+
+    test('#1400 #894 Backspace while filtering deletes one character and lists the items again', async ({ mount }) => {
+        const t = await mount('<input>', select, { whitelist: ['abcd', 'abxy'] })
+
+        await t.input.click()
+        await t.type('abc')
+        await expect(t.suggestions).toHaveText(['abcd'])
+        await t.press('Backspace')
+
+        await expect(t.input).toHaveText('ab')
+        await expect(t.suggestions).toHaveText(['abcd', 'abxy'])
+    })
+
+    test('#1341 Backspace in the text of the value deletes one character each and filters the list', async ({ mount, page }) => {
+        const t = await mount('<input value="banana">', select)
+
+        await valueText(t).click()
+        await caretAtEndOfValue(t)
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+
+        await expect(valueText(t)).toHaveText('ban')
+        await expect(t.suggestions).toHaveText(['banana'])
+        expect(await t.events('edit:input')).toHaveLength(3)
+    })
+
+    test('#1401 after shortening the value, ArrowDown and Enter select another item', async ({ mount, page }) => {
+        const t = await mount('<input value="Tokyo">', select, { whitelist: ['Tokyo', 'Toronto', 'Oslo'] })
+
+        await valueText(t).click()
+        await caretAtEndOfValue(t)
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+        await expect(valueText(t)).toHaveText('To')
+        await expect(t.suggestions).toHaveText(['Tokyo', 'Toronto'])
+        await page.keyboard.press('ArrowDown')
+        await expect(t.suggestion('Toronto')).toHaveClass(active)
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('Toronto')
+    })
+
+    test('#1081 emptying the value and choosing another item leaves the field valid', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input>', select, { whitelist: ['a', 'b'] })
+
+        await t.input.click()
+        await t.suggestion('a').click()
+        await page.clock.runFor(300)
+        await valueText(t).click()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.press('Backspace')
+        await expect(valueText(t)).toHaveText('')
+        await t.suggestion('b').click()
+
+        await t.expectTags('b')
+        await expect(t.scope).not.toHaveClass(new RegExp(sel.tagInvalid.slice(1)))
+        expect(await t.scope.evaluate(scope => scope.title)).toBe('')
+    })
+})
+
+test('#775 the list reopened on the value lists every item', async ({ mount, page }) => {
+    await page.clock.install()
+
+    const t = await mount('<input>', select, { whitelist: ['apple', 'apricot', 'banana'] })
 
     await t.input.click()
-    await t.type('ban')
-    await expect(t.suggestion('banana')).toBeVisible()
-    await t.press('Enter')
+    await t.suggestion('apple').click()
+    await page.clock.runFor(200)
+    await valueText(t).click()
 
-    await t.expectTags('banana')
-    expect((await t.events('add')).map(event => event.data.value)).toEqual(['banana'])
+    await expect(t.suggestions).toHaveText(['apple', 'apricot', 'banana'])
+})
+
+test.describe('items that are objects', () => {
+    test('#1001 with `tagTextProp` and `enforceWhitelist`, the tag shows the label and the field keeps the value', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input>', select, {
+            enforceWhitelist: true,
+            tagTextProp: 'label',
+            whitelist: [{ value: '0', label: 'Zero' }, { value: '1', label: 'One' }],
+            dropdown: { mapValueTo: 'label', searchKeys: ['label'] },
+        })
+
+        await t.input.click()
+        await t.suggestion('One').click()
+        await page.mouse.click(700, 500)
+        await page.clock.runFor(500)
+
+        await expect(valueText(t)).toHaveText('One')
+        expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: '1', label: 'One' }])
+        await expect(t.original).toHaveValue('[{"value":"1","label":"One"}]')
+    })
+
+    test('#1080 of two items with the same text, the one clicked is selected, also after the blur', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input>', select, {
+            tagTextProp: 'title',
+            dropdown: { mapValueTo: 'title' },
+            whitelist: [{ value: 1, title: 'first option' }, { value: 2, title: 'second option' }, { value: 3, title: 'third option' }, { value: 4, title: 'second option' }],
+        })
+
+        await t.input.click()
+        await t.suggestions.nth(3).click()
+        await expect.poll(() => t.run(tagify => tagify.value[0]?.value)).toBe('4')
+
+        await page.mouse.click(700, 500)
+        await page.clock.runFor(500)
+
+        expect(await t.run(tagify => tagify.value[0]?.value)).toBe('4')
+        await expect(valueText(t)).toHaveText('second option')
+    })
+
+    test('#786 with `tagTextProp`, the tag shows that property and the field keeps the value', async ({ mount }) => {
+        const t = await mount('<input>', select, {
+            tagTextProp: 'username',
+            whitelist: [{ value: '1', username: 'john' }, { value: '2', username: 'mike' }],
+            dropdown: { mapValueTo: 'username', searchKeys: ['username'] },
+        })
+
+        await t.input.click()
+        await t.suggestion('john').click()
+
+        await expect(valueText(t)).toHaveText('john')
+        await expect(t.original).toHaveValue('[{"value":"1","username":"john"}]')
+        expect(await t.run(tagify => tagify.value[0].value)).toBe('1')
+    })
+
+    test('#866 an item found by typing, beyond the first ones listed, is selected with all its properties', async ({ mount }) => {
+        const whitelist = Array.from({ length: 50 }, (_, i) => ({ value: `Item ${i + 1}`, id: i + 1 }))
+        const t = await mount('<input>', select, { whitelist })
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(10)
+        await t.type('Item 42')
+        await t.suggestion('Item 42').click()
+
+        await expect(valueText(t)).toHaveText('Item 42')
+        expect((await t.events('dropdown:select')).map(event => event.data)).toEqual([{ value: 'Item 42', id: 42 }])
+        expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'Item 42', id: 42 }])
+    })
+})
+
+test('#1129 with `dropdown.enabled: 2`, the list opens at the second typed character, not on the click', async ({ mount, page }) => {
+    await page.clock.install()
+
+    const t = await mount('<input>', select, { whitelist: ['apple', 'apricot'], dropdown: { enabled: 2 } })
+
+    await t.input.click()
+    await page.clock.runFor(300)
+    await expect(t.dropdown).toHaveCount(0)
+
+    await t.type('a')
+    await page.clock.runFor(300)
+    await expect(t.dropdown).toHaveCount(0)
+
+    await t.type('p')
+    await expect(t.suggestions).toHaveText(['apple', 'apricot'])
+})
+
+test.describe('removing the selection', () => {
+    test('#958 with `enforceWhitelist`, after removeAllTags() the field can be typed in again', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input>', select, { enforceWhitelist: true, whitelist: ['a', 'b'] })
+
+        await t.input.click()
+        await t.suggestion('a').click()
+        await page.clock.runFor(300)
+        await t.run(tagify => { tagify.removeAllTags() })
+        await t.expectTags()
+
+        await t.input.click()
+        await t.type('b')
+
+        expect(await t.input.evaluate(input => input.isContentEditable)).toBe(true)
+        await expect(t.input).toHaveText('b')
+    })
+
+    test('#911 the X button empties the field and brings back the placeholder', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input placeholder="pick one">', select, { whitelist: ['a', 'b'] })
+
+        await t.input.click()
+        await t.suggestion('a').click()
+        await page.clock.runFor(200)
+        await t.tags.locator(sel.tagX).click()
+
+        await t.expectTags()
+        expect(await t.input.evaluate(input => input.childNodes.length)).toBe(0)
+        await expect(t.input).toHaveAttribute('data-placeholder', 'pick one')
+        await expect(t.scope).toHaveClass(new RegExp(sel.empty.slice(1)))
+    })
+
+    test('#1113 a `beforeRemoveTag` hook that rejects keeps the value when the X button is clicked', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input value="a">', el => new Tagify(el, {
+            mode: 'select',
+            enforceWhitelist: true,
+            whitelist: ['a', 'b'],
+            hooks: { beforeRemoveTag: () => Promise.reject() },
+        }))
+
+        await t.tags.locator(sel.tagX).click()
+        await page.clock.runFor(300)
+
+        await t.expectTags('a')
+        await expect(valueText(t)).toHaveText('a')
+        expect(await t.events('remove')).toEqual([])
+    })
+})
+
+test('#1314 with `editTags: false`, a click on the value opens the list', async ({ mount }) => {
+    const t = await mount('<input value="a">', select, { editTags: false, whitelist: ['a', 'b'] })
+
+    await valueText(t).click()
+
+    await expect(t.suggestions).toHaveText(['a', 'b'])
+})
+
+test('with `userInput: false`, nothing can be typed, and an item can still be chosen', async ({ mount, page }) => {
+    const t = await mount('<input value="a">', select, { userInput: false, whitelist: ['a', 'b'] })
+    const { width, height } = await t.scope.boundingBox()
+
+    await t.scope.click({ position: { x: width - 6, y: height / 2 } })
+    await expect(t.suggestions).toHaveCount(2)
+    await page.keyboard.type('x')
+
+    await t.expectTags('a')
+    await expect(t.scope.locator('[contenteditable="true"]')).toHaveCount(0)
+
+    await t.suggestion('b').click()
+    await t.expectTags('b')
+})
+
+test('#900 removing the field from the page in a "change" listener throws and logs nothing', async ({ mount, page, browserName }) => {
+    test.fail(browserName == 'chromium', '`console.warn` logs `IndexSizeError: Failed to execute \'getRangeAt\' on \'Selection\': 0 is not a valid index`')
+
+    await page.clock.install()
+
+    const messages = consoleProblems(page)
+    const t = await mount('<div id="wrap"><input></div>', el => new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] })
+        .on('change', () => document.querySelector('#wrap').remove()))
+
+    await t.input.click()
+    await t.suggestion('a').click()
+    await page.clock.runFor(1000)
+
+    await expect(page.locator('#wrap')).toHaveCount(0)
+    expect(messages).toEqual([])
+})
+
+test('addTags() with several values keeps only the last, and fires "change" once', async ({ mount }) => {
+    const t = await mount('<input>', select, { whitelist: ['a', 'b'] })
+
+    await t.run(tagify => { tagify.addTags(['a', 'b']) })
+
+    await t.expectTags('b')
+    expect(await t.changes()).toEqual(['[{"value":"b"}]'])
 })
