@@ -205,9 +205,9 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 ## 8. The README's recipes
 
-- [ ] 8.1 `recipes`, batch 1 of 4 (15 rows). Write a test in `tests/recipes.spec.js` for each row of "recipes, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `recipes 1`. Create `tests/recipes.spec.js`. Each test runs the code of the recipe as the README or the linked issue gives it, inside `init` or `t.run`; a network call in the recipe is replaced by a function that resolves when the test says so. A recipe that is only CSS is tested through what it promises: positions, sizes and scrolling, read with `boundingBox()` or `evaluate`.
+- [x] 8.1 `recipes`, batch 1 of 4 (15 rows). Write a test in `tests/recipes.spec.js` for each row of "recipes, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `recipes 1`. Create `tests/recipes.spec.js`. Each test runs the code of the recipe as the README or the linked issue gives it, inside `init` or `t.run`; a network call in the recipe is replaced by a function that resolves when the test says so. A recipe that is only CSS is tested through what it promises: positions, sizes and scrolling, read with `boundingBox()` or `evaluate`.
 
-- [ ] 8.2 `recipes`, batch 2 of 4 (15 rows). Write a test in `tests/recipes.spec.js` for each row of "recipes, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `recipes 2`.
+- [x] 8.2 `recipes`, batch 2 of 4 (15 rows). Write a test in `tests/recipes.spec.js` for each row of "recipes, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `recipes 2`.
 
 - [ ] 8.3 `recipes`, batch 3 of 4 (15 rows). Write a test in `tests/recipes.spec.js` for each row of "recipes, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `recipes 3`.
 
