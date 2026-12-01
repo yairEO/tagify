@@ -258,6 +258,8 @@ test.describe('opening and closing', () => {
 
         await t.type('ap')
         await expect(t.suggestions).toHaveCount(2)
+        // "dropdown:show" is fired from a timer, after the list is rendered: Escape must come after it
+        await expect.poll(() => t.run(tagify => tagify.testEvents.some(event => event.type == 'dropdown:show'))).toBe(true)
         await t.press('Escape')
 
         await expect(t.dropdown).toHaveCount(0)
