@@ -171,15 +171,15 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 - [x] 6.9 `events`, batch 4 of 4 (5 rows). Write a test in `tests/events.spec.js` for each row of "events, batch 4" in `scenarios.md`. The batch check (rule 7) applies, with `events 4`.
 
-- [ ] 6.10 `api`, batch 1 of 4 (15 rows). Write a test in `tests/api.spec.js` for each row of "api, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `api 1`. Methods are called through `t.run(tagify => …)`.
+- [x] 6.10 `api`, batch 1 of 4 (15 rows). Write a test in `tests/api.spec.js` for each row of "api, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `api 1`. Methods are called through `t.run(tagify => …)`.
 
-- [ ] 6.11 `api`, batch 2 of 4 (15 rows). Write a test in `tests/api.spec.js` for each row of "api, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `api 2`.
+- [x] 6.11 `api`, batch 2 of 4 (15 rows). Write a test in `tests/api.spec.js` for each row of "api, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `api 2`.
 
-- [ ] 6.12 `api`, batch 3 of 4 (15 rows). Write a test in `tests/api.spec.js` for each row of "api, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `api 3`.
+- [x] 6.12 `api`, batch 3 of 4 (15 rows). Write a test in `tests/api.spec.js` for each row of "api, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `api 3`.
 
-- [ ] 6.13 `api`, batch 4 of 4 (4 rows). Write a test in `tests/api.spec.js` for each row of "api, batch 4" in `scenarios.md`. The batch check (rule 7) applies, with `api 4`.
+- [x] 6.13 `api`, batch 4 of 4 (4 rows). Write a test in `tests/api.spec.js` for each row of "api, batch 4" in `scenarios.md`. The batch check (rule 7) applies, with `api 4`.
 
-- [ ] 6.14 Run `pnpm run test:browsers`, then `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first two exit 0.
+- [x] 6.14 Run `pnpm run test:browsers`, then `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first two exit 0.
 
 ## 7. The field, its states and its markup
 
