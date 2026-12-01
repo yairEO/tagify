@@ -946,6 +946,8 @@ test.describe('FAQ', () => {
             await expect(t.input).toBeFocused()
 
             await t.settled(() => {})
+            // Tagify counts the list as open for a moment after it closed, and ArrowDown does not open it then
+            await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
             await t.press('ArrowDown')
 
             await expect(t.suggestions).toHaveCount(10)

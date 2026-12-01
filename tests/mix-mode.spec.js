@@ -15,13 +15,17 @@ const fieldValue = (text, { zws = false } = {}) => new RegExp(`^${zws ? '​?' :
 // the field holds `text` somewhere
 const containing = text => new RegExp(escapeRegExp(text))
 
-// waits until the caret is after the tag with this text. Tagify moves it there from a timer after it made a tag of a
-// suggestion: a key pressed before that lands in front of the tag
+// waits until the caret is after the tag with this text, inside the focused input, and Tagify has finished handling the
+// chosen suggestion. Tagify moves the caret there from a timer after it made a tag of a suggestion, and a click on a
+// suggestion takes the focus (and the selection) out of the input for a moment: a key pressed before all of that is
+// over lands in front of the tag, or nowhere
 const caretAfterTag = (t, text) => expect.poll(() => t.page.evaluate(text => {
     const tag = window.tagify.getTagElms().find(tag => tag.querySelector('.' + window.tagify.settings.classNames.tagText)?.textContent == text)
     const selection = getSelection()
+    const input = window.tagify.DOM.input
 
     if (!tag || !selection.rangeCount) return false
+    if (document.activeElement != input || !input.contains(selection.anchorNode) || window.tagify.state.actions.selectOption) return false
 
     const afterTag = document.createRange()
 

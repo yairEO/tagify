@@ -862,14 +862,21 @@ test.describe('focus, typing and editing', () => {
 
         const wrapper = t.dropdown.locator(sel.dropdownWrapper)
 
-        await wrapper.evaluate(node => { node.scrollTop = 100 })
+        // how far down 100px is depends on the height of an item, and so on the fonts of the machine
+        const expected = await wrapper.evaluate(node => {
+            node.scrollTop = 100
+
+            return node.scrollTop / (node.scrollHeight - node.clientHeight) * 100
+        })
         await expect.poll(() => page.evaluate(() => window.percentages.length)).toBeGreaterThanOrEqual(1)
         const first = await page.evaluate(() => window.percentages[0])
 
         await wrapper.evaluate(node => { node.scrollTop = node.scrollHeight })
         await expect.poll(() => page.evaluate(() => window.percentages.at(-1))).toBe(100)
 
-        expect(first).toBe(4)
+        expect(expected).toBeGreaterThan(1)
+        expect(expected).toBeLessThan(20)
+        expect(Math.abs(first - expected)).toBeLessThanOrEqual(1)
     })
 
     test('"paste" gives the pasted text, the new tag elements, the event, the clipboard data and the instance', async ({ mount, page }) => {

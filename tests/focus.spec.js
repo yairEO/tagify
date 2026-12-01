@@ -294,7 +294,8 @@ test.describe('not taking the focus', () => {
     })
 
     test('#1064 #949 a click beside or below the field does not focus it', async ({ mount, page, browserName }) => {
-        test.fail(browserName == 'webkit', 'the click below the box puts the focus in Tagify\'s input and `focus` fires (the class is not set)')
+        // seen in the WebKit build for Windows only: the build for Linux, which CI runs, passes
+        test.fail(browserName == 'webkit' && process.platform == 'win32', 'the click below the box puts the focus in Tagify\'s input and `focus` fires (the class is not set)')
 
         const t = await mount('<div style="width:800px;padding:40px"><style>.tagify{width:200px}</style><input></div>')
         const box = await t.scope.boundingBox()

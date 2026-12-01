@@ -634,6 +634,7 @@ test('with `dropdown.RTL`, the field and the list are laid out right to left', a
     await expect.poll(() => page.evaluate(() => {
         const [scope, list] = [window.tagify.DOM.scope, window.tagify.DOM.dropdown].map(element => element.getBoundingClientRect())
 
-        return [Math.round(list.left - scope.left), Math.round(list.right - scope.right)]
+        // "|| 0": Math.round() gives -0 for a small negative difference, and toEqual() tells -0 from 0
+        return [Math.round(list.left - scope.left) || 0, Math.round(list.right - scope.right) || 0]
     })).toEqual([0, 0])
 })
