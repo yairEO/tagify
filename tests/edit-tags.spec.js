@@ -5,6 +5,12 @@ const FIELD = '<input value="a,b">'
 // the "edit:…" events Tagify fired, by name
 const editEvents = async t => (await t.events()).map(event => event.type).filter(type => type.startsWith('edit:') && type != 'edit:keydown' && type != 'edit:input')
 
+// the tags that are in edit mode
+const editing = t => t.scope.locator(sel.tagEditing)
+
+// matches a `class` attribute that has the class of the selector `selector`, e.g. hasClass(sel.tagEditing)
+const hasClass = selector => new RegExp(`(^|\\s)${selector.slice(1)}(\\s|$)`)
+
 // double-clicks a tag and replaces its text. The keys go to the page: the focus is in the tag, not in Tagify's input
 async function retype(t, tagText, newText) {
     await t.tag(tagText).dblclick()
@@ -23,6 +29,41 @@ test('an edit confirmed with Enter saves the text and fires "edit:beforeUpdate" 
     expect(await t.changes()).toHaveLength(1)
 })
 
+test('#289 #155 an edit confirmed with Enter gives both update events the new value and the index of the tag', async ({ mount, page }) => {
+    const t = await mount('<input value="tag1,tag2">', el => {
+        const tagify = new Tagify(el)
+
+        window.updates = []
+        tagify.on('edit:beforeUpdate edit:updated', ({ type, detail }) => window.updates.push({ type, value: detail.data.value, index: detail.index }))
+
+        return tagify
+    })
+
+    await retype(t, 'tag2', 'second')
+    await page.keyboard.press('Enter')
+
+    await t.expectTags('tag1', 'second')
+    expect(await editEvents(t)).toEqual(['edit:start', 'edit:beforeUpdate', 'edit:updated'])
+    expect(await page.evaluate(() => window.updates)).toEqual([
+        { type: 'edit:beforeUpdate', value: 'second', index: 1 },
+        { type: 'edit:updated', value: 'second', index: 1 },
+    ])
+    expect(await t.changes()).toEqual(['[{"value":"tag1"},{"value":"second"}]'])
+})
+
+test('an edit ended by a click outside saves the text and fires "edit:beforeUpdate", "edit:updated" and "change" once each', async ({ mount, page }) => {
+    const t = await mount('<input value="a,b"><button>outside</button>')
+
+    await retype(t, 'b', 'c')
+    await page.getByRole('button', { name: 'outside' }).click()
+
+    await t.expectTags('a', 'c')
+    await expect(editing(t)).toHaveCount(0)
+    expect(await t.events('edit:beforeUpdate')).toHaveLength(1)
+    expect(await t.events('edit:updated')).toHaveLength(1)
+    expect(await t.changes()).toEqual(['[{"value":"a"},{"value":"c"}]'])
+})
+
 test('Escape restores the text and fires neither', async ({ mount, page }) => {
     const t = await mount(FIELD)
 
@@ -30,29 +71,420 @@ test('Escape restores the text and fires neither', async ({ mount, page }) => {
     await page.keyboard.press('Escape')
 
     await t.expectTags('a', 'b')
+    await expect(editing(t)).toHaveCount(0)
     expect(await editEvents(t)).toEqual(['edit:start'])
+    expect(await t.changes()).toEqual([])
 })
 
-test('an edit confirmed without a change fires neither "edit:beforeUpdate" nor "edit:updated"', async ({ mount, page }) => {
-    test.fail(true, 'both fire, although nothing was updated')
+// each way: how the edit is confirmed
+const confirmations = [
+    ['Enter', page => page.keyboard.press('Enter')],
+    ['a click outside', page => page.mouse.click(700, 500)],
+]
 
+for (const [confirmation, confirm] of confirmations)
+    test(`an edit confirmed without a change fires neither "edit:beforeUpdate" nor "edit:updated", with ${confirmation}`, async ({ mount, page }) => {
+        test.fail(true, '`edit:beforeUpdate` and `edit:updated` both fire (no `change`), with Enter and with a click outside')
+
+        const t = await mount(FIELD)
+
+        await t.tag('b').dblclick()
+        await confirm(page)
+
+        await t.expectTags('a', 'b')
+        await expect(editing(t)).toHaveCount(0)
+        expect(await editEvents(t)).toEqual(['edit:start'])
+        expect(await t.changes()).toEqual([])
+    })
+
+test('#1450 a double-click puts only that tag in edit mode, with the focus in its text', async ({ mount }) => {
     const t = await mount(FIELD)
 
-    await t.tag('b').dblclick()
-    await page.keyboard.press('Enter')
+    await t.tag('a').dblclick()
 
-    await t.expectTags('a', 'b')
-    expect(await editEvents(t)).toEqual(['edit:start'])
+    await expect(t.tag('a')).toHaveClass(hasClass(sel.tagEditing))
+    await expect(t.tag('a').locator(sel.tagText)).toHaveAttribute('contenteditable', 'true')
+    await expect(t.tag('a').locator(sel.tagText)).toBeFocused()
+    await expect(t.tag('b')).not.toHaveClass(hasClass(sel.tagEditing))
+    expect(await t.events('edit:start')).toHaveLength(1)
 })
 
-test('#972 #196 a tag can be edited when `maxTags` is reached', async ({ mount, page }) => {
+for (const editTags of [1, { clicks: 1 }])
+    test(`#325 with \`editTags: ${JSON.stringify(editTags)}\` one click puts the tag in edit mode`, async ({ mount }) => {
+        const t = await mount('<input value="a, b">', (el, editTags) => new Tagify(el, { editTags }), editTags)
+
+        await t.tag('a').click()
+
+        await expect(t.tag('a')).toHaveClass(hasClass(sel.tagEditing))
+        await expect(t.tag('a').locator(sel.tagText)).toHaveAttribute('contenteditable', 'true')
+        await expect(t.tag('a').locator(sel.tagText)).toBeFocused()
+        expect(await t.events('edit:start')).toHaveLength(1)
+    })
+
+test('#381 with `editTags: false` neither a double-click nor a click edits a tag', async ({ mount }) => {
+    const t = await mount('<input value="a, b">', el => new Tagify(el, { editTags: false }))
+
+    await t.tag('a').dblclick()
+    await t.tag('a').click()
+
+    await expect(editing(t)).toHaveCount(0)
+    await expect(t.tags.locator(sel.tagText + '[contenteditable="true"]')).toHaveCount(0)
+    expect(await t.events('edit:start')).toEqual([])
+})
+
+test('a tag with `editable: false` cannot be edited, and the other tags still can', async ({ mount }) => {
+    const t = await mount(`<input value='[{"value":"foo","editable":false},{"value":"bar"}]'>`)
+
+    await t.tag('foo').dblclick()
+
+    await expect(editing(t)).toHaveCount(0)
+    expect(await t.events('edit:start')).toEqual([])
+
+    await t.tag('bar').dblclick()
+
+    await expect(t.tag('bar')).toHaveClass(hasClass(sel.tagEditing))
+    expect(await t.events('edit:start')).toHaveLength(1)
+})
+
+test('with `editTags: { clicks: 3 }` one click edits nothing and a double-click edits the tag', async ({ mount }) => {
+    const t = await mount('<input value="a">', el => new Tagify(el, { editTags: { clicks: 3 } }))
+
+    await t.tag('a').click()
+
+    await expect(editing(t)).toHaveCount(0)
+    expect(await t.events('edit:start')).toEqual([])
+
+    await t.tag('a').dblclick()
+
+    await expect(t.tag('a')).toHaveClass(hasClass(sel.tagEditing))
+    expect(await t.events('edit:start')).toHaveLength(1)
+})
+
+test('#288 a tag whose text is deleted while editing is removed', async ({ mount, page }) => {
+    const t = await mount('<input value="123456">', el => new Tagify(el, { keepInvalidTags: false }))
+
+    await t.tag('123456').dblclick()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Enter')
+
+    await expect(t.tags).toHaveCount(0)
+    await t.expectTags()
+    await expect(t.original).toHaveValue('')
+    expect(await t.events('remove')).toHaveLength(1)
+    expect(await t.changes()).toEqual([''])
+})
+
+test('#691 a tag emptied while editing can be added again, and is not removed later as a duplicate', async ({ mount, page }) => {
+    await page.clock.install()
+
+    const t = await mount('<input value="tag1,tag2">')
+
+    await t.tag('tag2').dblclick()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Backspace')
+    await t.input.click()
+
+    await t.expectTags('tag1')
+    expect(await t.events('remove')).toHaveLength(1)
+
+    await t.type('tag2')
+    await t.press('Enter')
+
+    await t.expectTags('tag1', 'tag2')
+    await page.clock.runFor(1500)
+
+    await expect(t.tags).toHaveCount(2)
+    await expect(t.invalidTags).toHaveCount(0)
+    await t.expectTags('tag1', 'tag2')
+})
+
+test('#1035 an edit into a duplicate fires "invalid" and keeps the tag in edit mode', async ({ mount, page }) => {
+    const t = await mount('<input value="test,tes">')
+
+    await t.tag('tes').dblclick()
+    await page.keyboard.type('T')
+    await page.keyboard.press('Enter')
+
+    expect(await t.events('invalid')).toEqual([expect.objectContaining({ data: expect.objectContaining({ value: 'tesT' }), message: 'already exists' })])
+    await expect(t.tags.nth(1)).toHaveClass(hasClass(sel.tagEditing))
+    await expect(t.tags.nth(1)).toHaveClass(hasClass(sel.tagInvalid))
+    expect(await t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['test', 'tes'])
+    expect(await t.events('edit:beforeUpdate', 'edit:updated')).toEqual([])
+})
+
+test('#161 with `editTags: { keepInvalid: false }` an edit into a duplicate fires "invalid" and restores the tag', async ({ mount, page }) => {
+    const t = await mount(FIELD, el => new Tagify(el, { editTags: { keepInvalid: false } }))
+
+    await retype(t, 'b', 'a')
+    await page.keyboard.press('Enter')
+
+    expect(await t.events('invalid')).toEqual([expect.objectContaining({ data: expect.objectContaining({ value: 'a' }), message: 'already exists' })])
+    await t.expectTags('a', 'b')
+    await expect(editing(t)).toHaveCount(0)
+    await expect(t.scope.locator(sel.tagInvalid)).toHaveCount(0)
+    await expect(t.invalidTags).toHaveCount(0)
+})
+
+test('an edit into a blacklisted value marks the tag while typing, stays in edit mode on Enter, and Escape restores it', async ({ mount, page }) => {
+    const t = await mount(FIELD, el => new Tagify(el, { blacklist: ['bad'] }))
+
+    await retype(t, 'b', 'bad')
+
+    await expect(t.tags.nth(1)).toHaveClass(hasClass(sel.tagInvalid))
+    await expect(t.tags.nth(1)).toHaveAttribute('title', 'not allowed')
+
+    await page.keyboard.press('Enter')
+
+    expect(await t.events('invalid')).toEqual([expect.objectContaining({ data: expect.objectContaining({ value: 'bad' }), message: 'not allowed' })])
+    await expect(t.tags.nth(1)).toHaveClass(hasClass(sel.tagEditing))
+    await expect(t.tags.nth(1)).toHaveClass(hasClass(sel.tagInvalid))
+    expect(await t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['a', 'b'])
+
+    // after Enter the tag has lost the focus: Escape works only in its text
+    await t.tags.nth(1).locator(sel.tagText).click()
+    await page.keyboard.press('Escape')
+
+    await t.expectTags('a', 'b')
+    await expect(editing(t)).toHaveCount(0)
+})
+
+test('with `editTags: { keepInvalid: false }` an edit into a blacklisted value fires "invalid" and restores the tag', async ({ mount, page }) => {
+    const t = await mount(FIELD, el => new Tagify(el, { blacklist: ['bad'], editTags: { keepInvalid: false } }))
+
+    await retype(t, 'b', 'bad')
+    await page.keyboard.press('Enter')
+
+    expect(await t.events('invalid')).toEqual([expect.objectContaining({ data: expect.objectContaining({ value: 'bad' }), message: 'not allowed' })])
+    await t.expectTags('a', 'b')
+    await expect(editing(t)).toHaveCount(0)
+})
+
+test('#972 #839 #196 #1288 a tag can be edited when `maxTags` is reached', async ({ mount, page }) => {
     const t = await mount(FIELD, el => new Tagify(el, { maxTags: 2 }))
 
     await retype(t, 'b', 'c')
     await page.keyboard.press('Enter')
 
     await t.expectTags('a', 'c')
+    await expect(editing(t)).toHaveCount(0)
     await expect(t.invalidTags).toHaveCount(0)
+    expect(await t.events('invalid')).toEqual([])
+})
+
+test('#1062 #221 #619 an edit that changes only the case is no duplicate', async ({ mount, page }) => {
+    const t = await mount('<input value="css,html">')
+
+    await retype(t, 'html', 'Html')
+    await page.keyboard.press('Enter')
+
+    await t.expectTags('css', 'Html')
+    expect(await t.events('invalid')).toEqual([])
+    await expect(t.scope.locator(sel.tagInvalid)).toHaveCount(0)
+    await expect(t.invalidTags).toHaveCount(0)
+    expect(await t.events('edit:updated')).toHaveLength(1)
+})
+
+test('#460 a character typed and deleted again while editing leaves the tag valid', async ({ mount, page }) => {
+    const t = await mount('<input value="a, b">')
+
+    await t.tag('a').dblclick()
+    await page.keyboard.type('x')
+    await page.keyboard.press('Backspace')
+
+    await expect(t.tags.first().locator(sel.tagText)).toHaveText('a')
+    await expect(t.tags.first()).not.toHaveClass(hasClass(sel.tagInvalid))
+    await expect(t.tags.first()).toHaveAttribute('title', 'a')
+
+    await page.keyboard.press('Enter')
+
+    await t.expectTags('a', 'b')
+    expect(await t.events('invalid')).toEqual([])
+})
+
+test('#746 an edit keeps the other properties of the tag', async ({ mount, page }) => {
+    const t = await mount(`<input value='[{"value":"test1","id":1,"unit_id":19}]'>`)
+
+    await t.tag('test1').dblclick()
+    await page.keyboard.type('x')
+    await page.keyboard.press('Enter')
+
+    const expected = [{ value: 'test1x', id: 1, unit_id: 19 }]
+
+    await expect.poll(() => t.run(tagify => tagify.getCleanValue())).toEqual(expected)
+    await expect.poll(async () => JSON.parse(await t.original.inputValue() || '[]')).toEqual(expected)
+})
+
+test('#232 `transformTag` applies to an edited tag', async ({ mount, page }) => {
+    const t = await mount('<input value="a">', el => new Tagify(el, { transformTag: d => { if (d.value[0] != '#') d.value = '#' + d.value } }))
+
+    await t.expectTags('#a')
+
+    await retype(t, '#a', 'foo')
+    await page.keyboard.press('Enter')
+
+    await t.expectTags('#foo')
+})
+
+test('#1019 an edit that `transformTag` makes valid leaves a valid tag', async ({ mount, page }) => {
+    const t = await mount('<input value="123">', el => new Tagify(el, { keepInvalidTags: true, transformTag: d => { d.value = d.value.replace(/ +/g, '') } }))
+
+    await retype(t, '123', '1 2 3')
+    await page.keyboard.press('Enter')
+
+    await expect(editing(t)).toHaveCount(0)
+    await expect(t.tags).toHaveText(['123'])
+    await expect(t.invalidTags).toHaveCount(0)
+    expect(await t.events('invalid')).toEqual([])
+    await expect.poll(() => t.run(tagify => tagify.getCleanValue())).toEqual([{ value: '123' }])
+})
+
+test('#1268 a suggestion chosen while editing goes through `transformTag`', async ({ mount, page }) => {
+    const t = await mount('<input value="x">', el => new Tagify(el, {
+        whitelist: ['banana', 'apple'],
+        dropdown: { enabled: 1 },
+        transformTag: d => { d.value = d.value.toUpperCase() },
+    }))
+
+    await t.expectTags('X')
+
+    await retype(t, 'X', 'ban')
+    await expect(t.suggestion('banana')).toBeVisible()
+    await t.listReady()
+    await t.suggestion('banana').click()
+
+    await t.expectTags('BANANA')
+    await expect(editing(t)).toHaveCount(0)
+})
+
+test('#987 #926 a suggestion clicked while editing replaces the tag once', async ({ mount, page }) => {
+    const t = await mount('<input value="aaa">', el => new Tagify(el, { whitelist: ['aaa', 'bbb', 'ccc'], dropdown: { enabled: 0 } }))
+
+    await t.tag('aaa').dblclick()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Backspace')
+    await expect(t.suggestion('bbb')).toBeVisible()
+    await t.listReady()
+    await t.suggestion('bbb').click()
+
+    await t.expectTags('bbb')
+    expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'bbb' }])
+    await expect(editing(t)).toHaveCount(0)
+    expect(await t.events('edit:beforeUpdate')).toHaveLength(1)
+    expect(await t.events('edit:updated')).toHaveLength(1)
+    expect(await t.changes()).toHaveLength(1)
+})
+
+test('#503 Enter while editing chooses the highlighted suggestion', async ({ mount, page }) => {
+    const t = await mount('<input value="foo">', el => new Tagify(el, { whitelist: ['apple', 'apricot', 'banana'], dropdown: { enabled: 2, highlightFirst: true } }))
+
+    await retype(t, 'foo', 'ap')
+    await expect(t.suggestion('apple')).toHaveClass(hasClass(sel.dropdownItemActive))
+    await t.listReady()
+    await page.keyboard.press('Enter')
+
+    await t.expectTags('apple')
+    await expect(editing(t)).toHaveCount(0)
+    expect(await t.events('edit:beforeUpdate')).toHaveLength(1)
+    expect(await t.events('edit:updated')).toHaveLength(1)
+    expect(await t.changes()).toHaveLength(1)
+})
+
+test('#617 a click outside while suggestions show saves the typed text and closes the list', async ({ mount, page }) => {
+    const t = await mount('<input value="foo"><button>outside</button>', el => new Tagify(el, { whitelist: ['aaa', 'aaab', 'aaac'] }))
+
+    await retype(t, 'foo', 'aa')
+    await expect(t.suggestions).toHaveCount(3)
+    await t.listReady()
+    await page.getByRole('button', { name: 'outside' }).click()
+
+    await expect(editing(t)).toHaveCount(0)
+    await t.expectTags('aa')
+    await expect(t.suggestions).toHaveCount(0)
+    expect(await t.events('edit:beforeUpdate')).toHaveLength(1)
+    expect(await t.events('edit:updated')).toHaveLength(1)
+})
+
+test('#850 #816 a kept invalid tag edited into a valid value becomes valid', async ({ mount, page }) => {
+    const t = await mount('<input>', el => new Tagify(el, { keepInvalidTags: true, pattern: /^\d+$/ }))
+
+    await t.run(tagify => { tagify.addTags('abc') })
+    await expect(t.invalidTags).toHaveCount(1)
+
+    await retype(t, 'abc', '123')
+    await page.keyboard.press('Enter')
+
+    await expect(t.tags).toHaveText(['123'])
+    await expect(t.invalidTags).toHaveCount(0)
+    await expect(t.tags.first()).not.toHaveAttribute('aria-invalid')
+    await expect(t.tags.first()).toHaveAttribute('title', '123')
+    await expect.poll(() => t.run(tagify => tagify.getCleanValue())).toEqual([{ value: '123' }])
+    await expect(t.original).toHaveValue('[{"value":"123"}]')
+})
+
+test('#519 a kept duplicate edited into a new value becomes valid', async ({ mount, page }) => {
+    const t = await mount('<input>', el => new Tagify(el, { keepInvalidTags: true }))
+
+    await t.run(tagify => { tagify.addTags(['a', 'b', 'a']) })
+    await expect(t.invalidTags).toHaveCount(1)
+
+    await t.tags.nth(2).dblclick()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('c')
+    await page.keyboard.press('Enter')
+
+    await t.expectTags('a', 'b', 'c')
+    await expect(t.invalidTags).toHaveCount(0)
+    await expect(t.tags.nth(2)).toHaveAttribute('title', 'c')
+    await expect(t.tags.nth(2)).not.toHaveAttribute('aria-invalid')
+    expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'a' }, { value: 'b' }, { value: 'c' }])
+})
+
+test('#612 with `trim: false` a space typed at the start of a tag is kept', async ({ mount, page }) => {
+    const t = await mount('<input value="Hello">', el => new Tagify(el, { trim: false }))
+
+    await t.tag('Hello').dblclick()
+    await page.keyboard.press('Home')
+    await page.keyboard.type(' ')
+    await page.keyboard.press('Enter')
+
+    await expect.poll(() => t.run(tagify => tagify.value[0].value)).toBe(' Hello')
+    await expect(editing(t)).toHaveCount(0)
+    await expect(t.scope.locator(sel.tagInvalid)).toHaveCount(0)
+    await expect(t.invalidTags).toHaveCount(0)
+    expect(await t.events('invalid')).toEqual([])
+})
+
+test('#377 `tagify.value` already holds the new value in "edit:updated"', async ({ mount, page }) => {
+    const t = await mount('<input value="foo, brazil">', el => {
+        const tagify = new Tagify(el)
+
+        tagify.on('edit:updated', e => { window.seen = e.detail.tagify.value.map(tag => tag.value) })
+
+        return tagify
+    })
+
+    await retype(t, 'brazil', 'portugal')
+    await page.keyboard.press('Enter')
+
+    await expect.poll(() => page.evaluate(() => window.seen)).toEqual(['foo', 'portugal'])
+    await t.expectTags('foo', 'portugal')
+})
+
+test('#1367 editTag() puts the tag in edit mode, and the edit is saved with Enter', async ({ mount, page }) => {
+    const t = await mount(FIELD)
+
+    await t.run(tagify => { tagify.editTag(tagify.getTagElms()[0]) })
+
+    await expect(t.tag('a')).toHaveClass(hasClass(sel.tagEditing))
+    await expect(t.tag('a').locator(sel.tagText)).toBeFocused()
+
+    await page.keyboard.type('x')
+    await page.keyboard.press('Enter')
+
+    await t.expectTags('ax', 'b')
+    await expect(editing(t)).toHaveCount(0)
+    expect(await editEvents(t)).toEqual(['edit:start', 'edit:beforeUpdate', 'edit:updated'])
 })
 
 test.describe('replaceTag()', () => {
@@ -66,15 +498,249 @@ test.describe('replaceTag()', () => {
         expect(await t.changes()).toHaveLength(1)
     })
 
-    test('#1367 on a tag that is being edited, ends the edit and leaves the new data', async ({ mount, browserName }) => {
-        test.fail(browserName == 'chromium', 'in Chromium it throws "NotFoundError: Failed to execute `replaceChild`": swapping the element blurs it, and the blur handler replaces it first')
+    test('on the only tag, replaces it and fires one "change" and no "edit:…" event', async ({ mount }) => {
+        const t = await mount('<input value="a">')
 
-        const t = await mount(FIELD)
+        await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[0], { value: 'z' }) })
 
-        await t.tag('b').dblclick()
-        await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[1], { value: 'c' }) })
+        await t.expectTags('z')
+        expect(await t.changes()).toEqual(['[{"value":"z"}]'])
+        expect(await editEvents(t)).toEqual([])
+    })
+
+    // each way: how the tag is put in edit mode
+    const edits = [
+        ['a double-click', t => t.tag('b').dblclick()],
+        ['editTag()', t => t.run(tagify => { tagify.editTag(tagify.getTagElms()[1]) })],
+    ]
+
+    for (const [way, edit] of edits)
+        test(`#1367 on a tag that is being edited, ends the edit and leaves the new data, after ${way}`, async ({ mount, browserName }) => {
+            test.fail(browserName == 'chromium', '`replaceTag` throws `NotFoundError: Failed to execute \'replaceChild\' on \'Node\'` (both variants)')
+
+            const t = await mount(FIELD)
+
+            await edit(t)
+            await expect(editing(t)).toHaveCount(1)
+            await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[1], { value: 'c' }) })
+
+            await t.expectTags('a', 'c')
+            await expect(editing(t)).toHaveCount(0)
+        })
+})
+
+test.describe('editTag()', () => {
+    test('#1149 without an argument edits the last tag, with the caret at the end', async ({ mount, page }) => {
+        const t = await mount('<input value="abc">')
+
+        await t.run(tagify => { tagify.editTag() })
+        await page.keyboard.type('X')
+
+        await expect(t.tags.first()).toHaveClass(hasClass(sel.tagEditing))
+        await expect(t.tags.first().locator(sel.tagText)).toHaveText('abcX')
+
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('abcX')
+    })
+
+    test("called while Tagify's input has the focus, puts the caret at the end of the tag", async ({ mount, page, browserName }) => {
+        test.fail(browserName == 'firefox', 'the caret is at the start, the tag becomes `Xabc`')
+
+        const t = await mount('<input value="abc">')
+
+        await t.input.click()
+        await t.run(tagify => { tagify.editTag() })
+        await page.keyboard.type('X')
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('abcX')
+    })
+})
+
+test('#300 a double-click on a tag lets its text be typed in', async ({ mount, page }) => {
+    const t = await mount('<input value="foo,bar">')
+
+    await t.tag('foo').dblclick()
+    await page.keyboard.type('X')
+
+    await expect(t.tags.first()).toHaveClass(hasClass(sel.tagEditing))
+    await expect(t.tags.first().locator(sel.tagText)).toHaveText('fooX')
+})
+
+test.describe('addEmptyTag()', () => {
+    test('#1282 Escape in the empty tag removes it', async ({ mount, page }) => {
+        const t = await mount('<input>')
+
+        await t.run(tagify => { tagify.addEmptyTag() })
+        await expect(editing(t)).toHaveCount(1)
+        await page.keyboard.press('Escape')
+
+        await expect(t.tags).toHaveCount(0)
+        await expect.poll(() => t.run(tagify => tagify.value)).toEqual([])
+    })
+
+    test('#1312 a click on the empty tag itself removes it and closes the suggestions', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { whitelist: ['a', 'b'], dropdown: { enabled: 0 } }))
+
+        await t.run(tagify => { tagify.addEmptyTag() })
+        await expect(t.suggestions).toHaveCount(2)
+        await t.listReady()
+
+        // 1px inside its right edge: the <tag> element itself, not its text or its ×
+        const box = await t.tags.first().boundingBox()
+
+        await t.tags.first().click({ position: { x: box.width - 1, y: box.height / 2 } })
+
+        await expect(t.tags).toHaveCount(0)
+        await expect(t.dropdown).toHaveCount(0)
+    })
+})
+
+test('#1331 #1329 with `a11y.focusableTags`, Enter on a focused tag edits it', async ({ mount, page }) => {
+    const t = await mount('<input value="a,b">', el => new Tagify(el, { a11y: { focusableTags: true } }))
+
+    await t.run(tagify => { tagify.getTagElms()[0].focus() })
+    await page.keyboard.press('Enter')
+
+    await expect(t.tag('a')).toHaveClass(hasClass(sel.tagEditing))
+    expect(await t.events('edit:start')).toHaveLength(1)
+})
+
+test('#1127 #291 a double-click on the empty input or on the padding of the field edits nothing and logs no error', async ({ mount, page }) => {
+    const messages = []
+
+    page.on('console', message => messages.push(message.text()))
+
+    const t = await mount('<input value="a">')
+
+    await t.input.dblclick()
+    await t.scope.dblclick({ position: { x: 2, y: 2 } })
+
+    await expect(editing(t)).toHaveCount(0)
+    expect(await t.events('edit:start', 'dblclick')).toEqual([])
+    expect(messages.filter(message => message.includes("doesn't exist"))).toEqual([])
+})
+
+test('removing a tag that makes a kept duplicate valid fires no "edit:…" event', async ({ mount }) => {
+    const t = await mount('<input value="a">', el => new Tagify(el, { keepInvalidTags: true }))
+
+    await t.run(tagify => { tagify.addTags('a') })
+    await expect(t.invalidTags).toHaveCount(1)
+    await t.forgetEvents()
+
+    await t.tags.first().locator(sel.tagX).click()
+
+    await t.expectTags('a')
+    await expect(t.tags).toHaveCount(1)
+    await expect(t.invalidTags).toHaveCount(0)
+    expect((await t.events()).filter(event => event.type.startsWith('edit:'))).toEqual([])
+})
+
+test('"edit:keydown" fires for every key and "edit:input" for every typed character, with the index, the old and the new text', async ({ mount, page }) => {
+    const t = await mount(FIELD, el => {
+        const tagify = new Tagify(el)
+
+        window.keys = []
+        window.inputs = []
+        tagify.on('edit:keydown', e => window.keys.push(e.detail.event.key))
+        tagify.on('edit:input', e => window.inputs.push({ index: e.detail.index, value: e.detail.data.value, newValue: e.detail.data.newValue }))
+
+        return tagify
+    })
+
+    await t.tag('b').dblclick()
+    await page.keyboard.type('xy')
+    await page.keyboard.press('ArrowLeft')
+
+    await expect.poll(() => page.evaluate(() => window.keys)).toEqual(['x', 'y', 'ArrowLeft'])
+    expect(await page.evaluate(() => window.inputs)).toEqual([
+        { index: 1, value: 'b', newValue: 'bx' },
+        { index: 1, value: 'b', newValue: 'bxy' },
+    ])
+})
+
+test.describe('`enforceWhitelist`', () => {
+    test('an edit into a value outside the whitelist marks the tag, fires "invalid" on Enter and stays in edit mode', async ({ mount, page }) => {
+        const t = await mount(FIELD, el => new Tagify(el, { enforceWhitelist: true, whitelist: ['a', 'b', 'c'] }))
+
+        await retype(t, 'b', 'zzz')
+
+        await expect(t.tags.nth(1)).toHaveClass(hasClass(sel.tagInvalid))
+
+        await page.keyboard.press('Enter')
+
+        expect(await t.events('invalid')).toEqual([expect.objectContaining({ data: expect.objectContaining({ value: 'zzz' }), message: 'not allowed' })])
+        await expect(t.tags.nth(1)).toHaveClass(hasClass(sel.tagEditing))
+        expect(await t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['a', 'b'])
+    })
+
+    test('an edit into another value of the whitelist is saved', async ({ mount, page }) => {
+        const t = await mount(FIELD, el => new Tagify(el, { enforceWhitelist: true, whitelist: ['a', 'b', 'c'], dropdown: { enabled: false } }))
+
+        await retype(t, 'b', 'c')
+        await page.keyboard.press('Enter')
 
         await t.expectTags('a', 'c')
-        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+        await expect(editing(t)).toHaveCount(0)
+        expect(await t.events('invalid')).toEqual([])
     })
+})
+
+test.describe('`backspace: \'edit\'`', () => {
+    test('Backspace in the empty input puts the last tag in edit mode', async ({ mount }) => {
+        const t = await mount(FIELD, el => new Tagify(el, { backspace: 'edit' }))
+
+        await t.input.click()
+        await t.press('Backspace')
+
+        await expect(t.tag('b')).toHaveClass(hasClass(sel.tagEditing))
+        await expect(t.tag('b').locator(sel.tagText)).toBeFocused()
+        await expect(t.tags).toHaveCount(2)
+        expect(await t.events('edit:start')).toHaveLength(1)
+        expect(await t.events('remove')).toEqual([])
+    })
+
+    test('the caret is at the end of the tag that Backspace put in edit mode', async ({ mount, page, browserName }) => {
+        test.fail(browserName == 'firefox', 'the caret is at the start, tags are `a`, `xb`')
+
+        const t = await mount(FIELD, el => new Tagify(el, { backspace: 'edit' }))
+
+        await t.input.click()
+        await t.press('Backspace')
+        await expect(editing(t)).toHaveCount(1)
+        await page.keyboard.type('x')
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('a', 'bx')
+    })
+})
+
+test('setTagTextNode() shows the text literally and changes no data, and getTagTextNode() gives the text element', async ({ mount }) => {
+    const t = await mount('<input value="a">')
+
+    const isTextElement = await t.run(tagify => {
+        const tagElm = tagify.getTagElms()[0]
+
+        tagify.setTagTextNode(tagElm, '<b>x</b>')
+
+        return tagify.getTagTextNode(tagElm) == tagElm.querySelector('.' + tagify.settings.classNames.tagText)
+    })
+
+    expect(isTextElement).toBe(true)
+    await expect(t.tags.first().locator(sel.tagText)).toHaveText('<b>x</b>')
+    await expect(t.tags.first().locator('b')).toHaveCount(0)
+    expect(await t.settled(tagify => [tagify.value.map(tag => tag.value), tagify.DOM.originalInput.value])).toEqual([['a'], '[{"value":"a"}]'])
+})
+
+test("the browser's undo while editing restores the text and the validity of the tag", async ({ mount, page }) => {
+    const t = await mount(FIELD)
+
+    await retype(t, 'b', 'a')
+    await expect(t.tags.nth(1)).toHaveClass(hasClass(sel.tagInvalid))
+
+    await page.keyboard.press('ControlOrMeta+z')
+
+    await expect(t.tags.nth(1).locator(sel.tagText)).toHaveText('b')
+    await expect(t.tags.nth(1)).not.toHaveClass(hasClass(sel.tagInvalid))
 })
