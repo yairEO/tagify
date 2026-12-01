@@ -8,6 +8,14 @@ const withWhitelist = (el, whitelist) => new Tagify(el, { whitelist, dropdown: {
 // a field whose suggestions open after two typed characters (the default)
 const fruit = (el, settings) => new Tagify(el, { whitelist: ['apple', 'banana'], ...settings })
 
+// where the scope, Tagify's input and the list of the first instance are now, as `getBoundingClientRect()` gives them
+const boxes = page => page.evaluate(() => {
+    const { scope, input, dropdown } = window.tagify.DOM
+    const box = element => element.getBoundingClientRect().toJSON()
+
+    return { scope: box(scope), input: box(input), dropdown: box(dropdown) }
+})
+
 test.describe('values that need care', () => {
     // each row: the whitelist, and why selecting its first item fails today (nothing when it works)
     const zeros = [
@@ -126,7 +134,7 @@ test('the default footer says how many items `maxItems` hides', async ({ mount }
 
     await expect(t.suggestions).toHaveCount(2)
     await expect(footer).toHaveCount(1)
-    await expect(footer).toHaveText(/3 more items/)
+    await expect(footer).toHaveText('3 more items. Refine your search.')
 })
 
 test.describe('opening and closing', () => {
@@ -1028,4 +1036,726 @@ test.describe('searching', () => {
 
             await expect(t.suggestions).toHaveText(['underarmour'])
         })
+})
+
+test.describe('what the list holds', () => {
+    test('#623 with `searchKeys: []`, typed text lists the whole whitelist', async ({ mount }) => {
+        const t = await mount('<input>', fruit, { whitelist: ['aaa', 'bbb', 'ccc'], dropdown: { enabled: 1, searchKeys: [] } })
+
+        await t.type('zz')
+
+        await expect(t.suggestions).toHaveText(['aaa', 'bbb', 'ccc'])
+    })
+
+    test('#117 the list leaves out the values that are already tags', async ({ mount }) => {
+        const t = await mount('<input value="a">', withWhitelist, ['a', 'b', 'c'])
+
+        await t.input.click()
+
+        await expect(t.suggestions).toHaveText(['b', 'c'])
+    })
+
+    test('#1098 with `includeSelectedTags`, the list holds the values that are tags too, marked as selected', async ({ mount }) => {
+        const selected = new RegExp(sel.dropdownItemSelected.slice(1))
+        const t = await mount('<input value="a">', fruit, { whitelist: ['a', 'b', 'c'], dropdown: { enabled: 0, includeSelectedTags: true } })
+
+        await t.input.click()
+
+        await expect(t.suggestions).toHaveText(['a', 'b', 'c'])
+        await expect(t.suggestion('a')).toHaveClass(selected)
+        await expect(t.suggestion('b')).not.toHaveClass(selected)
+    })
+
+    // each row: how the list is opened, and the `enabled` it needs
+    const openings = [
+        ['on focus', 0, t => t.input.click()],
+        ['after typing', 1, t => t.type('it')],
+    ]
+
+    for (const [how, enabled, open] of openings)
+        test(`#217 \`maxItems\` limits the list ${how} to the first items`, async ({ mount }) => {
+            const whitelist = Array.from({ length: 8 }, (_, index) => 'item' + index)
+            const t = await mount('<input>', fruit, { whitelist, dropdown: { enabled, maxItems: 3 } })
+
+            await open(t)
+
+            await expect(t.suggestions).toHaveText(['item0', 'item1', 'item2'])
+        })
+
+    test('#1013 with `maxItems: Infinity`, every item is listed and there is no footer', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, {
+            whitelist: Array.from({ length: 12 }, (_, index) => 'item' + index),
+            dropdown: { enabled: 0, maxItems: Infinity },
+        }))
+
+        await t.input.click()
+
+        await expect(t.suggestions).toHaveCount(12)
+        await expect(t.dropdown.locator(sel.dropdownFooter)).toHaveCount(0)
+    })
+})
+
+test.describe('no match', () => {
+    test('#580 the template `dropdownItemNoMatch` is listed when an empty whitelist matches nothing', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, {
+            whitelist: [],
+            dropdown: { enabled: 1 },
+            templates: { dropdownItemNoMatch: data => "<div class='tagify__dropdown__item' value='noMatch' tabindex='0' role='option'>nothing for " + data.value + '</div>' },
+        }))
+
+        await t.type('zz')
+
+        await expect(t.suggestions).toHaveText(['nothing for zz'])
+        expect((await t.events('dropdown:noMatch')).at(-1).value).toBe('zz')
+    })
+
+    test('#1042 a click on the item of `dropdownItemNoMatch` adds the typed text', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, {
+            whitelist: ['apple'],
+            dropdown: { enabled: 1 },
+            templates: { dropdownItemNoMatch: data => "<div class='tagify__dropdown__item' value='noMatch' tabindex='0' role='option'>No suggestion found for: <strong>" + data.value + '</strong></div>' },
+        }))
+
+        await t.type('xyz')
+        await expect(t.suggestions).toHaveText(['No suggestion found for: xyz'])
+        await t.suggestions.first().click()
+
+        await t.expectTags('xyz')
+        await expect(t.input).toHaveText('')
+    })
+
+    test('without a template, text that matches nothing shows no list and fires "dropdown:noMatch"', async ({ mount }) => {
+        const t = await mount('<input>', fruit, { whitelist: ['apple'], dropdown: { enabled: 1 } })
+
+        await t.type('z')
+
+        expect((await t.events('dropdown:noMatch')).map(event => event.value)).toEqual(['z'])
+        await expect(t.dropdown).toHaveCount(0)
+    })
+})
+
+test.describe('how an item is shown', () => {
+    test('#1091 #703 `mapValueTo` shows another property, and the selected tag keeps the data of the item', async ({ mount, page }) => {
+        const whitelist = [{ value: 'u1', name: 'Alice' }, { value: 'u2', name: 'Bob' }]
+        const t = await mount('<input>', fruit, { whitelist, dropdown: { enabled: 0, mapValueTo: 'name' } })
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveText(['Alice', 'Bob'])
+        await t.suggestion('Bob').click()
+
+        await t.expectTags('u2')
+        expect((await t.events('add')).map(event => event.data)).toEqual([{ value: 'u2', name: 'Bob' }])
+        expect(await page.evaluate(() => window.tagify.settings.whitelist)).toEqual(whitelist)
+    })
+
+    test('#1150 with `mapValueTo` and `searchKeys`, the list and the suggested completion use the mapped text', async ({ mount }) => {
+        const whitelist = [{ value: 'character1-postfix', name: 'chara1' }, { value: 'character2-postfix', name: 'chara2' }]
+        const t = await mount('<input>', fruit, { whitelist, dropdown: { enabled: 1, mapValueTo: 'name', searchKeys: ['name'] } })
+
+        await t.type('c')
+
+        await expect(t.suggestions).toHaveText(['chara1', 'chara2'])
+        await expect(t.input).toHaveAttribute('data-suggest', 'hara1')
+    })
+
+    test('`mapValueTo` as a function shows what it returns, and a click adds the value', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, {
+            whitelist: [{ value: 'foo', email: 'foo@a.com' }, { value: 'bar', email: 'bar@a.com' }],
+            dropdown: { enabled: 0, mapValueTo: data => 'To:' + data.email },
+        }))
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveText(['To:foo@a.com', 'To:bar@a.com'])
+        await t.suggestions.first().click()
+
+        await t.expectTags('foo')
+    })
+
+    test('#68 the `class` and the attributes of an item go to its tag', async ({ mount }) => {
+        const whitelist = [{ value: 'apple', 'data-id': 3, class: 'color-green' }, { value: 'orange', 'data-id': 56, class: 'color-orange' }]
+        const t = await mount('<input>', withWhitelist, whitelist)
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveText(['apple', 'orange'])
+        await t.suggestion('apple').click()
+
+        await t.expectTags('apple')
+        await expect(t.tag('apple')).toHaveClass(/color-green/)
+        await expect(t.tag('apple')).toHaveAttribute('data-id', '3')
+    })
+
+    test('#240 #165 a click on an element nested in a custom item adds the item, with its data', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, {
+            whitelist: [{ value: 'john', name: 'John Doe', email: 'j@x.com' }],
+            dropdown: { enabled: 0 },
+            templates: {
+                dropdownItem(item) {
+                    return `<div ${this.getAttributes(item)} class="tagify__dropdown__item"><div><strong>${item.name}</strong><br><span class="mail">${item.email}</span></div></div>`
+                },
+            },
+        }))
+
+        await t.input.click()
+        await t.suggestions.first().locator('.mail').click()
+
+        await t.expectTags('john')
+        expect((await t.events('add')).map(event => event.data)).toEqual([{ value: 'john', name: 'John Doe', email: 'j@x.com' }])
+    })
+
+    // each row: the settings, and whether the item renders the markup (else it shows it as text)
+    const escapes = [
+        ['by default', {}, false],
+        ['with `escapeHTML: false`', { escapeHTML: false }, true],
+    ]
+
+    for (const [how, dropdown, isMarkup] of escapes)
+        test(`${how}, markup in an item ${isMarkup ? 'is rendered' : 'is shown as text'}`, async ({ mount }) => {
+            const t = await mount('<input>', fruit, { whitelist: ['<b>x</b>', 'y'], dropdown: { enabled: 0, ...dropdown } })
+
+            await t.input.click()
+
+            const item = t.suggestions.first()
+
+            await expect(item).toHaveText(isMarkup ? 'x' : '<b>x</b>')
+            await expect(item.locator('b')).toHaveCount(isMarkup ? 1 : 0)
+        })
+
+    test('`dropdown.classname` adds its classes to the list', async ({ mount }) => {
+        const t = await mount('<input>', fruit, { whitelist: ['a'], dropdown: { enabled: 0, classname: 'color-blue extra' } })
+
+        await t.input.click()
+
+        await expect.poll(() => t.dropdown.evaluate(dropdown => [...dropdown.classList])).toEqual(['tagify__dropdown', 'color-blue', 'extra'])
+    })
+
+    test('the templates `dropdownHeader` and `dropdownFooter` frame the items and get the listed suggestions', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, {
+            whitelist: ['a', 'b', 'c'],
+            dropdown: { enabled: 0, maxItems: 2 },
+            templates: {
+                dropdownHeader: suggestions => `<header data-selector='tagify-suggestions-header' class="tagify__dropdown__header">head ${suggestions.length}</header>`,
+                dropdownFooter: suggestions => `<footer data-selector='tagify-suggestions-footer' class="tagify__dropdown__footer">foot ${suggestions.length}</footer>`,
+            },
+        }))
+
+        await t.input.click()
+
+        await expect(t.dropdown.locator(sel.dropdownWrapper + ' > *')).toHaveText(['head 2', 'a', 'b', 'foot 2'])
+        expect(await t.dropdown.locator(sel.dropdownWrapper + ' > *').evaluateAll(children => children.map(child => child.tagName)))
+            .toEqual(['HEADER', 'DIV', 'DIV', 'FOOTER'])
+    })
+})
+
+test.describe('the methods of the list', () => {
+    test('`dropdown.show(value)` lists the matches of the value without focusing the field', async ({ mount }) => {
+        const t = await mount('<input>', fruit, { whitelist: ['ab', 'cd'] })
+
+        await t.run(tagify => { tagify.dropdown.show('a') })
+
+        await expect(t.suggestions).toHaveText(['ab'])
+    })
+
+    test('`dropdown.show()`, `toggle(true)`, `hide()` and `toggle()` open and close the list', async ({ mount, page }) => {
+        const t = await mount('<input>', fruit, { whitelist: ['ab', 'cd'] })
+
+        await t.run(tagify => { tagify.dropdown.show() })
+        await expect(t.suggestions).toHaveText(['ab', 'cd'])
+
+        await t.run(tagify => { tagify.dropdown.toggle(true) })
+        await expect(t.suggestions).toHaveText(['ab', 'cd'])
+        await t.settled(() => {})           // the render that toggle(true) scheduled has run
+
+        await t.run(tagify => { tagify.dropdown.hide() })
+        await expect(t.dropdown).toHaveCount(0)
+        await expect.poll(() => page.evaluate(() => window.tagify.state.dropdown.visible)).toBe(false)
+
+        await t.run(tagify => { tagify.dropdown.toggle() })
+        await expect(t.suggestions).toHaveText(['ab', 'cd'])
+
+        await t.run(tagify => { tagify.dropdown.toggle() })
+        await expect(t.dropdown).toHaveCount(0)
+
+        expect((await t.events('dropdown:show', 'dropdown:hide')).map(event => event.type))
+            .toEqual(['dropdown:show', 'dropdown:show', 'dropdown:hide', 'dropdown:show', 'dropdown:hide'])
+    })
+
+    test('with `position: \'manual\'`, `hide()` leaves the list where it was put, and `hide(true)` removes it', async ({ mount, page }) => {
+        const t = await mount('<input><div id="host"></div>', fruit, { whitelist: ['ab', 'cd'], dropdown: { position: 'manual' } })
+        const items = page.locator('#host ' + sel.dropdownItem)
+
+        await t.run(tagify => { tagify.dropdown.show(); document.querySelector('#host').append(tagify.DOM.dropdown) })
+        await expect(items).toHaveCount(2)
+
+        await t.run(tagify => { tagify.dropdown.hide() })
+        await t.events()
+        await expect(items).toHaveCount(2)
+
+        await t.run(tagify => { tagify.dropdown.hide(true) })
+        await expect(items).toHaveCount(0)
+        expect(await t.run(tagify => document.contains(tagify.DOM.dropdown))).toBe(false)
+    })
+
+    test('`dropdown.selectAll()` adds every suggestion and removes the list', async ({ mount }) => {
+        const t = await mount('<input value="b">', withWhitelist, ['a', 'b', 'c'])
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveText(['a', 'c'])
+        await t.run(tagify => { tagify.dropdown.selectAll() })
+
+        await t.expectTags('b', 'a', 'c')
+        expect(await t.events('add')).toHaveLength(2)
+        await expect(t.dropdown).toHaveCount(0)
+    })
+
+    test('`dropdown.refilter()` lists the current whitelist again, filtered by its argument', async ({ mount }) => {
+        const t = await mount('<input>', withWhitelist, ['a', 'b'])
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveText(['a', 'b'])
+
+        await t.run(tagify => { tagify.whitelist = ['x', 'y', 'xz']; tagify.dropdown.refilter() })
+        await expect(t.suggestions).toHaveText(['x', 'y', 'xz'])
+        expect(await t.events('dropdown:updated')).toHaveLength(1)
+
+        await t.run(tagify => { tagify.dropdown.refilter('x') })
+        await expect(t.suggestions).toHaveText(['x', 'xz'])
+        expect(await t.events('dropdown:updated')).toHaveLength(2)
+    })
+})
+
+test.describe('`sortby`', () => {
+    test('`startsWith` lists the exact match, then the items that start with the text, then the others', async ({ mount }) => {
+        const t = await mount('<input>', fruit, { whitelist: ['xab', 'abc', 'ab'], dropdown: { sortby: 'startsWith' } })
+
+        await t.type('ab')
+
+        await expect(t.suggestions).toHaveText(['ab', 'abc', 'xab'])
+    })
+
+    test('a function orders the list, and gets the filtered items and the typed text', async ({ mount, page }) => {
+        const t = await mount('<input>', el => {
+            window.sortCalls = []
+
+            return new Tagify(el, {
+                whitelist: ['ab1', 'ab2', 'ab3'],
+                dropdown: {
+                    maxItems: 2,
+                    sortby: (list, query) => {
+                        window.sortCalls.push(JSON.parse(JSON.stringify([list, query])))
+
+                        return [...list].reverse()
+                    },
+                },
+            })
+        })
+
+        await t.type('ab')
+
+        await expect(t.suggestions).toHaveText(['ab3', 'ab2', 'ab1'])
+        expect((await page.evaluate(() => window.sortCalls)).at(-1)).toEqual([[{ value: 'ab1' }, { value: 'ab2' }, { value: 'ab3' }], 'ab'])
+    })
+})
+
+test.describe('where the list is placed', () => {
+    test('by default, the list is in the body, below the field', async ({ mount, page }) => {
+        const t = await mount('<input>', withWhitelist, ['a', 'b', 'c'])
+
+        await t.input.click()
+
+        await expect(t.dropdown).toHaveAttribute('placement', 'bottom')
+        expect(await t.dropdown.evaluate(dropdown => dropdown.parentElement == document.body)).toBe(true)
+        await expect.poll(async () => { const { scope, dropdown } = await boxes(page); return Math.abs(dropdown.top - scope.bottom) }).toBeLessThanOrEqual(2)
+    })
+
+    // each row: the markup, `placeAbove`, and where the list opens
+    const placements = [
+        ['<input><div style="height: 3000px"></div>', true, 'top'],
+        ['<style>.tagify{position:fixed; bottom:0; left:0; width:300px}</style><input>', false, 'bottom'],
+    ]
+
+    for (const [html, placeAbove, placement] of placements)
+        test(`#754 with \`placeAbove: ${placeAbove}\`, the list opens at the ${placement}, whatever the room`, async ({ mount }) => {
+            const t = await mount(html, fruit, { whitelist: ['a', 'b', 'c'], dropdown: { enabled: 0, placeAbove } })
+
+            await t.input.click()
+
+            await expect(t.dropdown).toHaveAttribute('placement', placement)
+        })
+
+    test('without room below the field, the list opens above it', async ({ mount }) => {
+        const t = await mount('<style>.tagify{position:fixed; bottom:0; left:0; width:300px}</style><input>', withWhitelist, ['a', 'b', 'c'])
+
+        await t.input.click()
+
+        await expect(t.dropdown).toHaveAttribute('placement', 'top')
+    })
+
+    test('with the default `position`, the list is as wide as the field and aligned with it', async ({ mount, page }) => {
+        const t = await mount('<input>', withWhitelist, ['a', 'b'])
+
+        await t.input.click()
+
+        await expect(t.dropdown).toHaveAttribute('position', 'all')
+        await expect.poll(async () => {
+            const { scope, dropdown } = await boxes(page)
+
+            return Math.max(Math.abs(dropdown.left - scope.left), Math.abs(dropdown.width - scope.width))
+        }).toBeLessThanOrEqual(1)
+    })
+
+    test('with `position: \'text\'`, the list is narrower than the field and starts within its input', async ({ mount, page }) => {
+        const t = await mount('<input value="one,two,three">', fruit, { whitelist: ['apple', 'apricot'], dropdown: { enabled: 1, position: 'text' } })
+
+        await t.type('a')
+
+        await expect(t.dropdown).toHaveAttribute('position', 'text')
+        await expect.poll(async () => {
+            const { scope, input, dropdown } = await boxes(page)
+
+            return dropdown.width < scope.width && dropdown.left >= input.left && dropdown.left <= input.right
+        }).toBe(true)
+    })
+
+    test('with `position: \'input\'`, the list is as wide as Tagify\'s input and aligned with it', async ({ mount, page }) => {
+        const t = await mount('<input value="one,two,three">', fruit, { whitelist: ['apple', 'apricot'], dropdown: { enabled: 1, position: 'input' } })
+
+        await t.type('a')
+
+        await expect(t.dropdown).toHaveAttribute('position', 'input')
+        await expect.poll(async () => {
+            const { input, dropdown } = await boxes(page)
+
+            return Math.max(Math.abs(dropdown.left - input.left), Math.abs(dropdown.width - input.width))
+        }).toBeLessThanOrEqual(1)
+    })
+
+    test('in a viewport of 480 px or less, the list is placed as with `position: \'all\'`', async ({ mount, page }) => {
+        await page.setViewportSize({ width: 400, height: 700 })
+
+        const t = await mount('<input>', fruit, { whitelist: ['a', 'b'], dropdown: { enabled: 0, position: 'text' } })
+
+        await t.input.click()
+
+        await expect(t.dropdown).toHaveAttribute('position', 'all')
+    })
+
+    test('#450 with `position: \'text\'`, a click on the empty input shows the whole list inside the viewport', async ({ mount, page }) => {
+        // a click that ends more than 500 ms after the focus closes the list again (see the last test of "clicks and
+        // the list"), which a loaded machine can take: the clock stands still during the click
+        await page.clock.install()
+
+        const t = await mount('<input>', fruit, { delimiters: ' ', whitelist: ['a1', 'a2', 'a3', 'a4', 'a5'], dropdown: { enabled: 0, maxItems: 5, position: 'text' } })
+
+        await page.clock.pauseAt(Date.now() + 60_000)
+        await t.input.click()
+        await page.clock.runFor(50)
+        await page.clock.resume()
+
+        await expect(t.suggestions).toHaveCount(5)
+        await expect(t.dropdown).toBeVisible()
+        await expect.poll(async () => {
+            const { dropdown } = await boxes(page)
+            const { width, height } = page.viewportSize()
+
+            return dropdown.left >= 0 && dropdown.top >= 0 && dropdown.right <= width && dropdown.bottom <= height
+        }).toBe(true)
+        expect(await t.events('dropdown:show')).toHaveLength(1)
+    })
+
+    test('#1421 in mix mode, the list of a field at the right edge of the viewport does not extend past it', async ({ mount, page }) => {
+        const t = await mount('<style>.tagify.right{ margin-left:auto; width:100px }</style><textarea class="right"></textarea>', el => new Tagify(el, {
+            mode: 'mix',
+            pattern: /@/,
+            whitelist: ['aaa', 'bbb'],
+            dropdown: { enabled: 0, position: 'text' },
+        }))
+        const { width } = page.viewportSize()
+
+        expect(width - (await boxes(page)).scope.right).toBeLessThanOrEqual(120)
+
+        await t.caret('end')
+        await page.keyboard.type('@')
+
+        await expect(t.suggestions).toHaveCount(2)
+        await expect.poll(() => t.dropdown.evaluate(dropdown => dropdown.style.right)).toBe('0px')
+        await expect.poll(async () => (await boxes(page)).dropdown.right).toBeLessThanOrEqual(width)
+    })
+
+    test('with `RTL`, the list is right to left and starts at the right edge of the field', async ({ mount, page }) => {
+        const t = await mount('<input>', fruit, { whitelist: ['a', 'b'], dropdown: { RTL: true, enabled: 0 } })
+
+        await t.input.click()
+
+        await expect(t.dropdown).toHaveAttribute('dir', 'rtl')
+        await expect.poll(async () => {
+            const { scope } = await boxes(page)
+            const left = await t.dropdown.evaluate(dropdown => parseFloat(dropdown.style.left))
+
+            return Math.abs(left - (scope.left + scope.width))
+        }).toBeLessThanOrEqual(1)
+    })
+
+    test('`appendTarget` as an element puts the list in it, and a click on an item adds it', async ({ mount }) => {
+        const t = await mount('<input><div id="host" style="position:relative"></div>', el =>
+            new Tagify(el, { whitelist: ['a', 'b'], dropdown: { enabled: 0, appendTarget: document.querySelector('#host') } }))
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(2)
+        expect(await t.dropdown.evaluate(dropdown => dropdown.parentElement.id)).toBe('host')
+
+        await t.suggestion('a').click()
+        await t.expectTags('a')
+    })
+
+    test('`appendTarget` as a function puts the list in the element it returns', async ({ mount }) => {
+        const t = await mount('<input><div id="host" style="position:relative"></div>', el =>
+            new Tagify(el, { whitelist: ['a', 'b'], dropdown: { enabled: 0, appendTarget: () => document.querySelector('#host') } }))
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(2)
+        expect(await t.dropdown.evaluate(dropdown => dropdown.parentElement.id)).toBe('host')
+    })
+})
+
+test.describe('a list placed by the page (`position: \'manual\'`)', () => {
+    test('#244 typing fills the list without putting it in the document, and a click on an item put in the page adds it', async ({ mount, page }) => {
+        const t = await mount('<input><div id="host"></div>', fruit, { whitelist: ['aaa', 'aab'], dropdown: { position: 'manual', enabled: 1 } })
+
+        await t.type('a')
+
+        expect(await t.events('dropdown:show')).toHaveLength(1)
+        expect(await t.run(tagify => document.contains(tagify.DOM.dropdown))).toBe(false)
+        expect(await t.run(tagify => [...tagify.DOM.dropdown.content.querySelectorAll('.tagify__dropdown__item')].map(item => item.textContent.trim())))
+            .toEqual(['aaa', 'aab'])
+
+        await t.run(tagify => { document.querySelector('#host').append(tagify.DOM.dropdown) })
+        await page.locator('#host ' + sel.dropdownItem).filter({ hasText: 'aaa' }).click()
+
+        await t.expectTags('aaa')
+    })
+
+    test('#654 items can be clicked one after the other, and the list stays where it was put, unstyled', async ({ mount, page }) => {
+        const t = await mount('<input><div id="host"></div>', fruit, { whitelist: ['a', 'b', 'c'], dropdown: { position: 'manual', enabled: 0 } })
+        const items = page.locator('#host ' + sel.dropdownItem)
+
+        await t.run(tagify => { tagify.dropdown.show(); document.querySelector('#host').append(tagify.DOM.dropdown) })
+        await items.filter({ hasText: 'a' }).click()
+        await t.expectTags('a')
+        await items.filter({ hasText: 'b' }).click()
+
+        await t.expectTags('a', 'b')
+        expect(await t.run(tagify => {
+            const dropdown = tagify.DOM.dropdown
+
+            return { parent: dropdown.parentElement.id, style: dropdown.hasAttribute('style'), dropdownClass: dropdown.classList.contains('tagify__dropdown') }
+        })).toEqual({ parent: 'host', style: false, dropdownClass: false })
+    })
+
+    test('#525 a whitelist set after the list was put in the page is listed, and a click adds its item once', async ({ mount, page }) => {
+        const t = await mount('<input><div id="host"></div>', fruit, { whitelist: [], dropdown: { position: 'manual', enabled: 0 } })
+        const items = page.locator('#host ' + sel.dropdownItem)
+
+        await t.run(tagify => {
+            tagify.dropdown.show()
+            document.querySelector('#host').append(tagify.DOM.dropdown)
+            tagify.whitelist = ['aaa', 'bbb']
+        })
+
+        await t.type('a')
+        await expect(items).toHaveText(['aaa'])
+        await items.filter({ hasText: 'aaa' }).click()
+
+        await t.expectTags('aaa')
+        await expect(t.input).toHaveText('')
+        expect(await t.events('add')).toHaveLength(1)
+        await t.events()
+        await t.expectTags('aaa')
+    })
+
+    test('#286 a click on the list of one field adds the tag to that field only', async ({ mount, page }) => {
+        const t = await mount('<input><div id="host"></div><textarea></textarea>', el => [
+            new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0, position: 'manual' } }),
+            new Tagify(document.querySelector('textarea'), { whitelist: ['x', 'z'] }),
+        ])
+
+        await t.run(tagify => { tagify.dropdown.show(); document.querySelector('#host').append(tagify.DOM.dropdown) })
+        await page.locator('#host ' + sel.dropdownItem).filter({ hasText: 'x' }).click()
+
+        await t.expectTags('x')
+        await t.other(1).expectTags()
+        expect(await t.other(1).events('add')).toEqual([])
+    })
+})
+
+test.describe('clicks and the list', () => {
+    test('#1423 a click on a tag of another field removes the list', async ({ mount }) => {
+        const t = await mount('<input><input value="a,b">', el => [
+            new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0 } }),
+            new Tagify(document.querySelectorAll('input')[1]),
+        ])
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(2)
+        await t.other(1).tag('a').click()
+
+        await expect(t.dropdown).toHaveCount(0)
+        expect(await t.events('dropdown:hide')).toHaveLength(1)
+    })
+
+    test('#1054 a click on a suggestion that lies over another field selects it, and leaves the other field alone', async ({ mount, page }) => {
+        const t = await mount('<div><input></div><div><input></div>', el => [
+            new Tagify(el, { whitelist: ['a', 'b', 'c'], dropdown: { enabled: 0 } }),
+            new Tagify(document.querySelectorAll('input')[1], { whitelist: ['a', 'b', 'c'], dropdown: { enabled: 0 } }),
+        ])
+        const other = t.other(1)
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(3)
+
+        // the list has finished its transition once the suggestion "a" lies on the other field
+        await expect.poll(async () => {
+            const item = await t.suggestion('a').boundingBox()
+            const field = await other.scope.boundingBox()
+
+            return item.x < field.x + field.width && field.x < item.x + item.width && item.y < field.y + field.height && field.y < item.y + item.height
+        }).toBe(true)
+
+        await t.suggestion('a').click()
+
+        await t.expectTags('a')
+        await expect(t.input).toBeFocused()
+        await other.expectTags()
+        expect(await other.events('focus', 'dropdown:show')).toEqual([])
+        await expect(other.scope).not.toHaveClass(new RegExp(sel.focus.slice(1)))
+    })
+
+    test('#1321 a click on a tag of an unfocused field shows no list', async ({ mount }) => {
+        const t = await mount('<input value="a,b">', withWhitelist, ['a', 'b', 'c', 'd'])
+
+        await t.tag('a').click()
+
+        expect((await t.events('click', 'dropdown:show')).map(event => event.type)).toEqual(['click'])
+        await expect(t.dropdown).toHaveCount(0)
+    })
+
+    test('#1321 a click on a tag while the list is open leaves it open', async ({ mount }) => {
+        const t = await mount('<input value="a,b">', withWhitelist, ['a', 'b', 'c', 'd'])
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(2)
+        await t.tag('a').click()
+
+        expect((await t.events('click', 'dropdown:show', 'dropdown:hide')).map(event => event.type)).toEqual(['dropdown:show', 'click'])
+        await expect(t.suggestions).toHaveCount(2)
+    })
+
+    test('#1383 a click on the padding of an unfocused field shows the list', async ({ mount }) => {
+        const t = await mount('<style>.tagify{padding:20px}</style><input>', withWhitelist, ['a', 'b'])
+
+        await t.scope.click({ position: { x: 5, y: 5 } })
+
+        expect((await t.events('dropdown:show', 'dropdown:hide')).map(event => event.type)).toEqual(['dropdown:show'])
+        await expect(t.suggestions).toHaveCount(2)
+    })
+
+    test('a second click on the input, later than 500 ms after the focus, removes the list, and typing goes on', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input>', withWhitelist, ['aaa', 'bbb'])
+
+        await page.clock.pauseAt(Date.now() + 60_000)
+        await t.input.click()
+        await page.clock.runFor(50)
+        await expect(t.suggestions).toHaveCount(2)
+
+        await page.clock.runFor(700)
+        await t.input.click()
+        await page.clock.runFor(300)
+        await expect(t.dropdown).toHaveCount(0)
+
+        await t.type('xy')
+
+        await expect(t.input).toHaveText('xy')
+        expect((await t.run(tagify => tagify.testEvents)).filter(event => event.type == 'input').map(event => event.value)).toEqual(['x', 'xy'])
+    })
+})
+
+test.describe('the list in special places', () => {
+    test('#1286 #1282 `addEmptyTag()` appends a tag being edited, with the focus, and shows the list', async ({ mount }) => {
+        const t = await mount('<input>', withWhitelist, ['a', 'b'])
+
+        await t.run(tagify => { tagify.addEmptyTag() })
+
+        await expect(t.tags).toHaveCount(1)
+        await expect(t.tags).toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+        await expect(t.tags.locator(sel.tagText)).toBeFocused()
+        await expect(t.suggestions).toHaveText(['a', 'b'])
+    })
+
+    test('#741 a press on the scrolling wrapper of the list selects nothing and keeps the list', async ({ mount }) => {
+        const whitelist = Array.from({ length: 30 }, (_, index) => 'aaa' + index)
+        const t = await mount('<input>', fruit, { whitelist, dropdown: { enabled: 1, maxItems: 30 } })
+
+        await t.type('aaa')
+        await expect(t.suggestions).toHaveCount(30)
+
+        // none of the headless engines draws a scrollbar that a real press can hit: a press on it is a "mousedown"
+        // whose target is the wrapper itself
+        await t.dropdown.locator(sel.dropdownWrapper).evaluate(wrapper => wrapper.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })))
+
+        expect(await t.events('dropdown:select')).toEqual([])
+        await t.expectTags()
+        await expect(t.suggestions).toHaveCount(30)
+    })
+
+    test('#1101 the list stays below the field when a container of the field scrolls', async ({ mount, page }) => {
+        const t = await mount('<div id="sc" style="height:200px; overflow:auto"><input><div style="height:1000px"></div></div>', withWhitelist, ['a', 'b'])
+        const gap = async () => { const { scope, dropdown } = await boxes(page); return Math.abs(dropdown.top - scope.bottom) }
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(2)
+        await expect.poll(gap).toBeLessThanOrEqual(2)
+
+        await page.evaluate(() => { document.querySelector('#sc').scrollTop = 50 })
+
+        await expect.poll(async () => (await boxes(page)).scope.top).toBeLessThan(0)
+        await expect.poll(gap).toBeLessThanOrEqual(2)
+    })
+
+    test('#72 in a page scrolled sideways, the list is aligned with the field', async ({ mount, page }) => {
+        const t = await mount('<style>body{width:3000px} .tagify{margin-left:1500px; width:300px}</style><input>', withWhitelist, ['a', 'b'])
+
+        await page.evaluate(() => window.scrollTo(1000, 0))
+        await t.input.click()
+
+        await expect(t.suggestions).toHaveCount(2)
+        expect(await page.evaluate(() => window.scrollX)).toBe(1000)
+        await expect.poll(async () => { const { scope, dropdown } = await boxes(page); return Math.abs(dropdown.left - scope.left) }).toBeLessThanOrEqual(1)
+    })
+
+    test('#1108 in an element shown fullscreen, a list appended to it is placed below the field and painted', async ({ mount, page }) => {
+        const t = await mount('<div id="fs" style="margin:100px 0 0 200px; background:#fff"><button id="go">fs</button><input></div>', el => {
+            const fs = document.querySelector('#fs')
+
+            document.querySelector('#go').addEventListener('click', () => fs.requestFullscreen())
+
+            return new Tagify(el, { whitelist: ['a', 'b'], dropdown: { enabled: 0, appendTarget: fs } })
+        })
+
+        await page.locator('#go').click()
+        await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('fs')
+        await t.input.click()
+
+        await expect(t.suggestions).toHaveCount(2)
+        await expect.poll(async () => {
+            const { scope, dropdown } = await boxes(page)
+
+            return Math.max(Math.abs(dropdown.left - scope.left), Math.abs(dropdown.top - scope.bottom))
+        }).toBeLessThanOrEqual(2)
+        await expect.poll(() => page.evaluate(() => {
+            const box = window.tagify.DOM.dropdown.getBoundingClientRect()
+
+            return window.tagify.DOM.dropdown.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+        })).toBe(true)
+    })
 })

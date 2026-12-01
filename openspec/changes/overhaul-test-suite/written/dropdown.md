@@ -60,6 +60,56 @@ dropdown 4.12 | "AB" lists ${listed.join(' and ')}
 dropdown 4.13 | lists the item whose \`searchBy\` has every keyword, in any order
 dropdown 4.14 | #592 #367 `searchKeys` searches only the keys it names
 dropdown 4.15 | "un" lists only the item that starts with it
+dropdown 5.1 | #623 with `searchKeys: []`, typed text lists the whole whitelist
+dropdown 5.2 | #117 the list leaves out the values that are already tags
+dropdown 5.3 | #1098 with `includeSelectedTags`, the list holds the values that are tags too, marked as selected
+dropdown 5.4 | limits the list ${how} to the first items
+dropdown 5.5 | #1013 with `maxItems: Infinity`, every item is listed and there is no footer
+dropdown 5.6 | #580 the template `dropdownItemNoMatch` is listed when an empty whitelist matches nothing
+dropdown 5.7 | #1042 a click on the item of `dropdownItemNoMatch` adds the typed text
+dropdown 5.8 | without a template, text that matches nothing shows no list and fires "dropdown:noMatch"
+dropdown 5.9 | #1091 #703 `mapValueTo` shows another property, and the selected tag keeps the data of the item
+dropdown 5.10 | #1150 with `mapValueTo` and `searchKeys`, the list and the suggested completion use the mapped text
+dropdown 5.11 | `mapValueTo` as a function shows what it returns, and a click adds the value
+dropdown 5.12 | #68 the `class` and the attributes of an item go to its tag
+dropdown 5.13 | #240 #165 a click on an element nested in a custom item adds the item, with its data
+dropdown 5.14 | markup in an item ${isMarkup ? 'is rendered' : 'is shown as text'}
+dropdown 5.15 | `dropdown.classname` adds its classes to the list
+dropdown 6.1 | the templates `dropdownHeader` and `dropdownFooter` frame the items and get the listed suggestions
+dropdown 6.2 | the default footer says how many items `maxItems` hides
+dropdown 6.3 | `dropdown.show(value)` lists the matches of the value without focusing the field
+dropdown 6.4 | `dropdown.show()`, `toggle(true)`, `hide()` and `toggle()` open and close the list
+dropdown 6.5 | `hide()` leaves the list where it was put, and `hide(true)` removes it
+dropdown 6.6 | `dropdown.selectAll()` adds every suggestion and removes the list
+dropdown 6.7 | `dropdown.refilter()` lists the current whitelist again, filtered by its argument
+dropdown 6.8 | `startsWith` lists the exact match, then the items that start with the text, then the others
+dropdown 6.9 | a function orders the list, and gets the filtered items and the typed text
+dropdown 6.10 | by default, the list is in the body, below the field
+dropdown 6.11 | the list opens at the ${placement}, whatever the room
+dropdown 6.12 | without room below the field, the list opens above it
+dropdown 6.13 | with the default `position`, the list is as wide as the field and aligned with it
+dropdown 6.14 | the list is narrower than the field and starts within its input
+dropdown 6.15 | the list is as wide as Tagify\'s input and aligned with it
+dropdown 7.1 | in a viewport of 480 px or less, the list is placed as with
+dropdown 7.2 | #450 with `position: \'text\'`, a click on the empty input shows the whole list inside the viewport
+dropdown 7.3 | #1421 in mix mode, the list of a field at the right edge of the viewport does not extend past it
+dropdown 7.4 | with `RTL`, the list is right to left and starts at the right edge of the field
+dropdown 7.5 | `appendTarget` as an element puts the list in it, and a click on an item adds it
+dropdown 7.6 | `appendTarget` as a function puts the list in the element it returns
+dropdown 7.7 | #244 typing fills the list without putting it in the document, and a click on an item put in the page adds it
+dropdown 7.8 | #654 items can be clicked one after the other, and the list stays where it was put, unstyled
+dropdown 7.9 | #525 a whitelist set after the list was put in the page is listed, and a click adds its item once
+dropdown 7.10 | #286 a click on the list of one field adds the tag to that field only
+dropdown 7.11 | #1423 a click on a tag of another field removes the list
+dropdown 7.12 | #1054 a click on a suggestion that lies over another field selects it, and leaves the other field alone
+dropdown 7.13 | #1321 a click on a tag of an unfocused field shows no list
+dropdown 7.14 | #1383 a click on the padding of an unfocused field shows the list
+dropdown 7.15 | a second click on the input, later than 500 ms after the focus, removes the list, and typing goes on
+dropdown 8.1 | #1286 #1282 `addEmptyTag()` appends a tag being edited, with the focus, and shows the list
+dropdown 8.2 | #741 a press on the scrolling wrapper of the list selects nothing and keeps the list
+dropdown 8.3 | #1101 the list stays below the field when a container of the field scrolls
+dropdown 8.4 | #72 in a page scrolled sideways, the list is aligned with the field
+dropdown 8.5 | #1108 in an element shown fullscreen, a list appended to it is placed below the field and painted
 
 ## Found while writing tests
 

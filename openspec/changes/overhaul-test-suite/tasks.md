@@ -115,13 +115,13 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 - [x] 4.4 `dropdown`, batch 4 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 4" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 4`.
 
-- [ ] 4.5 `dropdown`, batch 5 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 5" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 5`.
+- [x] 4.5 `dropdown`, batch 5 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 5" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 5`.
 
-- [ ] 4.6 `dropdown`, batch 6 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 6" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 6`.
+- [x] 4.6 `dropdown`, batch 6 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 6" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 6`.
 
-- [ ] 4.7 `dropdown`, batch 7 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 7" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 7`.
+- [x] 4.7 `dropdown`, batch 7 of 8 (15 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 7" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 7`.
 
-- [ ] 4.8 `dropdown`, batch 8 of 8 (5 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 8" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 8`.
+- [x] 4.8 `dropdown`, batch 8 of 8 (5 rows). Write a test in `tests/dropdown.spec.js` for each row of "dropdown, batch 8" in `scenarios.md`. The batch check (rule 7) applies, with `dropdown 8`.
 
 - [ ] 4.9 `select-mode`, batch 1 of 3 (15 rows). Write a test in `tests/select-mode.spec.js` for each row of "select-mode, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `select-mode 1`. Every test uses `mode: 'select'` with a `whitelist`. Some behaviour here depends on the time since the last action: the spec file has an example that controls the clock.
 
