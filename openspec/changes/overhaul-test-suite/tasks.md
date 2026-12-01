@@ -189,11 +189,11 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 - [x] 7.3 `original-field`, batch 3 of 3 (8 rows). Write a test in `tests/original-field.spec.js` for each row of "original-field, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `original-field 3`.
 
-- [ ] 7.4 `readonly`, batch 1 of 3 (15 rows). Write a test in `tests/readonly.spec.js` for each row of "readonly, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `readonly 1`.
+- [x] 7.4 `readonly`, batch 1 of 3 (15 rows). Write a test in `tests/readonly.spec.js` for each row of "readonly, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `readonly 1`.
 
-- [ ] 7.5 `readonly`, batch 2 of 3 (15 rows). Write a test in `tests/readonly.spec.js` for each row of "readonly, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `readonly 2`.
+- [x] 7.5 `readonly`, batch 2 of 3 (15 rows). Write a test in `tests/readonly.spec.js` for each row of "readonly, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `readonly 2`.
 
-- [ ] 7.6 `readonly`, batch 3 of 3 (1 rows). Write a test in `tests/readonly.spec.js` for each row of "readonly, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `readonly 3`.
+- [x] 7.6 `readonly`, batch 3 of 3 (1 rows). Write a test in `tests/readonly.spec.js` for each row of "readonly, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `readonly 3`.
 
 - [ ] 7.7 `templates`, batch 1 of 2 (15 rows). Write a test in `tests/templates.spec.js` for each row of "templates, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `templates 1`. A test that overrides class names builds its own locators from its own names: the driver's selectors come from the defaults.
 

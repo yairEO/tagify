@@ -1,15 +1,152 @@
-import { test, expect } from './support/fixtures'
+import { test, expect, sel } from './support/fixtures'
 
-test('#984 #943 Backspace removes nothing from a read-only field', async ({ mount, page, browserName }) => {
-    test.skip(browserName == 'webkit', 'outside an editable element, Backspace makes the WebKit build of Playwright go back in history, which unloads the page')
+const BACKSPACE_IN_WEBKIT = 'outside an editable element, Backspace makes the WebKit build of Playwright go back in history, which unloads the page'
+
+// the four ways a field becomes read-only or disabled. Each row: its name, the markup, the method called after the
+// creation (nothing when the attribute does it), and the attribute <tags> gets
+const WAYS = [
+    ['the `readonly` attribute', '<input readonly value="a,b">', null, 'readonly'],
+    ['setReadonly(true)', '<input value="a,b">', 'setReadonly', 'readonly'],
+    ['the `disabled` attribute', '<input disabled value="a,b">', null, 'disabled'],
+    ['setDisabled(true)', '<input value="a,b">', 'setDisabled', 'disabled'],
+]
+
+// creates Tagify with `settings`, then calls `method(true)` if one is given
+const lockedBy = (el, [method, settings]) => {
+    const tagify = new Tagify(el, settings)
+
+    if (method) tagify[method](true)
+
+    return tagify
+}
+
+const mountLocked = (mount, [html, method], settings = {}) => mount(html, lockedBy, [method, settings])
+
+// no element of Tagify can be typed into
+const expectNothingEditable = t => expect(t.scope.locator('[contenteditable="true"]')).toHaveCount(0)
+const isFocusInside = t => t.run(tagify => tagify.DOM.scope.contains(document.activeElement))
+const editEvents = async t => (await t.events()).map(event => event.type).filter(type => type.startsWith('edit:'))
+
+for (const [way, html, method, attribute] of WAYS) {
+    const isDisabled = attribute == 'disabled'
+
+    test.describe(`made read-only by ${way}`, () => {
+        test('<tags> has the attribute, nothing is editable and the X buttons are hidden', async ({ mount }) => {
+            const t = await mountLocked(mount, [html, method])
+
+            await expect(t.scope).toHaveAttribute(attribute)
+            await expectNothingEditable(t)
+            await expect(t.tags.locator(sel.tagX)).toHaveCount(2)
+            for (const x of await t.tags.locator(sel.tagX).all()) await expect(x).toHaveCSS('display', 'none')
+        })
+
+        test('a paste adds no tag', async ({ mount }) => {
+            const t = await mountLocked(mount, [html, method])
+
+            await t.paste('x')
+
+            await t.expectTags('a', 'b')
+            await expect(t.input).toHaveText('')
+        })
+
+        test('a double-click on a tag does not edit it', async ({ mount }) => {
+            const t = await mountLocked(mount, [html, method])
+
+            // a disabled <tags> has `pointer-events: none`
+            await t.tag('a').dblclick({ force: isDisabled })
+
+            await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+            await expectNothingEditable(t)
+            expect(await editEvents(t)).toEqual([])
+        })
+
+        test('turned off again, tags can be added, removed and edited', async ({ mount, page }) => {
+            const t = await mountLocked(mount, [html, method], { dropdown: { enabled: 2 } })
+
+            await t.run((tagify, isDisabled) => { isDisabled ? tagify.setDisabled(false) : tagify.setReadonly(false) }, isDisabled)
+            await expect(t.scope).not.toHaveAttribute(attribute)
+
+            await t.input.click()
+            await t.type('c')
+            await t.press('Enter')
+            await t.expectTags('a', 'b', 'c')
+
+            await t.paste('d')
+            await t.expectTags('a', 'b', 'c', 'd')
+
+            await t.press('Backspace')
+            await t.expectTags('a', 'b', 'c')
+
+            await t.tag('c').locator(sel.tagX).click()
+            await t.expectTags('a', 'b')
+
+            await t.tag('b').dblclick()
+            await page.keyboard.press('ControlOrMeta+a')
+            await page.keyboard.type('z')
+            await page.keyboard.press('Enter')
+            await t.expectTags('a', 'z')
+        })
+    })
+}
+
+test('#89 a read-only field shows no input and no placeholder, and typing adds nothing', async ({ mount, page }) => {
+    const t = await mount('<input readonly value="a,b" placeholder="type here">')
+    const box = await t.scope.boundingBox()
+
+    await t.scope.click({ position: { x: box.width - 3, y: box.height / 2 } })
+    await page.keyboard.type('x')
+    await page.keyboard.press('Enter')
+
+    await expect(t.scope).toHaveAttribute('readonly')
+    expect(await t.input.evaluate(input => input.isContentEditable)).toBe(false)
+    await expect(t.input).toBeHidden()
+    await t.expectTags('a', 'b')
+})
+
+test('after setReadonly(true), typing in the field adds nothing', async ({ mount, page }) => {
+    const t = await mount('<input value="a,b">', el => {
+        const tagify = new Tagify(el, { dropdown: { enabled: 2 } })
+
+        tagify.setReadonly(true)
+
+        return tagify
+    })
+
+    await t.scope.click()
+    await page.keyboard.type('x')
+    await page.keyboard.press('Enter')
+
+    await t.expectTags('a', 'b')
+    await expect(t.input).toHaveText('')
+})
+
+for (const [way, html, method] of WAYS.slice(0, 2))
+    test(`#984 #943 Backspace removes nothing from a read-only field, made read-only by ${way}`, async ({ mount, page, browserName }) => {
+        test.skip(browserName == 'webkit', BACKSPACE_IN_WEBKIT)
+
+        const t = await mountLocked(mount, [html, method])
+
+        await t.tag('a').click()
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags('a', 'b')
+        expect(await t.events('remove')).toEqual([])
+    })
+
+test('#1195 Enter, Backspace and Delete on a tag of a read-only field neither edit nor remove it', async ({ mount, page, browserName }) => {
+    test.skip(browserName == 'webkit', BACKSPACE_IN_WEBKIT)
 
     const t = await mount('<input readonly value="a,b">')
 
-    await t.scope.click()
+    await t.tag('a').click()
+    await page.keyboard.press('Enter')
     await page.keyboard.press('Backspace')
+    await page.keyboard.press('Delete')
 
+    await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+    await expectNothingEditable(t)
     await t.expectTags('a', 'b')
-    expect(await t.events('remove')).toEqual([])
+    expect((await t.events()).map(event => event.type).filter(type => type == 'remove' || type.startsWith('edit:'))).toEqual([])
 })
 
 test.describe('setReadonly(false)', () => {
@@ -31,4 +168,358 @@ test.describe('setReadonly(false)', () => {
 
             await t.expectTags('a', 'b')
         })
+})
+
+// turns read-only (or disabled) off in a field created without a `dropdown` setting, and types a tag
+async function typeAfterUnlocking(mount, html, method, attribute) {
+    const t = await mount(html)
+
+    await t.run((tagify, method) => { tagify[method](false) }, method)
+    await expect(t.scope).not.toHaveAttribute(attribute)
+
+    await t.input.click()
+    await t.type('abc')
+    await t.press('Enter')
+
+    await t.expectTags('abc')
+    expect(await t.input.evaluate(input => input.innerHTML)).not.toMatch(/<br|\n/)
+}
+
+test('#1454 setReadonly(false) without a `dropdown` setting lets a tag be typed', async ({ mount }) => {
+    test.fail(true, 'setReadonly(false) throws `Cannot read properties of undefined (reading \'enabled\')`')
+
+    await typeAfterUnlocking(mount, '<input readonly>', 'setReadonly', 'readonly')
+})
+
+test('#1221 setDisabled(false) without a `dropdown` setting lets a tag be typed', async ({ mount }) => {
+    test.fail(true, 'setDisabled(false) throws `Cannot read properties of undefined (reading \'enabled\')`')
+
+    await typeAfterUnlocking(mount, '<input disabled>', 'setDisabled', 'disabled')
+})
+
+test('#671 setReadonly(true) ends an edit and keeps the tags from being edited, and setReadonly(false) undoes it', async ({ mount }) => {
+    const t = await mount('<input value="a,b">', el => new Tagify(el, { dropdown: { enabled: 2 } }))
+
+    await t.tag('a').dblclick()
+    await expect(t.scope.locator(sel.tagEditing)).toHaveCount(1)
+    await t.run(tagify => { tagify.setReadonly(true) })
+    // the edit ended: setReadonly() took the focus out of Tagify (the double-click below focuses the tag `b` again)
+    expect(await isFocusInside(t)).toBe(false)
+    await t.tag('b').dblclick()
+
+    await expect(t.scope).toHaveAttribute('readonly')
+    await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+    expect(await t.input.evaluate(input => input.contentEditable)).toBe('false')
+    expect(await t.tag('b').evaluate(tag => tag.querySelector('[contenteditable="true"]') == null)).toBe(true)
+
+    await t.run(tagify => { tagify.setReadonly(false) })
+    await expect(t.scope).not.toHaveAttribute('readonly')
+    await t.type('c')
+    await t.press('Enter')
+
+    await t.expectTags('a', 'b', 'c')
+})
+
+test('#1328 setReadonly(true) and setDisabled(true) leave the focus where it is', async ({ mount, page }) => {
+    const t = await mount('<input value="a"><input id="other">')
+    const other = page.locator('#other')
+
+    await other.focus()
+
+    await t.run(tagify => { tagify.setReadonly(true) })
+    await expect(other).toBeFocused()
+
+    await t.run(tagify => { tagify.setDisabled(true) })
+    await expect(other).toBeFocused()
+})
+
+test('#920 #854 a disabled field takes no input and opens no suggestions', async ({ mount, page }) => {
+    const t = await mount('<input disabled value="a">', el => new Tagify(el, { whitelist: ['x1', 'x2'], dropdown: { enabled: 0 } }))
+
+    await t.scope.click({ force: true })
+    await page.keyboard.type('x')
+    await page.keyboard.press('Enter')
+
+    await expect(t.scope).toHaveAttribute('disabled')
+    await expectNothingEditable(t)
+    expect(await t.run(tagify => tagify.settings.userInput)).toBe(false)
+    await t.expectTags('a')
+    expect(await t.events('dropdown:show')).toEqual([])
+    await expect(t.suggestions).toHaveCount(0)
+    expect(await isFocusInside(t)).toBe(false)
+})
+
+test('#1002 after setDisabled(true) the field cannot be focused, also not with Tab', async ({ mount, page }) => {
+    const t = await mount('<button id="prev">prev</button><input value="a"><button id="after">after</button>', el => {
+        const tagify = new Tagify(el)
+
+        tagify.setDisabled(true)
+
+        return tagify
+    })
+
+    await t.scope.click({ force: true })
+    await page.keyboard.type('x')
+    await page.keyboard.press('Enter')
+    expect(await isFocusInside(t)).toBe(false)
+
+    await page.locator('#prev').focus()
+    await page.keyboard.press('Tab')
+
+    await expect(page.locator('#after')).toBeFocused()
+    await expect(t.scope).toHaveAttribute('disabled')
+    expect(await t.input.evaluate(input => [input.contentEditable, input.tabIndex])).toEqual(['false', -1])
+    await t.expectTags('a')
+})
+
+test('#853 a read-only select field shows its value', async ({ mount }) => {
+    const t = await mount('<input readonly value="a">', el => new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] }))
+
+    await expect(t.scope).toHaveAttribute('readonly')
+    await expect(t.tags).toHaveCount(1)
+    await expect(t.tag('a')).toBeVisible()
+    const box = await t.tag('a').boundingBox()
+    expect(box.width).toBeGreaterThan(0)
+    expect(box.height).toBeGreaterThan(0)
+    expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'a' }])
+})
+
+test('the `readonly` setting makes a field read-only without the attribute', async ({ mount, page }) => {
+    const t = await mount('<input value="a">', el => new Tagify(el, { readonly: true }))
+
+    await t.scope.click()
+    await page.keyboard.type('x')
+    await page.keyboard.press('Enter')
+
+    await expect(t.scope).toHaveAttribute('readonly')
+    await expectNothingEditable(t)
+    await t.expectTags('a')
+})
+
+test('#1067 a click on a read-only select field opens no suggestions', async ({ mount, page }) => {
+    await page.clock.install()
+
+    const t = await mount('<input value="a">', el => {
+        const tagify = new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] })
+
+        tagify.setReadonly(true)
+
+        return tagify
+    })
+
+    // a read-only select field has `pointer-events: none`
+    await t.scope.locator(sel.tagText).click({ force: true })
+    await page.clock.runFor(300)
+
+    await expect(t.suggestions).toHaveCount(0)
+    await t.expectTags('a')
+})
+
+test.describe('read-only tags', () => {
+    const A_READONLY = `<input value='[{"value":"a","readonly":true},{"value":"b"}]'>`
+
+    test('#943 a read-only tag is removed neither by keys nor by removeTags()', async ({ mount, page, browserName }) => {
+        test.skip(browserName == 'webkit', BACKSPACE_IN_WEBKIT)
+
+        const t = await mount(A_READONLY)
+
+        await t.tag('a').click()
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press('Delete')
+        await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[0]) })
+        await t.run(tagify => { tagify.removeTags('a') })
+
+        await t.expectTags('a', 'b')
+        expect(await t.events('remove')).toEqual([])
+    })
+
+    test('#125 Backspace in the input and removeTags() leave a read-only last tag', async ({ mount }) => {
+        const t = await mount(`<input value='[{"value":"a"},{"value":"b","readonly":true}]'>`)
+
+        await t.input.click()
+        await t.press('Backspace')
+        await t.press('Backspace')
+        await t.run(tagify => { tagify.removeTags('b') })
+
+        await expect(t.tag('b')).toHaveCount(1)
+        await expect(t.tag('b')).toHaveAttribute('readonly')
+        expect((await t.events('remove')).filter(event => event.data?.value == 'b')).toEqual([])
+        expect(await t.run(tagify => tagify.value.map(tag => tag.value))).toContain('b')
+    })
+
+    test('#950 `readonly: false` makes no read-only tag, `readonly: true` does', async ({ mount }) => {
+        const t = await mount('<input>')
+
+        await t.run(tagify => { tagify.addTags([{ value: 'TAG 1', readonly: false }, { value: 'TAG 2', readonly: true }]) })
+        await t.expectTags('TAG 1', 'TAG 2')
+
+        await expect(t.tag('TAG 1')).not.toHaveAttribute('readonly')
+        expect(await t.run(tagify => 'readonly' in tagify.value[0])).toBe(false)
+        await expect(t.tag('TAG 2')).toHaveAttribute('readonly')
+        await expect(t.tag('TAG 2')).toHaveAttribute('aria-readonly', 'true')
+        await expect(t.tag('TAG 2').locator(sel.tagX)).toHaveCSS('display', 'none')
+
+        await t.tag('TAG 1').locator(sel.tagX).click()
+
+        await t.expectTags('TAG 2')
+    })
+
+    test('a read-only tag cannot be edited while the others can', async ({ mount, page }) => {
+        const t = await mount(A_READONLY)
+
+        await t.tag('a').dblclick()
+        await expect(t.tag('a')).not.toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+        expect(await editEvents(t)).toEqual([])
+
+        await t.tag('b').dblclick()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('c')
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('a', 'c')
+        await expect(t.tag('a')).not.toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+        await expect(t.tag('a')).toHaveAttribute('readonly')
+    })
+
+    test('a read-only tag cannot be removed while the others can', async ({ mount }) => {
+        const t = await mount(A_READONLY)
+
+        await t.tag('b').locator(sel.tagX).click()
+
+        await expect(t.tag('a').locator(sel.tagX)).toHaveCSS('display', 'none')
+        await t.expectTags('a')
+    })
+})
+
+test.describe('`userInput: false`', () => {
+    const onlyChoose = el => new Tagify(el, { userInput: false, whitelist: ['a', 'b', 'c'] })
+
+    test('typing changes neither the input nor the suggestions', async ({ mount }) => {
+        const t = await mount('<input value="a">', onlyChoose)
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveText(['b', 'c'])
+        await t.listReady()
+        await t.type('c')
+
+        await expectNothingEditable(t)
+        await expect(t.input).toHaveText('')
+        await expect(t.suggestions).toHaveText(['b', 'c'])
+        await t.expectTags('a')
+    })
+
+    test('a paste adds nothing', async ({ mount }) => {
+        const t = await mount('<input value="a">', onlyChoose)
+
+        await t.paste('x')
+
+        await t.expectTags('a')
+        await expect(t.input).toHaveText('')
+    })
+
+    test('a suggestion can still be chosen', async ({ mount }) => {
+        const t = await mount('<input value="a">', onlyChoose)
+
+        await t.input.click()
+        await t.listReady()
+        await t.suggestion('b').click()
+
+        await t.expectTags('a', 'b')
+    })
+
+    test('a tag can still be removed with its X', async ({ mount }) => {
+        const t = await mount('<input value="a,b">', onlyChoose)
+
+        await t.tag('a').locator(sel.tagX).click()
+
+        await t.expectTags('b')
+    })
+
+    test('a double-click does not edit a tag', async ({ mount }) => {
+        const t = await mount('<input value="a,b">', onlyChoose)
+
+        await t.tag('a').dblclick()
+
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+        await expectNothingEditable(t)
+    })
+})
+
+test.describe('mix mode', () => {
+    test('#536 a read-only field shows its text and tags, and typing changes nothing', async ({ mount, page }) => {
+        const t = await mount('<textarea readonly>some text [[a]] more</textarea>', el => new Tagify(el, { mode: 'mix', whitelist: ['a'] }))
+        const textarea = await t.original.inputValue()
+
+        await expect(t.input).toBeVisible()
+        expect(await t.input.evaluate(input => getComputedStyle(input).visibility)).toBe('visible')
+        await expect(t.input).toContainText('some text')
+        await expect(t.input).toContainText('more')
+        await expect(t.tag('a')).toBeVisible()
+        await expect(t.scope).toHaveAttribute('readonly')
+        await expectNothingEditable(t)
+
+        const text = await t.input.textContent()
+
+        await t.input.click()
+        await page.keyboard.type('Q')
+
+        await expect(t.input).toHaveText(text)
+        await expect(t.original).toHaveValue(textarea)
+    })
+
+    test('#683 of two fields, only the read-only one is locked', async ({ mount }) => {
+        const t = await mount(
+            '<textarea>Please refer to [[001]]</textarea><textarea readonly>See [[001]] and [[002]]</textarea>',
+            () => [...document.querySelectorAll('textarea')].map(el =>
+                new Tagify(el, { mode: 'mix', pattern: /#/, enforceWhitelist: true, duplicates: true, whitelist: ['001', '002'] })),
+        )
+        const second = t.other(1)
+
+        await expect(t.scope).not.toHaveAttribute('readonly')
+        await expect(second.scope).toHaveAttribute('readonly')
+        expect(await second.input.evaluate(input => input.isContentEditable)).toBe(false)
+        await expect(second.tags.locator(sel.tagX)).toHaveCount(2)
+        for (const x of await second.tags.locator(sel.tagX).all()) await expect(x).toHaveCSS('display', 'none')
+        expect(await t.input.evaluate(input => input.isContentEditable)).toBe(true)
+
+        await t.tag('001').locator(sel.tagX).click()
+
+        await expect(t.tags).toHaveCount(0)
+        await expect(t.original).not.toHaveValue(/\[\[/)
+    })
+
+    test('#711 after setReadonly(false) a tag can be removed with its X', async ({ mount }) => {
+        const t = await mount('<textarea readonly>hello [[a]]</textarea>', el => new Tagify(el, { mode: 'mix', dropdown: { enabled: 1 } }))
+
+        await t.run(tagify => { tagify.setReadonly(false) })
+        await expect(t.scope).not.toHaveAttribute('readonly')
+        await expect(t.input).toHaveAttribute('contenteditable', 'true')
+
+        await t.tag('a').locator(sel.tagX).click()
+
+        await expect(t.tags).toHaveCount(0)
+        expect(await t.events('remove')).toHaveLength(1)
+        await expect(t.original).not.toHaveValue(/\[\[/)
+    })
+
+    test('after setReadonly(true), typing opens no suggestions and changes nothing', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello [[a]] world</textarea>', el => {
+            const tagify = new Tagify(el, { mode: 'mix', whitelist: ['a', 'b'], dropdown: { enabled: 1 } })
+
+            tagify.setReadonly(true)
+
+            return tagify
+        })
+        const textarea = await t.original.inputValue()
+
+        await t.input.click()
+        await page.keyboard.type('x @')
+
+        await expect(t.scope).toHaveAttribute('readonly')
+        await expectNothingEditable(t)
+        await expect(t.tag('a').locator(sel.tagX)).toHaveCSS('display', 'none')
+        expect(await t.events('dropdown:show')).toEqual([])
+        await expect(t.suggestions).toHaveCount(0)
+        await expect(t.original).toHaveValue(textarea)
+    })
 })
