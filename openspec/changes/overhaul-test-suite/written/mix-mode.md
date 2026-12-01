@@ -45,3 +45,41 @@ mix-mode 3.12 | #258 `transformTag` changes the tag made of a suggestion
 mix-mode 3.13 | #1214 an edited tag of a mix field is accepted
 mix-mode 3.14 | #487 tags made before and after the text keep the order of the text
 mix-mode 3.15 | #532 #451 after ${how}, the text typed lands after the last tag
+mix-mode 4.1 | #470 #362 #330 Backspace deletes a tag just made of a suggestion, and the caret stays in the input
+mix-mode 4.2 | #430 #384 Backspace after the second of two adjacent tags removes only it, and the next presses the first
+mix-mode 4.3 | #516 after Backspace deleted a tag with a space, a suggestion chosen next becomes a tag
+mix-mode 4.4 | #329 Backspace deletes only the characters typed after a tag and its text
+mix-mode 4.5 | #837 Backspace at the end of the last line leaves the earlier lines untouched
+mix-mode 4.6 | #713 #658 Backspace at the start of the input changes nothing
+mix-mode 4.7 | #778 #678 typing and deleting fast after the text never removes a tag
+mix-mode 4.8 | #762 Delete at the end of the input deletes nothing
+mix-mode 4.9 | #475 with `backspace: false`, Backspace after a tag does not remove it
+mix-mode 4.10 | NOT WRITTEN: differs from the row
+mix-mode 4.11 | #234 after deleting all the content, the suggestions are offered again
+mix-mode 4.12 | #237 a tag with a space in its value is one tag, after its text
+mix-mode 4.13 | #378 a tag with an id and a prefix loads without an error and keeps its data
+mix-mode 4.14 | #385 text without tags stays as it is
+mix-mode 4.15 | #392 tags on two lines keep the line break
+mix-mode 5.1 | #896 repeated tags on three lines stay, and text typed at the end lands there
+mix-mode 5.2 | #621 with `mixTagsInterpolator` "{{ }}", values in it become tags, numbers too
+mix-mode 5.3 | #707 #279 with `mixTagsInterpolator` "{{ }}", the field is written with it
+mix-mode 5.4 | #1137 the space after a tag at the start is kept as a text node
+mix-mode 5.5 | #982 the spaces at both ends of the text are kept
+mix-mode 5.6 | #1231 two adjacent tags have a U+200B before each, so the caret can go between them
+mix-mode 5.7 | loadOriginalValues() replaces the content, and fires no "change"
+mix-mode 5.8 | parseMixTags() and getMixedTagsAsString() are inverse
+mix-mode 5.9 | removeAllTags() clears the text too, and fires one "change"
+mix-mode 5.10 | insertAfterTag() puts a text node right after the tag
+mix-mode 5.11 | `originalInputValueFormat` gets each tag and writes what it returns
+mix-mode 5.12 | without `pattern`, "@" opens the suggestions
+mix-mode 5.13 | a `pattern` given as a string works like the regular expression
+mix-mode 5.14 | is what follows a tag made of a suggestion
+mix-mode 5.15 | is what follows a tag made of a suggestion
+mix-mode 6.1 | #434 a space and Backspace after two tags with a prefix in their template keep the tags and open no list
+mix-mode 6.2 | #1000 content wrapped in an element by the browser stays in the field
+mix-mode 6.3 | #986 bold and italic keys add no markup to the field and lose no text
+mix-mode 6.4 | #1154 Backspace on all the selected text deletes it without an error
+
+## Found while writing tests
+
+- `mix-mode 4.10`: the row says Control+Z after Backspace brings the tag `a` back with its data, and passes in all engines; the test shows that in WebKit, in about 1 of 5 to 1 of 20 runs under load (3 of 15, 1 of 20), the tag element comes back without its data: `onMixTagsInput` throws `undefined is not an object (evaluating 'getSetTagData(node).value')` (events.js:651) and `tagify.value` stays `[]`. No wait cures it: the same steps pass 160 of 160 times when the test keeps a reference to the tag element, so the cause is likely that WebKit garbage-collects the JS wrapper of the detached tag (held only by its undo stack) and with it the `__tagifyTagData` property. Chromium and Firefox passed every run.

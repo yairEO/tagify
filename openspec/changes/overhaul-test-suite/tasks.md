@@ -139,11 +139,11 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 - [x] 5.3 `mix-mode`, batch 3 of 6 (15 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 3" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 3`.
 
-- [ ] 5.4 `mix-mode`, batch 4 of 6 (15 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 4" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 4`.
+- [x] 5.4 `mix-mode`, batch 4 of 6 (15 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 4" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 4`.
 
-- [ ] 5.5 `mix-mode`, batch 5 of 6 (15 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 5" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 5`.
+- [x] 5.5 `mix-mode`, batch 5 of 6 (15 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 5" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 5`.
 
-- [ ] 5.6 `mix-mode`, batch 6 of 6 (4 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 6" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 6`.
+- [x] 5.6 `mix-mode`, batch 6 of 6 (4 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 6" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 6`.
 
 - [ ] 5.7 `paste`, batch 1 of 2 (15 rows). Write a test in `tests/paste.spec.js` for each row of "paste, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `paste 1`. `t.paste(text, target)` dispatches a paste event that carries the text; `target` is Tagify's input unless given.
 
