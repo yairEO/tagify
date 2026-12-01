@@ -145,11 +145,11 @@ Each task below writes the tests of one batch of `scenarios.md`: about 15 rows, 
 
 - [x] 5.6 `mix-mode`, batch 6 of 6 (4 rows). Write a test in `tests/mix-mode.spec.js` for each row of "mix-mode, batch 6" in `scenarios.md`. The batch check (rule 7) applies, with `mix-mode 6`.
 
-- [ ] 5.7 `paste`, batch 1 of 2 (15 rows). Write a test in `tests/paste.spec.js` for each row of "paste, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `paste 1`. `t.paste(text, target)` dispatches a paste event that carries the text; `target` is Tagify's input unless given.
+- [x] 5.7 `paste`, batch 1 of 2 (15 rows). Write a test in `tests/paste.spec.js` for each row of "paste, batch 1" in `scenarios.md`. The batch check (rule 7) applies, with `paste 1`. `t.paste(text, target)` dispatches a paste event that carries the text; `target` is Tagify's input unless given.
 
-- [ ] 5.8 `paste`, batch 2 of 2 (7 rows). Write a test in `tests/paste.spec.js` for each row of "paste, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `paste 2`.
+- [x] 5.8 `paste`, batch 2 of 2 (7 rows). Write a test in `tests/paste.spec.js` for each row of "paste, batch 2" in `scenarios.md`. The batch check (rule 7) applies, with `paste 2`.
 
-- [ ] 5.9 Run `pnpm run test:browsers`, then `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first two exit 0.
+- [x] 5.9 Run `pnpm run test:browsers`, then `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first two exit 0.
 
 ## 6. Keyboard, focus, events and API
 
