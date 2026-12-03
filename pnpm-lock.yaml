@@ -562,8 +562,8 @@ packages:
     engines: {node: '>=0.4.0'}
     hasBin: true
 
-  acorn@8.11.3:
-    resolution: {integrity: sha512-Y9rRfJG5jcKOE0CLisYbojUjIrIEE7AGMzA/Sm4BslANhbS+cDMpgBdcPT91oJ7OuJ9hYJBx59RjbhxVnrF8Xg==}
+  acorn@8.19.0:
+    resolution: {integrity: sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw==}
     engines: {node: '>=0.4.0'}
     hasBin: true
 
@@ -2531,8 +2531,8 @@ packages:
     resolution: {integrity: sha512-vuXahxgVtBzZO4YbaME70pfoIr1AJDStlQo33+kCVZc7xbwB8VzxuMZTLGf4ge+mZW/YeaFPpc2fivAkc9IqFw==}
     engines: {node: '>=0.10.0'}
 
-  terser@5.30.3:
-    resolution: {integrity: sha512-STdUgOUx8rLbMGO9IOwHLpCqolkDITFFQSMYYwKE1N2lY6MVSaeoi10z/EhWxRc6ybqoVmKSkhKYH/XUpl7vSA==}
+  terser@5.51.4:
+    resolution: {integrity: sha512-VPi1CkDvCWLGUVIToctNBG+NdHbSXwOPjHJnQ3pdB0XknaldnI76wSkAFOGxV2ZdkzOP5d6gpQ5c58XvDghRvw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -2874,7 +2874,7 @@ snapshots:
     dependencies:
       serialize-javascript: 7.1.2
       smob: 1.5.0
-      terser: 5.30.3
+      terser: 5.51.4
     optionalDependencies:
       rollup: 4.63.4
 
@@ -3053,7 +3053,7 @@ snapshots:
 
   acorn@6.4.2: {}
 
-  acorn@8.11.3: {}
+  acorn@8.19.0: {}
 
   ansi-colors@1.0.1:
     dependencies:
@@ -4039,7 +4039,7 @@ snapshots:
   gulp-terser@2.1.0:
     dependencies:
       plugin-error: 1.0.1
-      terser: 5.30.3
+      terser: 5.51.4
       through2: 4.0.2
       vinyl-sourcemaps-apply: 0.2.1
 
@@ -5266,10 +5266,10 @@ snapshots:
       os-tmpdir: 1.0.2
       uuid: 2.0.3
 
-  terser@5.30.3:
+  terser@5.51.4:
     dependencies:
       '@jridgewell/source-map': 0.3.6
-      acorn: 8.11.3
+      acorn: 8.19.0
       commander: 2.20.3
       source-map-support: 0.5.21
 
