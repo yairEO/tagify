@@ -89,6 +89,47 @@ test.describe('the attributes of a tag', () => {
         await expect(t.tags).toHaveAttribute('title', value)
         expect(await attributeNames(t.tags)).toEqual(['class', 'contenteditable', 'tabindex', 'title', 'value'])
     })
+
+    test('the `value` attribute of a tag is its value, also with "&" and an apostrophe', async ({ mount }) => {
+        test.fail(true, 'the attribute is escaped twice: it reads `a&amp;b`, and the apostrophe of `it\'s` reads as its numeric HTML entity (the `title` and the text are right)')
+
+        const t = await mount('<input>')
+
+        await t.run(tagify => { tagify.addTags(['a&b', "it's"]) })
+
+        await t.expectTags('a&b', "it's")
+        expect(await t.tags.evaluateAll(tags => tags.map(tag => tag.getAttribute('value')))).toEqual(['a&b', "it's"])
+    })
+})
+
+test('with a `max-width` on the tags, the text of a long tag of several words stays on one line and is cut with an ellipsis', async ({ mount }) => {
+    test.fail(true, 'the tag is 60 px wide but 190 px high: the text wraps (`white-space: pre-wrap`) and nothing is cut')
+
+    const t = await mount('<style>.tagify__tag { max-width: 60px }</style><input>')
+    const long = 'a very long value that does not fit in sixty pixels'
+
+    // the tag "a" is one line high: the long tag is compared with it
+    await t.run((tagify, long) => { tagify.addTags(['a', long]) }, long)
+    await t.expectTags('a', long)
+
+    const [short, tag] = [await t.tag('a').boundingBox(), await t.tag(long).boundingBox()]
+
+    // Firefox gives 60.000003
+    expect(Math.round(tag.width)).toBeLessThanOrEqual(60)
+    expect(Math.round(tag.height - short.height) || 0).toBe(0)
+    expect(await t.tag(long).locator(sel.tagText).evaluate(text => ({
+        textOverflow: getComputedStyle(text).textOverflow,
+        cut: text.scrollWidth > text.clientWidth,
+    }))).toEqual({ textOverflow: 'ellipsis', cut: true })
+})
+
+test('the `dir="rtl"` of the field makes the scope right to left', async ({ mount }) => {
+    test.fail(true, 'the `dir` attribute of the field is not carried to the scope, whose `direction` stays `ltr`')
+
+    const t = await mount('<div style="width:600px"><input dir="rtl" value="a"></div>')
+
+    await t.expectTags('a')
+    expect(await t.scope.evaluate(scope => getComputedStyle(scope).direction)).toBe('rtl')
 })
 
 test('#209 a suggestion with an apostrophe is one plain item, and clicking it adds it', async ({ mount }) => {

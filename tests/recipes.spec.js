@@ -1055,6 +1055,79 @@ test.describe('FAQ', () => {
         expect(await t.changes()).toEqual(['["a","b","c"]'])
     })
 
+    // how many rows the tags make (the number of different tops), and the numbers of lines the texts of the tags take
+    const layoutOfTags = t => t.tags.evaluateAll((tags, tagText) => ({
+        rows: new Set(tags.map(tag => Math.round(tag.getBoundingClientRect().top))).size,
+        linesOfText: [...new Set(tags.map(tag => {
+            const range = document.createRange()
+
+            range.selectNodeContents(tag.querySelector(tagText).firstChild)
+
+            return range.getClientRects().length
+        }))],
+    }), sel.tagText)
+
+    // each case: what the values are, how each starts (the number follows), and the defect of each of the two recipes, if
+    // there is one
+    const singleRow = [
+        ['one word', 'tag', null, null],
+        ['two words', 'two words ',
+            'the tags are in one row, but the text of each tag wraps inside it (tags 63.6px high, the field 75.6px instead of 39.6px)',
+            'the text of each tag wraps inside it (63.6px high)'],
+    ]
+
+    for (const [words, prefix, defect, defectOfOneLine] of singleRow) {
+        test(`FAQ: Single-row tags with horizontal scrollbar, 30 tags of ${words} stay in one row, each one line high, and the field scrolls`, async ({ mount, page }) => {
+            test.fail(!!defect, defect)
+
+            const t = await mount('<input>')
+
+            await page.addStyleTag({ content: '.tagify { flex-wrap: nowrap; overflow-x: auto; width: 100%; max-width: 500px; scrollbar-width: thin; }' })
+            await t.run((tagify, prefix) => { tagify.addTags(Array.from({ length: 30 }, (_, index) => prefix + index)) }, prefix)
+
+            await expect(t.tags).toHaveCount(30)
+            expect((await t.scope.boundingBox()).width).toBe(500)
+            expect(await t.scope.evaluate(scope => scope.scrollWidth > scope.clientWidth)).toBe(true)
+            expect(await layoutOfTags(t)).toEqual({ rows: 1, linesOfText: [1] })
+        })
+
+        test(`FAQ: Render tags in one single line, 60 tags of ${words} stay in one row, each one line high`, async ({ mount, page }) => {
+            test.fail(!!defectOfOneLine, defectOfOneLine)
+
+            const t = await mount('<input>')
+
+            await page.addStyleTag({ content: '.tagify { flex-wrap: nowrap; }' })
+            await t.run((tagify, prefix) => { tagify.addTags(Array.from({ length: 60 }, (_, index) => prefix + index)) }, prefix)
+
+            await expect(t.tags).toHaveCount(60)
+            expect(await layoutOfTags(t)).toEqual({ rows: 1, linesOfText: [1] })
+        })
+    }
+
+    test.describe('FAQ: Writing to tagify textarea', () => {
+        const saved = 'hello [[{"value":"kenny"}]] and [[{"value":"stan","id":7}]] end'
+
+        // each case: the textarea, and the defect, if there is one
+        const textareas = [
+            ['an empty textarea', '<textarea></textarea>', null],
+            ['a textarea that already holds the saved text', `<textarea>${saved}</textarea>`, 'the input shows the raw text `hello [[{"value":"kenny"}]] and [[{"value":"stan","id":7}]] end` with no tag element, while `tagify.value` still lists both'],
+        ]
+
+        for (const [textarea, html, defect] of textareas)
+            test(`FAQ: Writing to tagify textarea, parseMixTags() of a saved text on ${textarea} shows its text and its tags`, async ({ mount }) => {
+                test.fail(!!defect, defect)
+
+                const t = await mount(html, el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['kenny', 'kyle', 'stan'] }))
+
+                await t.run((tagify, saved) => { tagify.parseMixTags(saved) }, saved)
+
+                await t.expectTags('kenny', 'stan')
+                await expect(t.input).toHaveText('hello kenny and stan end')
+                await expect(t.tag('stan')).toHaveAttribute('id', '7')
+                await expect(t.original).toHaveValue(saved)
+            })
+    })
+
     test('FAQ: Scroll all tags within one line, instead of growing vertically, the tags stay in one row and the field scrolls', async ({ mount, page }) => {
         const t = await mount('<div style="width:400px"><input></div>')
 
@@ -1230,6 +1303,72 @@ test.describe('FAQ', () => {
         for (const uid of ['1', '2', '3']) await expect(t.tag('user ' + uid)).toHaveAttribute('uid', uid)
         await expect(t.original).toHaveValue('[{"value":"user 1","uid":1},{"value":"user 2","uid":2},{"value":"user 3","uid":3}]')
         expect(await t.changes()).toEqual(['[{"value":"user 1","uid":1},{"value":"user 2","uid":2},{"value":"user 3","uid":3}]'])
+    })
+
+    test('FAQ: Custom (multiple) tag validation & AJAX, a `validate` setting that accepts only "whatever" refuses another value with its message', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { validate: tagData => tagData.value == 'whatever' || 'only whatever' }))
+
+        await t.run(tagify => { tagify.addTags(['x', 'whatever']) })
+
+        await t.expectTags('whatever')
+        expect(await t.events('invalid')).toEqual([{ type: 'invalid', data: { value: 'x' }, message: 'only whatever' }])
+        expect(await t.events('add')).toContainEqual({ type: 'add', data: { value: 'whatever' } })
+    })
+
+    test.describe('FAQ: Add a tag at *caret* position in *mixed mode*', () => {
+        // the click listener of the issue, on the button of the page
+        const withButton = el => {
+            const tagify = new Tagify(el, { mode: 'mix' })
+
+            document.querySelector('button').addEventListener('click', () => {
+                const tagElm = tagify.createTagElem({ value: 'my tag' })
+
+                tagify.injectAtCaret(tagElm)
+
+                const elm = tagify.insertAfterTag(tagElm)
+
+                tagify.placeCaretAfterNode(elm)
+            })
+
+            return tagify
+        }
+
+        // the nodes of the input: a text as itself, a tag as "tag: <its text>", another element as its name. The <br>
+        // that ends the content in mix mode is not part of the text and is left out
+        const nodes = t => t.run(tagify => {
+            const list = [...tagify.DOM.input.childNodes]
+
+            if (list.at(-1)?.nodeName == 'BR') list.pop()
+
+            return list.map(node => node.nodeType == Node.TEXT_NODE ? node.data
+                : node.matches('.' + tagify.settings.classNames.tag.split(' ')[0]) ? 'tag: ' + node.querySelector('.' + tagify.settings.classNames.tagText).textContent
+                    : node.nodeName)
+        })
+
+        test('FAQ: Add a tag at *caret* position in *mixed mode*, the tag and a space go where the caret was, and the typing goes on after them', async ({ mount, page }) => {
+            const t = await mount('<textarea>hello world</textarea><button>add</button>', withButton)
+
+            await t.caret({ text: 'hello ' })
+            await page.getByRole('button', { name: 'add' }).click()
+
+            expect(await nodes(t)).toEqual(['hello ', 'tag: my tag', ' ', 'world'])
+            expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'my tag' }])
+
+            await page.keyboard.type('X')
+
+            await expect(t.original).toHaveValue(/^hello \[\[\{"value":"my tag"\}\]\]\sXworld\s*$/)
+        })
+
+        test('FAQ: Add a tag at *caret* position in *mixed mode*, in a field never focused the tag and a space go right after the text', async ({ mount, page }) => {
+            test.fail(true, 'the tag is appended after the trailing `<br>`, which turns into a line break: the textarea is `hello world\\n[[{"value":"my tag"}]]`')
+
+            const t = await mount('<textarea>hello world</textarea><button>add</button>', withButton)
+
+            await page.getByRole('button', { name: 'add' }).click()
+
+            expect(await nodes(t)).toEqual(['hello world', 'tag: my tag', ' '])
+            await expect(t.original).toHaveValue(/^hello world\[\[\{"value":"my tag"\}\]\]\s*$/)
+        })
     })
 
     for (const text of ['a\nb\r\nc', 'a\nb\nc', 'a\r\nb\r\nc'])
