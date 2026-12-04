@@ -316,7 +316,13 @@ export default {
             switch( e.key ){
                 // remove tag if has focus
                 case 'Backspace': {
-                    if( !_s.readonly && !this.state.editing ) {
+                    // when the scope itself has the focus (a click on its edge) there is no tag to remove here, and its next sibling is
+                    // the original field, which must never be focused: the key would then edit its value.
+                    // The key is also kept from the browser, because some browsers go back a page when nothing editable has the focus
+                    if( focusedElm === this.DOM.scope )
+                        e.preventDefault()
+
+                    if( !_s.readonly && !this.state.editing && isBelong ) {
                         this.removeTags(focusedElm);
                         (nextTag ? nextTag : this.DOM.input).focus()
                     }

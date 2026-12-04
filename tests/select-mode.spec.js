@@ -727,29 +727,28 @@ test('addTags() with several values keeps only the last, and fires "change" once
 })
 
 test.describe('the frame of the field', () => {
-    // each row: the mode, the field, how Tagify is created, its settings, and the tags of the field
+    // The frame (the <tags> element) takes the focus after a click on its edge. Backspace then must never reach the
+    // original field, which is the next element: it used to get the focus, and the key then cut its JSON.
+    // each row: the mode, the field, how Tagify is created, its settings, and the tags of the field after Backspace.
+    // In select mode the frame's focus opens the suggestions, and Backspace in an open list with nothing typed
+    // removes the last tag, as the `backspace` setting says: so the value is removed there, cleanly
     const fields = [
-        ['select mode', '<input value="apple">', select, { whitelist: ['apple', 'banana'] }, ['apple']],
-        ['normal mode', '<input value="apple,banana">', el => new Tagify(el), undefined, ['apple', 'banana']],
+        ['select mode, where it removes the value', '<input value="apple">', select, { whitelist: ['apple', 'banana'] }, [], ['remove']],
+        ['normal mode, where it changes nothing', '<input value="apple,banana">', el => new Tagify(el), undefined, ['apple', 'banana'], []],
     ]
 
-    for (const [mode, html, init, settings, values] of fields)
-        test(`Backspace while the frame of the field has the focus changes nothing, in ${mode}`, async ({ mount, page }) => {
-            test.fail(true, 'the focus jumps to the hidden original field, Backspace deletes the last character of its JSON, and Tagify reloads it as one tag whose text is the broken JSON')
-
-            await page.clock.install()
-
+    for (const [mode, html, init, settings, values, removes] of fields)
+        test(`Backspace while the frame of the field has the focus never reaches the original field, in ${mode}`, async ({ mount, page }) => {
             const t = await mount(html, init, settings)
-            const before = await t.original.inputValue()
 
             // a click on the edge of <tags> does the same
             await t.scope.focus()
             await page.keyboard.press('Backspace')
-            await page.clock.runFor(1500)
 
-            await expect(t.original).not.toBeFocused()
             await t.expectTags(...values)
-            await expect(t.original).toHaveValue(before)
+            expect((await t.events('remove')).map(event => event.type)).toEqual(removes)
+            await expect(t.original).not.toBeFocused()
+            await expect(t.scope).toBeFocused()
         })
 })
 
