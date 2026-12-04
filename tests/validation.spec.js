@@ -554,6 +554,24 @@ test.describe('an edited tag, with `editTags.keepInvalid: false`', () => {
         await t.expectTags('a', 'b', 'c')
         expect(JSON.parse(await t.original.inputValue())).toHaveLength(3)
     })
+
+    test('that was kept for `maxTags` fires "invalid" with the reason "number of tags exceeded"', async ({ mount, page }) => {
+        test.fail(true, '`message` is `false`')
+
+        const t = await mount('<input value="a,b,c,d">', el => new Tagify(el, { maxTags: 3, keepInvalidTags: true, editTags: { clicks: 2, keepInvalid: false } }))
+        const tag = t.tags.nth(3)
+
+        await expect(tag).toHaveAttribute('title', texts.exceed)
+        await t.forgetEvents()
+
+        await tag.dblclick()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('e')
+        await page.keyboard.press('Enter')
+
+        await expect(tag).not.toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+        expect(await invalids(t)).toEqual([['e', texts.exceed]])
+    })
 })
 
 test('#474 replaceTag() with `__isValid` set to a reason marks the tag and takes it out of the value', async ({ mount }) => {
