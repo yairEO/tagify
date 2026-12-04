@@ -673,7 +673,8 @@ test.describe('the events of the list', () => {
             return new Tagify(el, { whitelist: ['a', 'b'], dropdown: { enabled: 0 } }).on('dropdown:show dropdown:hide', e => {
                 const dropdown = e.detail.tagify.DOM.dropdown
 
-                window.seen.push({ type: e.type, dropdown, inDocument: document.contains(dropdown) })
+                // `e.detail` is a copy of the data, not the list element itself: the README is corrected (decision 36)
+                window.seen.push({ type: e.type, dropdown, inDocument: document.contains(dropdown), isElement: e.detail instanceof Element })
             })
         })
 
@@ -682,11 +683,11 @@ test.describe('the events of the list', () => {
         await t.press('Escape')
         await expect(t.dropdown).toHaveCount(0)
 
-        await expect.poll(() => page.evaluate(() => window.seen.map(({ type, dropdown, inDocument }) =>
-            ({ type, inDocument, isTheList: dropdown == window.seen[0].dropdown && dropdown.classList.contains('tagify__dropdown') }))))
+        await expect.poll(() => page.evaluate(() => window.seen.map(({ type, dropdown, inDocument, isElement }) =>
+            ({ type, inDocument, isElement, isTheList: dropdown == window.seen[0].dropdown && dropdown.classList.contains('tagify__dropdown') }))))
             .toEqual([
-                { type: 'dropdown:show', inDocument: true, isTheList: true },
-                { type: 'dropdown:hide', inDocument: false, isTheList: true },
+                { type: 'dropdown:show', inDocument: true, isElement: false, isTheList: true },
+                { type: 'dropdown:hide', inDocument: false, isElement: false, isTheList: true },
             ])
     })
 
@@ -1762,4 +1763,116 @@ test.describe('the list in special places', () => {
             return window.tagify.DOM.dropdown.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
         })).toBe(true)
     })
+})
+
+test.describe('a list closed before it was drawn', () => {
+    test('`dropdown.hide()` right after `dropdown.show()` leaves no list', async ({ mount, page }) => {
+        test.fail(true, 'the list is shown and stays; `dropdown:show` fired, `dropdown:hide` did not')
+
+        await page.clock.install()
+
+        const t = await mount('<input>', fruit, { whitelist: ['ab', 'cd'] })
+
+        await t.run(tagify => { tagify.dropdown.show(); tagify.dropdown.hide() })
+        await page.clock.runFor(300)
+
+        expect(await t.run(tagify => document.contains(tagify.DOM.dropdown))).toBe(false)
+        await expect(t.dropdown).toHaveCount(0)
+    })
+
+    test('a key that ends the match before the list of the previous key was drawn leaves no list', async ({ mount, page }) => {
+        test.fail(true, 'the list of the previous key (`Homer`) is shown for the text `Homex` and stays')
+
+        await page.clock.install()
+
+        const t = await mount('<input>', fruit, { whitelist: ['Homer'], dropdown: { enabled: 1 } })
+
+        await t.pauseClock()
+        await t.type('Homex')
+        await page.clock.runFor(500)
+
+        await expect(t.input).toHaveText('Homex')
+        await expect(t.dropdown).toHaveCount(0)
+    })
+})
+
+test('a string item of a list opened without typed text gives "dropdown:select" its data as an object', async ({ mount, page }) => {
+    test.fail(true, '`detail.data` is the string `\'aaa\'`')
+
+    const t = await mount('<input>', el => {
+        window.selected = []
+
+        // `t.events()` cannot show this: it garbles a string
+        return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } })
+            .on('dropdown:select', e => window.selected.push(JSON.parse(JSON.stringify(e.detail.data))))
+    })
+
+    await t.input.click()
+    await t.listReady()
+    await t.suggestion('aaa').click()
+
+    await t.expectTags('aaa')
+    expect(await page.evaluate(() => window.selected)).toEqual([{ value: 'aaa' }])
+})
+
+test('"dropdown:updated" fires for every tag added and removed, also when the list never opened', async ({ mount }) => {
+    const t = await mount('<input value="a">', fruit, { whitelist: ['a', 'b'] })
+
+    await t.run(tagify => { tagify.addTags('x') })
+    await t.expectTags('a', 'x')
+    expect(await t.events('dropdown:updated')).toHaveLength(1)
+
+    await t.tag('a').locator(sel.tagX).click()
+    await t.expectTags('x')
+    expect(await t.events('dropdown:updated')).toHaveLength(2)
+    expect(await t.events('dropdown:show')).toEqual([])
+})
+
+test('`dropdown.selectAll()` adds every item of the whitelist, beyond `maxItems`', async ({ mount }) => {
+    test.fail(true, 'only the first 10 (`maxItems`) are added')
+
+    const whitelist = Array.from({ length: 12 }, (_, i) => `item${i + 1}`)
+    const t = await mount('<input>', fruit, { whitelist })
+
+    await t.run(tagify => { tagify.dropdown.selectAll() })
+
+    await t.expectTags(...whitelist)
+})
+
+test('#382 scrolling the list fires "dropdown:scroll" with the scrolled percentage, a whole number', async ({ mount, page }) => {
+    const whitelist = Array.from({ length: 50 }, (_, i) => `item${i + 1}`)
+    const t = await mount('<input>', (el, whitelist) => {
+        window.percentages = []
+
+        // `t.events()` drops `detail.percentage`
+        return new Tagify(el, { whitelist, dropdown: { enabled: 0, maxItems: 50 } })
+            .on('dropdown:scroll', e => window.percentages.push(e.detail.percentage))
+    }, whitelist)
+    const scrollTo = to => t.run((tagify, to) => {
+        const wrapper = tagify.DOM.dropdown.querySelector('.tagify__dropdown__wrapper')
+
+        wrapper.scrollTop = to == 'half' ? (wrapper.scrollHeight - wrapper.clientHeight) / 2 : to == 'end' ? wrapper.scrollHeight : 0
+    }, to)
+    const percentages = () => page.evaluate(() => window.percentages)
+
+    await t.input.click()
+    await expect(t.suggestions).toHaveCount(50)
+    await t.listReady()
+    // the list grows to its height with a transition, and a scroll during it fires an event at every step
+    await expect.poll(() => t.run(tagify => tagify.DOM.dropdown.getAnimations({ subtree: true }).every(animation => animation.playState == 'finished'))).toBe(true)
+
+    // the list is at the top already: this fires nothing (decision 51)
+    await scrollTo(0)
+    await scrollTo('half')
+    await expect.poll(async () => (await percentages()).length).toBe(1)
+    await scrollTo('end')
+    await expect.poll(async () => (await percentages()).length).toBe(2)
+
+    const [half, end] = await percentages()
+
+    expect(Number.isInteger(half) && Number.isInteger(end)).toBe(true)
+    expect(half).toBeGreaterThanOrEqual(49)
+    expect(half).toBeLessThanOrEqual(51)
+    expect(end).toBeGreaterThanOrEqual(99)
+    expect(end).toBeLessThanOrEqual(101)
 })

@@ -39,7 +39,7 @@ dropdown 3.6 | #530 a rejecting hook lets a button inside a suggestion act witho
 dropdown 3.7 | carries the item's data, its element and the
 dropdown 3.8 | "dropdown:show" and "dropdown:hide" carry the instance, whose list is in the document at "show" and out of it at "hide"
 dropdown 3.9 | removing a tag while the list is open lists it again, and fires "dropdown:updated"
-dropdown 3.10 | NOT WRITTEN: differs from the row
+dropdown 3.10 | #382 scrolling the list fires "dropdown:scroll" with the scrolled percentage, a whole number
 dropdown 3.11 | #299 with `closeOnSelect: false`, the list stays open after a click and after Enter
 dropdown 3.12 | #600 with `clearOnSelect: false`, the typed text stays after a click on a suggestion
 dropdown 3.13 | by default, the typed text is cleared after a click on a suggestion
@@ -110,7 +110,3 @@ dropdown 8.2 | #741 a press on the scrolling wrapper of the list selects nothing
 dropdown 8.3 | #1101 the list stays below the field when a container of the field scrolls
 dropdown 8.4 | #72 in a page scrolled sideways, the list is aligned with the field
 dropdown 8.5 | #1108 in an element shown fullscreen, a list appended to it is placed below the field and painted
-
-## Found while writing tests
-
-- `dropdown 3.10`: decided (decision 51): the row was wrong. Write the test with the setup of the row and assert what happens: the assignment of `scrollTop = 0` fires nothing, the next two fire `dropdown:scroll` with about 50 and with 100
