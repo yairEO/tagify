@@ -133,6 +133,18 @@ test.describe('keeping the focus', () => {
         await expect(t.scope).not.toHaveClass(focused)
     })
 
+    test('a click on the padding of a field that does not have the focus focuses the input, and the typed text lands in it', async ({ mount, page }) => {
+        test.fail(true, 'the `<tags>` element itself takes the focus and gets `tagify--focus`; the typed text goes nowhere')
+
+        const t = await mount('<style>.tagify{padding:30px}</style><input value="a">')
+
+        await t.scope.click({ position: { x: 8, y: 8 } })
+        await page.keyboard.type('abc')
+
+        await expect(t.input).toBeFocused()
+        await expect(t.input).toHaveText('abc')
+    })
+
     test('#749 a click on a suggestion that lies over another field adds it to its own field', async ({ mount }) => {
         const t = await mount('<div><input></div><div><input></div>', () => [...document.querySelectorAll('input')].map(field =>
             new Tagify(field, { whitelist: ['a', 'b', 'c'], dropdown: { enabled: 0 } })))
@@ -263,6 +275,32 @@ test.describe('moving the focus with Tab', () => {
             expect(focused, `after ${key}`).toBe(index)
             expect(lists.filter(list => list != index), `after ${key}`).toEqual([])
         }
+
+        await t.resumeClock()
+        for (const index of [0, 1, 2]) await t.other(index).expectTags('a')
+    })
+
+    test('Tab and Shift+Tab pressed 50 ms apart through three select fields focus one field after the other', async ({ mount, page }) => {
+        test.fail(true, 'the last Shift+Tab stays in the middle field (0, 1, 2, 1, 1), in every engine and for any gap up to 60 ms; from 120 ms on it passes')
+
+        await page.clock.install()
+
+        const html = '<button>before</button>' + '<input value="a">'.repeat(3) + '<button>next</button>'
+        const t = await mount(html, () => [...document.querySelectorAll('input')].map(field =>
+            new Tagify(field, { mode: 'select', whitelist: ['a', 'b'] })))
+        const focusedInstance = () => page.evaluate(() => window.tagifies.findIndex(tagify => tagify.DOM.scope.contains(document.activeElement)))
+        const reached = []
+
+        await t.pauseClock()
+        await page.getByRole('button', { name: 'before' }).focus()
+
+        for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']) {
+            await page.keyboard.press(key)
+            await page.clock.runFor(50)
+            reached.push(await focusedInstance())
+        }
+
+        expect(reached).toEqual([0, 1, 2, 1, 0])
 
         await t.resumeClock()
         for (const index of [0, 1, 2]) await t.other(index).expectTags('a')

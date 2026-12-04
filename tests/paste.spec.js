@@ -14,12 +14,13 @@ const pastedTexts = t => t.page.evaluate(() => window.pasted)
 // the text of the field, without the spaces Tagify may add around it
 const fieldText = t => t.original.inputValue().then(value => value.trim())
 
-// dispatches on Tagify's input a cancelable paste event whose clipboard holds `data` ({ type: text }), and returns
-// whether it was prevented. Firefox reads only the `dataType` and `data` of the event: there it carries the text/plain part
-async function dispatchPaste(t, data) {
-    await t.input.focus()
+// dispatches on Tagify's input (or on `target`) a cancelable paste event whose clipboard holds `data` ({ type: text }),
+// and returns whether it was prevented. Firefox reads only the `dataType` and `data` of the event: there it carries the
+// text/plain part
+async function dispatchPaste(t, data, target = t.input) {
+    await target.focus()
 
-    return t.input.evaluate((node, data) => {
+    return target.evaluate((node, data) => {
         const clipboardData = new DataTransfer()
 
         for (const [type, text] of Object.entries(data)) clipboardData.setData(type, text)
@@ -373,6 +374,25 @@ test('#1167 text pasted into a new empty tag is kept when the focus leaves it', 
     await page.getByRole('button', { name: 'outside' }).click()
 
     await t.expectTags('hello')
+})
+
+test('#1131 text and markup pasted into a tag being edited are inserted as plain text, and the tag keeps one value', async ({ mount, page }) => {
+    test.fail(true, 'the text shows `abold` without child elements, but after Enter the value is `a,bold,`: each text piece is joined with the delimiter')
+
+    const t = await mount('<input value="a">')
+    // the text of the only tag, whatever it reads
+    const text = t.tags.locator(sel.tagText)
+
+    await t.tag('a').dblclick()
+    await expect(text).toBeFocused()
+    await dispatchPaste(t, { 'text/plain': 'bold', 'text/html': '<b>bold</b>' }, text)
+
+    await expect(text).toHaveText('abold')
+    expect(await text.evaluate(node => node.children.length)).toBe(0)
+
+    await page.keyboard.press('Enter')
+
+    await t.expectTags('abold')
 })
 
 test('#1429 in select mode, a pasted whitelisted value becomes the selected tag, and "paste" fires once', async ({ mount }) => {

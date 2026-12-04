@@ -417,6 +417,34 @@ test.describe('the arrow keys, Backspace and Escape', () => {
         await expect(t.input).toHaveText('abXYcd')
     })
 
+    test('ArrowLeft in text typed after the tags moves the caret inside the text, and the input stays after the last tag', async ({ mount, page }) => {
+        test.fail(true, 'the first ArrowLeft moves the input in front of the tag `b`; in chromium the typed text becomes the tag `abcd` at once (the move blurs the input), in firefox and webkit the text stays but the caret jumps to its start (`Xabcd`)')
+
+        const t = await mount('<input value="a,b">')
+
+        await t.type('abcd')
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.type('X')
+
+        await expect(t.input).toHaveText('abXcd')
+        await t.expectTags('a', 'b')
+        expect(await order(t)).toEqual(['a', 'b', 'input'])
+    })
+
+    test('a tag typed with the input between two tags is added there, in the DOM, in the value and in the field', async ({ mount, page }) => {
+        test.fail(true, 'the tag element is between `a` and `c`, but `tagify.value` and the field hold `a`, `c`, `b`')
+
+        const t = await mount('<input value="a,c">')
+
+        await t.input.click()
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.type('b')
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('a', 'b', 'c')
+    })
+
     test('Backspace after ArrowLeft removes the tag right before the input', async ({ mount, page }) => {
         const t = await mount('<input value="a,b,c">')
 
@@ -531,6 +559,22 @@ test.describe('the arrow keys, Backspace and Escape', () => {
         expect(await page.evaluate(() => window.hookGot)).toEqual({ isKeyboardEvent: true, key: 'a', isTagify: true })
     })
 
+    test('the "keydown" event gives a copy of the key event, not the event itself, with its key, type and target', async ({ mount, page }) => {
+        const t = await mount('<input>', el => {
+            const tagify = new Tagify(el)
+
+            return tagify.on('keydown', e => {
+                const event = e.detail.event
+
+                window.got = { isKeyboardEvent: event instanceof KeyboardEvent, key: event.key, type: event.type, targetIsInput: event.target == tagify.DOM.input }
+            })
+        })
+
+        await t.press('a')
+
+        await expect.poll(() => page.evaluate(() => window.got)).toEqual({ isKeyboardEvent: false, key: 'a', type: 'keydown', targetIsInput: true })
+    })
+
     test('#803 with `a11y.focusableTags`, the tags can be focused, and Backspace on one removes it and focuses the next', async ({ mount, page, browserName }) => {
         test.skip(browserName == 'webkit', 'Backspace outside an editable element navigates back in Playwright\'s WebKit and unloads the page')
 
@@ -609,6 +653,54 @@ test.describe('accessibility', () => {
         await expect(t.input).toBeFocused()
         await page.keyboard.press('Shift+Tab')
         await expect(before).toBeFocused()
+    })
+
+    // the field between two buttons, with focusable tags, and what Tab reaches in it in order
+    const focusableField = async (mount, page) => {
+        const t = await mount('<button>before</button><input value="a,b"><button>next</button>', el => new Tagify(el, { a11y: { focusableTags: true } }))
+        const inside = [t.tag('a'), t.tag('a').locator(sel.tagX), t.tag('b'), t.tag('b').locator(sel.tagX), t.input]
+
+        await expect(t.tags).toHaveCount(2)
+
+        return { t, inside, before: page.getByRole('button', { name: 'before' }), next: page.getByRole('button', { name: 'next' }) }
+    }
+
+    test('with `a11y.focusableTags`, Tab walks over each tag and its × button, then the input and the next field', async ({ mount, page }) => {
+        test.fail(true, 'from the tag `a` the next Tab ends in Tagify\'s input; `b` is never reached. A × button that receives the focus hands it to the input at once')
+
+        const { inside, before, next } = await focusableField(mount, page)
+
+        await before.focus()
+
+        for (const [index, target] of [...inside, next].entries()) {
+            await page.keyboard.press('Tab')
+            await expect(target, `after Tab number ${index + 1}`).toBeFocused()
+        }
+    })
+
+    test('with `a11y.focusableTags`, Shift+Tab from the input walks back over each × button and tag to the previous field', async ({ mount, page }) => {
+        test.fail(true, 'the focus never leaves the input: every Shift+Tab lands on the × of `b`, which sends it back. With the keyboard the field can only be left forwards')
+
+        const { t, inside, before } = await focusableField(mount, page)
+
+        await t.input.focus()
+
+        for (const [index, target] of [...inside.slice(0, -1).reverse(), before].entries()) {
+            await page.keyboard.press('Shift+Tab')
+            await expect(target, `after Shift+Tab number ${index + 1}`).toBeFocused()
+        }
+    })
+
+    test('with `a11y.focusableTags`, Enter on the focused × button of a tag removes the tag', async ({ mount, page }) => {
+        test.fail(true, 'the × cannot keep the focus (see above), so the Enter goes to the empty input and nothing is removed')
+
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { a11y: { focusableTags: true } }))
+
+        await t.tag('a').locator(sel.tagX).focus()
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('b')
+        expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'a' } }])
     })
 
     // each row: the settings, and the label of the input they give
