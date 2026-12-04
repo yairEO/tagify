@@ -1469,7 +1469,7 @@ test.describe('Chrome on Android', () => {
 
 test.describe('a refused tag', () => {
     test('with `duplicates: false`, a second tag with the same value is refused and stays out of the field', async ({ mount, page }) => {
-        test.fail(true, '`invalid` and `add` both fire; the refused tag disappears after a second, but the field value keeps `[[{"value":"a","prefix":"@"}]]`, and the typed `@a` is gone')
+        test.fail(true, 'the refused tag disappears after a second, but the field value keeps `[[{"value":"a","prefix":"@"}]]`, and the typed `@a` is gone')
 
         // the refused tag is shown for a second: the clock lets that time pass at once
         await page.clock.install()
@@ -1485,12 +1485,13 @@ test.describe('a refused tag', () => {
 
         await t.expectTags('a')
         expect((await t.events('invalid')).map(event => event.message)).toEqual(['already exists'])
-        expect(await t.events('add')).toEqual([])
+        // the refused tag is shown for a moment, so "add" fires for it too (decision 55). In mix mode "invalid" comes first
+        expect((await t.events('add', 'invalid')).map(event => event.type)).toEqual(['invalid', 'add'])
         expect((await t.original.inputValue()).split('[[')).toHaveLength(2)
     })
 
     test('with `enforceWhitelist`, addTags() with a value outside the whitelist adds nothing, and leaves the field without it', async ({ mount, page }) => {
-        test.fail(true, '`invalid` and `add` both fire, and the field value keeps `[[{"value":"zzz"}]]` after the tag has disappeared, also after the blur')
+        test.fail(true, 'the field value keeps `[[{"value":"zzz"}]]` after the tag has disappeared, also after the blur')
 
         const t = await mount('<textarea>hi </textarea><button>outside</button>',
             el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['a', 'b'], enforceWhitelist: true }))
@@ -1501,7 +1502,8 @@ test.describe('a refused tag', () => {
 
         await t.expectTags()
         expect((await t.events('invalid')).map(event => event.message)).toEqual(['not allowed'])
-        expect(await t.events('add')).toEqual([])
+        // the refused tag is shown for a moment, so "add" fires for it too (decision 55). In mix mode "invalid" comes first
+        expect((await t.events('add', 'invalid')).map(event => event.type)).toEqual(['invalid', 'add'])
         await expect(t.original).not.toHaveValue(containing('zzz'))
     })
 })
