@@ -134,6 +134,7 @@ Three of the rows of decision 49 lose or expose data, and were reproduced again 
 | 52 | `mix-mode 4.10`: in WebKit, about 1 run in 10 under load, Control+Z brings a removed tag back without its data, and `onMixTagsInput` throws | A defect, and no test: it cannot be reproduced on demand. The row stays `NOT WRITTEN` |
 | 53 | fuzz: in select mode, after a value was chosen in the field, Tab into the field puts the focus in the text of the value and it is lost at once to `<body>` | Defect (the family of decision 33). A test in `select-mode.spec.js` |
 | 54 | fuzz: in select mode, after a chosen value is cleared with select-all and Backspace, the list opens again and stays open with the focus on `<body>` | A defect, and no test: it depends on timing and cannot be made to happen on demand (see below) |
+| 55 | A refused tag that is shown for a moment fires `add` as well as `invalid`: in normal mode when the `validate` setting refuses it (seen while the test of row 4.15 was written), and in mix mode for a duplicate and for a value outside the whitelist (rows 2.12 and 2.13, where `invalid` comes first) | As today, decided on 2026-12-04: the tag is added for a moment, so `add` is worth firing. The tests of rows 2.12 and 2.13 expect both events; their defect is only that the refused tag stays in the value of the field |
 
 What the writing of the test of decision 54 showed, in the words of its writer:
 
