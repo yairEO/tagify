@@ -1251,8 +1251,9 @@ Tagify.prototype = {
                     return ''
                 }
                 else {
-                    s2[0] = tagElm.outerHTML //+ "&#8288;"  // put a zero-space at the end so the caret won't jump back to the start (when the last input's child element is a tag)
                     this.value.push(tagData)
+                    // the result is written as HTML (below), so everything which is not a tag is escaped: it is text, and must stay text
+                    return tagElm.outerHTML + escapeHTML(s2.slice(1).join('')) //+ "&#8288;"  // put a zero-space at the end so the caret won't jump back to the start (when the last input's child element is a tag)
                 }
             }
             else if(s1){
@@ -1261,10 +1262,10 @@ Tagify.prototype = {
                     fragment.appendChild(document.createTextNode(mixTagsInterpolator[0] + s1))
                     return ''
                 }
-                return i ? mixTagsInterpolator[0] + s1 : s1
+                return escapeHTML(i ? mixTagsInterpolator[0] + s1 : s1)
             }
 
-            return s2.join('')
+            return ''
         }).join('')
 
         // Fragment mode: return the fragment with tags data attached
@@ -1332,12 +1333,20 @@ Tagify.prototype = {
         })
 
         // Find all pattern prefix positions
-        const patternRegex = new RegExp(pattern.source, 'g')
+        // ("pattern" may also be a string, which has no "source": it is then matched literally)
+        const patternRegex = new RegExp(pattern.source || String(pattern).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')
         const replacements = [] // Store replacements to apply in reverse order
         let match
 
         while ((match = patternRegex.exec(text)) !== null) {
             const prefix = match[0]
+
+            // a match of no characters does not advance the search by itself, and would be found again forever
+            if( !prefix ){
+                patternRegex.lastIndex++
+                continue
+            }
+
             const startIndex = match.index
             const afterPrefixIndex = startIndex + prefix.length
 

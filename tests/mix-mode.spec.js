@@ -297,8 +297,6 @@ test.describe('methods', () => {
     })
 
     test('#1411 loadOriginalValues() keeps angle brackets in the text as text', async ({ mount }) => {
-        test.fail(true, '`<not-here>` becomes an element: the input shows `here  also here` and the field value loses it')
-
         const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix', pattern: /\$/ }))
 
         await t.run(tagify => { tagify.loadOriginalValues('here <not-here> also here') })
@@ -307,6 +305,27 @@ test.describe('methods', () => {
             .toEqual({ text: expect.stringMatching(/^here <not-here> also here\n?$/), elements: 0 })
         await expect(t.original).toHaveValue(fieldValue('here <not-here> also here'))
     })
+
+    // each row: where the value comes from
+    const sources = [
+        ['the field', '<textarea>hi &lt;img src=x onerror="window.__xss=1"&gt; [[a]] &lt;b&gt;bold&lt;/b&gt;</textarea>', null],
+        ['loadOriginalValues()', '<textarea></textarea>', 'hi <img src=x onerror="window.__xss=1"> [[a]] <b>bold</b>'],
+    ]
+
+    for (const [source, html, value] of sources)
+        test(`#1411 markup in the value given by ${source} stays text and does not run`, async ({ mount, page }) => {
+            const t = await mount(html, el => new Tagify(el, { mode: 'mix', pattern: /@/ }))
+
+            if (value) await t.run((tagify, value) => { tagify.loadOriginalValues(value) }, value)
+
+            await t.expectTags('a')
+            await expect(t.input).toContainText('hi <img src=x onerror="window.__xss=1">')
+            await expect(t.input).toContainText('<b>bold</b>')
+            await expect(t.input.locator('img, b')).toHaveCount(0)
+            // an image that fails to load reports it from a task: by the time the field was written back, it has
+            expect(await t.settled(() => window.__xss)).toBeUndefined()
+            await expect(t.original).toHaveValue(containing('hi <img src=x onerror="window.__xss=1"> [[{"value":"a"}]] <b>bold</b>'))
+        })
 
     test('insertAfterTag() puts a text node right after the tag', async ({ mount }) => {
         const t = await mount('<textarea>[[a]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
@@ -1091,14 +1110,12 @@ test.describe('pasting', () => {
     })
 
     test('with `pasteAsTags` and a `pattern` given as a string, a whitelisted value after the pattern character becomes a tag', async ({ mount, page }) => {
-        test.fail(true, 'the page freezes: `convertPastedTextToMixTags` loops forever on `new RegExp(undefined, \'g\')` (tagify.js:1335)')
-
         const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix', pattern: '@', pasteAsTags: true, whitelist: ['kenny'] }))
 
         await t.caret('end')
 
-        // the page freezes: the test must not wait for it until it times out, so it waits 3 s and fails by assertion.
-        // In WebKit the paste itself still returns, and the next evaluate never does
+        // the page froze here once (the search for the pattern never ended). Should that come back, the test must
+        // not wait until it times out: it waits 3 s and fails by assertion
         const pasted = (async () => {
             await t.paste('hi @kenny, bye')
 
