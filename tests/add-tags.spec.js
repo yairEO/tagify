@@ -504,3 +504,35 @@ test('#595 adding and removing tags leaves no non-breaking space in the field', 
     expect(await hasNbsp()).toBe(false)
     expect(await t.run(tagify => tagify.DOM.input.innerHTML)).toBe('')
 })
+
+test.describe('#208 a whitelist item that holds a comma, clicked in the suggestions', () => {
+    // each row: what is done before the click, and why the test fails with it today (nothing when it works)
+    const cases = [
+        ['after typing', t => t.type('F2'), 'one tag `F2YXJC2, F46R3L2` is added'],
+        ['without typed text', async () => {}, null],
+    ]
+
+    for (const [when, before, failure] of cases)
+        test(`#208 a whitelist item that holds a comma, clicked in the suggestions ${when}, becomes two tags`, async ({ mount }) => {
+            test.fail(!!failure, failure)
+
+            const t = await mount('<input>', el => new Tagify(el, { whitelist: ['F2YXJC2, F46R3L2'], dropdown: { enabled: 0 } }))
+
+            await t.input.click()
+            await t.listReady()
+            await before(t)
+            await expect(t.suggestions).toHaveCount(1)
+            await t.suggestions.first().click()
+
+            await t.expectTags('F2YXJC2', 'F46R3L2')
+        })
+})
+
+test('with the delimiters comma, dot (escaped) and space, each of them ends a tag', async ({ mount }) => {
+    const t = await mount('<input>', el => new Tagify(el, { delimiters: ',|\\.| ' }))
+
+    await t.type('a b.c,d')
+    await t.press('Enter')
+
+    await t.expectTags('a', 'b', 'c', 'd')
+})

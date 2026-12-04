@@ -51,6 +51,41 @@ test('#289 #155 an edit confirmed with Enter gives both update events the new va
     expect(await t.changes()).toEqual(['[{"value":"tag1"},{"value":"second"}]'])
 })
 
+test('an edit confirmed with Enter gives both update events the data from before the edit as `previousData`', async ({ mount, page }) => {
+    test.fail(true, '`previousData.value` is already `second`; the old value is only in `previousData.__originalData.value`')
+
+    const t = await mount('<input value="tag1,tag2">', el => {
+        const tagify = new Tagify(el)
+
+        window.updates = []
+        tagify.on('edit:beforeUpdate edit:updated', ({ type, detail }) => window.updates.push({ type, previous: detail.previousData.value, value: detail.data.value }))
+
+        return tagify
+    })
+
+    await retype(t, 'tag2', 'second')
+    await page.keyboard.press('Enter')
+
+    await t.expectTags('tag1', 'second')
+    expect(await page.evaluate(() => window.updates)).toEqual([
+        { type: 'edit:beforeUpdate', previous: 'tag2', value: 'second' },
+        { type: 'edit:updated', previous: 'tag2', value: 'second' },
+    ])
+})
+
+test('text pasted into a tag being edited is inserted as plain text at the caret', async ({ mount, page }) => {
+    test.fail(true, 'the tag shows `bXY` while it is edited, but is saved as `b,XY,` (the pieces of text are joined with the delimiter)')
+
+    const t = await mount('<input value="a,b">')
+
+    await t.tag('b').dblclick()
+    await t.paste('XY', t.tag('b').locator(sel.tagText))
+    await page.keyboard.press('Enter')
+
+    await expect(editing(t)).toHaveCount(0)
+    await t.expectTags('a', 'bXY')
+})
+
 test('an edit ended by a click outside saves the text and fires "edit:beforeUpdate", "edit:updated" and "change" once each', async ({ mount, page }) => {
     const t = await mount('<input value="a,b"><button>outside</button>')
 
