@@ -339,7 +339,7 @@ or by changing the `editTags` *setting* to `1`, making tags editable by single-c
 The value is saved on `blur` or by pressing `enter` key. Pressing `Escape` will revert the change trigger `blur`.
 <kbd>ctrl</kbd><kbd>z</kbd> will revert the change if an edited tag was marked as not valid (perhaps duplicate or blacklisted)
 
-To prevent *all* tags from being allowed to be editable, set the `editTags` setting to `false` (or `null`).<br>
+To prevent *all* tags from being allowed to be editable, set the `editTags` setting to `false`.<br>
 To do the same but for specific tag(s), set those tags' data with `editable` property set to `false`:
 
 ```html
@@ -383,10 +383,10 @@ new Tagify(inputElement, {
 })
 ```
 
-Or by directly manipulating the *Tagify* function *prototype*:
+Or by directly manipulating the `TEXTS` property of a *Tagify* instance:
 
 ```js
-Tagify.prototype.TEXTS = {...Tagify.prototype.TEXTS, {duplicate: "Duplicates are not allowed"}}
+tagify.TEXTS = {...tagify.TEXTS, duplicate: "Duplicates are not allowed"}
 ```
 
 ## Drag & Sort
@@ -456,7 +456,8 @@ new Tagify(inputElem, {
       <div>
           <span class="${this.settings.classNames.tagText}">${tagData[this.settings.tagTextProp] || tagData.value}</span>
       </div>
-    </tag>`,
+    </tag>`
+    },
 
     dropdownFooter(suggestions){
       var hasMore = suggestions.length - this.settings.dropdown.maxItems;
@@ -534,7 +535,7 @@ whitelist = [
 ]
 ```
 
-Another handy setting is `dropdown.searchKeys` which, like the above `dropdown.searchBy` setting, allows
+Another handy setting is `dropdown.searchKeys` which, like the above `searchBy` property, allows
 expanding the search of any typed terms to more than the `value` property of the whitelist items (if items are a *Collection*).
 
 ### Example whitelist:
@@ -583,7 +584,7 @@ When mixing text with tags, the original textarea (or input) element will have a
     [[cartman]]⁠ and [[kyle]]⁠ do not know [[Homer simpson]]⁠
 
 If the initial value of the textarea or input is formatted as the above example, Tagify will try to
-automatically convert everything between `[[` & `]]` to a tag, if tag exists in the *whitelist*, so make
+automatically convert everything between `[[` & `]]` to a tag (with `enforceWhitelist: true`, only if the tag exists in the *whitelist*), so make
 sure when the Tagify instance is initialized, that it has tags with the correct `value` property that match
 the same values that appear between `[[` & `]]`.
 
@@ -763,7 +764,7 @@ Attribute         | Example                                               | Info
 [placeholder](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefplaceholder) | <pre lang=html>`<input placeholder='please type your tags'>`</pre>        | This attribute's value will be used as a constant placeholder, which is visible unless something is being typed.
 readOnly          | <pre lang=html>`<input readOnly>`</pre> | No user-interaction (add/remove/edit) allowed.
 autofocus         | <pre lang=html>`<input autofocus>`</pre> | Automatically focus the Tagify component when the component is loaded
-required          | <pre lang=html>`<input required>`</pre> | Adds a `required` attribute to the Tagify wrapper element. Does nothing more.
+required          | <pre lang=html>`<input required>`</pre> | Adds a `required` attribute to the Tagify wrapper element. In `select` mode, an emptied field is also marked invalid (`tagify--invalid` class, `title="empty"`).
 
 
 
@@ -937,7 +938,7 @@ function onTagifyKeyDown(e){
 * [propagate `change` event](https://github.com/yairEO/tagify/issues/413)
 * [Manually update tag data after it was added](https://github.com/yairEO/tagify/issues/433)
 * [Ajax Whitelist with "enforceWhitelist" setting enabled](https://github.com/yairEO/tagify/issues/465)
-* [Custom (multiple) tag validation & AJAX](https://github.com/yairEO/tagify/issues/474)
+* [Custom (multiple) tag validation & AJAX](https://github.com/yairEO/tagify/issues/474) - use the [`validate` setting](#settings): `__isValid` set in `transformTag` is overwritten
 * [Make tags from pasted multi-line text](https://github.com/yairEO/tagify/issues/160)
 * [Add a tag at *caret* position in *mixed mode*](https://github.com/yairEO/tagify/issues/524#issuecomment-699140465)
 * [Change automatic title tooltips for invalid tags](https://github.com/yairEO/tagify/issues/862)
@@ -1053,16 +1054,15 @@ Name                       | Parameters                                         
 `destroy`                  |                                                                                         | Reverts the input element back as it was before Tagify was applied
 `removeAllTags`            |                                                                                         | Removes all tags and resets the original input tag's value property
 `addTags`                  | <ol><li>`Array`/`String`/`Object` tag(s) to add</li><li>`Boolean` clear input after adding</li><li>`Boolean` - skip adding invalids</li><ol>  | Accepts a String (word, single or multiple with a delimiter), an Array of Objects (see above) or Strings.
-`addMixTags`               | `Array`/`String`                                                                        | Bypasses the normalization process in `addTags`, forcefully adding tags at the last caret location or at the end, if there's no last caret location saved (at `tagify.state.selection`)
+`addMixTags`               | `Array`/`String`                                                                        | Normalizes the tags (as `addTags` does) and forcefully adds them at the last caret location or at the end, if there's no last caret location saved (at `tagify.state.selection`)
 `removeTags`               | <ol><li>`Array`/`HTMLElement`/`String` tag(s) to remove</li><li>`silent` does not update the component's value</li><li>`tranDuration` Transition duration (in `ms`)</li></ul> | (#502) Remove single/multiple Tags. When nothing passed, removes last tag. <ul><li>`silent` - A flag, which when turned on, does not remove any value and does not update the original input value but simply removes the tag from tagify</li><li>`tranDuration` - delay for animation, after which the tag will be removed from the DOM</li></ul>
 `addEmptyTag`              | `Object` <sub>(`tagData`)</sub>                                                         | Create an empty tag (optionally with pre-defined data) and enters "edit" mode directly. [See demo](https://yaireo.github.io/tagify#section-different-look)
 `loadOriginalValues`       | `String`/`Array`                                                                        | Converts the input's value into tags. This method gets called automatically when instansiating Tagify. Also works for mixed-tags
-`getTagIndexByValue`       | `String`                                                                                | Returns the index of a specific tag, by value
+`getTagIndexByValue`       | `String`                                                                                | Returns an array of the indices of the tags with a specific value
 `getTagElmByValue`         | `String`                                                                                | Returns the first matched tag node, if found
 `isTagDuplicate`           | `String`                                                                                | Returns how many tags already exists with that value
 `parseMixTags`             | `String`                                                                                | Converts a String argument (`[[foo]]⁠ and [[bar]]⁠ are..`) into HTML with mixed tags & texts
 `getTagElms`               |                                                                                         | Returns a DOM nodes list of all the tags
-`getTagElmByValue`         | `String`                                                                                | Returns a specific tag DOM node by value
 `getTagElmBeforeInput`     |                                                                                         | Returns the tag element immediately before the contenteditable input in the scope (sibling order), or `undefined`. See JSDoc on `getTagElmBeforeInput` in [`src/tagify.js`](https://github.com/yairEO/tagify/blob/master/src/tagify.js).
 `repositionScopeInput`     | `direction`, optional `options`                                                         | Moves the input among tag siblings (`'left'` \| `'right'` \| `'ArrowLeft'` \| `'ArrowRight'`) or after the last tag (`'reset'`). Optional `{ focus?: boolean }`; returns `true` if the input’s DOM position changed. See JSDoc on `repositionScopeInput` in [`src/tagify.js`](https://github.com/yairEO/tagify/blob/master/src/tagify.js).
 `getSetTagData`            | `HTMLElement`, `Object`                                                                 | set/get tag data on a tag element (has`.tagify__tag` class by default)
@@ -1077,7 +1077,7 @@ Name                       | Parameters                                         
 `placeCaretAfterNode`      | `HTMLElement`                                                                           | Places the caret after a given node
 `setRangeAtStartEnd`       | `Boolean`, `HTMLElement`                                                                | Places the caret at the start or the end of a node.
 `insertAfterTag`           | `HTMLElement` <sub>(tag element)</sub>, `HTMLElement`/`String` <sub>(whatever to insert after)</sub> |
-`toggleClass`              | `Boolean`                                                                               | Toggles `class` on the main *tagify* container (`scope`)
+`toggleClass`              | `String` <sub>(`className`)</sub>, `Boolean` <sub>(`force`)</sub>                        | Toggles `class` on the main *tagify* container (`scope`)
 `dropdown.selectAll`       |                                                                                         | Add **all** whitelist items as tags and close the suggestion dropdown
 `dropdown.show`            | `String`                                                                                | Shows the suggestions list dropdown. A string parameter allows filtering the results
 `dropdown.hide`            | `Boolean`                                                                               | Hides the suggestions list dropdown (if it's not managed manually by the developer)
@@ -1146,15 +1146,15 @@ focus              | The component currently has focus
 blur               | The component lost focus
 edit:input         | Typing inside an edited tag
 edit:beforeUpdate  | Just before a tag has been updated, while still in "edit" mode
-edit:updated       | A tag as been updated (changed view editing or by directly calling the `replaceTag()` method)
+edit:updated       | A tag has been updated by editing it (directly calling the `replaceTag()` method does not fire this event)
 edit:start         | A tag is now in "edit mode"
 edit:keydown       | keydown event while an edited tag is in focus
-dropdown:show      | Suggestions dropdown is to be rendered. The dropdown DOM node is passed in the callback, [see demo](https://yaireo.github.io/tagify/#section-basic).
+dropdown:show      | Suggestions dropdown is to be rendered. The dropdown DOM node is `e.detail.tagify.DOM.dropdown`, [see demo](https://yaireo.github.io/tagify/#section-basic).
 dropdown:hide      | Suggestions dropdown has been removed from the DOM
 dropdown:select    | Suggestions dropdown item selected (by mouse/keyboard/touch)
 dropdown:scroll    | Tells the percentage scrolled. (`event.detail.percentage`)
 dropdown:noMatch   | No whitelist suggestion item matched for the typed input. At this point it is possible to manually set `tagify.suggestedListItems` to any possible custom value, for example: `[{ value:"default" }]`
-dropdown:updated   | Fired when the dropdown list is re-filtered while suggestions list is visible and a tag was removed so it was re-added as a suggestion
+dropdown:updated   | Fired when the dropdown list is re-filtered: after every added or removed tag, also while the suggestions list is closed
 
 ## Hooks
 
@@ -1192,7 +1192,7 @@ Name                   | Parameters                                  | Info
 ---------------------- | ------------------------------------------- | --------------------------------------------------------------------------
 beforeRemoveTag        | Array <sub>(of Objects)</sub>               | [Example](https://jsbin.com/xoseyux/edit?html,js,output)
 suggestionClick        | Object <sub>(click event data)</sub>        | [Example](https://jsbin.com/tuwihuf/edit?html,js,output)
-beforePaste            | `tagify`, `pastedText`, `clipboardData`     | Before pasted text was added to Tagify. *Resolve* with new paste value if needed
+beforePaste            | `event`, `{tagify, pastedText, clipboardData}` | Before pasted text was added to Tagify. *Resolve* with new paste value if needed
 beforeKeyDown          |                                             | On any browser keydown event, but called after `keydown` Tagify event
 
 ## [Settings](https://github.com/yairEO/tagify/blob/master/src/parts/defaults.js#L1)
@@ -1202,21 +1202,21 @@ Name                           | Type                         | Default         
 id                             | <sub>String</sub>            |                                             | See [*Persisted data*](https://github.com/yairEO/tagify/#persisted-data)
 tagTextProp                    | <sub>String</sub>            | `"value"`                                   | Tag data Object property which will be displayed as the tag's text. Remember to keep "value" property <em>unique</em>. See Also: `dropdown.mapValueTo`, `dropdown.searchKeys`
 placeholder                    | <sub>String</sub>            |                                             | Placeholder text. If this attribute is set on an input/textarea element it will override this setting
-delimiters                     | <sub>String</sub>            | `","`                                       | [RegEx **string**] split tags by any of these delimiters. Example delimeters: ",&#124;.&#124; " (*comma*, *dot* or *whitespace*)
+delimiters                     | <sub>String</sub>            | `","`                                       | [RegEx **string**] split tags by any of these delimiters. Example delimeters: `",\|\\.\| "` (*comma*, *dot* or *whitespace*)
 pattern                        | <sub>String/RegEx</sub>      | null                                        | Validate input by RegEx pattern (can also be applied on the input itself as an attribute) Ex: `/[1-9]/`
-mode                           | <sub>String</sub>            | null                                        | Use `select` for single-value dropdown-like select box. See `mix` as value to allow mixed-content. The 'pattern' setting must be set to some character.
+mode                           | <sub>String</sub>            | null                                        | Use `select` for single-value dropdown-like select box. See `mix` as value to allow mixed-content. In mix mode the 'pattern' setting defaults to `/@/`.
 mixTagsInterpolator            | <sub>Array</sub>             | <sub>`['[[', ']]']`</sub>                   | Interpolation for mix mode. Everything between these will become a tag
 mixTagsAllowedAfter            | <sub>RegEx</sub>             | <sub>`/,\|\.\|\:\|\s/`</sub>                | Define conditions in which typed mix-tags content is allowing a tag to be created after.
 duplicates                     | <sub>Boolean</sub>           | false                                       | Should duplicate tags be allowed or not
 trim                           | <sub>Boolean</sub>           | true                                        | If `true` trim the tag's value (remove before/after whitespaces)
-enforceWhitelist               | <sub>Boolean</sub>           | false                                       | Should ONLY use tags allowed in whitelist.<br>In `mix-mode`, setting it  to `false` will not allow creating new tags.
+enforceWhitelist               | <sub>Boolean</sub>           | false                                       | Should ONLY use tags allowed in whitelist.<br>In `mix-mode`, setting it to `false` allows creating new tags, and `true` does not.
 userInput                      | <sub>Boolean</sub>           | true                                        | Disable manually typing/pasting/editing tags (tags may only be added from the whitelist). Can also use the `disabled` attribute on the original input element. To update this after initialization use the setter `tagify.userInput`
-focusable                      | <sub>Boolean</sub>           | true                                        | Allow the component as a whole to recieve focus. Implementations of Tagify without an external border should not allow 'focusability' which causes unwanted behaviour. ([use-case example](file:///C:/Users/vsync/projects/tagify/index.html#section-different-look))
+focusable                      | <sub>Boolean</sub>           | true                                        | Allow the component as a whole to recieve focus. Implementations of Tagify without an external border should not allow 'focusability' which causes unwanted behaviour.
 focusInputOnRemove             | <sub>Boolean</sub>           | true                                        | Refocus the input when a tag is removed
 autoComplete.enabled           | <sub>Boolean</sub>           | true                                        | Tries to suggest the input's value while typing (match from whitelist) by adding the rest of term as grayed-out text
 autoComplete.rightKey          | <sub>Boolean</sub>           | false                                       | If `true`, when `→` is pressed, use the suggested value to create a tag, else just auto-completes the input. In mixed-mode this is ignored and treated as "true". When **`allowCaretBetweenTags`** is `true`, <kbd>→</kbd> first moves the input past the next tag if possible; accepting a suggestion with <kbd>→</kbd> applies when the input does not move. Arrow behavior also interacts with the suggestions dropdown in that mode.
 autoComplete.tabKey            | <sub>Boolean</sub>           | false                                       | If `true`, pressing `tab` key would only auto-complete (if a suggestion is highlighted) but will not convert to a tag (like `rightKey` does) also, unless clicked again (considering the `addTagOn` setting).
-whitelist                      | <sub>Array</sub>             | `[]`                                        | An array of allowed tags (*Strings* or *Objects*). When using *Objects* in the *whitelist* array a `value` property is a must & should be unique. <br/>Also, the *whitelist used for auto-completion when `autoCompletion.enabled` is `true`
+whitelist                      | <sub>Array</sub>             | `[]`                                        | An array of allowed tags (*Strings* or *Objects*). When using *Objects* in the *whitelist* array a `value` property is a must & should be unique. <br/>Also, the *whitelist used for auto-completion when `autoComplete.enabled` is `true`
 blacklist                      | <sub>Array</sub>             | `[]`                                        | An array of tags which aren't allowed
 addTagOnBlur                   | <sub>Boolean</sub>           | true                                        | Automatically adds the text which was inputed as a tag when blur event happens
 addTagOn                       | <sub>Array</sub>             | `['blur', 'tab', 'enter']`                  | If the tagify field (in a normal mode) has any non-tag input in it, convert it to a tag on any of these "events": blur away from the field, click "tab"/"enter" key
@@ -1224,10 +1224,10 @@ onChangeAfterBlur              | <sub>Boolean</sub>           | true            
 pasteAsTags                    | <sub>Boolean</sub>           | true                                        | Automatically converts pasted text into tags
 callbacks                      | <sub>Object</sub>            | `{}`                                        | Exposed callbacks object to be triggered on events: `'add'` / `'remove'` tags
 maxTags                        | <sub>Number</sub>            | Infinity                                    | Maximum number of allowed tags. when reached, adds a class "tagify--hasMaxTags" to `<Tags>`
-editTags                       | <sub>Object/Number</sub>     | `{}`                                        | `false` or `null` will disallow editing
+editTags                       | <sub>Object/Number</sub>     | `{}`                                        | `false` will disallow editing (`null` is not supported)
 editTags.*clicks*              | <sub>Number</sub>            | 2                                           | Number of clicks to enter "edit-mode": 1 for single click. Any other value is considered as double-click
 editTags.*keepInvalid*         | <sub>Boolean</sub>           | true                                        | keeps invalid edits as-is until `esc` is pressed while in focus
-templates                      | <sub>Object</sub>            | <sub>`wrapper`, `tag`, `dropdownItem`</sub> | Object consisting of functions which return template strings
+templates                      | <sub>Object</sub>            | <sub>`wrapper`, `input`, `tag`, `dropdown`, `dropdownItem`, `dropdownContent`, `dropdownHeader`, `dropdownFooter`, `dropdownItemNoMatch`</sub> | Object consisting of functions which return template strings
 validate                       | <sub>Function</sub>          |                                             | If the `pattern` setting does not meet your needs, use this function, which receives *tag data object* as an argument and should return `true` if validation passed or `false`/`string` if not. A *string* may be returned as the reason for the validation failure.
 transformTag                   | <sub>Function</sub>          |                                             | Takes a tag data as argument and allows mutating it before a tag is created or edited and also before validation.<br>Should not `return` anything, only **mutate** the argument.
 keepInvalidTags                | <sub>Boolean</sub>           | false                                       | If `true`, do not remove tags which did not pass validation
@@ -1250,9 +1250,9 @@ dropdown.*includeSelectedTags* | <sub>Boolean</sub>           | false           
 dropdown.*escapeHTML*          | <sub>Boolean</sub>           | true                                        | Escapes HTML entities in the suggestions' rendered text
 dropdown.*position*            | <sub>String</sub>            | `"all"`                                     | <ul><li>`manual` - will not render the dropdown, and you would need to do it yourself. [See demo](https://yaireo.github.io/tagify/#section-manual-suggestions)</li><li>`text` - places the dropdown next to the caret</li><li>`input` - places the dropdown next to the input (useful in rare situations)</li><li>`all` - normal, full-width design</li></ul>
 dropdown.*RTL*                 | <sub>Boolean</sub>           | false                                       | Dictates the dropdown's horizontal starting position. By default it would be aligned with the left side of the *Tagify* component.
-dropdown.*highlightFirst*      | <sub>Boolean</sub>           | false                                       | When a suggestions list is shown, highlight the first item, and also suggest it in the input (The suggestion can be accepted with <kbd>→</kbd> key)
-dropdown.*closeOnSelect*       | <sub>Boolean</sub>           | true                                        | close the dropdown after selecting an item, if `enabled:0` is set (which means always show dropdown on focus)
-dropdown.*clearOnSelect*       | <sub>Boolean</sub>           | true                                        | Keep typed text after selecting a suggestion
+dropdown.*highlightFirst*      | <sub>Boolean</sub>           | true                                        | When a suggestions list is shown, highlight the first item, and also suggest it in the input (The suggestion can be accepted with <kbd>→</kbd> key)
+dropdown.*closeOnSelect*       | <sub>Boolean</sub>           | true                                        | close the dropdown after selecting an item
+dropdown.*clearOnSelect*       | <sub>Boolean</sub>           | true                                        | Clear the typed text after selecting a suggestion. `false` keeps it
 dropdown.*mapValueTo*          | <sub>Function/String</sub>   |                                             | If whitelist is an Array of Objects:<br>Ex. `[{value:'foo', email:'foo@a.com'},...]`)<br> this setting controlls which data <em>key</em> will be printed in the dropdown.<br> Ex.1: `mapValueTo: data => "To:" + data.email`<br>Ex.2: `mapValueTo: "email"`
 dropdown.*searchKeys*          | <sub>Array</sub>             | <sub>`["value", "searchBy"]`</sub>          | When a user types something and trying to match the whitelist items for suggestions, this setting allows matching other keys of a whitelist objects
 dropdown.*appendTarget*        | <sub>HTMLNode/Function</sub> | `document.body`                             | Target-Node which the *suggestions dropdown* is appended to (*only when rendered*). If used as a function, should return a DOM node.
