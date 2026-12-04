@@ -88,6 +88,53 @@ The tests assert today's behaviour. The README lines are corrected separately (`
 | 31 | In mix mode `enforceWhitelist: false` allows new tags and `true` forbids them. The README sentence is inverted |
 | 32 | The `beforePaste` hook is called with `(event, { tagify, pastedText, clipboardData })`. The README lists three separate arguments |
 
+## The open questions, decided on 2026-12-04
+
+The 61 rows of "Deferred: open questions" in `scenarios.md`. Each row holds its decision in its column "Decision"; this is the summary. "Defect" means: what the row expects is right, and its test is an expected failure until Tagify is fixed.
+
+Decided one by one:
+
+| # | Rows | Situation | Decided |
+|---|---|---|---|
+| 33 | 1.14, 1.15, 2.1, 2.2 | Select mode: after a value is chosen or removed, or after Tab, the focus is on `<body>` (#1322) | Defect: the focus stays in the field, and Tab moves to the next one |
+| 34 | 3.12 | A click on the padding or the edge of the field focuses `<tags>` itself (#1166) | Defect: a click anywhere in the field focuses the input |
+| 35 | 3.13 | With `onChangeAfterBlur: true` (the default) the native `change` fires after every tag, and not on blur | Defect: it fires once, on blur, as the README says |
+| 36 | 1.9, 3.15, 3.7 | `e.detail` of `dropdown:show`, and `e.detail.event` of `keydown`, are plain copies | As today. The README is corrected: the list element is `e.detail.tagify.DOM.dropdown` |
+| 37 | 1.2 | `previousData.value` of `edit:beforeUpdate` and `edit:updated` already holds the new value | Defect: it holds the data from before the edit |
+| 38 | 1.10 | `dropdown:updated` fires on every add and remove, also when the list never opened | As today. The README is corrected |
+| 39 | 1.11 | `dropdown.selectAll()` adds only `maxItems` items | Defect: it adds every whitelist item |
+| 40 | 2.5 | Select mode with `userInput: false`: Backspace removes the value | Defect: the keyboard cannot remove it |
+| 41 | 2.6 | An emptied select field with `required` gets `tagify--invalid` and `title="empty"` | As today (commit c03e594). The README line "Does nothing more" is corrected |
+| 42 | 3.3 | `mixMode.insertAfterTag` given as a Node breaks adding the tag | Defect: a Node works, as documented |
+| 43 | 4.8 | `{ required: true }` in the settings does nothing without the attribute | Defect: the setting works, as the README says |
+| 44 | 4.10, 4.12, 4.13 | The text of a tag with spaces wraps inside the tag | Defect of the stylesheet: the text of a tag does not wrap |
+| 45 | 2.7 | For 100 ms after a selection a click on the value does not open the list | No test: a side effect of a deliberate guard |
+| 46 | 4.11 | `dir="rtl"` on the field itself is not carried to the scope | Defect: it is carried over |
+| 47 | 5.1 | Mix mode: `addTags()` on a field that never had the focus puts the tag on a new line | Defect: the tag is appended to the end of the text |
+| 48 | 4.15 | `tagData.__isValid = false` in `transformTag` (FAQ, #474) does not refuse the tag | As today. The README recipe is replaced by the `validate` setting |
+
+Agreed as one list:
+
+| # | Rows | Decided |
+|---|---|---|
+| 49 | 1.1, 1.3, 1.4, 1.6, 1.7, 1.8, 1.12, 1.13, 2.3, 2.4, 2.8 to 2.15, 3.1, 3.2, 3.4, 3.5, 3.6, 3.8 to 3.11, 3.14, 4.1 to 4.7, 4.9, 4.14 (37 rows) | Defect, each as its row describes |
+| 50 | 1.5 | As today. The README example of `delimiters` is corrected (its dot is escaped) |
+
+Three of the rows of decision 49 lose or expose data, and were reproduced again on 2026-12-01 in Chromium, Firefox and WebKit:
+
+- 1.12: Backspace while the frame of the field has the focus cuts the JSON of the original field, which is then reloaded as garbage tags.
+- 2.10: markup in the value of a mix-mode field becomes elements, so `<img src=x onerror=…>` in the initial value, or given to `loadOriginalValues()`, runs its script. Text the user types stays text.
+- 2.11: a paste into a mix-mode field with a string `pattern` and `pasteAsTags: true` freezes the page.
+
+## What the writing of the tests found, decided on 2026-12-04
+
+| # | Finding | Decided |
+|---|---|---|
+| 51 | `dropdown 3.10`: no `dropdown:scroll` fires when `scrollTop` is set to 0 on a list that is at 0 | The row was wrong. The test asserts the two events that fire (about 50 and 100) |
+| 52 | `mix-mode 4.10`: in WebKit, about 1 run in 10 under load, Control+Z brings a removed tag back without its data, and `onMixTagsInput` throws | A defect, and no test: it cannot be reproduced on demand. The row stays `NOT WRITTEN` |
+| 53 | fuzz: in select mode, after a value was chosen in the field, Tab into the field puts the focus in the text of the value and it is lost at once to `<body>` | Defect (the family of decision 33). A test in `select-mode.spec.js` |
+| 54 | fuzz: in select mode, after a chosen value is cleared with select-all and Backspace, the list opens again and stays open with the focus on `<body>` | Defect. A test in `select-mode.spec.js` |
+
 ## Anything not decided here
 
-61 more disagreements were found when every row of `scenarios.md` was run. They are the rows of its section "Deferred: open questions". Nobody who writes tests decides them (rule 6 of `tasks.md`): they wait for task 10.1, where the maintainer decides each one, and every decision is added to this file. A thrown error is the exception: it is always a defect, and its row is in the batches already.
+61 more disagreements were found when every row of `scenarios.md` was run. They are the rows of its section "Deferred: open questions", and decisions 33 to 50 above settle all of them. Nobody who writes tests decides such a disagreement (rule 6 of `tasks.md`). A thrown error is the exception: it is always a defect, and its row is in the batches already.

@@ -113,4 +113,4 @@ dropdown 8.5 | #1108 in an element shown fullscreen, a list appended to it is pl
 
 ## Found while writing tests
 
-- `dropdown 3.10`: the row says `dropdown:scroll` fires for each of the three assignments of `scrollTop` (0, half, `scrollHeight`), with the percentages 0, about 50 and about 100; the test shows that the first assignment fires nothing in all three engines, because the list is already at `scrollTop` 0 when it opens (no scroll happens), so only 50 and 100 are recorded. Tried three ways: polling after each assignment, waiting for Tagify's delayed update before scrolling, and assigning inside the page with 100 ms between the assignments
+- `dropdown 3.10`: decided (decision 51): the row was wrong. Write the test with the setup of the row and assert what happens: the assignment of `scrollTop = 0` fires nothing, the next two fire `dropdown:scroll` with about 50 and with 100
