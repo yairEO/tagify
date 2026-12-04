@@ -40,7 +40,7 @@ Every line comes from reading the source. Those marked **(run)** were also run i
 - L749: `required` "Does nothing more"; in select mode it also drives the scope's invalid state (src/tagify.js:416-424).
 - L746: the placeholder "is visible unless something is being typed"; by the CSS it is hidden as soon as there are tags, except while the empty input has focus (src/tagify.css:458-476, 580-590).
 - L1190: "The 'pattern' setting must be set"; mix mode defaults it to `/@/` (src/tagify.js:160).
-- L1197 (`focusable`): the link is a local `file:///C:/Users/…` path. The description ("allow the component to receive focus") is not what the source does: `false` suppresses the `focus` event and the opening of the list on focus (src/parts/events.js:240).
+- L1197: the broken local link "use-case example" is removed, with its words; the description is unchanged
 - L1213 (`templates`): the default column lists three templates; there are nine (src/parts/templates.js, and L408).
 - L797-800 (Dynamic whitelist), unsure: `tagify.settings.whitelist = […]` is called incorrect, but the getter reads that same property (src/tagify.js:92-100); only the persisting differs.
 - FAQ #474, #862, #247, #252, #465: the linked recipes use names or shapes that no longer exist (`__isValid` set in `transformTag`, `Tagify.prototype.TEXT`, the `edit` event, `e.detail.length`); details are in the Recipes table.
@@ -84,3 +84,35 @@ These came from the open questions, not from the first reading of the README. In
 | FAQ, custom validation (#474) | `tagData.__isValid = false` inside `transformTag` | 48 | replace by the `validate` setting; the flag is overwritten by the validation that follows |
 
 Three README statements were decided the other way: the README is right and the code is a defect (decisions 35, 42 and 43: `onChangeAfterBlur`, a Node as `mixMode.insertAfterTag`, and `required` given in the settings).
+
+## Applied to the README on 2026-12-04
+
+Line numbers are those of `cab9bd2`, as above.
+
+- L325: "set the `editTags` setting to `false`" (`(or null)` removed; decision 11)
+- L1210: `editTags`: "`false` will disallow editing (`null` is not supported)" (decision 11)
+- L1132: `edit:updated`: "A tag has been updated by editing it (directly calling the `replaceTag()` method does not fire this event)" (decision 15)
+- L1178: `beforePaste` parameters: "`event`, `{tagify, pastedText, clipboardData}`" (decision 32)
+- L1195: `enforceWhitelist`: "In `mix-mode`, setting it to `false` allows creating new tags, and `true` does not." (decision 31)
+- L1236: `dropdown.highlightFirst` default: `true` (decision 29)
+- L1238: `dropdown.clearOnSelect`: "Clear the typed text after selecting a suggestion. `false` keeps it" (decision 30)
+- L1188: `delimiters` example: `",\|\.\| "`, the dot escaped (decision 50). The same example in the comment of `src/parts/defaults.js:2` is unchanged
+- L1135: `dropdown:show`: "The dropdown DOM node is `e.detail.tagify.DOM.dropdown`" (decision 36). The `dropdown:hide` row (L1136) said nothing about the node and is unchanged
+- L1140: `dropdown:updated`: "Fired when the dropdown list is re-filtered: after every added or removed tag, also while the suggestions list is closed" (decision 38)
+- L749: `required`: "In `select` mode, an emptied field is also marked invalid (`tagify--invalid` class, `title="empty"`)" replaces "Does nothing more" (decision 41)
+- FAQ #474: the line adds "use the `validate` setting: `__isValid` set in `transformTag` is overwritten" (decision 48)
+- L372: "Or by directly manipulating the `TEXTS` property of a *Tagify* instance": `tagify.TEXTS = {...tagify.TEXTS, duplicate: "…"}`
+- L431-452: the `tag` method of the template example is closed before `dropdownFooter`
+- L520: "like the above `searchBy` property"
+- L1202: `autoComplete.enabled`
+- L1039: `addMixTags`: "Normalizes the tags (as `addTags` does) and forcefully adds them at the last caret location …"
+- L1043: `getTagIndexByValue`: "Returns an array of the indices of the tags with a specific value"
+- L1048: the duplicate row of `getTagElmByValue` is removed (the row of L1044 stays)
+- L1063: `toggleClass` parameters: "`String` (`className`), `Boolean` (`force`)"
+- L1190: `mode`: "In mix mode the 'pattern' setting defaults to `/@/`."
+- L1237: `dropdown.closeOnSelect`: "close the dropdown after selecting an item"
+- L1213: `templates` default: all nine templates of `src/parts/templates.js`
+- L568-571: "convert everything between `[[` & `]]` to a tag (with `enforceWhitelist: true`, only if the tag exists in the *whitelist*)"
+- L1197: the broken local link "use-case example" is removed, with its words; the description is unchanged
+
+No item of group B was skipped.
