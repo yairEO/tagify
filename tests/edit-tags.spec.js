@@ -550,9 +550,7 @@ test.describe('replaceTag()', () => {
     ]
 
     for (const [way, edit] of edits)
-        test(`#1367 on a tag that is being edited, ends the edit and leaves the new data, after ${way}`, async ({ mount, browserName }) => {
-            test.fail(browserName == 'chromium', '`replaceTag` throws `NotFoundError: Failed to execute \'replaceChild\' on \'Node\'` (both variants)')
-
+        test(`#1367 on a tag that is being edited, ends the edit and leaves the new data, after ${way}`, async ({ mount }) => {
             const t = await mount(FIELD)
 
             await edit(t)
@@ -561,6 +559,7 @@ test.describe('replaceTag()', () => {
 
             await t.expectTags('a', 'c')
             await expect(editing(t)).toHaveCount(0)
+            expect(await t.run(tagify => !!tagify.state.editing)).toBe(false)
         })
 })
 
