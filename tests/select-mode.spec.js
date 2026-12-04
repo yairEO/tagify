@@ -754,7 +754,13 @@ test.describe('the frame of the field', () => {
 })
 
 test.describe('where the focus goes', () => {
-    const hasFocus = t => t.scope.evaluate(scope => scope.contains(document.activeElement))
+    // whether the focus is in the field once Tagify has finished handling the action. Tagify moves the focus from
+    // timers, so a poll for "the focus is in the field" could catch it there on its way out
+    const hasFocus = async t => {
+        await expect.poll(() => t.run(tagify => !tagify.state.actions.selectOption)).toBe(true)
+
+        return t.settled(tagify => tagify.DOM.scope.contains(document.activeElement))
+    }
 
     // each row: how the value is chosen
     const choices = [
@@ -773,7 +779,7 @@ test.describe('where the focus goes', () => {
             await choose(t)
 
             await t.expectTags('a')
-            await expect.poll(() => hasFocus(t)).toBe(true)
+            expect(await hasFocus(t)).toBe(true)
         })
 
     test('#1322 the X button removes the value, and the focus stays in the field', async ({ mount }) => {
@@ -784,7 +790,7 @@ test.describe('where the focus goes', () => {
         await t.tags.locator(sel.tagX).click()
 
         await t.expectTags()
-        await expect.poll(() => hasFocus(t)).toBe(true)
+        expect(await hasFocus(t)).toBe(true)
     })
 
     test('#725 Tab after typed text that matches no option selects it and moves to the next field', async ({ mount, page }) => {
