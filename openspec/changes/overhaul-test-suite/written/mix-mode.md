@@ -54,7 +54,7 @@ mix-mode 4.6 | #713 #658 Backspace at the start of the input changes nothing
 mix-mode 4.7 | #778 #678 typing and deleting fast after the text never removes a tag
 mix-mode 4.8 | #762 Delete at the end of the input deletes nothing
 mix-mode 4.9 | #475 with `backspace: false`, Backspace after a tag does not remove it
-mix-mode 4.10 | NOT WRITTEN: differs from the row
+mix-mode 4.10 | NOT WRITTEN: a defect that cannot be reproduced on demand (decision 52): in WebKit, about 1 run in 10 under load, Control+Z brings the tag back without its data
 mix-mode 4.11 | #234 after deleting all the content, the suggestions are offered again
 mix-mode 4.12 | #237 a tag with a space in its value is one tag, after its text
 mix-mode 4.13 | #378 a tag with an id and a prefix loads without an error and keeps its data
@@ -79,7 +79,3 @@ mix-mode 6.1 | #434 a space and Backspace after two tags with a prefix in their 
 mix-mode 6.2 | #1000 content wrapped in an element by the browser stays in the field
 mix-mode 6.3 | #986 bold and italic keys add no markup to the field and lose no text
 mix-mode 6.4 | #1154 Backspace on all the selected text deletes it without an error
-
-## Found while writing tests
-
-- `mix-mode 4.10`: the row says Control+Z after Backspace brings the tag `a` back with its data, and passes in all engines; the test shows that in WebKit, in about 1 of 5 to 1 of 20 runs under load (3 of 15, 1 of 20), the tag element comes back without its data: `onMixTagsInput` throws `undefined is not an object (evaluating 'getSetTagData(node).value')` (events.js:651) and `tagify.value` stays `[]`. No wait cures it: the same steps pass 160 of 160 times when the test keeps a reference to the tag element, so the cause is likely that WebKit garbage-collects the JS wrapper of the detached tag (held only by its undo stack) and with it the `__tagifyTagData` property. Chromium and Firefox passed every run.

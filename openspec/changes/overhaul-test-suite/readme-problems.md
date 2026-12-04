@@ -70,3 +70,17 @@ The maintainer decided these on 2026-11-29. "Code" means the code is wrong and t
 | L1238 | `dropdown.clearOnSelect` | 30 | README |
 
 Every other line of this file is still open.
+
+## Settled by the decisions of 2026-12-04
+
+These came from the open questions, not from the first reading of the README. In each, the code stays and the README is corrected.
+
+| README | About | Decision | Correction |
+|---|---|---|---|
+| Settings, `delimiters` | the example for "comma, dot or whitespace" | 50 | escape the dot: unescaped it matches every character, and no tag can be typed |
+| Events, `dropdown:show` (and `dropdown:hide`, `dropdown:updated`) | "The dropdown DOM node is passed in the callback" | 36 | the listener gets a plain object; the element is `e.detail.tagify.DOM.dropdown` |
+| Events, `dropdown:updated` | tied to a visible list | 38 | it fires after every added and removed tag |
+| `required` attribute | "Does nothing more" | 41 | an emptied select-mode field is also marked invalid (`tagify--invalid`, `title="empty"`) |
+| FAQ, custom validation (#474) | `tagData.__isValid = false` inside `transformTag` | 48 | replace by the `validate` setting; the flag is overwritten by the validation that follows |
+
+Three README statements were decided the other way: the README is right and the code is a defect (decisions 35, 42 and 43: `onChangeAfterBlur`, a Node as `mixMode.insertAfterTag`, and `required` given in the settings).
