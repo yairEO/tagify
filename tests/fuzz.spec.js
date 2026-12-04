@@ -206,7 +206,7 @@ test('random sequences of actions keep the value of select mode consistent', { t
             }
             else {
                 // The value is cleared by deleting its text and leaving the field with Tab. Two other ways are left out,
-                // because once a value was chosen in the field they fail (written/fuzz.md, "Found while writing tests"):
+                // because once a value was chosen in the field they fail (decisions 53 and 54 of decisions.md):
                 // reaching the field with Tab and pressing Backspace (the focus is lost at once and Backspace does
                 // nothing), and deleting the text and then clicking outside (the value is cleared, but the list opens
                 // again and stays open). Both work on a value given in the field's HTML

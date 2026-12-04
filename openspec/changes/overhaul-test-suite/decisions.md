@@ -133,7 +133,11 @@ Three of the rows of decision 49 lose or expose data, and were reproduced again 
 | 51 | `dropdown 3.10`: no `dropdown:scroll` fires when `scrollTop` is set to 0 on a list that is at 0 | The row was wrong. The test asserts the two events that fire (about 50 and 100) |
 | 52 | `mix-mode 4.10`: in WebKit, about 1 run in 10 under load, Control+Z brings a removed tag back without its data, and `onMixTagsInput` throws | A defect, and no test: it cannot be reproduced on demand. The row stays `NOT WRITTEN` |
 | 53 | fuzz: in select mode, after a value was chosen in the field, Tab into the field puts the focus in the text of the value and it is lost at once to `<body>` | Defect (the family of decision 33). A test in `select-mode.spec.js` |
-| 54 | fuzz: in select mode, after a chosen value is cleared with select-all and Backspace, the list opens again and stays open with the focus on `<body>` | Defect. A test in `select-mode.spec.js` |
+| 54 | fuzz: in select mode, after a chosen value is cleared with select-all and Backspace, the list opens again and stays open with the focus on `<body>` | A defect, and no test: it depends on timing and cannot be made to happen on demand (see below) |
+
+What the writing of the test of decision 54 showed, in the words of its writer:
+
+- fuzz: `[{"do":"choose","index":0},{"do":"backspace"}]` in select mode (decision 54): the line said that after the text of the chosen value is deleted (ControlOrMeta+a, Backspace) and the field is left with a click outside, the list fires "dropdown:show" again and stays open. The test shows that this depends on timing and cannot be made to happen on demand: without a clock the list stayed open in 5 of 9 Chromium runs, in 1 of 9 WebKit runs and in none of 9 Firefox runs; with `page.clock` paused and any pause between Backspace and the click (0 to 400 ms), "dropdown:show" fires a third time but the list closes again, in all three engines. Probable cause: Backspace calls `dropdown.show('')`, which re-renders the open list from a timer; the click's blur hides the list in between, and the timer then puts it back (as in `deferred 1.6`). No test was written
 
 ## Anything not decided here
 

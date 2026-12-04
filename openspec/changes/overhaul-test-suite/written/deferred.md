@@ -33,7 +33,3 @@ deferred 2.15 | Enter after a pattern character that became no tag makes a line 
 deferred 3.1 | with `pasteAsTags`, a pattern character that directly follows a letter makes no tag
 deferred 3.2 | #366 with `duplicates: true`, a whitelisted value that is a tag already is still offered
 deferred 3.3 | `mixMode.insertAfterTag` given as a Node is what follows a tag made of a suggestion
-
-## Found while writing tests
-
-- fuzz: `[{"do":"choose","index":0},{"do":"backspace"}]` in select mode (decision 54): the line said that after the text of the chosen value is deleted (ControlOrMeta+a, Backspace) and the field is left with a click outside, the list fires "dropdown:show" again and stays open. The test shows that this depends on timing and cannot be made to happen on demand: without a clock the list stayed open in 5 of 9 Chromium runs, in 1 of 9 WebKit runs and in none of 9 Firefox runs; with `page.clock` paused and any pause between Backspace and the click (0 to 400 ms), "dropdown:show" fires a third time but the list closes again, in all three engines. Probable cause: Backspace calls `dropdown.show('')`, which re-renders the open list from a timer; the click's blur hides the list in between, and the timer then puts it back (as in `deferred 1.6`). No test was written
