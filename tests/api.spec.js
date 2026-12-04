@@ -747,6 +747,18 @@ test('setRangeAtStartEnd() with `false` puts the caret at the end of the input',
     await expect(t.input).toHaveText('abcY')
 })
 
+test('setRangeAtStartEnd() with `true` puts the caret at the start of the input', async ({ mount }) => {
+    test.fail(true, 'the input reads `aXbc`, the caret lands after the first character')
+
+    const t = await mount('<input>')
+
+    await t.type('abc')
+    await t.run(tagify => { tagify.setRangeAtStartEnd(true, tagify.DOM.input) })
+    await t.type('X')
+
+    await expect(t.input).toHaveText('Xabc')
+})
+
 test('#550 the hooks `beforeRemoveTag` and `suggestionClick` get the tags, the event and the instance', async ({ mount, page }) => {
     await page.clock.install()
 

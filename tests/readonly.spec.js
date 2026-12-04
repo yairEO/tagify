@@ -272,6 +272,75 @@ test('#1002 after setDisabled(true) the field cannot be focused, also not with T
     await t.expectTags('a')
 })
 
+// each row: how the select field is made read-only, the markup after the button, whether setReadonly(true) is called
+// after the creation, and the defect, if there is one
+const readonlySelect = [
+    ['the `readonly` attribute', '<input readonly value="a">', false, null],
+    ['setReadonly(true)', '<input value="a">', true, 'the text of the value stays contenteditable, Tab focuses it and it reads `axyz`'],
+]
+
+for (const [way, html, setReadonly, defect] of readonlySelect)
+    test(`#1443 a select field made read-only by ${way} takes no typing after Tab, and nothing in it is editable`, async ({ mount, page }) => {
+        test.fail(!!defect, defect)
+
+        const t = await mount('<button>before</button>' + html, (el, setReadonly) => {
+            const tagify = new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] })
+
+            if (setReadonly) tagify.setReadonly(true)
+
+            return tagify
+        }, setReadonly)
+
+        await page.getByRole('button', { name: 'before' }).focus()
+        await page.keyboard.press('Tab')
+        await page.keyboard.type('xyz')
+
+        await t.expectTags('a')
+        await expectNothingEditable(t)
+        await expect(t.suggestions).toHaveCount(0)
+    })
+
+test('a select field after setDisabled(true) cannot be focused with Tab, and its value stays', async ({ mount, page }) => {
+    test.fail(true, 'Tab focuses the text of the value and it reads `axyz`')
+
+    const t = await mount('<button>before</button><input value="a">', el => {
+        const tagify = new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] })
+
+        tagify.setDisabled(true)
+
+        return tagify
+    })
+
+    await page.getByRole('button', { name: 'before' }).focus()
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('xyz')
+
+    expect(await isFocusInside(t)).toBe(false)
+    await t.expectTags('a')
+})
+
+test('an empty field with the `disabled` attribute cannot be focused with Tab', async ({ mount, page }) => {
+    test.fail(true, 'Tab focuses Tagify\'s input (it has `tabindex="0"` and is visible while the field is empty); nothing can be typed')
+
+    const t = await mount('<button>before</button><input disabled placeholder="type here"><button>after</button>')
+
+    await page.getByRole('button', { name: 'before' }).focus()
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('x')
+    await page.keyboard.press('Enter')
+
+    expect(await isFocusInside(t)).toBe(false)
+    await t.expectTags()
+})
+
+test('the setting `required: true` gives <tags> the `required` attribute', async ({ mount }) => {
+    test.fail(true, 'no attribute; the setting is overwritten by the attribute check (tagify.js:137)')
+
+    const t = await mount('<input>', el => new Tagify(el, { required: true }))
+
+    await expect(t.scope).toHaveAttribute('required')
+})
+
 test('#853 a read-only select field shows its value', async ({ mount }) => {
     const t = await mount('<input readonly value="a">', el => new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] }))
 

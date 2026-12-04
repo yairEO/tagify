@@ -579,6 +579,36 @@ test.describe('the attributes of the field', () => {
         await expect(t.input).toHaveText('a')
     })
 
+    test('a click on a <label for> that does not wrap the field focuses Tagify\'s input, and the typing lands there', async ({ mount, page }) => {
+        test.fail(true, 'the label keeps `for="f"` and the click focuses the hidden original field; `abc` is typed into it and becomes a tag when Tagify next polls the field')
+
+        const t = await mount('<label for="f">Tags</label><input id="f">')
+
+        await page.locator('label').click()
+        await page.keyboard.type('abc')
+
+        await expect(t.input).toBeFocused()
+        await expect(t.input).toHaveText('abc')
+        await t.expectTags()
+    })
+
+    test('a submit refused for a `required` field without tags does not focus the hidden original field', async ({ mount, page }) => {
+        test.fail(true, 'the browser focuses the hidden original field (every engine); what is typed next goes into it and is turned into tags when Tagify polls the field')
+
+        const t = await mount('<form><input name="labels" required><button>send</button></form>', el => {
+            window.counts = { submit: 0, invalid: 0 }
+            el.form.addEventListener('submit', event => { event.preventDefault(); window.counts.submit++ })
+            el.addEventListener('invalid', () => window.counts.invalid++)
+
+            return new Tagify(el)
+        })
+
+        await page.getByRole('button', { name: 'send' }).click()
+
+        await expect.poll(() => page.evaluate(() => window.counts)).toEqual({ submit: 0, invalid: 1 })
+        await expect(t.original).not.toBeFocused()
+    })
+
     test('#783 a `required` field without tags stops the submit of its form, and one with a tag lets it through', async ({ mount, page }) => {
         const messages = []
 
