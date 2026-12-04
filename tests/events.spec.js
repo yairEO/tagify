@@ -238,6 +238,27 @@ test.describe('"change"', () => {
         expect(await t.changes()).toEqual([A, AB])
     })
 
+    test('with the default `onChangeAfterBlur: true`, the native "change" does not fire while the field has the focus, and fires once on blur', async ({ mount, page }) => {
+        test.fail(true, 'a `change` fires 100 ms after each tag, before any blur (`[{"value":"a"}]`, then both), and none on blur')
+
+        const t = await mount('<input><button>outside</button>')
+
+        await t.type('a')
+        await t.press('Enter')
+        await t.expectTags('a')
+        expect(await t.changes()).toEqual([])
+
+        await t.type('b')
+        await t.press('Enter')
+        await t.expectTags('a', 'b')
+        expect(await t.changes()).toEqual([])
+
+        await page.getByRole('button', { name: 'outside' }).click()
+
+        await expect(t.input).not.toBeFocused()
+        expect(await t.changes()).toEqual([AB])
+    })
+
     test('#514 in mix mode, typing fires no "change", and leaving the field fires it once', async ({ mount, page }) => {
         await page.clock.install()
 
@@ -773,6 +794,29 @@ test.describe('focus, typing and editing', () => {
         await expect.poll(() => page.evaluate(() => window.calls)).toBe(2)
     })
 
+    test('in mix mode, "add" gives the tag element and the data of the tag, for a tag chosen from the list and for one added with addMixTags()', async ({ mount, page }) => {
+        test.fail(true, 'for the typed tag `detail.tag` is not an element (a copy of an internal `{tagElm, tagData}` object) and there is no `index`; for `addMixTags()` the detail has only `tags` (a list of such objects), no `tag` and no `data`')
+
+        const t = await mount('<textarea></textarea>', el => {
+            window.adds = []
+
+            return new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['randy'], dropdown: { enabled: 1, position: 'text', highlightFirst: true } })
+                .on('add', e => window.adds.push({ isElement: e.detail.tag instanceof Element, value: e.detail.data?.value }))
+        })
+
+        await t.caret('end')
+        await page.keyboard.type('@randy')
+        await expect(t.suggestion('randy')).toHaveClass(new RegExp(sel.dropdownItemActive.slice(1)))
+        await t.listReady()
+        await page.keyboard.press('Enter')
+        await expect.poll(() => page.evaluate(() => window.adds.length)).toBe(1)
+
+        await t.run(tagify => { tagify.addMixTags([{ value: 'x' }]) })
+        await expect.poll(() => page.evaluate(() => window.adds.length)).toBe(2)
+
+        expect(await page.evaluate(() => window.adds)).toEqual([{ isElement: true, value: 'randy' }, { isElement: true, value: 'x' }])
+    })
+
     test('#819 the "input" event of a typed delimiter already sees the new tag', async ({ mount, page }) => {
         const t = await mount('<input>', el => {
             window.calls = []
@@ -943,6 +987,44 @@ test.describe('focus, typing and editing', () => {
 
         await t.events()
         expect(await page.evaluate(() => window.calls)).toEqual([['dropdown:show', true], ['dropdown:hide', false]])
+    })
+
+    test('"dropdown:show" gives a plain object, not the list element, and the list element is its `tagify.DOM.dropdown`', async ({ mount, page }) => {
+        const t = await mount('<input>', el => {
+            window.shown = []
+
+            const tagify = new Tagify(el, { whitelist: Array.from({ length: 100 }, (_, index) => 'item' + index), dropdown: { enabled: 0, maxItems: 100 } })
+
+            return tagify.on('dropdown:show', e => window.shown.push({ isElement: e.detail instanceof Element, isList: e.detail.tagify.DOM.dropdown === tagify.DOM.dropdown }))
+        })
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(100)
+
+        await expect.poll(() => page.evaluate(() => window.shown)).toEqual([{ isElement: false, isList: true }])
+    })
+
+    test('#1513 "dropdown:show" and "dropdown:hide" read no property of the list element', async ({ mount, page }) => {
+        test.fail(true, 'the getter is called 3 times')
+
+        const t = await mount('<input><button>outside</button>', el => {
+            window.getterCalls = 0
+            window.calls = []
+
+            // an enumerable property that every element inherits: walking the properties of an element calls its getter
+            Object.defineProperty(HTMLElement.prototype, 'testCountedProperty', { enumerable: true, configurable: true, get() { window.getterCalls++ } })
+
+            return new Tagify(el, { whitelist: ['a', 'b'], dropdown: { enabled: 0 } }).on('dropdown:show dropdown:hide', e => window.calls.push(e.type))
+        })
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(2)
+        await t.listReady()
+        await page.getByRole('button', { name: 'outside' }).click()
+        await expect(t.dropdown).toHaveCount(0)
+
+        await expect.poll(() => page.evaluate(() => window.calls)).toEqual(['dropdown:show', 'dropdown:hide'])
+        expect(await page.evaluate(() => window.getterCalls)).toBe(0)
     })
 
     test('"dropdown:updated" fires when a removed tag returns to the open list', async ({ mount, page }) => {
