@@ -296,6 +296,18 @@ test.describe('methods', () => {
         expect(await t.changes()).toEqual([''])
     })
 
+    test('#1411 loadOriginalValues() keeps angle brackets in the text as text', async ({ mount }) => {
+        test.fail(true, '`<not-here>` becomes an element: the input shows `here  also here` and the field value loses it')
+
+        const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix', pattern: /\$/ }))
+
+        await t.run(tagify => { tagify.loadOriginalValues('here <not-here> also here') })
+
+        expect(await t.run(tagify => ({ text: tagify.DOM.input.textContent, elements: tagify.DOM.input.querySelectorAll('not-here').length })))
+            .toEqual({ text: expect.stringMatching(/^here <not-here> also here\n?$/), elements: 0 })
+        await expect(t.original).toHaveValue(fieldValue('here <not-here> also here'))
+    })
+
     test('insertAfterTag() puts a text node right after the tag', async ({ mount }) => {
         const t = await mount('<textarea>[[a]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
 
@@ -365,6 +377,27 @@ test.describe('settings', () => {
             await t.expectTags('abc')
             await expect(t.original).toHaveValue(fieldValue(field, { zws: !text }))
         })
+
+    test('`mixMode.insertAfterTag` given as a Node is what follows a tag made of a suggestion', async ({ mount, page }) => {
+        test.fail(true, 'the tag element is inserted, but `tagify.value` stays empty, no `add` fires and nothing follows the tag')
+
+        const t = await mount('<textarea></textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['abc'], dropdown: { enabled: 1 }, mixMode: { insertAfterTag: document.createTextNode('--') } }))
+
+        await t.caret('end')
+        await page.keyboard.type('@a')
+        await listShown(t)
+        await t.suggestion('abc').click()
+
+        await expect.poll(() => t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['abc'])
+        expect(await t.events('add')).toHaveLength(1)
+
+        await caretAfterTag(t, 'abc')
+        await page.keyboard.type('x')
+
+        await t.expectTags('abc')
+        await expect(t.original).toHaveValue(fieldValue('[[{"value":"abc","prefix":"@"}]]--x', { zws: true }))
+    })
 })
 
 test.describe('choosing a suggestion', () => {
@@ -473,6 +506,20 @@ test.describe('line breaks', () => {
         await t.expectTags()
         await expect.poll(async () => (await t.original.inputValue()).trim()).toBe('test\n\ntest')
     })
+
+    test('Enter after a pattern character that became no tag makes a line break', async ({ mount, page, browserName }) => {
+        test.fail(browserName != 'firefox', 'Enter does nothing and the value is `mail a@b.com nowx`')
+
+        const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['homer'], enforceWhitelist: true }))
+
+        await t.input.click()
+        await page.keyboard.type('mail a@b.com now')
+        await page.keyboard.press('Enter')
+        await page.keyboard.type('x')
+
+        await t.expectTags()
+        await expect(t.original).toHaveValue(fieldValue('mail a@b.com now\nx'))
+    })
 })
 
 test.describe('removing tags', () => {
@@ -561,6 +608,57 @@ test.describe('removing tags', () => {
 
         await t.expectTags('c')
         await expect(t.original).toHaveValue(fieldValue('onree [[{"value":"c"}]] four'))
+    })
+
+    test('Backspace on a selection across two tags fires "remove" for each of them', async ({ mount, page }) => {
+        test.fail(true, 'no `remove` fires')
+
+        const t = await mount('<textarea>one [[a]] two [[b]] three [[c]] four</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        // from offset 2 of the text "one " to offset 3 of the text " three "
+        await t.run(tagify => {
+            const input = tagify.DOM.input
+            const text = part => [...input.childNodes].find(node => node.nodeType == Node.TEXT_NODE && node.data.includes(part))
+            const range = document.createRange()
+
+            input.focus()
+            range.setStart(text('one'), 2)
+            range.setEnd(text('three'), 3)
+            getSelection().removeAllRanges()
+            getSelection().addRange(range)
+        })
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags('c')
+        expect((await t.events('remove')).map(event => event.data.value)).toEqual(['a', 'b'])
+    })
+
+    test('#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag', async ({ mount, page, browserName }) => {
+        test.fail(browserName != 'firefox', 'the first two presses remove the line break and the nbsp, then nothing happens and the tag stays')
+
+        const t = await mount('<textarea></textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['kenny', 'stan'], dropdown: { enabled: 1, position: 'text', highlightFirst: true } }))
+
+        await t.caret('end')
+        await page.keyboard.type('@kenny')
+        await listShown(t)
+        await expect(t.suggestion('kenny')).toHaveClass(active)
+        await page.keyboard.press('Enter')
+        await listClosed(t)
+        await caretAfterTag(t, 'kenny')
+        await page.keyboard.press('Enter')
+        await page.keyboard.type('@stan')
+        await listShown(t, 2)
+        await expect(t.suggestion('stan')).toHaveClass(active)
+        await page.keyboard.press('Enter')
+        await listClosed(t)
+        await caretAfterTag(t, 'stan')
+        await page.keyboard.press('Enter')
+        for (let i = 0; i < 6; i++) await page.keyboard.press('Backspace')
+
+        await expect(t.tag('stan')).toHaveCount(0)
+        await expect.poll(() => t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['kenny'])
+        await expect(t.original).not.toHaveValue(containing('stan'))
     })
 
     test('#470 #362 #330 Backspace deletes a tag just made of a suggestion, and the caret stays in the input', async ({ mount, page }) => {
@@ -979,6 +1077,38 @@ test.describe('pasting', () => {
         await expect(t.original).toHaveValue(fieldValue('start hi @kenny, bye'))
         expect(await t.events('paste')).toHaveLength(1)
     })
+
+    test('with `pasteAsTags`, a pattern character that directly follows a letter makes no tag', async ({ mount }) => {
+        test.fail(true, '`kenny` becomes a tag (`hi a[[{"value":"kenny","prefix":"@"}]] bye`)')
+
+        const t = await mount('<textarea></textarea>', mix, { pasteAsTags: true })
+
+        await t.caret('end')
+        await t.paste('hi a@kenny bye')
+
+        await t.expectTags()
+        await expect(t.original).toHaveValue(fieldValue('hi a@kenny bye'))
+    })
+
+    test('with `pasteAsTags` and a `pattern` given as a string, a whitelisted value after the pattern character becomes a tag', async ({ mount, page }) => {
+        test.fail(true, 'the page freezes: `convertPastedTextToMixTags` loops forever on `new RegExp(undefined, \'g\')` (tagify.js:1335)')
+
+        const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix', pattern: '@', pasteAsTags: true, whitelist: ['kenny'] }))
+
+        await t.caret('end')
+
+        // the page freezes: the test must not wait for it until it times out, so it waits 3 s and fails by assertion.
+        // In WebKit the paste itself still returns, and the next evaluate never does
+        const pasted = (async () => {
+            await t.paste('hi @kenny, bye')
+
+            return t.run(tagify => tagify.getCleanValue())
+        })().catch(error => `the page is gone: ${error.message}`)
+        const frozen = new Promise(resolve => setTimeout(resolve, 3000, 'the page did not answer within 3 s'))
+
+        expect(await Promise.race([pasted, frozen])).toEqual([{ value: 'kenny', prefix: '@' }])
+        await expect(t.original).toHaveValue(containing('hi [[{"value":"kenny","prefix":"@"}]], bye'))
+    })
 })
 
 test.describe('typing after the pattern character', () => {
@@ -1097,6 +1227,18 @@ test.describe('typing after the pattern character', () => {
         await expect(t.suggestions).toHaveText(['Bart'])
         await t.expectTags('Homer')
         await expect(t.original).toHaveValue(containing('#Ba'))
+    })
+
+    test('#366 with `duplicates: true`, a whitelisted value that is a tag already is still offered', async ({ mount, page }) => {
+        test.fail(true, 'the list shows `b` only')
+
+        const t = await mount('<textarea>[[a]] </textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/, duplicates: true, whitelist: ['a', 'b'], dropdown: { enabled: 0 } }))
+
+        await t.caret('end')
+        await page.keyboard.type('@')
+        await listShown(t)
+
+        await expect(t.suggestions).toHaveText(['a', 'b'])
     })
 
     test('with `enforceWhitelist`, a value outside the whitelist opens no list and becomes no tag', async ({ mount, page }) => {
@@ -1323,4 +1465,69 @@ test.describe('Chrome on Android', () => {
         await t.expectTags()
         await expect(t.original).toHaveValue(fieldValue(''))
     })
+})
+
+test.describe('a refused tag', () => {
+    test('with `duplicates: false`, a second tag with the same value is refused and stays out of the field', async ({ mount, page }) => {
+        test.fail(true, '`invalid` and `add` both fire; the refused tag disappears after a second, but the field value keeps `[[{"value":"a","prefix":"@"}]]`, and the typed `@a` is gone')
+
+        // the refused tag is shown for a second: the clock lets that time pass at once
+        await page.clock.install()
+
+        const t = await mount('<textarea>[[a]] and </textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['a', 'b'], dropdown: { enabled: 1 } }))
+
+        await t.caret('end')
+        await page.keyboard.type('@a')
+        await listShown(t)
+        await expect(t.suggestions.first()).toHaveText('a')
+        await page.keyboard.press('Enter')
+        await page.clock.runFor(1500)
+
+        await t.expectTags('a')
+        expect((await t.events('invalid')).map(event => event.message)).toEqual(['already exists'])
+        expect(await t.events('add')).toEqual([])
+        expect((await t.original.inputValue()).split('[[')).toHaveLength(2)
+    })
+
+    test('with `enforceWhitelist`, addTags() with a value outside the whitelist adds nothing, and leaves the field without it', async ({ mount, page }) => {
+        test.fail(true, '`invalid` and `add` both fire, and the field value keeps `[[{"value":"zzz"}]]` after the tag has disappeared, also after the blur')
+
+        const t = await mount('<textarea>hi </textarea><button>outside</button>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['a', 'b'], enforceWhitelist: true }))
+
+        await t.run(tagify => { tagify.addTags(['zzz']) })
+        await expect(t.tags).toHaveCount(0)
+        await page.getByRole('button', { name: 'outside' }).click()
+
+        await t.expectTags()
+        expect((await t.events('invalid')).map(event => event.message)).toEqual(['not allowed'])
+        expect(await t.events('add')).toEqual([])
+        await expect(t.original).not.toHaveValue(containing('zzz'))
+    })
+})
+
+test('a list shown within 100 ms after the previous one closed can still choose a suggestion', async ({ mount, page }) => {
+    // the row found this deterministic in Chromium only, with a clock that kept running; with the clock paused it
+    // fails the same way in the three engines (in Firefox, Enter then makes a line break and closes the list)
+    test.fail(true, 'the second list shows `bbb` and `ccc` but neither Enter nor a click selects anything')
+
+    await page.clock.install()
+
+    const t = await mount('<textarea></textarea>',
+        el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['aaa', 'bbb', 'ccc'], dropdown: { enabled: 0, position: 'text', highlightFirst: true } }))
+
+    // `dropdown.hide()` counts the list as closed only 100 ms later: the clock moves only by runFor(), so that the
+    // second list is shown within that time on any machine
+    await t.pauseClock()
+    await t.caret('end')
+    await page.keyboard.type('@')
+    await page.clock.runFor(50)
+    await page.keyboard.press('Enter')
+    await page.clock.runFor(50)
+    await page.keyboard.type('@')
+    await page.clock.runFor(50)
+    await page.keyboard.press('Enter')
+    await page.clock.runFor(1000)
+
+    await t.expectTags('aaa', 'bbb')
 })
