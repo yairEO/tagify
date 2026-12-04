@@ -725,3 +725,222 @@ test('addTags() with several values keeps only the last, and fires "change" once
     await t.expectTags('b')
     expect(await t.changes()).toEqual(['[{"value":"b"}]'])
 })
+
+test.describe('the frame of the field', () => {
+    // each row: the mode, the field, how Tagify is created, its settings, and the tags of the field
+    const fields = [
+        ['select mode', '<input value="apple">', select, { whitelist: ['apple', 'banana'] }, ['apple']],
+        ['normal mode', '<input value="apple,banana">', el => new Tagify(el), undefined, ['apple', 'banana']],
+    ]
+
+    for (const [mode, html, init, settings, values] of fields)
+        test(`Backspace while the frame of the field has the focus changes nothing, in ${mode}`, async ({ mount, page }) => {
+            test.fail(true, 'the focus jumps to the hidden original field, Backspace deletes the last character of its JSON, and Tagify reloads it as one tag whose text is the broken JSON')
+
+            await page.clock.install()
+
+            const t = await mount(html, init, settings)
+            const before = await t.original.inputValue()
+
+            // a click on the edge of <tags> does the same
+            await t.scope.focus()
+            await page.keyboard.press('Backspace')
+            await page.clock.runFor(1500)
+
+            await expect(t.original).not.toBeFocused()
+            await t.expectTags(...values)
+            await expect(t.original).toHaveValue(before)
+        })
+})
+
+test.describe('where the focus goes', () => {
+    const hasFocus = t => t.scope.evaluate(scope => scope.contains(document.activeElement))
+
+    // each row: how the value is chosen
+    const choices = [
+        ['a click', t => t.suggestion('a').click()],
+        ['Enter', async t => { await listListens(t); await t.press('Enter') }],
+    ]
+
+    for (const [how, choose] of choices)
+        test(`after a value is chosen with ${how}, the focus stays in the field`, async ({ mount }) => {
+            test.fail(true, 'the focus is on <body> (the input is `display: none` once a tag exists); the class `tagify--focus` stays')
+
+            const t = await mount('<input>', select, { whitelist: ['a', 'b'] })
+
+            await t.input.click()
+            await expect(t.suggestion('a')).toHaveClass(active)
+            await choose(t)
+
+            await t.expectTags('a')
+            await expect.poll(() => hasFocus(t)).toBe(true)
+        })
+
+    test('#1322 the X button removes the value, and the focus stays in the field', async ({ mount }) => {
+        test.fail(true, 'the tag is removed and the focus is on <body>')
+
+        const t = await mount('<input value="a">', select, { whitelist: ['a', 'b'] })
+
+        await t.tags.locator(sel.tagX).click()
+
+        await t.expectTags()
+        await expect.poll(() => hasFocus(t)).toBe(true)
+    })
+
+    test('#725 Tab after typed text that matches no option selects it and moves to the next field', async ({ mount, page }) => {
+        test.fail(true, '`xyz` is selected, but the focus drops to <body>')
+
+        await page.clock.install()
+
+        const t = await mount('<input><input id="next">', select, { whitelist: ['apple', 'banana'] })
+
+        await page.clock.pauseAt(Date.now() + 60_000)
+        await t.input.click()
+        await page.clock.runFor(50)
+        await t.type('xyz')
+        await page.clock.runFor(300)
+        await t.press('Tab')
+        await page.clock.runFor(1000)
+
+        await expect(page.locator('#next')).toBeFocused()
+        await page.clock.resume()
+        await t.expectTags('xyz')
+        expect(await t.events('add')).toHaveLength(1)
+    })
+
+    test('with `enforceWhitelist`, Tab after a click on the text of the value moves to the next field and closes the list', async ({ mount, page }) => {
+        test.fail(true, 'the focus drops to <body>')
+
+        await page.clock.install()
+
+        const t = await mount('<input value="a"><input id="next">', select, { enforceWhitelist: true, whitelist: ['a', 'b'] })
+
+        await valueText(t).click()
+        await expect(t.suggestions).toHaveCount(2)
+        await page.clock.runFor(200)
+        await page.keyboard.press('Tab')
+
+        await expect(page.locator('#next')).toBeFocused()
+        await t.expectTags('a')
+        await expect(t.dropdown).toHaveCount(0)
+    })
+})
+
+test.describe('with `enforceWhitelist`, the text of the value', () => {
+    test('typed into and left, keeps the selection', async ({ mount, page }) => {
+        test.fail(true, 'the selection is cleared (`invalid` and `change` fire, no `remove`; the original field is `\'\'`)')
+
+        await page.clock.install()
+
+        const t = await mount('<input value="Apple">', select, { enforceWhitelist: true, whitelist: ['Apple', 'Banana'] })
+
+        await valueText(t).click()
+        await caretAtEndOfValue(t)
+        await page.keyboard.type('x')
+        await page.mouse.click(700, 500)
+        await page.clock.runFor(1500)
+
+        await t.expectTags('Apple')
+    })
+
+    test('#880 cannot be typed into, and Backspace removes the whole value', async ({ mount, page }) => {
+        test.fail(true, '`x` is inserted (`Applex`) and Backspace deletes one character; nothing is removed')
+
+        await page.clock.install()
+
+        const t = await mount('<input>', select, { enforceWhitelist: true, whitelist: ['Apple', 'Banana'] })
+
+        await t.input.click()
+        await t.suggestion('Apple').click()
+        await page.clock.runFor(300)
+        await valueText(t).click()
+        await caretAtEndOfValue(t)
+        await page.keyboard.type('x')
+        await expect(valueText(t)).toHaveText('Apple')
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags()
+        expect(await t.events('remove')).toHaveLength(1)
+        await expect(t.original).toHaveValue('')
+    })
+})
+
+test.describe('with `userInput: false`', () => {
+    test('a click on the text of the value opens the list', async ({ mount }) => {
+        test.fail(true, 'nothing opens; the click only focuses the tag element')
+
+        const t = await mount('<input value="a">', select, { userInput: false, whitelist: ['a', 'b'] })
+
+        await valueText(t).click()
+
+        await expect(t.suggestions).toHaveText(['a', 'b'])
+    })
+
+    test('Backspace after a click on the text of the value removes nothing', async ({ mount, page, browserName }) => {
+        test.skip(browserName == 'webkit', 'Backspace navigates back')
+        test.fail(true, 'the tag is removed (`remove` and `change` fire)')
+
+        const t = await mount('<input value="a">', select, { userInput: false, whitelist: ['a', 'b'] })
+
+        await valueText(t).click()
+        await page.keyboard.press('Backspace')
+
+        expect(await t.events('remove')).toEqual([])
+        await t.expectTags('a')
+    })
+})
+
+test('a required field emptied with Backspace gets the class `tagify--invalid` and the title "empty"', async ({ mount }) => {
+    const t = await mount('<input required>', select, { whitelist: ['a', 'b'] })
+
+    await t.input.click()
+    await t.type('a')
+    await t.press('Backspace')
+
+    await expect(t.input).toHaveText('')
+    await expect(t.scope).toHaveAttribute('required')
+    await expect(t.scope).toHaveClass(new RegExp(sel.tagInvalid.slice(1)))
+    await expect(t.scope).toHaveAttribute('title', 'empty')
+})
+
+test.describe('the findings of the fuzz run', () => {
+    const fruits = ['apple', 'banana', 'cherry', 'date']
+
+    // how many times the list opened since mount()
+    const shown = t => t.run(tagify => tagify.testEvents.filter(event => event.type == 'dropdown:show').length)
+
+    // what the fuzz run waits for after each action
+    async function actionDone(t, ...values) {
+        await t.expectTags(...values)
+        await expect(t.dropdown).toHaveCount(0)
+        await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
+    }
+
+    test('fuzz: Backspace in a field reached with Tab clears a value that was typed in it', async ({ mount, page, browserName }) => {
+        test.skip(browserName == 'webkit', 'the focus drops to <body>, and Backspace then navigates back')
+        test.fail(true, 'the value `apple` is kept: Tab puts the focus in the text of the value and it is lost at once to <body>, so Backspace does nothing')
+
+        const t = await mount('<button>before</button><input>', select, { whitelist: fruits })
+
+        // "type": `apple` and Enter
+        await t.input.click()
+        await t.listReady()
+        await page.keyboard.type('apple')
+        await expect(t.suggestions).toHaveText(['apple'])
+        await expect(t.suggestion('apple')).toHaveClass(active)
+        await page.keyboard.press('Enter')
+        await actionDone(t, 'apple')
+
+        // "backspace": Tab into the field, Backspace and Escape
+        const count = await shown(t)
+
+        await page.evaluate(() => document.activeElement?.blur())
+        await page.getByRole('button', { name: 'before' }).focus()
+        await page.keyboard.press('Tab')
+        await t.listReady(count + 1)
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press('Escape')
+
+        await t.expectTags()
+    })
+})
