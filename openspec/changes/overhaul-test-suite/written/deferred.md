@@ -11,7 +11,7 @@ deferred 1.8 | a string item of a list opened without typed text gives "dropdown
 deferred 1.9 | "dropdown:show" and "dropdown:hide" carry the instance, whose list is in the document at "show" and out of it at "hide"
 deferred 1.10 | "dropdown:updated" fires for every tag added and removed, also when the list never opened
 deferred 1.11 | `dropdown.selectAll()` adds every item of the whitelist, beyond `maxItems`
-deferred 1.12 | Backspace while the frame of the field has the focus changes nothing, in
+deferred 1.12 | Backspace while the frame of the field has the focus never reaches the original field
 deferred 1.13 | typed into and left, keeps the selection
 deferred 1.14 | #725 Tab after typed text that matches no option selects it and moves to the next field
 deferred 1.15 | with `enforceWhitelist`, Tab after a click on the text of the value moves to the next field and closes the list
