@@ -140,6 +140,17 @@ What the writing of the test of decision 54 showed, in the words of its writer:
 
 - fuzz: `[{"do":"choose","index":0},{"do":"backspace"}]` in select mode (decision 54): the line said that after the text of the chosen value is deleted (ControlOrMeta+a, Backspace) and the field is left with a click outside, the list fires "dropdown:show" again and stays open. The test shows that this depends on timing and cannot be made to happen on demand: without a clock the list stayed open in 5 of 9 Chromium runs, in 1 of 9 WebKit runs and in none of 9 Firefox runs; with `page.clock` paused and any pause between Backspace and the click (0 to 400 ms), "dropdown:show" fires a third time but the list closes again, in all three engines. Probable cause: Backspace calls `dropdown.show('')`, which re-renders the open list from a timer; the click's blur hides the list in between, and the timer then puts it back (as in `deferred 1.6`). No test was written
 
+## Fixed since
+
+Defects of this file that were fixed afterwards. Their tests lost the expected-failure mark, and the column "Today" of their rows in `scenarios.md` describes Tagify before the fix.
+
+| Fixed on | Rows | What changed |
+|---|---|---|
+| 2026-12-04 | deferred 1.12 | Backspace while the frame of the field has the focus no longer reaches the original field. In normal mode it does nothing. In select mode the focused frame opens the suggestions, and Backspace then removes the value, as the `backspace` setting does in any open list with nothing typed: the row expected "unchanged" there, and its test now expects the clean removal |
+| 2026-12-04 | deferred 2.10 | The text of a mix-mode value is escaped before it is written: markup stays text and nothing in it runs |
+| 2026-12-04 | deferred 2.11 | A paste into a mix-mode field with a string `pattern` makes its tags instead of freezing the page |
+| 2026-12-04 | edit-tags, #1367 | `replaceTag()` on a tag that is being edited leaves edit mode first (part 2 of the change `fix-browser-differences`) |
+
 ## Anything not decided here
 
 61 more disagreements were found when every row of `scenarios.md` was run. They are the rows of its section "Deferred: open questions", and decisions 33 to 50 above settle all of them. Nobody who writes tests decides such a disagreement (rule 6 of `tasks.md`). A thrown error is the exception: it is always a defect, and its row is in the batches already.

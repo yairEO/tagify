@@ -683,6 +683,12 @@ Tagify.prototype = {
 
         var newTagElm = this.createTagElem(tagData)
 
+        // The tag is being edited: leave edit mode before it is swapped. Removing the focused element makes Chromium fire
+        // "blur" inside `replaceChild`; the blur handler would then finish the edit by replacing the tag itself, and
+        // `replaceChild` would fail because its node is gone. With no edit in progress that handler does nothing
+        if( this.state.editing && this.state.editing.scope == tagElm )
+            this.state.editing = false
+
         // update DOM
         tagElm.parentNode.replaceChild(newTagElm, tagElm)
         this.updateValueByDOMTags()
