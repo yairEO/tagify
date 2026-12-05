@@ -1105,6 +1105,10 @@ Tagify.prototype = {
      * @return {Array} [Array of Objects]
      */
     normalizeTags( tagsItems ){
+        // one tag given as an Object, not in an Array
+        if( isObject(tagsItems) )
+            tagsItems = [tagsItems]
+
         var {whitelist, delimiters, mode, tagTextProp} = this.settings,
             whitelistMatches = [],
             whitelistWithProps = whitelist ? whitelist[0] instanceof Object : false,
