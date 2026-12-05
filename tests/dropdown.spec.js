@@ -1483,7 +1483,8 @@ test.describe('where the list is placed', () => {
 
         await expect(t.suggestions).toHaveCount(2)
         await expect.poll(() => t.dropdown.evaluate(dropdown => dropdown.style.right)).toBe('0px')
-        await expect.poll(async () => (await boxes(page)).dropdown.right).toBeLessThanOrEqual(width)
+        // (half a pixel is allowed: the edge is a fraction, which a browser may report a hair past the viewport, as 1280.00005)
+        await expect.poll(async () => (await boxes(page)).dropdown.right).toBeLessThanOrEqual(width + .5)
     })
 
     test('with `RTL`, the list is right to left and starts at the right edge of the field', async ({ mount, page }) => {
