@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test'
 import defaults from '../src/parts/defaults'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 let DOM = {
     origInput: undefined,
@@ -53,7 +55,7 @@ async function assertHasTags(page, ...expectedTags) {
 
 test.describe('basic', () => {
     test.beforeEach(async ({ page }) => {
-        await page.goto('file:///C:/projects/tagify/docs/examples/src/example-template.html')
+        await page.goto(pathToFileURL(path.resolve('docs/examples/src/example-template.html')).href)
         await loadHTML_basic(page)
         await getPageDOM(page)
     })
@@ -70,12 +72,12 @@ test.describe('basic', () => {
     test('should loose focus', async ({ page }) => {
         await DOM.tagify.getByRole('textbox').click()
         await expect(DOM.tagify).toHaveClass(new RegExp(defaults.classNames.focus))
-        await page.locator('html').click();
+        await DOM.tagify.getByRole('textbox').blur()
         await expect(DOM.tagify).not.toHaveClass(new RegExp(defaults.classNames.focus))
     })
 
     test('should have converted the `value` attribute into tags', async ({ page }) => {
-        const value = await DOM.origInput.inputValue()
+        const value = await DOM.origInput.getAttribute('value')
         const origValues = value.split(',')
 
         await assertHasTags(page, origValues[0], origValues[1])
