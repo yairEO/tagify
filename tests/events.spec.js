@@ -697,8 +697,6 @@ test.describe('the details of the events', () => {
 })
 
 test('a "dblclick" function in the `callbacks` setting is called', async ({ mount, page }) => {
-    test.fail(true, 'the `callbacks` function is never called, the `on()` one is called once')
-
     const t = await mount('<input value="a">', el => {
         window.calls = { callback: 0, on: 0 }
 
@@ -736,7 +734,7 @@ test('every event name works as a `callbacks` function, exactly like a listener 
     })
     const once = Object.fromEntries(names.map(name => [name, [true]]))
 
-    expect(names).toHaveLength(21)
+    expect(names).toHaveLength(22)
     expect(calls).toEqual({ callbacks: once, on: once })
 })
 
