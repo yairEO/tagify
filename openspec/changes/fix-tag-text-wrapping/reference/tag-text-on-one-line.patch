@@ -1,0 +1,31 @@
+diff --git a/src/tagify.css b/src/tagify.css
+index ab0fe46..acb0b9e 100644
+--- a/src/tagify.css
++++ b/src/tagify.css
+@@ -103,7 +103,8 @@
+     outline       : none;
+     position      : relative;
+     box-sizing    : border-box;
+-    transition    : .1s;
++    max-width     : 100%; /* a tag that does not fit is cut, instead of the field growing out of its container */
++    transition    : .1s, max-width 0s;
+ 
+     &:has([contenteditable='true']) {
+         cursor: text;
+@@ -228,7 +229,7 @@
+         transition     : .13s ease-out;
+ 
+         & > * {
+-            white-space    : pre-wrap;
++            white-space    : pre;
+             overflow       : hidden;
+             text-overflow  : ellipsis;
+             display        : inline-block;
+@@ -559,6 +560,7 @@
+     & .tagify__tag {
+         flex: 1;
+         max-width: none;
++        min-width: 0; /* a long value is cut with an ellipsis instead of sticking out of the field */
+         margin-inline-end: 2em;
+         margin-block: 0;
+         padding-block: var(--tag-margin);
