@@ -81,11 +81,7 @@ test.describe('"change"', () => {
     })
 
     test.describe('for a change made together with a load', () => {
-        const reason = 'no "change" fires: the flag that keeps a load silent is cleared only by the delayed update, so it also silences what follows the load at once'
-
         test('addTags() in the same tick as the creation on a field with a value fires it once', async ({ mount }) => {
-            test.fail(true, reason)
-
             // inside `init`, because mount() itself returns only after the load has finished
             const t = await mount('<input value="a">', el => {
                 const tagify = new Tagify(el)
@@ -100,8 +96,6 @@ test.describe('"change"', () => {
         })
 
         test('addTags() directly after loadOriginalValues() fires it once', async ({ mount }) => {
-            test.fail(true, reason)
-
             const t = await mount('<input>')
 
             await t.run(tagify => { tagify.loadOriginalValues('a'); tagify.addTags(['b']) })

@@ -370,6 +370,9 @@ Tagify.prototype = {
             this.postUpdate()
 
         this.state.lastOriginalValueReported = _s.mixMode.integrated ? '' : this.DOM.originalInput.value
+
+        // the load itself stays silent, because its value was just reported; a change that follows it at once is not
+        this.state.blockChangeEvent = false
     },
 
     cloneEvent(e){
