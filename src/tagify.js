@@ -614,10 +614,11 @@ Tagify.prototype = {
         tagData = tagData || {}
 
         var _s = this.settings,
+            currentData = getSetTagData(tagElm),
             eventData = {
                 tag         : tagElm,
                 index       : this.getNodeIndex(tagElm),
-                previousData: getSetTagData(tagElm),
+                previousData: currentData?.__originalData || currentData, // typing already wrote the new text into the tag's own data
                 data        : tagData
             }
 

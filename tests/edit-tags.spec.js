@@ -52,8 +52,6 @@ test('#289 #155 an edit confirmed with Enter gives both update events the new va
 })
 
 test('an edit confirmed with Enter gives both update events the data from before the edit as `previousData`', async ({ mount, page }) => {
-    test.fail(true, '`previousData.value` is already `second`; the old value is only in `previousData.__originalData.value`')
-
     const t = await mount('<input value="tag1,tag2">', el => {
         const tagify = new Tagify(el)
 
