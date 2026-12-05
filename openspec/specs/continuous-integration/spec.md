@@ -1,0 +1,83 @@
+# continuous-integration Specification
+
+## Purpose
+
+Defines the checks that run automatically on GitHub for this repository: when they run, what each one tests, what makes them fail, and the limits that keep them free of charge and safe for pull requests from forks.
+
+## Requirements
+
+### Requirement: When the checks run
+The test workflow SHALL run on every push to the branches `master` and `next`, on every pull request, and when started by hand from the Actions page.
+
+#### Scenario: Pull request from a fork
+- **WHEN** a contributor opens a pull request from a fork
+- **THEN** the workflow runs on it and its result is shown on the pull request
+
+#### Scenario: Push to another branch
+- **WHEN** a commit is pushed to a branch other than `master` and `next` that has no open pull request
+- **THEN** the workflow does not run
+
+### Requirement: One check per way of running the suite
+The workflow SHALL run five jobs in parallel, each reported separately: the suite in Chromium, in Firefox and in WebKit against the modules of `src/`, the suite against a freshly built bundle, and the fuzz tests. A failing job SHALL NOT cancel the others.
+
+#### Scenario: A test fails only in WebKit
+- **WHEN** a commit makes one test fail in WebKit only
+- **THEN** the WebKit job fails, the other four jobs finish and pass, and the workflow as a whole fails
+
+#### Scenario: The bundle job tests a fresh build
+- **WHEN** the bundle job runs
+- **THEN** it runs the production build first, and tests the files that build wrote, not the `dist/` files committed in the repository
+
+### Requirement: One report for the whole run
+After the five jobs have finished, whether they passed or failed, the workflow SHALL build one HTML test report that contains the results of all five, and SHALL keep it for 7 days in two forms: the page of the report as a single file that a browser can display, and the complete report including the traces of failed tests.
+
+#### Scenario: One report, five jobs
+- **WHEN** a test fails in Firefox and in WebKit and passes elsewhere
+- **THEN** the report lists that test once per job, failed for Firefox and WebKit with the error of each, and passed for the others
+
+#### Scenario: A job that never ran its tests
+- **WHEN** one job fails before its tests start, for example while installing its browser
+- **THEN** the report is still built, from the results of the other jobs
+
+#### Scenario: Reading a trace
+- **WHEN** the maintainer runs the two commands shown on the summary page of a run with a failed test
+- **THEN** the complete report opens on their machine and offers the trace of the failed test
+
+### Requirement: The report opens from the pull request
+For a commit or pull request of the repository itself, the workflow SHALL add an entry named `Playwright report` to the list of checks, whose link opens the report page and whose state is success when all five jobs passed and failure otherwise. For every run, including pull requests from forks, the summary page of the run SHALL show the link to the report page and the commands that download and open the complete report.
+
+#### Scenario: From a pull request to the report
+- **WHEN** the maintainer opens a pull request made from a branch of the repository, after its run has finished
+- **THEN** the list of checks has an entry `Playwright report`, and following its link shows the report without downloading or unpacking anything
+
+#### Scenario: A pull request from a fork
+- **WHEN** the run of a pull request from a fork has finished
+- **THEN** the report job passes, the list of checks has no `Playwright report` entry, and the summary page of the run shows the link to the report
+
+### Requirement: Retries
+In the workflow, a failed test SHALL be retried up to 2 times and reported as flaky when a retry passes, except the fuzz tests, which SHALL never be retried.
+
+#### Scenario: A fuzz sequence fails
+- **WHEN** a random sequence fails in the fuzz job
+- **THEN** the job fails on that first failure and its log contains the seed needed to replay the sequence
+
+### Requirement: Focused tests are rejected
+The workflow SHALL fail when a test file restricts the run to some tests with `test.only` or `describe.only`.
+
+#### Scenario: A forgotten `test.only`
+- **WHEN** a commit contains `test.only(` in a spec file
+- **THEN** every job fails with a message that names the file
+
+### Requirement: Superseded runs are cancelled
+When a new commit arrives on a branch or pull request while the workflow still runs for an older commit of it, the older run SHALL be cancelled.
+
+#### Scenario: Two pushes in a row
+- **WHEN** two commits are pushed to the same pull request one minute apart
+- **THEN** the run for the first commit is cancelled and the run for the second completes
+
+### Requirement: No cost and no secrets
+The workflow SHALL run only on GitHub's standard hosted runners, which are free for public repositories, SHALL NOT send data to any other service, SHALL NOT need any secret, and SHALL have read-only access to the repository contents. The jobs that run the tests SHALL have no other permission. The job that builds the report SHALL have one more, the permission to set a commit status.
+
+#### Scenario: Workflow permissions
+- **WHEN** the workflow file is read
+- **THEN** the permission of the workflow is `contents: read`, the only job that adds to it is `report` with `statuses: write`, every job runs on `ubuntu-latest`, and no secret is referenced

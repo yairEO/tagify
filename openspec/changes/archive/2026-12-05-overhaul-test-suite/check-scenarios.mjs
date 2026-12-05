@@ -1,9 +1,9 @@
 // Checks which rows of scenarios.md have a test.
 //
-//   node openspec/changes/overhaul-test-suite/check-scenarios.mjs              every area (not the deferred rows)
-//   node openspec/changes/overhaul-test-suite/check-scenarios.mjs dropdown     one area
-//   node openspec/changes/overhaul-test-suite/check-scenarios.mjs dropdown 2   one batch of it
-//   node openspec/changes/overhaul-test-suite/check-scenarios.mjs deferred     the deferred rows (task group 10)
+//   node <the folder of this file>/check-scenarios.mjs              every area (not the deferred rows)
+//   node <the folder of this file>/check-scenarios.mjs dropdown     one area
+//   node <the folder of this file>/check-scenarios.mjs dropdown 2   one batch of it
+//   node <the folder of this file>/check-scenarios.mjs deferred     the deferred rows (task group 10)
 //
 // A row is done when a file of the folder written/ (next to this file; one file per area) has a line for it:
 //
@@ -19,7 +19,10 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const root = path.resolve(here, '../../..')
+// the root of the repository is the nearest folder above this file which has a package.json, so the file works from
+// wherever its change is kept (it moves when the change is archived)
+let root = here
+while (!fs.existsSync(path.join(root, 'package.json')) && path.dirname(root) != root) root = path.dirname(root)
 const testsFolder = path.join(root, 'tests')
 const [onlyArea, onlyBatch] = process.argv.slice(2)
 const cells = line => line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split(/(?<!\\)\|/).map(cell => cell.trim())
