@@ -125,8 +125,6 @@ test.describe('the right arrow key', () => {
 })
 
 test('the default footer says how many items `maxItems` hides', async ({ mount }) => {
-    test.fail(true, 'the footer never appears: its template is given the list after `maxItems` was applied')
-
     const t = await mount('<input>', el => new Tagify(el, { whitelist: ['a', 'b', 'c', 'd', 'e'], dropdown: { enabled: 0, maxItems: 2 } }))
 
     await t.input.click()
@@ -1233,7 +1231,7 @@ test.describe('how an item is shown', () => {
         await expect.poll(() => t.dropdown.evaluate(dropdown => [...dropdown.classList])).toEqual(['tagify__dropdown', 'color-blue', 'extra'])
     })
 
-    test('the templates `dropdownHeader` and `dropdownFooter` frame the items and get the listed suggestions', async ({ mount }) => {
+    test('the templates `dropdownHeader` and `dropdownFooter` frame the items and get every suggestion, also those `maxItems` hides', async ({ mount }) => {
         const t = await mount('<input>', el => new Tagify(el, {
             whitelist: ['a', 'b', 'c'],
             dropdown: { enabled: 0, maxItems: 2 },
@@ -1245,7 +1243,7 @@ test.describe('how an item is shown', () => {
 
         await t.input.click()
 
-        await expect(t.dropdown.locator(sel.dropdownWrapper + ' > *')).toHaveText(['head 2', 'a', 'b', 'foot 2'])
+        await expect(t.dropdown.locator(sel.dropdownWrapper + ' > *')).toHaveText(['head 3', 'a', 'b', 'foot 3'])
         expect(await t.dropdown.locator(sel.dropdownWrapper + ' > *').evaluateAll(children => children.map(child => child.tagName)))
             .toEqual(['HEADER', 'DIV', 'DIV', 'FOOTER'])
     })
@@ -1830,8 +1828,6 @@ test('"dropdown:updated" fires for every tag added and removed, also when the li
 })
 
 test('`dropdown.selectAll()` adds every item of the whitelist, beyond `maxItems`', async ({ mount }) => {
-    test.fail(true, 'only the first 10 (`maxItems`) are added')
-
     const whitelist = Array.from({ length: 12 }, (_, i) => `item${i + 1}`)
     const t = await mount('<input>', fruit, { whitelist })
 

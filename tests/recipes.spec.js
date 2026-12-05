@@ -426,8 +426,6 @@ test.describe('README: DOM Templates', () => {
     })
 
     test('README: Example of overriding the `tag` template, the `dropdownFooter` template tells how many more items there are', async ({ mount }) => {
-        test.fail(true, 'there is no footer')
-
         const t = await mount('<input>', overridden)
 
         await t.input.click()
