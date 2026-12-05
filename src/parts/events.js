@@ -1029,9 +1029,11 @@ export default {
                 return
             }
 
-            // if nothing changed revert back to how it was before editing
+            // if nothing changed revert back to how it was before editing, as Escape does: no edit event fires
             if( !hasChanged ){
-                this.onEditTagDone(tagElm, originalData)
+                this.state.editing = false
+                tagElm.parentNode.replaceChild(tagData.__originalHTML, tagElm)
+                _s.a11y.focusableTags && tagData.__originalHTML.focus()
                 return
             }
 
