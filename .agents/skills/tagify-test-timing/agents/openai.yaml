@@ -1,0 +1,3 @@
+interface:
+  display_name: "Tagify Test Timing"
+  short_description: "Timer windows a Tagify test must wait out"

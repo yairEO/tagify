@@ -1,0 +1,57 @@
+---
+name: tagify-browser-differences
+description: Browser differences in Tagify - what Chromium, Firefox and WebKit, and Linux CI versus a desktop, do differently. Use when a test or a fix gives another result in one engine or one operating system, when Firefox reports "Page crashed", or when a failure appears only on CI.
+---
+
+A result that differs per engine or machine is one of three **kinds**, and the kind decides what you write. Classify first.
+
+| Kind | What it is | What you write |
+|---|---|---|
+| **Defect** | Tagify behaves wrongly for a user of that engine | The test asserts the intended behaviour, with a mark whose condition is that engine: `test.fail(browserName == 'firefox', 'what happens there')`. Fixing it: `tagify-fix-known-defect` |
+| **Trait** | The engine, or Playwright's build of it, cannot run the scenario at all | `test.skip(condition, 'the trait')`, or a route around the trait |
+| **Measurement** | The behaviour is the same; a number differs with fonts or rounding | One assertion that holds on every machine: compute the expectation inside the page, or allow the rounding |
+
+A mark's condition is as narrow as the evidence. Playwright's WebKit for Windows and for Linux are different builds: a defect seen in WebKit on a Windows desktop may be absent on CI, where the mark then fails the job. Such a mark reads `browserName == 'webkit' && process.platform == 'win32'`. A new engine-conditioned mark is proven only once CI ran it.
+
+## Firefox
+
+- **Enter in a contenteditable makes Firefox's own line break**, on top of Tagify's `<br>`: mix-mode values hold two line breaks where the other engines hold one. Most Firefox-only marks in `tests/mix-mode.spec.js` are this one defect.
+- **The caret of a tag entering edit mode can sit at the start**, so typed text lands in front (marks in `tests/edit-tags.spec.js`).
+- **Timers run late**, which widens every window of `tagify-test-timing`.
+- **Trait: Playwright's Firefox can crash the page** (`Error: Page crashed`) when a locator assertion waits on elements of the suggestions list while it is open: `toHaveText`, `toHaveClass`, an aria snapshot. Routes that held: `toHaveCount` first, attribute assertions, or reading through `t.run()`. Comments in `tests/recipes.spec.js` and `tests/templates.spec.js` mark the places.
+- **Trait: a synthetic `paste` event ignores `clipboardData`.** `t.paste()` already carries the text the way Firefox reads it.
+- Firefox logs deprecation warnings of its own: a test that asserts a clean console filters them (see `consoleProblems` in `tests/select-mode.spec.js`).
+
+## WebKit
+
+- **Trait: Backspace navigates back when nothing editable has the focus**, which unloads the page and with it the test. A scenario that ends with the focus on `<body>` or on a button, followed by Backspace, is skipped in WebKit with that reason (`BACKSPACE_IN_WEBKIT` in `tests/readonly.spec.js`). In `src/`, `onWindowKeyDown` calls `preventDefault()` on Backspace while the scope has the focus for the same reason.
+- **The focus can end on the hidden original field** where the other engines put it in Tagify's input (mark at the top of `tests/focus.spec.js`).
+- **Measurement: `-0`.** A rounded difference can be `-0`, which `toBe(0)` rejects: `Math.round(x) || 0`.
+
+## Chromium
+
+- A code path that needs a Chrome-on-Android user agent is tested in Chromium only, and skipped elsewhere.
+- Chromium alone logs `IndexSizeError` from `getRangeAt` in one select-mode path (mark in `tests/select-mode.spec.js`).
+
+## Linux CI versus a desktop
+
+Three font sets are in play: the Windows desktop, GitHub's Linux runner, and Playwright's Docker image. Each gives other item heights, tag widths and line breaks.
+
+- **Sizes and percentages**: derive the expected number from the page that is being tested (measure an item, compute the share), and compare within 1.
+- **Edges**: a box edge is a fraction. Firefox reported `60.000003` for a 60 px limit and `1280.00005` for a 1280 px viewport: round, or allow half a pixel.
+- **Timers** run later on CI: see `tagify-test-timing`.
+
+## Reproducing Linux on a desktop
+
+Needs Docker. It answers "is this Linux, or is it GitHub's runner?" in about ten minutes, without pushing a branch.
+
+1. Start a container from Playwright's image with the repository mounted read-only, and work on a copy so that its `node_modules` are Linux ones:
+   ```bash
+   docker run -d --name tagify-linux --ipc=host -e CI=1 -v "<repository>:/src:ro" mcr.microsoft.com/playwright:v<version>-noble sleep infinity
+   docker exec tagify-linux bash -c 'mkdir /work && cd /src && tar --exclude=./node_modules --exclude=./.git -cf - . | tar -xf - -C /work && cd /work && corepack enable && pnpm install --frozen-lockfile && pnpm exec playwright install firefox && pnpm run build'
+   ```
+   `<version>` is the installed `@playwright/test` version. An image of another version works too, because the `install` step fetches the right browser build. Done when the build exits 0.
+2. Run what failed, as CI runs it: `docker exec -w /work tagify-linux bash -c 'pnpm exec playwright test <file> --project=firefox --workers=2 --retries=0'`. A crash that needs a long-lived browser needs the whole project, not one file. Done when the failure reproduced, or the same scope as on CI passed.
+3. `docker rm -f tagify-linux`.
+
+A failure that reproduces here is Linux: fix the test or the code. One that passes here and fails on CI belongs to GitHub's runner: report it with both results, and see the known noise in `tagify-ci-and-prs`.

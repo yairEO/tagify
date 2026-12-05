@@ -1,0 +1,3 @@
+interface:
+  display_name: "Tagify Internals"
+  short_description: "Cross-file mechanisms and invariants of src/"

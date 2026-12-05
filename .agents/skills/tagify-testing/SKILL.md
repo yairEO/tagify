@@ -1,0 +1,72 @@
+---
+name: tagify-testing
+description: Playwright tests of Tagify (`tests/*.spec.js`). Use when writing a test, changing or renaming one, marking a known defect, or choosing which test run proves a change.
+---
+
+The environment documents itself; read it there:
+
+- `tests/support/fixtures.js`: `mount()` and the driver `t` it returns. Every helper is explained in its comments: read the file completely before the first test.
+- `playwright.config.js`: the projects. `package.json`: the `test*` scripts that choose between them.
+- `tests/<area>.spec.js`: the tests already there are the examples to follow, and its top holds the area's local helpers.
+
+Neighbouring subjects: timers, waits, the paused clock and flaky tests are `tagify-test-timing`; behaviour that differs per engine or OS is `tagify-browser-differences`; fixing a defect and removing its mark is `tagify-fix-known-defect`; how `src/` works is `tagify-internals`; CI and pull requests are `tagify-ci-and-prs`.
+
+## Writing a test
+
+1. **Find the intended behaviour.** A test asserts what Tagify should do. The source of intent is `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, which overrides `README.md` where they disagree; otherwise the README and the issue. When neither settles it, ask the maintainer and wait for the answer. Done when every assertion you plan can cite a decision number, a README line or an issue.
+2. **Look for the test that already exists.** Search the area's spec file for the issue number (`#1482`) and for the behaviour. Same setup: extend that test. Other setup: write a separate one. Done when you have chosen one of the two.
+3. **Write it** by the rules below.
+4. **Prove it.** Done when all of these hold:
+   - `pnpm exec playwright test tests/<area>.spec.js --project=chromium --project=firefox --project=webkit` exits 0;
+   - the summary counts every test as passed: a marked test that fails as expected is listed with the failure sign (`x` or `✘`) and still counts as passed;
+   - `git grep -n -E "waitForTimeout|\.only\(|\.fill\(|test\.fixme" -- "tests/*.spec.js"` prints nothing.
+
+## Known defects: the mark
+
+When the intended behaviour is not what Tagify does today, the test still asserts the intended behaviour, in full, and starts with a **mark**:
+
+```js
+test('#422 #335 Backspace directly after a tag removes it and fires "remove" once', async ({ mount, page }) => {
+    test.fail(true, 'the tag is removed and the field updated, but no `remove` fires')
+```
+
+- The sentence says what happens today, concretely enough that whoever fixes it recognises the symptom.
+- A defect of one engine or OS makes the condition say so: `test.fail(browserName == 'firefox', …)`, with `browserName` among the test's parameters; `process.platform == 'win32'` likewise.
+- In a table of cases, the failing rows carry the reason and the test starts with `test.fail(!!defect, defect)` (`tests/add-tags.spec.js`, `#208`).
+- When the defect is fixed the test passes, Playwright reports it as "expected to fail, but passed", and the run fails. That is the signal to remove the mark (`tagify-fix-known-defect`).
+- A defect that throws is a mark too: the `page` fixture fails any test that leaves an uncaught page error, whatever it asserts.
+
+`test.skip` is for a test that cannot run at all in a project: source-module unit tests under `dist` (`tests/helpers.spec.js`), Backspace outside an editable element in WebKit, which navigates the page away (`tests/readonly.spec.js`). Hard guardrail: a test that comes out differently from the intended behaviour keeps its full assertions and gets a mark; it is never skipped, `fixme`d or weakened to make a run pass, and a test-writing change leaves `src/` untouched.
+
+Decided, so not a defect: a refused tag is shown for a moment, so it fires `add` as well as `invalid`, in the order `invalid`, `add` (decision 55).
+
+## Rules of the suite
+
+- Import `test`, `expect` and `sel` from `./support/fixtures`.
+- Give settings to the constructor inside `init`: `mount('<input>', (el, maxTags) => new Tagify(el, { maxTags }), 3)`. `init` and `t.run()` execute in the page and see no variable of the test: pass values through `arg`. Events fired during creation are recorded through the `callbacks` setting inside `init` (`tests/events.spec.js`).
+- Keys go to Tagify's input with `t.type()` and `t.press()`. While a tag is being edited the focus is elsewhere: use `page.keyboard`. Mix-mode tests place the caret with `t.caret()` and then type with `page.keyboard` throughout.
+- `t.expectTags(...)` is the one assertion for "these are the tags": it checks the tag elements, `tagify.value` and the original field together. A refused tag still shown is asserted with `t.invalidTags`. In mix mode the field is not JSON: assert it with `expect(t.original).toHaveValue(…)`.
+- `t.events(...types)` and `t.changes()` answer once settled, so an empty answer means the event did not fire. The events are serialized copies (`data` is the clean tag data): compare with `toEqual`.
+- Wait for a state, never for a time. Reuse the wait the spec file already has (`listShown`, `listClosed`, `caretAfterTag` in mix mode, `listListens` in select mode, `isFocusInside` in readonly) or the driver's (`t.listReady()`). A helper two spec files need goes into the driver class in `fixtures.js`.
+- The same behaviour for several inputs is one loop over a table of cases, introduced by a comment `// each row: …`.
+- A fuzz test lives in `tests/fuzz.spec.js`, carries `{ tag: '@fuzz' }`, and checks the tags against a model after every action. Only `pnpm run test:fuzz` runs it, and never retries it.
+
+## Titles
+
+A title states the behaviour in the present tense, without "should". It starts with the number of every GitHub issue it covers: `#1482 #1366 Backspace on a new line …`, so `pnpm exec playwright test -g "#1482"` finds it. A test of a README recipe starts with `README:` or `FAQ:` and the heading.
+
+The suite was written from rows that `openspec/changes/archive/2026-12-05-overhaul-test-suite/written/<area>.md` maps to titles, and `check-scenarios.mjs` in that folder finds each test by that title. Before renaming a test, search `written/` for its old title and update the line that quotes it. Done when `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs` and the same command with the argument `deferred` both exit 0.
+
+## Choosing the run
+
+Run the smallest command that proves the change (durations on the maintainer's machine):
+
+| Command | Proves | Time |
+|---|---|---|
+| `pnpm exec playwright test tests/<area>.spec.js` | one file, Chromium | seconds |
+| the same with `--project=chromium --project=firefox --project=webkit` | one file, three engines | about 40 s for `paste.spec.js` |
+| `pnpm test` | the suite, Chromium, `src/` | about 1.5 min |
+| `pnpm run test:browsers` | the suite, three engines | about 9.5 min |
+| `pnpm run test:dist` | the built bundle and the example pages | about 2 min |
+
+`pnpm run test:dist` runs the build, which rewrites tracked files: afterwards restore them with `git restore dist index.html docs/examples/dist`. A run failed only if its summary says `failed`.

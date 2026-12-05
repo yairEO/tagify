@@ -1,0 +1,3 @@
+interface:
+  display_name: "Tagify OpenSpec"
+  short_description: "Plan, hand over and archive an OpenSpec change"

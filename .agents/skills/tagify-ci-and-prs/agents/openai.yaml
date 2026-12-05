@@ -1,0 +1,3 @@
+interface:
+  display_name: "Tagify CI and PRs"
+  short_description: "Commits, pull requests, and reading CI runs"

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Tagify Fix Known Defect"
+  short_description: "Fix a defect that a test.fail mark records"

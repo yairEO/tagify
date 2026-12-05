@@ -1,0 +1,3 @@
+interface:
+  display_name: "Tagify Browser Differences"
+  short_description: "Engine and OS differences seen in Tagify"
