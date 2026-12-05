@@ -117,8 +117,6 @@ const confirmations = [
 
 for (const [confirmation, confirm] of confirmations)
     test(`an edit confirmed without a change fires neither "edit:beforeUpdate" nor "edit:updated", with ${confirmation}`, async ({ mount, page }) => {
-        test.fail(true, '`edit:beforeUpdate` and `edit:updated` both fire (no `change`), with Enter and with a click outside')
-
         const t = await mount(FIELD)
 
         await t.tag('b').dblclick()
