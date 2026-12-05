@@ -1,9 +1,24 @@
 name: Tests
 
+# The tests do not run for a push or a pull request that changes only the files below: documentation, the agent
+# skills and the plans, none of which a test reads. One other file in the change is enough to run everything.
+# (The folder docs/ is not in the list: it holds the example pages, which the project "dist" tests.)
 on:
   push:
     branches: [master, next]
+    paths-ignore:
+      - '**.md'
+      - '.agents/**'
+      - 'openspec/**'
+      - '.gitignore'
+      - 'LICENSE'
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - '.agents/**'
+      - 'openspec/**'
+      - '.gitignore'
+      - 'LICENSE'
   workflow_dispatch:
 
 # a newer push to the same branch or pull request cancels the run of the older one
