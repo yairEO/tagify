@@ -469,7 +469,7 @@ Tagify.prototype = {
         try{
             if( sel.rangeCount >= 1 ){
                 ['Start', 'End'].forEach(pos =>
-                    sel.getRangeAt(0)["set" + pos](node, start ? start : node.length)
+                    sel.getRangeAt(0)["set" + pos](node, start === true ? 0 : start ? start : node.length) // `true` is the start, not the offset 1
                 )
             }
         } catch(err){
