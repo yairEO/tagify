@@ -7,7 +7,15 @@ Defines the checks that run automatically on GitHub for this repository: when th
 ## Requirements
 
 ### Requirement: When the checks run
-The test workflow SHALL run on every push to the branches `master` and `next`, on every pull request, and when started by hand from the Actions page.
+The test workflow SHALL run on every push to the branches `master` and `next`, on every pull request, and when started by hand from the Actions page. A push or a pull request that changes only files that no test reads (Markdown files, the folders `.agents/` and `openspec/`, `.gitignore`, `LICENSE`) SHALL NOT start it.
+
+#### Scenario: A change of documentation only
+- **WHEN** a pull request changes only `README.md` and files under `.agents/`
+- **THEN** the workflow does not run, and the pull request shows none of its checks
+
+#### Scenario: Documentation together with code
+- **WHEN** a pull request changes `README.md` and one file under `src/`
+- **THEN** the workflow runs all its jobs
 
 #### Scenario: Pull request from a fork
 - **WHEN** a contributor opens a pull request from a fork
