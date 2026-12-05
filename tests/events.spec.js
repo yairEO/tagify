@@ -997,8 +997,6 @@ test.describe('focus, typing and editing', () => {
     })
 
     test('#1513 "dropdown:show" and "dropdown:hide" read no property of the list element', async ({ mount, page }) => {
-        test.fail(true, 'the getter is called 3 times')
-
         const t = await mount('<input><button>outside</button>', el => {
             window.getterCalls = 0
             window.calls = []
