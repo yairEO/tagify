@@ -57,6 +57,7 @@ The agent's work ends at an open pull request into `next` with its CI result rep
 | The `fuzz` job failed | a random sequence broke the model; not retried, since a retry draws another sequence | report the shrunk sequence with its `seed` and `path` from the log; the header of `tests/fuzz.spec.js` says how to replay it |
 | Flaky, listed under known noise | normal | name it in the report |
 | Any other flaky test | a finding | report it by name and error; diagnosis is `tagify-test-timing` |
+| No check of this workflow at all | the change touches only files that `paths-ignore` of `tests.yml` lists (documentation, skills, plans) | report that there is no run; nothing is waiting |
 | A cancelled run on `next` | superseded by a later push (`concurrency` in `tests.yml`) | read the later run |
 
 ## Known flaky tests (as of 2026-12-05)
