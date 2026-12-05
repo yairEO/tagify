@@ -889,6 +889,27 @@ test.describe('addTags()', () => {
         expect(await t.events('add')).toHaveLength(1)
     })
 
+    // each row: the state of the field when addTags() is called, the prefix given with the tag, and how to get there
+    for (const [state, prefix, prepare] of [
+        ['a field that never had the focus', '@', () => {}],
+        ['a field that never had the focus, with the second pattern character', '#', () => {}],
+        ['a field in which plain text was just typed', '@', async (t, page) => { await t.caret('end'); await page.keyboard.type(' abc ') }],
+    ]) {
+        test(`adds a tag that is given with a \`prefix\` to ${state}`, async ({ mount, page }) => {
+            const t = await mount('<textarea>hello</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@|#/ }))
+
+            await prepare(t, page)
+            await t.run((tagify, prefix) => { tagify.addTags([{ value: 'x', prefix }]) }, prefix)
+
+            await expect(t.input.locator(sel.tag)).toHaveCount(1)
+            await t.expectTags('x')
+            expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'x', prefix }])
+            // where the tag lands is the subject of #709 above: the field is checked for the tag only
+            await expect(t.original).toHaveValue(containing(`[[{"value":"x","prefix":"${prefix}"}]]`))
+            expect(await t.events('add')).toHaveLength(1)
+        })
+    }
+
     test('#1036 injectAtCaret() puts a tag at the end of a field that never had the focus', async ({ mount }) => {
         const t = await mount('<textarea>hello</textarea>', el => new Tagify(el, { mode: 'mix' }))
 

@@ -1741,7 +1741,9 @@ Tagify.prototype = {
             newTag,
             createdFromDelimiters = this.state.tag?.delimiters;
 
-        tagData.prefix = tagData.prefix || this.state.tag ? this.state.tag.prefix : (_s.pattern.source||_s.pattern)[0];
+        // while a tag is being typed its prefix is the typed one. Otherwise ("addTags" called from outside) it is the given
+        // one, or the first pattern character when none was given
+        tagData.prefix = this.state.tag ? this.state.tag.prefix : (tagData.prefix || (_s.pattern.source||_s.pattern)[0]);
 
         newTag = this.prepareNewTagNode(tagData)
         tagElm = newTag.tagElm
