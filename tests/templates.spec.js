@@ -121,6 +121,31 @@ test('with a `max-width` on the tags, the text of a long tag of several words st
     }))).toEqual({ textOverflow: 'ellipsis', cut: true })
 })
 
+// each row: what the long value is made of, and the value
+const longValues = [
+    ['several words', 'a very long value of many words that does not fit in three hundred pixels'],
+    ['one word', 'a_very_long_value_of_many_words_that_does_not_fit_in_three_hundred_pixels'],
+]
+
+for (const [madeOf, long] of longValues)
+    test(`a field without a width of its own stays inside its container, and a long tag of ${madeOf} is cut with an ellipsis`, async ({ mount }) => {
+        const t = await mount('<div style="width:300px"><input></div>')
+
+        await t.run((tagify, long) => { tagify.addTags(long) }, long)
+        await t.expectTags(long)
+
+        // Firefox gives fractions of a pixel
+        expect(Math.round((await t.scope.boundingBox()).width)).toBe(300)
+        expect(await t.tag(long).locator(sel.tagText).evaluate(text => {
+            const range = document.createRange()
+
+            range.selectNodeContents(text.firstChild)
+
+            // the lines are the different tops: Chromium gives a cut text two rectangles on one line
+            return { textOverflow: getComputedStyle(text).textOverflow, cut: text.scrollWidth > text.clientWidth, lines: new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size }
+        })).toEqual({ textOverflow: 'ellipsis', cut: true, lines: 1 })
+    })
+
 test('the `dir="rtl"` of the field makes the scope right to left', async ({ mount }) => {
     test.fail(true, 'the `dir` attribute of the field is not carried to the scope, whose `direction` stays `ltr`')
 

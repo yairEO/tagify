@@ -726,6 +726,28 @@ test('addTags() with several values keeps only the last, and fires "change" once
     expect(await t.changes()).toEqual(['[{"value":"b"}]'])
 })
 
+test('a long value stays inside the field, on one line, and is cut with an ellipsis', async ({ mount }) => {
+    const long = 'a very long option of many words that does not fit in three hundred pixels'
+    const t = await mount('<div style="width:300px"><input></div>', select, { whitelist: [long, 'b'] })
+
+    await t.run((tagify, long) => { tagify.addTags(long) }, long)
+    await t.expectTags(long)
+
+    const [scope, tag] = [await t.scope.boundingBox(), await t.tag(long).boundingBox()]
+
+    // Firefox gives fractions of a pixel
+    expect(Math.round(scope.width)).toBe(300)
+    expect(Math.round(tag.x + tag.width)).toBeLessThanOrEqual(Math.round(scope.x + scope.width))
+    expect(await valueText(t).evaluate(text => {
+        const range = document.createRange()
+
+        range.selectNodeContents(text.firstChild)
+
+        // the lines are the different tops: Chromium gives a cut text two rectangles on one line
+        return { textOverflow: getComputedStyle(text).textOverflow, cut: text.scrollWidth > text.clientWidth, lines: new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size }
+    })).toEqual({ textOverflow: 'ellipsis', cut: true, lines: 1 })
+})
+
 test.describe('the frame of the field', () => {
     // The frame (the <tags> element) takes the focus after a click on its edge. Backspace then must never reach the
     // original field, which is the next element: it used to get the focus, and the key then cut its JSON.
