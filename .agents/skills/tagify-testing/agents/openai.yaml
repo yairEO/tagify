@@ -1,0 +1,3 @@
+interface:
+  display_name: "Tagify Testing"
+  short_description: "Write and run Tagify's Playwright tests"

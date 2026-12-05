@@ -1,0 +1,81 @@
+---
+name: tagify-internals
+description: Tagify internals, the mechanisms that span files in `src/` and the invariants that past bugs broke. Use before changing or debugging code in `src/`.
+---
+
+# Tagify internals
+
+A **mark** is a `test.fail(...)` in `tests/` that records a known defect; a **guard** is a flag in `tagify.state` set for a short time to suppress a reaction.
+
+## Before you change a behaviour
+
+- A behaviour that looks wrong may be a known defect with a decided target, or intended. Check first: `grep -n "test.fail(" tests/*.spec.js`, then `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md` (its "Fixed since" lists what is already repaired). To fix a marked defect, follow `tagify-fix-known-defect`.
+- The README is the API reference: a change of behaviour or of a default updates it in the same pull request.
+- Edit `src/` only. `dist/`, `index.html` and `docs/examples/dist/` are written by the build, which the release (`version` script) runs; pull requests leave them alone (`tagify-ci-and-prs`). `src/tagify.css` is native CSS with nesting, shipped as-is, ASCII-only (see `rollup.config.mjs`).
+
+## The three modes
+
+Normal and select mode keep tags as siblings of the input span inside `<tags>` (`appendTag` inserts before `DOM.input`). Mix mode keeps them inside the contenteditable `DOM.input`, among text nodes. The paths split in `applySettings`, `addTags`, `loadOriginalValues`, `getInputValue`, `removeTags`, `onKeydown`, `onInput`, `onFocusBlur`; `repositionScopeInput` does nothing in mix mode. Before you change a mix-mode path, read [MIX-MODE.md](MIX-MODE.md).
+
+Select mode: `addTags` empties the field and calls `selectTag`, which `replaceTag`s the last tag and sets `value[0]`, valid or not. The tag's text is contenteditable and a click on it enters edit mode, so choosing another option runs through the edit code (the `edit:*` events of decision 18 are a mark).
+
+## Three copies of the tags
+
+The tag elements (data on `elm.__tagifyTagData`), `tagify.value`, and the hidden original field must agree, and they change at different moments:
+
+- `update()` writes the field at once (`setOriginalInputValue`). What it debounces is the rest: the `change` event, the persisted data, and `postUpdate()` (state classes, clearing `blockChangeEvent`). Several calls in a burst give one `change`.
+- Adding writes the element and `value` in the same call. Removing waits for the `beforeRemoveTag` promise, then updates `value` and the field; the element stays in the DOM, with the class `classNames.tagHide` and `__removed: true`, until the hide transition ends. Its duration is read from the CSS variable `--tag-hide-transition` (`getCSSVars`), so editing that variable changes the JS timing.
+- A refused tag (`tagNotAllowed`) is in the DOM but not in `value`, except in select mode. `updateValueByDOMTags()` rebuilds `value` from the elements and skips refused and hiding ones.
+- Match a tag to its entry in `value` by `__tagId`. Object identity does not hold: `getSetTagData(elm, data)` stores a merged copy, and `createTagElem` gives every new element a new `__tagId` (so after `replaceTag` the entry is re-read from the DOM).
+- Internal tag properties start with `__` and are listed in `dataProps`; `getCleanValue` and `getCustomAttributes` drop them from the field and from attributes.
+
+## The original field is watched
+
+An interval (`observeOriginalInputValue`, events.js) compares `field.value` with `field.tagifyValue`, which `setOriginalInputValue` sets. Any other write to the field is treated as an outside change and reloaded by `loadOriginalValues()`, which rebuilds every tag. Write the field through `update()` only.
+
+Invariant: the original field never has the focus and no key event reaches it. Once Backspace on the focused `<tags>` frame moved the focus to its next sibling, the field, deleted one character of its JSON, and the interval loaded the broken value as tags (commit 34b99fc). `build()` gives the field `tabIndex = -1`; a `<label for>` and a refused `required` submit still focus it (marks in `original-field.spec.js`).
+
+`binding()` sets `this.listeners.main` to `undefined` at its end. The interval id lives there, so `destroy()` cannot stop the interval (decision 25 is a mark), the re-arm in `update()` returns early, and `binding(false)` creates new bound callbacks that remove nothing. A fix here touches all three.
+
+`loadOriginalValues()` sets the guard `blockChangeEvent`; only the delayed `postUpdate()` clears it, so a change made in the same burst as a load fires no `change` (decision 21 is a mark; the decision records a one-line fix).
+
+## `this`, settings and templates
+
+- `this.events.callbacks`, `this.input` and `this.dropdown.events.callbacks` are shared prototype objects: call their functions with `.call(this, …)`, and keep each bound listener in `this.listeners` so the remove gets the same reference. The top-level `this.dropdown.*` methods are bound per instance by `initDropdown`.
+- Templates run with `this` bound to the instance; `tag` and `dropdownItem` also get the instance as their second argument (the built-in `tag` destructures `{settings}` from it). `createTagElem` escapes the text property, `title` and `value` before the template sees them, and `getAttributes()` escapes them again (the double escape is a mark in `templates.spec.js`).
+- `this.settings` holds derived values: `delimiters` becomes a RegExp (the string is in `_delimiters`); `disabled` and `required` are read from the field's attributes only, and its `pattern` attribute replaces the setting; `userInput: false`, and select mode without a `dropdown.enabled`, force `dropdown.enabled = 0`. `origSettings` is what was passed (`setReadonly(false)` reads `origSettings.dropdown.enabled`, a mark when it was not given). Change settings on `this.settings`: the objects in `defaults.js` are shared by every instance, and the branch for a boolean `autoComplete` assigns `DEFAULTS.autoComplete` itself.
+- `editTags: false` turns editing off; `null` throws on a click (decision 11: not supported).
+
+## Keys: three keydown handlers
+
+- `onKeydown`, on the input.
+- `onWindowKeyDown`, on `window`, for every instance and every key on the page. It returns when the input has the focus and acts while a tag, or `<tags>` itself, has it. A click on the padding or edge focuses `<tags>` (a mark, decision 34); Backspace there is then only prevented.
+- The suggestions list's `onKeyDown`, on `window`, bound from a timer after `dropdown.show()` and removed by `hide()`; it ignores keys while `state.hasFocus` is false. On Backspace with nothing typed it removes the last tag as the `backspace` setting says. In select mode this is what removes the chosen value: focusing the frame opens the list.
+
+Both `onKeydown` and the list handler do their work inside `hooks.beforeKeyDown(e).then(…)`. A promise callback runs after the key's own action, so whatever the key must not do by itself is `preventDefault()`ed synchronously, before the hook is called (commit a3071bd: Enter added the tag twice in Firefox). The Tab condition is written in both files; keep the two in step. A hook that rejects cancels the key. The other hooks (`beforeRemoveTag`, `suggestionClick`, `beforePaste`) also mean "reject to prevent", which is why `removeTags()` is asynchronous.
+
+## Focus, blur and the list
+
+- `state.hasFocus` is a timestamp or `false`, kept by `onFocusBlur` (focusin and focusout on `<tags>`) and `onClickAnywhere` (capture on `document`). `e.relatedTarget` tells a move into a tag, into the list, or onto `<tags>` itself (then the input is refocused) from a real blur.
+- On a real blur the typed text becomes a tag (`addTagOnBlur`, `addTagOn`), unless the guard `state.actions.selectOption` says a suggestion was just chosen.
+- The list element is appended to `dropdown.appendTarget` (`document.body` by default), outside `<tags>`: "inside Tagify" checks also test `DOM.dropdown` (it carries `__tagify`).
+
+## Guards
+
+`state.actions.selectOption` (set when a suggestion is chosen: blur and the deferred Enter skip adding), `state.dropdown.visible` (stays truthy for a while after `hide()`, so a refocus does not reopen the list; while shown it holds the query), `state.blockChangeEvent`, the `state.hasFocus` age that `onClickScope` compares (a click that focused versus a click on a focused field), `state.composing` (IME), `state.editing`. Durations and how tests wait for them: `tagify-test-timing`. Before you shorten or remove a guard, read part 1 of `openspec/changes/fix-browser-differences/design.md`: preventing Enter while the list still counts as open lost typed tags.
+
+## Edit mode
+
+`editTag()` saves `__originalData` and a clone in `__originalHTML`, sets `state.editing = {scope, input}`, and binds listeners on the tag's text span. Escape restores the clone; blur ends the edit (`onEditTagBlur` → `onEditTagDone` → `replaceTag`). Code that replaces or removes the tag being edited sets `state.editing = false` first: Chromium fires `blur` inside `replaceChild`, the blur handler then replaced the tag itself, and `replaceChild` threw (#1367). `edit:beforeUpdate` is triggered with `cloneData: false`, so its listeners can change the data that is saved.
+
+## Events
+
+- `EventDispatcher.trigger` hands listeners a copy (`extend`), decided as intended: top-level element properties are put back live, `detail.event` is a plain copy whose methods cannot be called, and `detail.tagify` is the instance (the list element is `e.detail.tagify.DOM.dropdown`). With `isJQueryPlugin` events go through jQuery and `remove` is named `removeTag`.
+- `customBinding()` binds `settings.callbacks` as `this.on(name, fn)` for each name in `customEventsList`; a new event needs its name there (`dblclick` is missing: decision 19 is a mark).
+- A refused tag is added, then removed after a delay: `invalid` fires, then `add` (decision 55, intended).
+
+## Text into HTML
+
+A string that reaches `innerHTML` goes through `escapeHTML` first, as in `input.set`, `setTagTextNode`, `createTagElem`'s template data, and the text between tags in `parseMixTags` (#1411: markup in a mix-mode value ran). Suggestions escape their text only while `dropdown.escapeHTML` is `true`.
+
+Behaviour that differs per engine or OS: `tagify-browser-differences`. Writing and running tests: `tagify-testing`.
