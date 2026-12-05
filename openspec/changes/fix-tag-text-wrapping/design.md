@@ -38,7 +38,7 @@ See `proposal.md` for the motivation. Everything below was measured on 2026-12-0
 
 **Not verified.**
 
-- Desktop browsers. Everything was measured in the builds Playwright ships.
+- Desktop browsers, apart from Chrome. Everything was measured in the builds Playwright ships; on 2026-12-05 the maintainer looked at the demo page of the branch in desktop Chrome and found it right (task 3.1). Desktop Firefox and Safari were not checked.
 - Custom `tag` templates whose children of the inner `<div>` hold more than one line of text by design (a name above an e-mail address in one element, for example). They stop wrapping too. The examples of `docs/examples/` were covered only by `pnpm run test:dist`, which does not measure the height of tags.
 - A tag whose value contains a line break (`\n`, see the marks in `tests/paste.spec.js`). Both `pre` and `pre-wrap` keep line breaks by the CSS specification, so the tag should look as it does today; it was not measured.
 - Right-to-left fields.
@@ -91,7 +91,7 @@ One word changes in the rule `.tagify__tag > div > *`. The selector stays as it 
 
 The three marked tests are the specification and are not changed beyond removing their marks. In `tests/recipes.spec.js` the table `singleRow` then has no case with a defect, so its two columns of defects, the two `test.fail` lines and the half of the comment that describes them go (`reference/remove-marks.patch`). The test titles do not change, so `written/recipes.md` and `check-scenarios.mjs` need nothing.
 
-No test is added. The cases of decisions 2 and 3 (a field without a width, a select-mode value) are scenarios of the spec and were measured in the prototype; adding their tests is left to the maintainer (task 3.2).
+No test is added with the fix. The cases of decisions 2 and 3 (a field without a width, a select-mode value) are scenarios of the spec and were measured in the prototype; the maintainer decided that they get tests (task 3.2), which came in a pull request of their own after the fix.
 
 ## Risks / Trade-offs
 
