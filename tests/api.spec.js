@@ -14,8 +14,6 @@ function tagifyWarnings(page) {
 
 test.describe('addTags()', () => {
     test('accepts one object that is not in an array', async ({ mount }) => {
-        test.fail(true, 'it throws "tagsItems.forEach is not a function"')
-
         const t = await mount('<input value="a">')
 
         await t.run(tagify => { tagify.addTags({ value: 'b' }) })
@@ -24,8 +22,6 @@ test.describe('addTags()', () => {
     })
 
     test('adds one object that is not in an array to an empty field', async ({ mount }) => {
-        test.fail(true, 'throws `tagsItems.forEach is not a function`')
-
         const t = await mount('<input>')
 
         await t.run(tagify => { tagify.addTags({ value: 'x' }) })
