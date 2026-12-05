@@ -49,13 +49,15 @@
 
 ## 3. For the maintainer
 
-- [ ] 3.1 **(maintainer)** In a desktop browser (Chrome, Firefox and Safari if at hand), on the branch's `index.html` served after `pnpm run test:dist` or on a page that loads `src/tagify.css`: add a tag of several words longer than the field, choose a long option in a select-mode field, and edit the long tag. Note in `design.md`, under "Not verified", what you saw.
+- [x] 3.1 **(maintainer)** In a desktop browser (Chrome, Firefox and Safari if at hand), on the branch's `index.html` served after `pnpm run test:dist` or on a page that loads `src/tagify.css`: add a tag of several words longer than the field, choose a long option in a select-mode field, and edit the long tag. Note in `design.md`, under "Not verified", what you saw. (Done on 2026-12-05: the maintainer checked the demo page of the branch in desktop Chrome and found it right; recorded in `design.md`.)
 
-- [ ] 3.2 **(maintainer)** Decide whether the scenarios of `specs/tag-layout/spec.md` that no test covers yet (a field without a width stays in its container; a long select-mode value stays in the field) get tests, in this pull request or later. Record the answer here.
+- [x] 3.2 **(maintainer)** Decide whether the scenarios of `specs/tag-layout/spec.md` that no test covers yet (a field without a width stays in its container; a long select-mode value stays in the field) get tests, in this pull request or later. Record the answer here. (Decided on 2026-12-05: yes. Three tests added in the pull request of the branch `test/tag-layout`: in `tests/templates.spec.js` "a field without a width of its own stays inside its container, and a long tag of several words is cut with an ellipsis" and the same "of one word", in `tests/select-mode.spec.js` "a long value stays inside the field, on one line, and is cut with an ellipsis". All three fail against the stylesheet from before the fix.)
 
-- [ ] 3.3 **(maintainer)** Put this line in the release notes, as a visible change, not a breaking one (decided on 2026-12-05):
+- [x] 3.3 **(maintainer)** Put this line in the release notes, as a visible change, not a breaking one (decided on 2026-12-05):
 
   > The text of a tag no longer wraps, and the field is no longer wider than its container: a tag wider than its max-width (by default the width of the field) is cut with an ellipsis, also when it has spaces. To get the old behaviour back: `.tagify { max-width: none }` and `.tagify__tag > div > * { white-space: pre-wrap }`.
+
+  (Done on 2026-12-05: the line is ready in pull request #1530, for the notes of the next release.)
 
 ## Workflow follow-up
 
