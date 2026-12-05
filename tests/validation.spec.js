@@ -556,8 +556,6 @@ test.describe('an edited tag, with `editTags.keepInvalid: false`', () => {
     })
 
     test('that was kept for `maxTags` fires "invalid" with the reason "number of tags exceeded"', async ({ mount, page }) => {
-        test.fail(true, '`message` is `false`')
-
         const t = await mount('<input value="a,b,c,d">', el => new Tagify(el, { maxTags: 3, keepInvalidTags: true, editTags: { clicks: 2, keepInvalid: false } }))
         const tag = t.tags.nth(3)
 
