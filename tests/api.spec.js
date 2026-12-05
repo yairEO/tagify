@@ -744,8 +744,6 @@ test('setRangeAtStartEnd() with `false` puts the caret at the end of the input',
 })
 
 test('setRangeAtStartEnd() with `true` puts the caret at the start of the input', async ({ mount }) => {
-    test.fail(true, 'the input reads `aXbc`, the caret lands after the first character')
-
     const t = await mount('<input>')
 
     await t.type('abc')
