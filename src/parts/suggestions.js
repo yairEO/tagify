@@ -445,13 +445,12 @@ export default {
                 ? whitelist
                 : whitelist.filter(item => !this.isTagDuplicate( isObject(item) ? item.value : item )) // don't include tags which have already been added.
 
-            var filteredList = hasCustomSort
-                ? _sd.sortby(list, niddle)
-                : list.slice(0, suggestionsCount); // respect "maxItems" dropdown setting
+            var sortedList = hasCustomSort ? _sd.sortby(list, niddle) : list
 
-            this.state.dropdown.suggestions = filteredList;
+            // the whole list, for "selectAll" and the templates of the header and the footer
+            this.state.dropdown.suggestions = sortedList;
 
-            return filteredList;
+            return hasCustomSort ? sortedList : sortedList.slice(0, suggestionsCount); // respect "maxItems" dropdown setting
         }
 
         niddle = _sd.caseSensitive
@@ -520,12 +519,12 @@ export default {
         this.state.dropdown.suggestions = exactMatchesList.concat(list);
 
         // custom sorting function
-        var filteredList = hasCustomSort
-            ? _sd.sortby(exactMatchesList.concat(list), niddle)
-            : exactMatchesList.concat(list).slice(0, suggestionsCount)
+        var sortedList = hasCustomSort ? _sd.sortby(exactMatchesList.concat(list), niddle) : exactMatchesList.concat(list)
 
-        this.state.dropdown.suggestions = filteredList;
-        return filteredList
+        // the whole list, for "selectAll" and the templates of the header and the footer
+        this.state.dropdown.suggestions = sortedList;
+
+        return hasCustomSort ? sortedList : sortedList.slice(0, suggestionsCount) // respect "maxItems" dropdown setting
     },
 
     /**

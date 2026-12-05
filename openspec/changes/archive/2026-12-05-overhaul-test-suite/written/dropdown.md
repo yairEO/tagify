@@ -75,7 +75,7 @@ dropdown 5.12 | #68 the `class` and the attributes of an item go to its tag
 dropdown 5.13 | #240 #165 a click on an element nested in a custom item adds the item, with its data
 dropdown 5.14 | markup in an item ${isMarkup ? 'is rendered' : 'is shown as text'}
 dropdown 5.15 | `dropdown.classname` adds its classes to the list
-dropdown 6.1 | the templates `dropdownHeader` and `dropdownFooter` frame the items and get the listed suggestions
+dropdown 6.1 | the templates `dropdownHeader` and `dropdownFooter` frame the items and get every suggestion, also those `maxItems` hides
 dropdown 6.2 | the default footer says how many items `maxItems` hides
 dropdown 6.3 | `dropdown.show(value)` lists the matches of the value without focusing the field
 dropdown 6.4 | `dropdown.show()`, `toggle(true)`, `hide()` and `toggle()` open and close the list
