@@ -624,14 +624,14 @@ test.describe('the details of the events', () => {
             expect((await t.events('dropdown:select', 'add')).map(({ type, data }) => [type, data.value])).toEqual([['dropdown:select', 'apple'], ['add', 'apple']])
         })
 
-    // each row: the whitelist, and the data "dropdown:select" gives for its first item
+    // each row: the whitelist, and the data "dropdown:select" gives for its first item (a string item becomes an object)
     const whitelists = [
-        ['strings', ['aaa', 'bbb'], 'aaa'],
+        ['strings', ['aaa', 'bbb'], { value: 'aaa' }],
         ['objects', [{ value: 'aaa', id: 1 }, { value: 'bbb', id: 2 }], { value: 'aaa', id: 1 }],
     ]
 
     for (const [title, whitelist, item] of whitelists)
-        test(`#572 "dropdown:select" gives the whitelist item itself, the suggestion element and the event, for a whitelist of ${title}`, async ({ mount, page }) => {
+        test(`#572 "dropdown:select" gives the data of the whitelist item as an object, the suggestion element and the event, for a whitelist of ${title}`, async ({ mount, page }) => {
             await page.clock.install()
 
             const t = await mount('<input>', (el, whitelist) => {
