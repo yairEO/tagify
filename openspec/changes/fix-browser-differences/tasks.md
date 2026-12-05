@@ -12,7 +12,7 @@
 
 - [x] 1.1 Apply `reference/key-handling.patch` to `src/parts/events.js` and `src/parts/suggestions.js` (14 lines added). Done on 2026-11-30; the change is in the working tree, not committed.
 
-- [x] 1.2 In the test files, remove the three expected-failure marks for this cause and add the tests for the `beforeKeyDown` hook and for Enter in select mode. Done in `openspec/changes/overhaul-test-suite/reference/tests/` (`add-tags`, `validation`, `dropdown`, `keyboard`, `select-mode`); they reach `tests/` when group 1 of that change is applied.
+- [x] 1.2 In the test files, remove the three expected-failure marks for this cause and add the tests for the `beforeKeyDown` hook and for Enter in select mode. Done in `openspec/changes/archive/2026-12-05-overhaul-test-suite/reference/tests/` (`add-tags`, `validation`, `dropdown`, `keyboard`, `select-mode`); they reach `tests/` when group 1 of that change is applied.
 
 - [x] 1.3 After group 1 of `overhaul-test-suite` was applied: run `git apply --check --reverse openspec/changes/fix-browser-differences/reference/key-handling.patch`, then `pnpm run test:browsers`. Verify: both exit 0. (The first proves the fix is still in `src/`; the second runs its tests in the three engines.)
 
@@ -28,7 +28,7 @@
 
 - [x] 2.4 Run `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first exits 0, and `git status --short -- dist docs index.html` prints nothing afterwards.
 
-- [ ] 2.5 **(maintainer)** Commit as `fix: Let replaceTag() replace a tag that is being edited`, push, and open a pull request into `next`. Verify: the checks `chromium`, `firefox`, `webkit` and `dist` pass.
+- [x] 2.5 (Done in pull request #1523, merged into `next` on 2026-12-05 with all four checks passing.) **(maintainer)** Commit as `fix: Let replaceTag() replace a tag that is being edited`, push, and open a pull request into `next`. Verify: the checks `chromium`, `firefox`, `webkit` and `dist` pass.
 
 ## 3. For the maintainer
 
