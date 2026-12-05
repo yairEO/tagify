@@ -1067,19 +1067,14 @@ test.describe('FAQ', () => {
         }))],
     }), sel.tagText)
 
-    // each case: what the values are, how each starts (the number follows), and the defect of each of the two recipes, if
-    // there is one
+    // each case: what the values are, and how each starts (the number follows)
     const singleRow = [
-        ['one word', 'tag', null, null],
-        ['two words', 'two words ',
-            'the tags are in one row, but the text of each tag wraps inside it (tags 63.6px high, the field 75.6px instead of 39.6px)',
-            'the text of each tag wraps inside it (63.6px high)'],
+        ['one word', 'tag'],
+        ['two words', 'two words '],
     ]
 
-    for (const [words, prefix, defect, defectOfOneLine] of singleRow) {
+    for (const [words, prefix] of singleRow) {
         test(`FAQ: Single-row tags with horizontal scrollbar, 30 tags of ${words} stay in one row, each one line high, and the field scrolls`, async ({ mount, page }) => {
-            test.fail(!!defect, defect)
-
             const t = await mount('<input>')
 
             await page.addStyleTag({ content: '.tagify { flex-wrap: nowrap; overflow-x: auto; width: 100%; max-width: 500px; scrollbar-width: thin; }' })
@@ -1092,8 +1087,6 @@ test.describe('FAQ', () => {
         })
 
         test(`FAQ: Render tags in one single line, 60 tags of ${words} stay in one row, each one line high`, async ({ mount, page }) => {
-            test.fail(!!defectOfOneLine, defectOfOneLine)
-
             const t = await mount('<input>')
 
             await page.addStyleTag({ content: '.tagify { flex-wrap: nowrap; }' })

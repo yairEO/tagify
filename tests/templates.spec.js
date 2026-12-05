@@ -103,8 +103,6 @@ test.describe('the attributes of a tag', () => {
 })
 
 test('with a `max-width` on the tags, the text of a long tag of several words stays on one line and is cut with an ellipsis', async ({ mount }) => {
-    test.fail(true, 'the tag is 60 px wide but 190 px high: the text wraps (`white-space: pre-wrap`) and nothing is cut')
-
     const t = await mount('<style>.tagify__tag { max-width: 60px }</style><input>')
     const long = 'a very long value that does not fit in sixty pixels'
 

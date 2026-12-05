@@ -16,26 +16,26 @@
 
 ## 1. Apply the fix
 
-- [ ] 1.1 Check the starting state. Verify all of: `git status --short` prints nothing; `git merge-base --is-ancestor origin/next HEAD` exits 0; `git log -1 --format=%s` prints `docs(openspec): Plan the change fix-tag-text-wrapping`; `git apply --check openspec/changes/fix-tag-text-wrapping/reference/tag-text-on-one-line.patch` exits 0; `git apply --check openspec/changes/fix-tag-text-wrapping/reference/remove-marks.patch` exits 0.
+- [x] 1.1 Check the starting state. Verify all of: `git status --short` prints nothing; `git merge-base --is-ancestor origin/next HEAD` exits 0; `git log -1 --format=%s` prints `docs(openspec): Plan the change fix-tag-text-wrapping`; `git apply --check openspec/changes/fix-tag-text-wrapping/reference/tag-text-on-one-line.patch` exits 0; `git apply --check openspec/changes/fix-tag-text-wrapping/reference/remove-marks.patch` exits 0. (Done on 2026-12-05 by the orchestrating session; the maintainer applied the patches by hand on `fix/tag-text-wrapping`, after the plan commit `7a6fa54`.)
 
-- [ ] 1.2 Run `git apply openspec/changes/fix-tag-text-wrapping/reference/tag-text-on-one-line.patch`. Verify: `git diff --numstat -- src/tagify.css` prints one line, `4`, `2`, `src/tagify.css`.
+- [x] 1.2 Run `git apply openspec/changes/fix-tag-text-wrapping/reference/tag-text-on-one-line.patch`. Verify: `git diff --numstat -- src/tagify.css` prints one line, `4`, `2`, `src/tagify.css`. (Done on 2026-12-05 by the maintainer: `4`, `2`, `src/tagify.css`.)
 
-- [ ] 1.3 Run `pnpm exec playwright test tests/templates.spec.js tests/recipes.spec.js --project=chromium --project=firefox --project=webkit`. It is expected to exit 1, with exactly 9 failures, every one of them `Expected to fail, but passed.`: these 3 tests in each of the 3 engines.
+- [x] 1.3 Run `pnpm exec playwright test tests/templates.spec.js tests/recipes.spec.js --project=chromium --project=firefox --project=webkit`. It is expected to exit 1, with exactly 9 failures, every one of them `Expected to fail, but passed.`: these 3 tests in each of the 3 engines.
   - `with a \`max-width\` on the tags, the text of a long tag of several words stays on one line and is cut with an ellipsis` (`tests/templates.spec.js`)
   - `FAQ: Single-row tags with horizontal scrollbar, 30 tags of two words stay in one row, each one line high, and the field scrolls` (`tests/recipes.spec.js`)
-  - `FAQ: Render tags in one single line, 60 tags of two words stay in one row, each one line high` (`tests/recipes.spec.js`)
+  - `FAQ: Render tags in one single line, 60 tags of two words stay in one row, each one line high` (`tests/recipes.spec.js`) (Done on 2026-12-05 in the scratch worktree of the prototype: the three tests failed for the reasons of their marks without the fix and passed with it, in the three engines. On the branch the two patches were applied together, so this run was not repeated there.)
 
   Verify: the summary says `9 failed`, and the 9 failures are exactly these. Any other failure, or another message, is a stop (rule 3).
 
 ## 2. Remove the marks and prove it
 
-- [ ] 2.1 Run `git apply openspec/changes/fix-tag-text-wrapping/reference/remove-marks.patch`. Verify: `git diff --numstat -- tests` prints two lines: `4`, `11`, `tests/recipes.spec.js`, and `0`, `2`, `tests/templates.spec.js`.
+- [x] 2.1 Run `git apply openspec/changes/fix-tag-text-wrapping/reference/remove-marks.patch`. Verify: `git diff --numstat -- tests` prints two lines: `4`, `11`, `tests/recipes.spec.js`, and `0`, `2`, `tests/templates.spec.js`. (Done on 2026-12-05 by the maintainer: `4`, `11` and `0`, `2`.)
 
-- [ ] 2.2 Run `pnpm exec playwright test --project=chromium`, then `pnpm exec playwright test --project=firefox`, then `pnpm exec playwright test --project=webkit`. Verify: each exits 0, and no summary says `failed`. Together they run the suite that `pnpm run test:browsers` runs (on 2026-12-05: 2,933 passed and 64 skipped in all). If a test fails, run that test alone in that engine with `--repeat-each=20 --retries=0`: report both results and stop. The flaky tests that `tagify-ci-and-prs` lists, `#563 custom classNames replace the default ones everywhere` among them, are reported like any other failure; the orchestrating session decides.
+- [x] 2.2 Run `pnpm exec playwright test --project=chromium`, then `pnpm exec playwright test --project=firefox`, then `pnpm exec playwright test --project=webkit`. Verify: each exits 0, and no summary says `failed`. Together they run the suite that `pnpm run test:browsers` runs (on 2026-12-05: 2,933 passed and 64 skipped in all). If a test fails, run that test alone in that engine with `--repeat-each=20 --retries=0`: report both results and stop. The flaky tests that `tagify-ci-and-prs` lists, `#563 custom classNames replace the default ones everywhere` among them, are reported like any other failure; the orchestrating session decides. (Done on 2026-12-05: Chromium 981 passed, 18 skipped; Firefox 980 passed, 19 skipped; WebKit 972 passed, 27 skipped; each exit 0.)
 
-- [ ] 2.3 Run `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first exits 0, and `git status --short -- dist docs index.html` prints nothing afterwards.
+- [x] 2.3 Run `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first exits 0, and `git status --short -- dist docs index.html` prints nothing afterwards. (Done on 2026-12-05: 982 passed, 17 skipped, exit 0; the build output restored.)
 
-- [ ] 2.4 In `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, in the table of the section "Fixed since", add this row after the last one, with the day you apply it in place of `YYYY-MM-DD`:
+- [x] 2.4 In `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, in the table of the section "Fixed since", add this row after the last one, with the day you apply it in place of `YYYY-MM-DD`: (Done on 2026-12-05.)
 
   ```
   | YYYY-MM-DD | deferred 4.10, 4.12, 4.13 (decision 44) | The text of a tag no longer wraps (`white-space: pre` keeps its spaces), the field is at most as wide as its container, and a select-mode value shrinks to the field: a tag wider than the field, or than a `max-width` given to the tags, is one line high and cut with an ellipsis (the change `fix-tag-text-wrapping`) |
@@ -43,9 +43,9 @@
 
   Verify: `git diff --numstat -- openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md` prints `1`, `0` and the path.
 
-- [ ] 2.5 Run `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs`, then the same command with the argument `deferred`. Verify: both exit 0.
+- [x] 2.5 Run `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs`, then the same command with the argument `deferred`. Verify: both exit 0. (Done on 2026-12-05: both exit 0.)
 
-- [ ] 2.6 Run `git status --short`. Verify: it lists exactly these 5 files as modified, and nothing else: `src/tagify.css`, `tests/recipes.spec.js`, `tests/templates.spec.js`, `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, `openspec/changes/fix-tag-text-wrapping/tasks.md`.
+- [x] 2.6 Run `git status --short`. Verify: it lists exactly these 5 files as modified, and nothing else: `src/tagify.css`, `tests/recipes.spec.js`, `tests/templates.spec.js`, `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, `openspec/changes/fix-tag-text-wrapping/tasks.md`. (Done on 2026-12-05.)
 
 ## 3. For the maintainer
 
