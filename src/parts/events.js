@@ -96,8 +96,8 @@ export default {
         if(!this.listeners.main) return
         // listen to original input changes (unfortunetly this is the best way...)
         // https://stackoverflow.com/a/1949416/104380
-        clearInterval(this.listeners.main.originalInputValueObserverInterval)
-        this.listeners.main.originalInputValueObserverInterval = setInterval(this.events.callbacks.observeOriginalInputValue.bind(this), DELAY)
+        clearInterval(this.listeners.originalInputValueObserverInterval)
+        this.listeners.originalInputValueObserverInterval = setInterval(this.events.callbacks.observeOriginalInputValue.bind(this), DELAY)
     },
 
     bindGlobal( unbind ) {
