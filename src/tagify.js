@@ -1078,7 +1078,7 @@ Tagify.prototype = {
             // re-bind all events
             this.events.binding.call(this)
 
-            _s.dropdown.enabled = this.origSettings.dropdown.enabled;
+            _s.dropdown.enabled = this.origSettings.dropdown?.enabled ?? (_s.mode == 'select' ? 0 : DEFAULTS.dropdown.enabled);
         }
     },
 
