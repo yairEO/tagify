@@ -150,6 +150,7 @@ Defects of this file that were fixed afterwards. Their tests lost the expected-f
 | 2026-12-04 | deferred 2.10 | The text of a mix-mode value is escaped before it is written: markup stays text and nothing in it runs |
 | 2026-12-04 | deferred 2.11 | A paste into a mix-mode field with a string `pattern` makes its tags instead of freezing the page |
 | 2026-12-04 | edit-tags, #1367 | `replaceTag()` on a tag that is being edited leaves edit mode first (part 2 of the change `fix-browser-differences`) |
+| 2026-12-05 | deferred 4.10, 4.12, 4.13 (decision 44) | The text of a tag no longer wraps (`white-space: pre` keeps its spaces), the field is at most as wide as its container, and a select-mode value shrinks to the field: a tag wider than the field, or than a `max-width` given to the tags, is one line high and cut with an ellipsis (the change `fix-tag-text-wrapping`) |
 
 ## Anything not decided here
 
