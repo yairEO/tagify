@@ -1,0 +1,192 @@
+.../written/dropdown.md                               |  2 +-
+ src/parts/suggestions.js                              | 19 +++++++++----------
+ tests/dropdown.spec.js                                |  8 ++------
+ tests/recipes.spec.js                                 |  2 --
+ 4 files changed, 12 insertions(+), 19 deletions(-)
+
+diff --git a/openspec/changes/archive/2026-12-05-overhaul-test-suite/written/dropdown.md b/openspec/changes/archive/2026-12-05-overhaul-test-suite/written/dropdown.md
+index 50b1ade..f73dae2 100644
+--- a/openspec/changes/archive/2026-12-05-overhaul-test-suite/written/dropdown.md
++++ b/openspec/changes/archive/2026-12-05-overhaul-test-suite/written/dropdown.md
+@@ -75,7 +75,7 @@ dropdown 5.12 | #68 the `class` and the attributes of an item go to its tag
+ dropdown 5.13 | #240 #165 a click on an element nested in a custom item adds the item, with its data
+ dropdown 5.14 | markup in an item ${isMarkup ? 'is rendered' : 'is shown as text'}
+ dropdown 5.15 | `dropdown.classname` adds its classes to the list
+-dropdown 6.1 | the templates `dropdownHeader` and `dropdownFooter` frame the items and get the listed suggestions
++dropdown 6.1 | the templates `dropdownHeader` and `dropdownFooter` frame the items and get every suggestion, also those `maxItems` hides
+ dropdown 6.2 | the default footer says how many items `maxItems` hides
+ dropdown 6.3 | `dropdown.show(value)` lists the matches of the value without focusing the field
+ dropdown 6.4 | `dropdown.show()`, `toggle(true)`, `hide()` and `toggle()` open and close the list
+diff --git a/src/parts/suggestions.js b/src/parts/suggestions.js
+index 29c1fd9..8ecde6d 100644
+--- a/src/parts/suggestions.js
++++ b/src/parts/suggestions.js
+@@ -445,13 +445,12 @@ export default {
+                 ? whitelist
+                 : whitelist.filter(item => !this.isTagDuplicate( isObject(item) ? item.value : item )) // don't include tags which have already been added.
+ 
+-            var filteredList = hasCustomSort
+-                ? _sd.sortby(list, niddle)
+-                : list.slice(0, suggestionsCount); // respect "maxItems" dropdown setting
++            var sortedList = hasCustomSort ? _sd.sortby(list, niddle) : list
+ 
+-            this.state.dropdown.suggestions = filteredList;
++            // the whole list, for "selectAll" and the templates of the header and the footer
++            this.state.dropdown.suggestions = sortedList;
+ 
+-            return filteredList;
++            return hasCustomSort ? sortedList : sortedList.slice(0, suggestionsCount); // respect "maxItems" dropdown setting
+         }
+ 
+         niddle = _sd.caseSensitive
+@@ -520,12 +519,12 @@ export default {
+         this.state.dropdown.suggestions = exactMatchesList.concat(list);
+ 
+         // custom sorting function
+-        var filteredList = hasCustomSort
+-            ? _sd.sortby(exactMatchesList.concat(list), niddle)
+-            : exactMatchesList.concat(list).slice(0, suggestionsCount)
++        var sortedList = hasCustomSort ? _sd.sortby(exactMatchesList.concat(list), niddle) : exactMatchesList.concat(list)
+ 
+-        this.state.dropdown.suggestions = filteredList;
+-        return filteredList
++        // the whole list, for "selectAll" and the templates of the header and the footer
++        this.state.dropdown.suggestions = sortedList;
++
++        return hasCustomSort ? sortedList : sortedList.slice(0, suggestionsCount) // respect "maxItems" dropdown setting
+     },
+ 
+     /**
+diff --git a/tests/dropdown.spec.js b/tests/dropdown.spec.js
+index 530a288..8bef0a2 100644
+--- a/tests/dropdown.spec.js
++++ b/tests/dropdown.spec.js
+@@ -125,8 +125,6 @@ test.describe('the right arrow key', () => {
+ })
+ 
+ test('the default footer says how many items `maxItems` hides', async ({ mount }) => {
+-    test.fail(true, 'the footer never appears: its template is given the list after `maxItems` was applied')
+-
+     const t = await mount('<input>', el => new Tagify(el, { whitelist: ['a', 'b', 'c', 'd', 'e'], dropdown: { enabled: 0, maxItems: 2 } }))
+ 
+     await t.input.click()
+@@ -1233,7 +1231,7 @@ test.describe('how an item is shown', () => {
+         await expect.poll(() => t.dropdown.evaluate(dropdown => [...dropdown.classList])).toEqual(['tagify__dropdown', 'color-blue', 'extra'])
+     })
+ 
+-    test('the templates `dropdownHeader` and `dropdownFooter` frame the items and get the listed suggestions', async ({ mount }) => {
++    test('the templates `dropdownHeader` and `dropdownFooter` frame the items and get every suggestion, also those `maxItems` hides', async ({ mount }) => {
+         const t = await mount('<input>', el => new Tagify(el, {
+             whitelist: ['a', 'b', 'c'],
+             dropdown: { enabled: 0, maxItems: 2 },
+@@ -1245,7 +1243,7 @@ test.describe('how an item is shown', () => {
+ 
+         await t.input.click()
+ 
+-        await expect(t.dropdown.locator(sel.dropdownWrapper + ' > *')).toHaveText(['head 2', 'a', 'b', 'foot 2'])
++        await expect(t.dropdown.locator(sel.dropdownWrapper + ' > *')).toHaveText(['head 3', 'a', 'b', 'foot 3'])
+         expect(await t.dropdown.locator(sel.dropdownWrapper + ' > *').evaluateAll(children => children.map(child => child.tagName)))
+             .toEqual(['HEADER', 'DIV', 'DIV', 'FOOTER'])
+     })
+@@ -1830,8 +1828,6 @@ test('"dropdown:updated" fires for every tag added and removed, also when the li
+ })
+ 
+ test('`dropdown.selectAll()` adds every item of the whitelist, beyond `maxItems`', async ({ mount }) => {
+-    test.fail(true, 'only the first 10 (`maxItems`) are added')
+-
+     const whitelist = Array.from({ length: 12 }, (_, i) => `item${i + 1}`)
+     const t = await mount('<input>', fruit, { whitelist })
+ 
+diff --git a/tests/recipes.spec.js b/tests/recipes.spec.js
+index 1e16f2f..dadb614 100644
+--- a/tests/recipes.spec.js
++++ b/tests/recipes.spec.js
+@@ -426,8 +426,6 @@ test.describe('README: DOM Templates', () => {
+     })
+ 
+     test('README: Example of overriding the `tag` template, the `dropdownFooter` template tells how many more items there are', async ({ mount }) => {
+-        test.fail(true, 'there is no footer')
+-
+         const t = await mount('<input>', overridden)
+ 
+         await t.input.click()
+
+--- Changes ---
+
+openspec/changes/archive/2026-12-05-overhaul-test-suite/written/dropdown.md
+  @@ -75,7 +75,7 @@ dropdown 5.12 | #68 the `class` and the attributes of an item go to its tag
+  -dropdown 6.1 | the templates `dropdownHeader` and `dropdownFooter` frame the items and get the listed suggestions
+  +dropdown 6.1 | the templates `dropdownHeader` and `dropdownFooter` frame the items and get every suggestion, also those `maxItems` hides
+   dropdown 6.2 | the default footer says how many items `maxItems` hides
+   dropdown 6.3 | `dropdown.show(value)` lists the matches of the value without focusing the field
+   dropdown 6.4 | `dropdown.show()`, `toggle(true)`, `hide()` and `toggle()` open and close the list
+  +1 -1
+
+src/parts/suggestions.js
+  @@ -445,13 +445,12 @@ export default {
+  -            var filteredList = hasCustomSort
+  -                ? _sd.sortby(list, niddle)
+  -                : list.slice(0, suggestionsCount); // respect "maxItems" dropdown setting
+  +            var sortedList = hasCustomSort ? _sd.sortby(list, niddle) : list
+   
+  -            this.state.dropdown.suggestions = filteredList;
+  +            // the whole list, for "selectAll" and the templates of the header and the footer
+  +            this.state.dropdown.suggestions = sortedList;
+   
+  -            return filteredList;
+  +            return hasCustomSort ? sortedList : sortedList.slice(0, suggestionsCount); // respect "maxItems" dropdown setting
+           }
+   
+           niddle = _sd.caseSensitive
+  @@ -520,12 +519,12 @@ export default {
+  -        var filteredList = hasCustomSort
+  -            ? _sd.sortby(exactMatchesList.concat(list), niddle)
+  -            : exactMatchesList.concat(list).slice(0, suggestionsCount)
+  +        var sortedList = hasCustomSort ? _sd.sortby(exactMatchesList.concat(list), niddle) : exactMatchesList.concat(list)
+   
+  -        this.state.dropdown.suggestions = filteredList;
+  -        return filteredList
+  +        // the whole list, for "selectAll" and the templates of the header and the footer
+  +        this.state.dropdown.suggestions = sortedList;
+  +
+  +        return hasCustomSort ? sortedList : sortedList.slice(0, suggestionsCount) // respect "maxItems" dropdown setting
+       },
+   
+       /**
+  +9 -10
+
+tests/dropdown.spec.js
+  @@ -125,8 +125,6 @@ test.describe('the right arrow key', () => {
+  -    test.fail(true, 'the footer never appears: its template is given the list after `maxItems` was applied')
+  -
+       const t = await mount('<input>', el => new Tagify(el, { whitelist: ['a', 'b', 'c', 'd', 'e'], dropdown: { enabled: 0, maxItems: 2 } }))
+   
+       await t.input.click()
+  @@ -1233,7 +1231,7 @@ test.describe('how an item is shown', () => {
+  -    test('the templates `dropdownHeader` and `dropdownFooter` frame the items and get the listed suggestions', async ({ mount }) => {
+  +    test('the templates `dropdownHeader` and `dropdownFooter` frame the items and get every suggestion, also those `maxItems` hides', async ({ mount }) => {
+           const t = await mount('<input>', el => new Tagify(el, {
+               whitelist: ['a', 'b', 'c'],
+               dropdown: { enabled: 0, maxItems: 2 },
+  @@ -1245,7 +1243,7 @@ test.describe('how an item is shown', () => {
+  -        await expect(t.dropdown.locator(sel.dropdownWrapper + ' > *')).toHaveText(['head 2', 'a', 'b', 'foot 2'])
+  +        await expect(t.dropdown.locator(sel.dropdownWrapper + ' > *')).toHaveText(['head 3', 'a', 'b', 'foot 3'])
+           expect(await t.dropdown.locator(sel.dropdownWrapper + ' > *').evaluateAll(children => children.map(child => child.tagName)))
+               .toEqual(['HEADER', 'DIV', 'DIV', 'FOOTER'])
+       })
+  @@ -1830,8 +1828,6 @@ test('"dropdown:updated" fires for every tag added and removed, also when the li
+  -    test.fail(true, 'only the first 10 (`maxItems`) are added')
+  -
+       const whitelist = Array.from({ length: 12 }, (_, i) => `item${i + 1}`)
+       const t = await mount('<input>', fruit, { whitelist })
+   
+  +2 -6
+
+tests/recipes.spec.js
+  @@ -426,8 +426,6 @@ test.describe('README: DOM Templates', () => {
+  -        test.fail(true, 'there is no footer')
+  -
+           const t = await mount('<input>', overridden)
+   
+           await t.input.click()
+  +0 -2

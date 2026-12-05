@@ -1,0 +1,49 @@
+src/parts/events.js      | 2 +-
+ tests/validation.spec.js | 2 --
+ 2 files changed, 1 insertion(+), 3 deletions(-)
+
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 3da5cef..f069a5d 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -1059,7 +1059,7 @@ export default {
+             // -- Scenarios: --
+             // 1. max 3 tags allowd. there are 4 tags, one has invalid input and is edited to a valid one, and now should be marked as "not allowed" because limit of tags has reached
+             // 2. max 3 tags allowed. there are 3 tags, one is edited, and so max-tags vaildation should be OK
+-            isValid = (!hasMaxTags || originalData.__isValid === true) && this.validateTag(newTagData)
++            isValid = hasMaxTags && originalData.__isValid !== true ? hasMaxTags : this.validateTag(newTagData)
+ 
+             if( isValid !== true ){
+                 this.trigger("invalid", { data:newTagData, tag:tagElm, message:isValid })
+diff --git a/tests/validation.spec.js b/tests/validation.spec.js
+index 1698c24..3cd7957 100644
+--- a/tests/validation.spec.js
++++ b/tests/validation.spec.js
+@@ -556,8 +556,6 @@ test.describe('an edited tag, with `editTags.keepInvalid: false`', () => {
+     })
+ 
+     test('that was kept for `maxTags` fires "invalid" with the reason "number of tags exceeded"', async ({ mount, page }) => {
+-        test.fail(true, '`message` is `false`')
+-
+         const t = await mount('<input value="a,b,c,d">', el => new Tagify(el, { maxTags: 3, keepInvalidTags: true, editTags: { clicks: 2, keepInvalid: false } }))
+         const tag = t.tags.nth(3)
+
+--- Changes ---
+
+src/parts/events.js
+  @@ -1059,7 +1059,7 @@ export default {
+  -            isValid = (!hasMaxTags || originalData.__isValid === true) && this.validateTag(newTagData)
+  +            isValid = hasMaxTags && originalData.__isValid !== true ? hasMaxTags : this.validateTag(newTagData)
+   
+               if( isValid !== true ){
+                   this.trigger("invalid", { data:newTagData, tag:tagElm, message:isValid })
+  +1 -1
+
+tests/validation.spec.js
+  @@ -556,8 +556,6 @@ test.describe('an edited tag, with `editTags.keepInvalid: false`', () => {
+  -        test.fail(true, '`message` is `false`')
+  -
+           const t = await mount('<input value="a,b,c,d">', el => new Tagify(el, { maxTags: 3, keepInvalidTags: true, editTags: { clicks: 2, keepInvalid: false } }))
+           const tag = t.tags.nth(3)
+   
+  +0 -2

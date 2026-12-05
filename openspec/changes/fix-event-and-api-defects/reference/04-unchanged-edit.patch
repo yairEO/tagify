@@ -1,0 +1,60 @@
+src/parts/events.js     | 6 ++++--
+ tests/edit-tags.spec.js | 2 --
+ 2 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 0fed556..3da5cef 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -1029,9 +1029,11 @@ export default {
+                 return
+             }
+ 
+-            // if nothing changed revert back to how it was before editing
++            // if nothing changed revert back to how it was before editing, as Escape does: no edit event fires
+             if( !hasChanged ){
+-                this.onEditTagDone(tagElm, originalData)
++                this.state.editing = false
++                tagElm.parentNode.replaceChild(tagData.__originalHTML, tagElm)
++                _s.a11y.focusableTags && tagData.__originalHTML.focus()
+                 return
+             }
+ 
+diff --git a/tests/edit-tags.spec.js b/tests/edit-tags.spec.js
+index 7f48276..2efc802 100644
+--- a/tests/edit-tags.spec.js
++++ b/tests/edit-tags.spec.js
+@@ -117,8 +117,6 @@ const confirmations = [
+ 
+ for (const [confirmation, confirm] of confirmations)
+     test(`an edit confirmed without a change fires neither "edit:beforeUpdate" nor "edit:updated", with ${confirmation}`, async ({ mount, page }) => {
+-        test.fail(true, '`edit:beforeUpdate` and `edit:updated` both fire (no `change`), with Enter and with a click outside')
+-
+         const t = await mount(FIELD)
+ 
+         await t.tag('b').dblclick()
+
+--- Changes ---
+
+src/parts/events.js
+  @@ -1029,9 +1029,11 @@ export default {
+  -            // if nothing changed revert back to how it was before editing
+  +            // if nothing changed revert back to how it was before editing, as Escape does: no edit event fires
+               if( !hasChanged ){
+  -                this.onEditTagDone(tagElm, originalData)
+  +                this.state.editing = false
+  +                tagElm.parentNode.replaceChild(tagData.__originalHTML, tagElm)
+  +                _s.a11y.focusableTags && tagData.__originalHTML.focus()
+                   return
+               }
+   
+  +4 -2
+
+tests/edit-tags.spec.js
+  @@ -117,8 +117,6 @@ const confirmations = [
+  -        test.fail(true, '`edit:beforeUpdate` and `edit:updated` both fire (no `change`), with Enter and with a click outside')
+  -
+           const t = await mount(FIELD)
+   
+           await t.tag('b').dblclick()
+  +0 -2

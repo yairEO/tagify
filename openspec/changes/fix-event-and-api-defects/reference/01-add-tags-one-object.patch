@@ -1,0 +1,69 @@
+src/tagify.js     | 4 ++++
+ tests/api.spec.js | 4 ----
+ 2 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/src/tagify.js b/src/tagify.js
+index 9eb3e99..ce17b7a 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -1105,6 +1105,10 @@ Tagify.prototype = {
+      * @return {Array} [Array of Objects]
+      */
+     normalizeTags( tagsItems ){
++        // one tag given as an Object, not in an Array
++        if( isObject(tagsItems) )
++            tagsItems = [tagsItems]
++
+         var {whitelist, delimiters, mode, tagTextProp} = this.settings,
+             whitelistMatches = [],
+             whitelistWithProps = whitelist ? whitelist[0] instanceof Object : false,
+diff --git a/tests/api.spec.js b/tests/api.spec.js
+index 695394d..99eb72d 100644
+--- a/tests/api.spec.js
++++ b/tests/api.spec.js
+@@ -14,8 +14,6 @@ function tagifyWarnings(page) {
+ 
+ test.describe('addTags()', () => {
+     test('accepts one object that is not in an array', async ({ mount }) => {
+-        test.fail(true, 'it throws "tagsItems.forEach is not a function"')
+-
+         const t = await mount('<input value="a">')
+ 
+         await t.run(tagify => { tagify.addTags({ value: 'b' }) })
+@@ -24,8 +22,6 @@ test.describe('addTags()', () => {
+     })
+ 
+     test('adds one object that is not in an array to an empty field', async ({ mount }) => {
+-        test.fail(true, 'throws `tagsItems.forEach is not a function`')
+-
+         const t = await mount('<input>')
+ 
+         await t.run(tagify => { tagify.addTags({ value: 'x' }) })
+
+--- Changes ---
+
+src/tagify.js
+  @@ -1105,6 +1105,10 @@ Tagify.prototype = {
+  +        // one tag given as an Object, not in an Array
+  +        if( isObject(tagsItems) )
+  +            tagsItems = [tagsItems]
+  +
+           var {whitelist, delimiters, mode, tagTextProp} = this.settings,
+               whitelistMatches = [],
+               whitelistWithProps = whitelist ? whitelist[0] instanceof Object : false,
+  +4 -0
+
+tests/api.spec.js
+  @@ -14,8 +14,6 @@ function tagifyWarnings(page) {
+  -        test.fail(true, 'it throws "tagsItems.forEach is not a function"')
+  -
+           const t = await mount('<input value="a">')
+   
+           await t.run(tagify => { tagify.addTags({ value: 'b' }) })
+  @@ -24,8 +22,6 @@ test.describe('addTags()', () => {
+  -        test.fail(true, 'throws `tagsItems.forEach is not a function`')
+  -
+           const t = await mount('<input>')
+   
+           await t.run(tagify => { tagify.addTags({ value: 'x' }) })
+  +0 -4

@@ -1,0 +1,50 @@
+src/tagify.js     | 2 +-
+ tests/api.spec.js | 2 --
+ 2 files changed, 1 insertion(+), 3 deletions(-)
+
+diff --git a/src/tagify.js b/src/tagify.js
+index ce17b7a..4aa36f5 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -469,7 +469,7 @@ Tagify.prototype = {
+         try{
+             if( sel.rangeCount >= 1 ){
+                 ['Start', 'End'].forEach(pos =>
+-                    sel.getRangeAt(0)["set" + pos](node, start ? start : node.length)
++                    sel.getRangeAt(0)["set" + pos](node, start === true ? 0 : start ? start : node.length) // `true` is the start, not the offset 1
+                 )
+             }
+         } catch(err){
+diff --git a/tests/api.spec.js b/tests/api.spec.js
+index 99eb72d..5d6bb86 100644
+--- a/tests/api.spec.js
++++ b/tests/api.spec.js
+@@ -744,8 +744,6 @@ test('setRangeAtStartEnd() with `false` puts the caret at the end of the input',
+ })
+ 
+ test('setRangeAtStartEnd() with `true` puts the caret at the start of the input', async ({ mount }) => {
+-    test.fail(true, 'the input reads `aXbc`, the caret lands after the first character')
+-
+     const t = await mount('<input>')
+ 
+     await t.type('abc')
+
+--- Changes ---
+
+src/tagify.js
+  @@ -469,7 +469,7 @@ Tagify.prototype = {
+  -                    sel.getRangeAt(0)["set" + pos](node, start ? start : node.length)
+  +                    sel.getRangeAt(0)["set" + pos](node, start === true ? 0 : start ? start : node.length) // `true` is the start, not the offset 1
+                   )
+               }
+           } catch(err){
+  +1 -1
+
+tests/api.spec.js
+  @@ -744,8 +744,6 @@ test('setRangeAtStartEnd() with `false` puts the caret at the end of the input',
+  -    test.fail(true, 'the input reads `aXbc`, the caret lands after the first character')
+  -
+       const t = await mount('<input>')
+   
+       await t.type('abc')
+  +0 -2
