@@ -1,0 +1,57 @@
+src/tagify.js           | 3 ++-
+ tests/edit-tags.spec.js | 2 --
+ 2 files changed, 2 insertions(+), 3 deletions(-)
+
+diff --git a/src/tagify.js b/src/tagify.js
+index 4aa36f5..1e85ee2 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -614,10 +614,11 @@ Tagify.prototype = {
+         tagData = tagData || {}
+ 
+         var _s = this.settings,
++            currentData = getSetTagData(tagElm),
+             eventData = {
+                 tag         : tagElm,
+                 index       : this.getNodeIndex(tagElm),
+-                previousData: getSetTagData(tagElm),
++                previousData: currentData?.__originalData || currentData, // typing already wrote the new text into the tag's own data
+                 data        : tagData
+             }
+ 
+diff --git a/tests/edit-tags.spec.js b/tests/edit-tags.spec.js
+index 5e31db0..7f48276 100644
+--- a/tests/edit-tags.spec.js
++++ b/tests/edit-tags.spec.js
+@@ -52,8 +52,6 @@ test('#289 #155 an edit confirmed with Enter gives both update events the new va
+ })
+ 
+ test('an edit confirmed with Enter gives both update events the data from before the edit as `previousData`', async ({ mount, page }) => {
+-    test.fail(true, '`previousData.value` is already `second`; the old value is only in `previousData.__originalData.value`')
+-
+     const t = await mount('<input value="tag1,tag2">', el => {
+         const tagify = new Tagify(el)
+
+--- Changes ---
+
+src/tagify.js
+  @@ -614,10 +614,11 @@ Tagify.prototype = {
+  +            currentData = getSetTagData(tagElm),
+               eventData = {
+                   tag         : tagElm,
+                   index       : this.getNodeIndex(tagElm),
+  -                previousData: getSetTagData(tagElm),
+  +                previousData: currentData?.__originalData || currentData, // typing already wrote the new text into the tag's own data
+                   data        : tagData
+               }
+   
+  +2 -1
+
+tests/edit-tags.spec.js
+  @@ -52,8 +52,6 @@ test('#289 #155 an edit confirmed with Enter gives both update events the new va
+  -    test.fail(true, '`previousData.value` is already `second`; the old value is only in `previousData.__originalData.value`')
+  -
+       const t = await mount('<input value="tag1,tag2">', el => {
+           const tagify = new Tagify(el)
+   
+  +0 -2

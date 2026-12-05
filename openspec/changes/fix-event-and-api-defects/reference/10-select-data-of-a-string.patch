@@ -1,0 +1,120 @@
+.../archive/2026-12-05-overhaul-test-suite/written/events.md        | 2 +-
+ src/parts/suggestions.js                                            | 5 +++--
+ tests/dropdown.spec.js                                              | 2 --
+ tests/events.spec.js                                                | 6 +++---
+ 4 files changed, 7 insertions(+), 8 deletions(-)
+
+diff --git a/openspec/changes/archive/2026-12-05-overhaul-test-suite/written/events.md b/openspec/changes/archive/2026-12-05-overhaul-test-suite/written/events.md
+index aac2bea..9a9035f 100644
+--- a/openspec/changes/archive/2026-12-05-overhaul-test-suite/written/events.md
++++ b/openspec/changes/archive/2026-12-05-overhaul-test-suite/written/events.md
+@@ -27,7 +27,7 @@ events 2.9 | #746 data set on "edit:beforeUpdate" is saved with the edited tag
+ events 2.10 | #195 "edit:start" and "edit:updated" give the element, the index and the data of the tag
+ events 2.11 | #1272 an edit ended by a click on a button fires "edit:updated" before the button
+ events 2.12 | #302 choosing a suggestion 
+-events 2.13 | #572 "dropdown:select" gives the whitelist item itself, the suggestion element and the event, for a whitelist of 
++events 2.13 | #572 "dropdown:select" gives the data of the whitelist item as an object, the suggestion element and the event, for a whitelist of 
+ events 2.14 | #951 in select mode, inside an "add" listener the field already holds the value and the tag is in the page
+ events 2.15 | #1402 in select mode, every loss of the focus fires one "blur"
+ events 3.1 | #469 #425 in mix mode, focusing and leaving the field fires "focus" and "blur" once each, without an error
+diff --git a/src/parts/suggestions.js b/src/parts/suggestions.js
+index 8ecde6d..65e7e4d 100644
+--- a/src/parts/suggestions.js
++++ b/src/parts/suggestions.js
+@@ -338,8 +338,9 @@ export default {
+             isMixMode = _s.mode == 'mix',
+             tagData = this.suggestedListItems.find(item => (item.value ?? item) == value)
+ 
+-        // The below event must be triggered, regardless of anything else which might go wrong
+-        this.trigger('dropdown:select', {data:tagData, elm, event})
++        // The below event must be triggered, regardless of anything else which might go wrong.
++        // A whitelist of strings listed without typed text holds its items as strings: the event gets them as objects, as after typing
++        this.trigger('dropdown:select', {data: tagData == null || isObject(tagData) ? tagData : {value: tagData}, elm, event})
+ 
+         if( !tagData && !isNoMatch ){
+             closeOnSelect && setTimeout(this.dropdown.hide.bind(this))
+diff --git a/tests/dropdown.spec.js b/tests/dropdown.spec.js
+index 8bef0a2..24dc03f 100644
+--- a/tests/dropdown.spec.js
++++ b/tests/dropdown.spec.js
+@@ -1796,8 +1796,6 @@ test.describe('a list closed before it was drawn', () => {
+ })
+ 
+ test('a string item of a list opened without typed text gives "dropdown:select" its data as an object', async ({ mount, page }) => {
+-    test.fail(true, '`detail.data` is the string `\'aaa\'`')
+-
+     const t = await mount('<input>', el => {
+         window.selected = []
+ 
+diff --git a/tests/events.spec.js b/tests/events.spec.js
+index 93e4ebc..412b534 100644
+--- a/tests/events.spec.js
++++ b/tests/events.spec.js
+@@ -624,14 +624,14 @@ test.describe('the details of the events', () => {
+             expect((await t.events('dropdown:select', 'add')).map(({ type, data }) => [type, data.value])).toEqual([['dropdown:select', 'apple'], ['add', 'apple']])
+         })
+ 
+-    // each row: the whitelist, and the data "dropdown:select" gives for its first item
++    // each row: the whitelist, and the data "dropdown:select" gives for its first item (a string item becomes an object)
+     const whitelists = [
+-        ['strings', ['aaa', 'bbb'], 'aaa'],
++        ['strings', ['aaa', 'bbb'], { value: 'aaa' }],
+         ['objects', [{ value: 'aaa', id: 1 }, { value: 'bbb', id: 2 }], { value: 'aaa', id: 1 }],
+     ]
+ 
+     for (const [title, whitelist, item] of whitelists)
+-        test(`#572 "dropdown:select" gives the whitelist item itself, the suggestion element and the event, for a whitelist of ${title}`, async ({ mount, page }) => {
++        test(`#572 "dropdown:select" gives the data of the whitelist item as an object, the suggestion element and the event, for a whitelist of ${title}`, async ({ mount, page }) => {
+             await page.clock.install()
+ 
+             const t = await mount('<input>', (el, whitelist) => {
+
+--- Changes ---
+
+openspec/changes/archive/2026-12-05-overhaul-test-suite/written/events.md
+  @@ -27,7 +27,7 @@ events 2.9 | #746 data set on "edit:beforeUpdate" is saved with the edited tag
+  -events 2.13 | #572 "dropdown:select" gives the whitelist item itself, the suggestion element and the event, for a whitelist of 
+  +events 2.13 | #572 "dropdown:select" gives the data of the whitelist item as an object, the suggestion element and the event, for a whitelist of 
+   events 2.14 | #951 in select mode, inside an "add" listener the field already holds the value and the tag is in the page
+   events 2.15 | #1402 in select mode, every loss of the focus fires one "blur"
+   events 3.1 | #469 #425 in mix mode, focusing and leaving the field fires "focus" and "blur" once each, without an error
+  +1 -1
+
+src/parts/suggestions.js
+  @@ -338,8 +338,9 @@ export default {
+  -        // The below event must be triggered, regardless of anything else which might go wrong
+  -        this.trigger('dropdown:select', {data:tagData, elm, event})
+  +        // The below event must be triggered, regardless of anything else which might go wrong.
+  +        // A whitelist of strings listed without typed text holds its items as strings: the event gets them as objects, as after typing
+  +        this.trigger('dropdown:select', {data: tagData == null || isObject(tagData) ? tagData : {value: tagData}, elm, event})
+   
+           if( !tagData && !isNoMatch ){
+               closeOnSelect && setTimeout(this.dropdown.hide.bind(this))
+  +3 -2
+
+tests/dropdown.spec.js
+  @@ -1796,8 +1796,6 @@ test.describe('a list closed before it was drawn', () => {
+  -    test.fail(true, '`detail.data` is the string `\'aaa\'`')
+  -
+       const t = await mount('<input>', el => {
+           window.selected = []
+   
+  +0 -2
+
+tests/events.spec.js
+  @@ -624,14 +624,14 @@ test.describe('the details of the events', () => {
+  -    // each row: the whitelist, and the data "dropdown:select" gives for its first item
+  +    // each row: the whitelist, and the data "dropdown:select" gives for its first item (a string item becomes an object)
+       const whitelists = [
+  -        ['strings', ['aaa', 'bbb'], 'aaa'],
+  +        ['strings', ['aaa', 'bbb'], { value: 'aaa' }],
+           ['objects', [{ value: 'aaa', id: 1 }, { value: 'bbb', id: 2 }], { value: 'aaa', id: 1 }],
+       ]
+   
+       for (const [title, whitelist, item] of whitelists)
+  -        test(`#572 "dropdown:select" gives the whitelist item itself, the suggestion element and the event, for a whitelist of ${title}`, async ({ mount, page }) => {
+  +        test(`#572 "dropdown:select" gives the data of the whitelist item as an object, the suggestion element and the event, for a whitelist of ${title}`, async ({ mount, page }) => {
+               await page.clock.install()
+   
+               const t = await mount('<input>', (el, whitelist) => {
+  +3 -3

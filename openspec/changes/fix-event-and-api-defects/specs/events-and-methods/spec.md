@@ -1,0 +1,106 @@
+# Spec Delta
+
+## Purpose
+
+Defines, for the cases fixed by the change `fix-event-and-api-defects`, what Tagify's API methods do and what its events carry and when they fire. The decisions behind them are in `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`.
+
+## ADDED Requirements
+
+### Requirement: `addTags()` accepts one tag object
+`addTags()` SHALL accept one tag object that is not in an array, and add it as it adds an array of one object (decision 9).
+
+#### Scenario: One object on a field with a tag
+- **WHEN** the field holds the tag `a` and `tagify.addTags({ value: 'b' })` is called
+- **THEN** the tags are `a` and `b`, and nothing is thrown
+
+#### Scenario: One object on an empty field
+- **WHEN** the field is empty and `tagify.addTags({ value: 'x' })` is called
+- **THEN** the only tag is `x`
+
+### Requirement: `setRangeAtStartEnd()` places the caret at the start or the end
+`setRangeAtStartEnd(start, node)` SHALL place the caret at the start of the node when `start` is `true`, and at its end when it is `false`.
+
+#### Scenario: At the start
+- **WHEN** the input holds `abc`, `tagify.setRangeAtStartEnd(true, tagify.DOM.input)` is called and `X` is typed
+- **THEN** the input reads `Xabc`
+
+#### Scenario: At the end
+- **WHEN** the input holds `abc`, the caret is moved to its start, `tagify.setRangeAtStartEnd(false, tagify.DOM.input)` is called and `Y` is typed
+- **THEN** the input reads `abcY`
+
+### Requirement: The edit events describe the edit
+When a user edits a tag and confirms a changed text, `edit:beforeUpdate` and `edit:updated` SHALL each fire once, with `data` holding the new data and `previousData` holding the data from before the edit (decision 37). When the user confirms without a change, neither SHALL fire, as with Escape (decision 17).
+
+#### Scenario: A changed text
+- **WHEN** the tag `tag2` is double-clicked, its text is replaced with `second` and Enter is pressed
+- **THEN** both events fire once, with `previousData.value` `tag2` and `data.value` `second`
+
+#### Scenario: Confirmed without a change
+- **WHEN** the tag `b` is double-clicked and the edit is confirmed with Enter, or with a click outside, without a change
+- **THEN** the tags are unchanged, `edit:start` is the only edit event, and no `change` fires
+
+### Requirement: "invalid" gives its reason for an edited tag over `maxTags`
+When an edited tag cannot be saved because the field holds `maxTags` valid tags, the `invalid` event SHALL have the message "number of tags exceeded".
+
+#### Scenario: A tag kept over the limit is edited
+- **WHEN** a field with `maxTags: 3`, `keepInvalidTags: true` and `editTags.keepInvalid: false` holds `a,b,c,d`, and the kept tag `d` is edited to `e` and confirmed with Enter
+- **THEN** one `invalid` fires for `e`, with the message "number of tags exceeded"
+
+### Requirement: A change made together with a load fires "change"
+A load (`new Tagify()` on a field with a value, or `loadOriginalValues()`) SHALL fire no `change` by itself, and a change made in the same burst SHALL fire exactly one `change`, with the final value (decision 21).
+
+#### Scenario: `addTags()` in the same tick as the creation
+- **WHEN** `new Tagify()` is called on a field holding `a`, and `addTags(['b'])` in the same tick
+- **THEN** one `change` fires, with the value of `a` and `b`
+
+#### Scenario: `addTags()` right after `loadOriginalValues()`
+- **WHEN** `tagify.loadOriginalValues('a')` and then `tagify.addTags(['b'])` are called
+- **THEN** one `change` fires, with the value of `a` and `b`
+
+#### Scenario: A load alone
+- **WHEN** `tagify.loadOriginalValues('a,b')` is called
+- **THEN** no `change` fires
+
+### Requirement: Every event can be given in the `callbacks` setting
+A function given in `callbacks` for any event of `customEventsList` SHALL be called when that event fires, exactly as a listener added with `on()`; `dblclick` is one of them (decision 19).
+
+#### Scenario: A `dblclick` callback
+- **WHEN** a `dblclick` function is given in `callbacks`, another is added with `on('dblclick', …)`, and a tag is double-clicked
+- **THEN** each function is called once
+
+### Requirement: Events read no inherited property of an element payload
+Firing an event whose data is an element, such as `dropdown:show` and `dropdown:hide`, SHALL NOT read the inherited properties of that element (#1513).
+
+#### Scenario: A counting getter on every element
+- **WHEN** an enumerable getter is defined on `HTMLElement.prototype`, and the list is shown and hidden
+- **THEN** `dropdown:show` and `dropdown:hide` fire, and the getter is never called
+
+### Requirement: The list knows all its suggestions
+`dropdown.selectAll()` SHALL add every whitelist item that is not a tag yet, also beyond `dropdown.maxItems` (decision 39). The `dropdownHeader` and `dropdownFooter` templates SHALL get every suggestion, also those that `maxItems` hides, and the default footer SHALL say how many items are hidden (decision 28).
+
+#### Scenario: `selectAll()` beyond `maxItems`
+- **WHEN** the whitelist holds 12 items, `maxItems` is 10 (the default) and `tagify.dropdown.selectAll()` is called
+- **THEN** the 12 items are the tags
+
+#### Scenario: The default footer
+- **WHEN** the whitelist holds `a` to `e`, `maxItems` is 2 and the list opens
+- **THEN** two suggestions are listed, and the footer reads "3 more items. Refine your search."
+
+#### Scenario: Custom header and footer templates
+- **WHEN** the whitelist holds `a`, `b` and `c`, `maxItems` is 2, the templates write the length of the list they get, and the list opens
+- **THEN** the list shows the header with 3, the items `a` and `b`, and the footer with 3
+
+### Requirement: "dropdown:select" gives its data as an object
+`dropdown:select` SHALL give the chosen whitelist item as an object in `detail.data`: an object item as it is, and a string item as `{ value: item }`, whether the list was opened with or without typed text. The tag is added from the item as before.
+
+#### Scenario: A string item listed without typed text
+- **WHEN** the whitelist is `['aaa', 'bbb']`, the list is opened without typing and `aaa` is clicked
+- **THEN** `detail.data` is `{ value: 'aaa' }`, and the tag `aaa` is added
+
+#### Scenario: An object item
+- **WHEN** the whitelist is `[{ value: 'aaa', id: 1 }, { value: 'bbb', id: 2 }]`, the list is opened without typing and `aaa` is clicked
+- **THEN** `detail.data` is `{ value: 'aaa', id: 1 }`
+
+#### Scenario: A string item that holds a delimiter
+- **WHEN** the whitelist is `['F2YXJC2, F46R3L2']`, the list is opened without typing and the item is clicked
+- **THEN** the tags are `F2YXJC2` and `F46R3L2`, as before

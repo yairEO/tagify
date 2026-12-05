@@ -1,0 +1,64 @@
+src/tagify.js        | 2 +-
+ tests/events.spec.js | 4 +---
+ 2 files changed, 2 insertions(+), 4 deletions(-)
+
+diff --git a/src/tagify.js b/src/tagify.js
+index 32ea852..d684f52 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -72,7 +72,7 @@ Tagify.prototype = {
+     getSetTagData,
+     helpers: {sameStr, removeCollectionProp, omit, isObject, parseHTML, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag},
+ 
+-    customEventsList : ['change', 'add', 'remove', 'invalid', 'input', 'paste', 'click', 'keydown', 'focus', 'blur', 'edit:input', 'edit:beforeUpdate', 'edit:updated', 'edit:start', 'edit:keydown', 'dropdown:show', 'dropdown:hide', 'dropdown:select', 'dropdown:updated', 'dropdown:noMatch', 'dropdown:scroll'],
++    customEventsList : ['change', 'add', 'remove', 'invalid', 'input', 'paste', 'click', 'dblclick', 'keydown', 'focus', 'blur', 'edit:input', 'edit:beforeUpdate', 'edit:updated', 'edit:start', 'edit:keydown', 'dropdown:show', 'dropdown:hide', 'dropdown:select', 'dropdown:updated', 'dropdown:noMatch', 'dropdown:scroll'],
+     dataProps: ['__isValid', '__removed', '__originalData', '__originalHTML', '__tagId'], // internal-uasge props
+ 
+     trim(text){
+diff --git a/tests/events.spec.js b/tests/events.spec.js
+index cf49a82..eb64207 100644
+--- a/tests/events.spec.js
++++ b/tests/events.spec.js
+@@ -697,8 +697,6 @@ test.describe('the details of the events', () => {
+ })
+ 
+ test('a "dblclick" function in the `callbacks` setting is called', async ({ mount, page }) => {
+-    test.fail(true, 'the `callbacks` function is never called, the `on()` one is called once')
+-
+     const t = await mount('<input value="a">', el => {
+         window.calls = { callback: 0, on: 0 }
+ 
+@@ -736,7 +734,7 @@ test('every event name works as a `callbacks` function, exactly like a listener
+     })
+     const once = Object.fromEntries(names.map(name => [name, [true]]))
+ 
+-    expect(names).toHaveLength(21)
++    expect(names).toHaveLength(22)
+     expect(calls).toEqual({ callbacks: once, on: once })
+ })
+
+--- Changes ---
+
+src/tagify.js
+  @@ -72,7 +72,7 @@ Tagify.prototype = {
+  -    customEventsList : ['change', 'add', 'remove', 'invalid', 'input', 'paste', 'click', 'keydown', 'focus', 'blur', 'edit:input', 'edit:beforeUpdate', 'edit:updated', 'edit:start', 'edit:keydown', 'dropdown:show', 'dropdown:hide', 'dropdown:select', 'dropdown:updated', 'dropdown:noMatch', 'dropdown:scroll'],
+  +    customEventsList : ['change', 'add', 'remove', 'invalid', 'input', 'paste', 'click', 'dblclick', 'keydown', 'focus', 'blur', 'edit:input', 'edit:beforeUpdate', 'edit:updated', 'edit:start', 'edit:keydown', 'dropdown:show', 'dropdown:hide', 'dropdown:select', 'dropdown:updated', 'dropdown:noMatch', 'dropdown:scroll'],
+       dataProps: ['__isValid', '__removed', '__originalData', '__originalHTML', '__tagId'], // internal-uasge props
+   
+       trim(text){
+  +1 -1
+
+tests/events.spec.js
+  @@ -697,8 +697,6 @@ test.describe('the details of the events', () => {
+  -    test.fail(true, 'the `callbacks` function is never called, the `on()` one is called once')
+  -
+       const t = await mount('<input value="a">', el => {
+           window.calls = { callback: 0, on: 0 }
+   
+  @@ -736,7 +734,7 @@ test('every event name works as a `callbacks` function, exactly like a listener
+  -    expect(names).toHaveLength(21)
+  +    expect(names).toHaveLength(22)
+       expect(calls).toEqual({ callbacks: once, on: once })
+   })
+   
+  +1 -3

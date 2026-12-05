@@ -1,0 +1,73 @@
+src/tagify.js        | 3 +++
+ tests/events.spec.js | 6 ------
+ 2 files changed, 3 insertions(+), 6 deletions(-)
+
+diff --git a/src/tagify.js b/src/tagify.js
+index 1e85ee2..32ea852 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -370,6 +370,9 @@ Tagify.prototype = {
+             this.postUpdate()
+ 
+         this.state.lastOriginalValueReported = _s.mixMode.integrated ? '' : this.DOM.originalInput.value
++
++        // the load itself stays silent, because its value was just reported; a change that follows it at once is not
++        this.state.blockChangeEvent = false
+     },
+ 
+     cloneEvent(e){
+diff --git a/tests/events.spec.js b/tests/events.spec.js
+index 65c1e63..cf49a82 100644
+--- a/tests/events.spec.js
++++ b/tests/events.spec.js
+@@ -81,11 +81,7 @@ test.describe('"change"', () => {
+     })
+ 
+     test.describe('for a change made together with a load', () => {
+-        const reason = 'no "change" fires: the flag that keeps a load silent is cleared only by the delayed update, so it also silences what follows the load at once'
+-
+         test('addTags() in the same tick as the creation on a field with a value fires it once', async ({ mount }) => {
+-            test.fail(true, reason)
+-
+             // inside `init`, because mount() itself returns only after the load has finished
+             const t = await mount('<input value="a">', el => {
+                 const tagify = new Tagify(el)
+@@ -100,8 +96,6 @@ test.describe('"change"', () => {
+         })
+ 
+         test('addTags() directly after loadOriginalValues() fires it once', async ({ mount }) => {
+-            test.fail(true, reason)
+-
+             const t = await mount('<input>')
+ 
+             await t.run(tagify => { tagify.loadOriginalValues('a'); tagify.addTags(['b']) })
+
+--- Changes ---
+
+src/tagify.js
+  @@ -370,6 +370,9 @@ Tagify.prototype = {
+  +
+  +        // the load itself stays silent, because its value was just reported; a change that follows it at once is not
+  +        this.state.blockChangeEvent = false
+       },
+   
+       cloneEvent(e){
+  +3 -0
+
+tests/events.spec.js
+  @@ -81,11 +81,7 @@ test.describe('"change"', () => {
+  -        const reason = 'no "change" fires: the flag that keeps a load silent is cleared only by the delayed update, so it also silences what follows the load at once'
+  -
+           test('addTags() in the same tick as the creation on a field with a value fires it once', async ({ mount }) => {
+  -            test.fail(true, reason)
+  -
+               // inside `init`, because mount() itself returns only after the load has finished
+               const t = await mount('<input value="a">', el => {
+                   const tagify = new Tagify(el)
+  @@ -100,8 +96,6 @@ test.describe('"change"', () => {
+  -            test.fail(true, reason)
+  -
+               const t = await mount('<input>')
+   
+               await t.run(tagify => { tagify.loadOriginalValues('a'); tagify.addTags(['b']) })
+  +0 -6

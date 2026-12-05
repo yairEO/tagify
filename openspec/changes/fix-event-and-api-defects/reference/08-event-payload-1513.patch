@@ -1,0 +1,72 @@
+src/parts/EventDispatcher.js | 11 ++++++++---
+ tests/events.spec.js         |  2 --
+ 2 files changed, 8 insertions(+), 5 deletions(-)
+
+diff --git a/src/parts/EventDispatcher.js b/src/parts/EventDispatcher.js
+index 1dc1e2e..efcb24c 100644
+--- a/src/parts/EventDispatcher.js
++++ b/src/parts/EventDispatcher.js
+@@ -78,11 +78,16 @@ export default function EventDispatcher( instance ){
+                     if( data.event )
+                         eventData.event = this.cloneEvent(data.event)
+ 
++                    // "extend" deep-clones DOM elements into plain objects, so restore the original element references.
++                    // Only own properties are read (no "for...in"), otherwise payloads which are DOM elements
++                    // (like the dropdown) would have all their inherited props read, including deprecated ones
++                    // such as Firefox's "onmozfullscreenchange" which triggers deprecation warnings (issue #1513)
+                     // TODO: move the below to the "extend" function
+-                    if( data instanceof Object )
+-                        for( var prop in data )
+-                            if(data[prop] instanceof HTMLElement)
++                    if( opts.cloneData && data instanceof Object )
++                        Object.keys(data).forEach(prop => {
++                            if( data[prop] instanceof HTMLElement )
+                                 eventData[prop] = data[prop]
++                        })
+ 
+                     e = new CustomEvent(eventName, {"detail":eventData})
+                 }
+diff --git a/tests/events.spec.js b/tests/events.spec.js
+index eb64207..93e4ebc 100644
+--- a/tests/events.spec.js
++++ b/tests/events.spec.js
+@@ -997,8 +997,6 @@ test.describe('focus, typing and editing', () => {
+     })
+ 
+     test('#1513 "dropdown:show" and "dropdown:hide" read no property of the list element', async ({ mount, page }) => {
+-        test.fail(true, 'the getter is called 3 times')
+-
+         const t = await mount('<input><button>outside</button>', el => {
+             window.getterCalls = 0
+             window.calls = []
+
+--- Changes ---
+
+src/parts/EventDispatcher.js
+  @@ -78,11 +78,16 @@ export default function EventDispatcher( instance ){
+  +                    // "extend" deep-clones DOM elements into plain objects, so restore the original element references.
+  +                    // Only own properties are read (no "for...in"), otherwise payloads which are DOM elements
+  +                    // (like the dropdown) would have all their inherited props read, including deprecated ones
+  +                    // such as Firefox's "onmozfullscreenchange" which triggers deprecation warnings (issue #1513)
+                       // TODO: move the below to the "extend" function
+  -                    if( data instanceof Object )
+  -                        for( var prop in data )
+  -                            if(data[prop] instanceof HTMLElement)
+  +                    if( opts.cloneData && data instanceof Object )
+  +                        Object.keys(data).forEach(prop => {
+  +                            if( data[prop] instanceof HTMLElement )
+                                   eventData[prop] = data[prop]
+  +                        })
+   
+                       e = new CustomEvent(eventName, {"detail":eventData})
+                   }
+  +8 -3
+
+tests/events.spec.js
+  @@ -997,8 +997,6 @@ test.describe('focus, typing and editing', () => {
+  -        test.fail(true, 'the getter is called 3 times')
+  -
+           const t = await mount('<input><button>outside</button>', el => {
+               window.getterCalls = 0
+               window.calls = []
+  +0 -2
