@@ -27,7 +27,7 @@ events 2.9 | #746 data set on "edit:beforeUpdate" is saved with the edited tag
 events 2.10 | #195 "edit:start" and "edit:updated" give the element, the index and the data of the tag
 events 2.11 | #1272 an edit ended by a click on a button fires "edit:updated" before the button
 events 2.12 | #302 choosing a suggestion 
-events 2.13 | #572 "dropdown:select" gives the whitelist item itself, the suggestion element and the event, for a whitelist of 
+events 2.13 | #572 "dropdown:select" gives the data of the whitelist item as an object, the suggestion element and the event, for a whitelist of 
 events 2.14 | #951 in select mode, inside an "add" listener the field already holds the value and the tag is in the page
 events 2.15 | #1402 in select mode, every loss of the focus fires one "blur"
 events 3.1 | #469 #425 in mix mode, focusing and leaving the field fires "focus" and "blur" once each, without an error

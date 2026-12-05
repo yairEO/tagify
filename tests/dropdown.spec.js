@@ -1796,8 +1796,6 @@ test.describe('a list closed before it was drawn', () => {
 })
 
 test('a string item of a list opened without typed text gives "dropdown:select" its data as an object', async ({ mount, page }) => {
-    test.fail(true, '`detail.data` is the string `\'aaa\'`')
-
     const t = await mount('<input>', el => {
         window.selected = []
 
