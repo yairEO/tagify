@@ -151,6 +151,16 @@ Defects of this file that were fixed afterwards. Their tests lost the expected-f
 | 2026-12-04 | deferred 2.11 | A paste into a mix-mode field with a string `pattern` makes its tags instead of freezing the page |
 | 2026-12-04 | edit-tags, #1367 | `replaceTag()` on a tag that is being edited leaves edit mode first (part 2 of the change `fix-browser-differences`) |
 | 2026-12-05 | deferred 4.10, 4.12, 4.13 (decision 44) | The text of a tag no longer wraps (`white-space: pre` keeps its spaces), the field is at most as wide as its container, and a select-mode value shrinks to the field: a tag wider than the field, or than a `max-width` given to the tags, is one line high and cut with an ellipsis (the change `fix-tag-text-wrapping`) |
+| 2026-12-05 | api (decision 9) | `addTags()` accepts one tag object that is not in an array (the change `fix-event-and-api-defects`, as are the rows below) |
+| 2026-12-05 | deferred 4.2 | `setRangeAtStartEnd(true, node)` puts the caret at the start of the node, not after its first character |
+| 2026-12-05 | deferred 1.2 (decision 37) | `previousData` of `edit:beforeUpdate` and `edit:updated` holds the data from before the edit |
+| 2026-12-05 | edit-tags (decision 17) | An edit confirmed without a change restores the tag as Escape does and fires no edit event |
+| 2026-12-05 | deferred 1.1 | The `invalid` event of an edited tag over `maxTags` has the message "number of tags exceeded" |
+| 2026-12-05 | events (decision 21) | `loadOriginalValues()` clears `blockChangeEvent` at its end: a change in the same burst as a load fires one `change` |
+| 2026-12-05 | events (decision 19) | `dblclick` is in `customEventsList`, so a `dblclick` function in `callbacks` is called; the list has 22 names |
+| 2026-12-05 | deferred 4.1 (#1513) | Firing an event reads only the own properties of its data (commit 39533fa of `master`) |
+| 2026-12-05 | deferred 1.11 (decision 39), decision 28 | `state.dropdown.suggestions` holds the whole sorted list again: `selectAll()` adds every item, the default footer appears, and custom header and footer templates get every suggestion (decided by the maintainer on 2026-12-05; the test of row dropdown 6.1 now expects the whole list) |
+| 2026-12-05 | deferred 1.8, events 2.13 | `dropdown:select` gives a string item as `{ value }` also when the list was opened without typed text (decided by the maintainer on 2026-12-05; the test of row events 2.13 now expects the object) |
 
 ## Anything not decided here
 
