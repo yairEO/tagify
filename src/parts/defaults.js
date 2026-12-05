@@ -1,5 +1,5 @@
 export default {
-    delimiters          : ",",            // [RegEx] split tags by any of these delimiters ("null" to cancel) Example: ",| |."
+    delimiters          : ",",            // [RegEx] split tags by any of these delimiters ("null" to cancel) Example: ",| |\\."
     pattern             : null,           // RegEx pattern to validate input by. Ex: /[1-9]/
     tagTextProp         : 'value',        // tag data Object property which will be displayed as the tag's text
     maxTags             : Infinity,       // Maximum number of tags
@@ -25,7 +25,7 @@ export default {
     editTags            : {
         clicks      : 2,                  // clicks to enter "edit-mode": 1 for single click. any other value is considered as double-click
         keepInvalid : true                // keeps invalid edits as-is until `esc` is pressed while in focus
-    },              // 1 or 2 clicks to edit a tag. false/null for not allowing editing
+    },              // 1 or 2 clicks to edit a tag. false for not allowing editing
     transformTag        : ()=>{},         // Takes a tag input string as argument and returns a transformed value
     trim                : true,           // whether or not the value provided should be trimmed, before being added as a tag
     a11y: {
@@ -87,7 +87,7 @@ export default {
         includeSelectedTags: false,  // Should the suggestions list Include already-selected tags (after filtering)
         escapeHTML         : true,   // escapes HTML entities in the suggestions' rendered text
         highlightFirst     : true,   // highlights first-matched item in the list
-        closeOnSelect      : true,   // closes the dropdown after selecting an item, if `enabled:0` (which means always show dropdown)
+        closeOnSelect      : true,   // closes the dropdown after selecting an item
         clearOnSelect      : true,   // after selecting a suggetion, should the typed text input remain or be cleared
         position           : 'all',  // 'manual' / 'text' / 'all'
         appendTarget       : null    // defaults to document.body once DOM has been loaded
