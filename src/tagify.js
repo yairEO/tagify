@@ -1606,9 +1606,10 @@ Tagify.prototype = {
      * @param {String/Array} tagsItems   [A string (single or multiple values with a delimiter), or an Array of Objects or just Array of Strings]
      * @param {Boolean}      clearInput  [flag if the input's value should be cleared after adding tags]
      * @param {Boolean}      skipInvalid [do not add, mark & remove invalid tags]
+     * @param {Boolean}      keepInvalidInput [internal: with "createInvalidTags: false", the user's refused value goes back to the input]
      * @return {Array} Array of DOM elements (tags)
      */
-    addTags( tagsItems, clearInput, skipInvalid ){
+    addTags( tagsItems, clearInput, skipInvalid, keepInvalidInput ){
         var tagElems = [],
             _s = this.settings,
             aggregatedInvalidInput = [],
@@ -1670,7 +1671,7 @@ Tagify.prototype = {
 
 
         if( tagsItems.length && clearInput ){
-            this.input.set.call(this, _s.createInvalidTags ? '' : aggregatedInvalidInput.join(_s._delimiters))
+            this.input.set.call(this, keepInvalidInput ? aggregatedInvalidInput.join(_s._delimiters) : '')
             this.setRangeAtStartEnd(false, this.DOM.input)
         }
 
