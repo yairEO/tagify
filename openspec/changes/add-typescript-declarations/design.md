@@ -26,11 +26,17 @@ Rejected: a second file `tagify.d.mts` with `export default`. It would repeat ev
 
 The React declarations are an ES module (`export default`), as `react.tagify.js` is; they import the class with `import Tagify = require('./tagify')`.
 
+What `export =` costs, measured with TypeScript 5.4.5 against a copy of the package in a `node_modules` folder: `import Tagify from '@yaireo/tagify'` needs `esModuleInterop` or `allowSyntheticDefaultImports`. Every configuration with `moduleResolution: bundler` has the second by default, and so has Node's resolution. With the old `moduleResolution: node` (node10) and neither option, the compiler refuses the default import and names the option to turn on (TS1259); `import Tagify = require(...)` and `import * as Tagify` compile there. For a CommonJS project that refusal is right, because the default import would be `undefined` at run time. For a project that bundles ES modules with that old configuration it is one option to set, which the README says. Serving that case without an option needs the second declaration file that was rejected above.
+
 ### 4. `T`, the data of a tag, is a type parameter that is never inferred
 
 `Tagify<T extends Tagify.TagData = Tagify.TagData>` lets a project type its own tag properties. The constructor takes `Settings<NoInfer<T>>`: without `NoInfer`, TypeScript infers `T` from the `whitelist` given to the constructor, and a later `addTags()` with any other shape is refused. `NoInfer` needs TypeScript 5.4, which becomes the minimum; the type tests were compiled with 5.4.5 and 7.0.2.
 
 `TagData` has an index signature (`[property: string]: any`): the README adds free properties to tags everywhere (`color`, `email`, `code`).
+
+The React component takes `TagsProps<NoInfer<T>>` for the same reason: without it `<Tags whitelist={[{ value, email }]}>` narrowed `T`, and `tagify.addTags([{ value }])` in a listener was refused (found by the validation pass).
+
+`Tagify<Person>` is not assignable to `Tagify`: `T` is both given out (`value`) and taken in (`validate`, the listeners), so TypeScript treats it as invariant. A function that takes any instance is written with a type parameter, and a listener that is shared with an instance of `Tagify<Person>` is typed `TagifyEvent<'add', Person>`. Making the function-typed settings bivariant to allow the assignment was weighed and left out: it hides a real difference for a rare convenience.
 
 ### 5. What depends on the mode is typed without a mode parameter
 
@@ -50,7 +56,7 @@ Three things differ per mode: what `originalInputValueFormat` gets, what `addTag
 
 ## Risks / Trade-offs
 
-- **The declarations can drift from the code.** Nothing checks a hand-written signature against the JavaScript. What is checked: `tests/types/defaults.ts` fails when a default, a class name, a hook, a template or a text is added to `src/parts/` or renamed there without the declarations following; `tests/types/usage.ts` fails when a documented call stops compiling. A new method or event needs a human: the line added to `AGENTS.md` says so.
+- **The declarations can drift from the code.** Nothing checks a hand-written parameter or return type against the JavaScript: `tsc` cannot be asked, because `src/tagify.d.ts` sits beside `src/tagify.js` and takes its place for the compiler. What is checked: `tests/types/defaults.ts` fails when a default, a class name, a hook, a template or a text is added to `src/parts/` or renamed there without the declarations following; `tests/types/usage.ts` fails when a documented call stops compiling; the test `every member that the type declarations declare exists on an instance` (`tests/api.spec.js`) fails when a declared member is renamed or removed in the source. A new method or event, and a changed parameter, need a human: the line added to `AGENTS.md` says so.
 - **A wrong type breaks a user's build**, where a wrong README line breaks nothing. A change to the declarations deserves the care of a change of behaviour.
 - **Strictness of the README scope.** Members many users know are not declared because the README does not document them: `DOM.input`, the `classNames` setting, `getInputValue()`. `readme-differences.md` lists them; documenting one in the README is the way to add it.
 
@@ -59,7 +65,8 @@ Three things differ per mode: what `originalInputValueFormat` gets, what `addTag
 - The React wrapper was not run: React is not installed in this repository. Its declarations follow a reading of `src/react.tagify.js`; the type test compiles the README's example against `@types/react` 19.
 - Whether a community `@types` package for Tagify exists on npm was not looked up.
 - TypeScript versions between 5.4.5 and 7.0.2 were not tried, nor any older than 5.4.
-- `moduleResolution: node10` was not tried: TypeScript 7 no longer has it. The top-level `types` entry of `package.json` is there for it.
+- `moduleResolution: node10` was tried with TypeScript 5.4.5 only, by hand (decision 3): TypeScript 7 no longer has it, so no file of `tests/types/` covers it.
+- The new test of `tests/api.spec.js` was not run against the built bundle locally (the build rewrites `dist/`); the CI job `dist` runs it.
 
 ## Open Questions
 

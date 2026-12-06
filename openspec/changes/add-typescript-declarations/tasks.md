@@ -26,8 +26,18 @@ Planned and applied in one session on 2026-12-06, by the session that wrote the 
 - [x] 4.1 `README.md`: the section "TypeScript" under "Installation", and its line in the table of contents.
 - [x] 4.2 `AGENTS.md`: the README rule also names `src/tagify.d.ts`. `.agents/skills/tagify-testing/SKILL.md`: a row for `pnpm run test:types`.
 
-## 5. For the maintainer
+## 5. Validation pass (2026-12-06, asked for by the maintainer after pull request #1539 was opened)
 
-- [ ] 5.1 (maintainer) Read `readme-differences.md`: decide whether the README is corrected for part A, and which members of part C are documented and declared.
-- [ ] 5.2 (maintainer) Confirm the release-notes line (`design.md`, decision 7).
-- [ ] 5.3 (maintainer) Look up whether a community `@types` package for Tagify exists on npm, and have it deprecated once a release ships these declarations.
+- [x] 5.1 Compare with what `tsc --allowJs --declaration` infers from `src/tagify.js`: the names and the number of parameters of the prototype's methods. Its types are `any` and `Object`, as `design.md` expected. No difference found.
+- [x] 5.2 Record in Chromium, in normal, select and mix mode, the keys and kinds of the `detail` of every event and of the arguments of every hook, and the return value of every declared method (a temporary spec file, deleted afterwards). No type was wrong. Two comments were: `removeTags(…, silent)` can fire "remove" (with `keepInvalidTags`), and the "remove" without `data` belongs to a refused tag that was kept, not to one Tagify removes by itself. Both corrected in `src/tagify.d.ts`; `readme-differences.md` row 14 corrected.
+- [x] 5.3 Compile a consumer under old configurations with TypeScript 5.4.5 (`moduleResolution: node10`, with and without `esModuleInterop` and `allowSyntheticDefaultImports`) and under a Vite-like one (`verbatimModuleSyntax`, `isolatedModules`). Result in `design.md`, decision 3; one sentence added to the README for the configuration that needs an option.
+- [x] 5.4 The React component narrowed `T` from its `whitelist`: `TagsProps<NoInfer<T>>`, with cases in `tests/types/react.tsx`.
+- [x] 5.5 A test of the suite that ties the declared names to the source: `every member that the type declarations declare exists on an instance` (`tests/api.spec.js`). Verify: it passes in the three engines, and fails when a member of the declarations is renamed (tried with `destroyAll`, then reverted).
+
+## 6. Left for the maintainer
+
+Not done when the change was archived, on 2026-12-06, at the maintainer's request. They need no code and are listed in the description of pull request #1539.
+
+- (maintainer) Read `readme-differences.md`: decide whether the README is corrected for part A, and which members of part C are documented and declared.
+- (maintainer) Confirm the release-notes line (`design.md`, decision 7).
+- (maintainer) Look up whether a community `@types` package for Tagify exists on npm, and have it deprecated once a release ships these declarations.
