@@ -1,0 +1,99 @@
+ README.md                |  2 +-
+ src/tagify.js            |  5 +++++
+ tests/validation.spec.js | 20 ++++++--------------
+ 3 files changed, 12 insertions(+), 15 deletions(-)
+
+diff --git a/README.md b/README.md
+index c0137c8..3b80253 100644
+--- a/README.md
++++ b/README.md
+@@ -1203,7 +1203,7 @@ id                             | <sub>String</sub>            |
+ tagTextProp                    | <sub>String</sub>            | `"value"`                                   | Tag data Object property which will be displayed as the tag's text. Remember to keep "value" property <em>unique</em>. See Also: `dropdown.mapValueTo`, `dropdown.searchKeys`
+ placeholder                    | <sub>String</sub>            |                                             | Placeholder text. If this attribute is set on an input/textarea element it will override this setting
+ delimiters                     | <sub>String</sub>            | `","`                                       | [RegEx **string**] split tags by any of these delimiters. Example delimeters: `",\|\\.\| "` (*comma*, *dot* or *whitespace*)
+-pattern                        | <sub>String/RegEx</sub>      | null                                        | Validate input by RegEx pattern (can also be applied on the input itself as an attribute) Ex: `/[1-9]/`
++pattern                        | <sub>String/RegEx</sub>      | null                                        | Validate input by RegEx pattern (can also be applied on the input itself as an attribute) Ex: `/[1-9]/`. A String is turned into a RegEx without flags, as the attribute is: `'^[a-z]+$'` works like `/^[a-z]+$/`. In *mix-mode* it is what starts a tag
+ mode                           | <sub>String</sub>            | null                                        | Use `select` for single-value dropdown-like select box. See `mix` as value to allow mixed-content. In mix mode the 'pattern' setting defaults to `/@/`.
+ mixTagsInterpolator            | <sub>Array</sub>             | <sub>`['[[', ']]']`</sub>                   | Interpolation for mix mode. Everything between these will become a tag
+ mixTagsAllowedAfter            | <sub>RegEx</sub>             | <sub>`/,\|\.\|\:\|\s/`</sub>                | Define conditions in which typed mix-tags content is allowing a tag to be created after.
+diff --git a/src/tagify.js b/src/tagify.js
+index 4644ec5..f5f977a 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -168,6 +168,11 @@ Tagify.prototype = {
+                 _s.dropdown.searchKeys.push(_s.tagTextProp)
+         }
+ 
++        // a "pattern" given as a string validates like the "pattern" attribute (mix mode reads it as the prefix of a tag)
++        if( typeof _s.pattern == 'string' && _s.mode != 'mix' )
++            try { _s.pattern = new RegExp(_s.pattern) }
++            catch(e){}
++
+         if( input.pattern )
+             try { _s.pattern = new RegExp(input.pattern)  }
+             catch(e){}
+diff --git a/tests/validation.spec.js b/tests/validation.spec.js
+index 3cd7957..9fc293d 100644
+--- a/tests/validation.spec.js
++++ b/tests/validation.spec.js
+@@ -6,15 +6,13 @@ const invalids = async t => (await t.events('invalid')).map(event => [event.data
+ 
+ test.describe('a refused value', () => {
+     // each rule: what the field has besides its value, the settings (a function, because a RegExp cannot travel to the
+-    // page as data), a value it refuses, the reason Tagify gives, and why the test fails with it today (nothing when it
+-    // works). The field starts with the tag "a" in every case
++    // page as data), a value it refuses, and the reason Tagify gives. The field starts with the tag "a" in every case
+     const rules = [
+         ['a duplicate', '', el => new Tagify(el), 'a', texts.duplicate],
+         ['a blacklisted value', '', el => new Tagify(el, { blacklist: ['bad'] }), 'bad', texts.notAllowed],
+         ['a value that does not match `pattern`', '', el => new Tagify(el, { pattern: /^[a-z]+$/ }), 'B1', texts.pattern],
+         ['a value that does not match the `pattern` attribute', ' pattern="^[a-z]+$"', el => new Tagify(el), 'B1', texts.pattern],
+-        ['a value that does not match `pattern` given as a string', '', el => new Tagify(el, { pattern: '^[a-z]+$' }), 'B1', texts.pattern,
+-            'the string is ignored and `B1` becomes a tag, in all four ways'],
++        ['a value that does not match `pattern` given as a string', '', el => new Tagify(el, { pattern: '^[a-z]+$' }), 'B1', texts.pattern],
+         ['one tag more than `maxTags`', '', el => new Tagify(el, { maxTags: 1 }), 'b', texts.exceed],
+         ['a value outside an enforced whitelist', '', el => new Tagify(el, { whitelist: ['a', 'b'], enforceWhitelist: true }), 'zzz', texts.notAllowed],
+     ]
+@@ -26,11 +24,9 @@ test.describe('a refused value', () => {
+         ['given to addTags()', (t, value) => t.run((tagify, value) => { tagify.addTags(value) }, value)],
+     ]
+ 
+-    for (const [rule, attributes, init, refused, reason, defect] of rules) {
++    for (const [rule, attributes, init, refused, reason] of rules) {
+         for (const [way, arrive] of ways)
+             test(`${rule}, ${way}, adds no tag, fires "invalid" with the reason and leaves the input empty`, async ({ mount }) => {
+-                test.fail(!!defect, defect)
+-
+                 const t = await mount(`<input value="a"${attributes}>`, init)
+ 
+                 await arrive(t, refused)
+@@ -41,8 +37,6 @@ test.describe('a refused value', () => {
+             })
+ 
+         test(`${rule}, in the initial value, becomes no tag`, async ({ mount }) => {
+-            test.fail(!!defect, defect)
+-
+             const t = await mount(`<input value="a,${refused}"${attributes}>`, init)
+ 
+             await t.expectTags('a')
+@@ -51,17 +45,15 @@ test.describe('a refused value', () => {
+ })
+ 
+ test.describe('`pattern`', () => {
+-    // each row: how the pattern is given, and why the test fails with it today (nothing when it works)
++    // each row: how the pattern is given
+     const cases = [
+         ['a RegExp setting', '<input>', el => new Tagify(el, { pattern: /^a/ })],
+         ['the `pattern` attribute', '<input pattern="^a">', el => new Tagify(el)],
+-        ['a string setting', '<input>', el => new Tagify(el, { pattern: '^a' }), 'a string given as the setting is ignored: every value is accepted'],
++        ['a string setting', '<input>', el => new Tagify(el, { pattern: '^a' })],
+     ]
+ 
+-    for (const [how, html, init, defect] of cases)
++    for (const [how, html, init] of cases)
+         test(`given as ${how}, refuses a value that does not match`, async ({ mount }) => {
+-            test.fail(!!defect, defect)
+-
+             const t = await mount(html, init)
+ 
+             await t.run(tagify => { tagify.addTags(['apple', 'banana']) })

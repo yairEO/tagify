@@ -1,0 +1,56 @@
+ src/parts/events.js     |  7 +++++--
+ tests/edit-tags.spec.js | 20 ++++++++++++++++++++
+ 2 files changed, 25 insertions(+), 2 deletions(-)
+
+diff --git a/src/parts/events.js b/src/parts/events.js
+index f2d89c1..ac17283 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -971,11 +971,14 @@ export default {
+ 
+             e.preventDefault()
+ 
+-            var newNode = injectAtCaret(pastedText)
+-            this.setRangeAtStartEnd(false, newNode)
++            var newNode = injectAtCaret(pastedText),
++                caretOffset = (newNode.previousSibling?.length || 0) + pastedText.length // the text before the caret is one text node
+ 
+             // join the pasted text to the text around it: "input.normalize" reads each text node as a line of its own
+             tagElm.normalize()
++
++            // the caret goes after the pasted text ("setRangeAtStartEnd" leaves a tag being edited alone)
++            window.getSelection().collapse(tagElm.firstChild, caretOffset)
+         },
+ 
+         onEditTagClick( tagElm, e) {
+diff --git a/tests/edit-tags.spec.js b/tests/edit-tags.spec.js
+index f54c803..d0e807d 100644
+--- a/tests/edit-tags.spec.js
++++ b/tests/edit-tags.spec.js
+@@ -82,6 +82,26 @@ test('text pasted into a tag being edited is inserted as plain text at the caret
+     await t.expectTags('a', 'bXY')
+ })
+ 
++// each row: where the caret is when the text is pasted, the tag, the keys that put the caret there, the pasted text, and
++// the tag once `Z` is typed and Enter is pressed
++for (const [where, tag, keys, pasted, saved] of [
++    ['at the end', 'a', [], 'bold', 'aboldZ'],
++    ['in the middle', 'ab', ['ArrowLeft'], 'X', 'aXZb'],
++])
++    test(`text pasted into a tag being edited, ${where}, leaves the caret after it`, async ({ mount, page }) => {
++        const t = await mount(`<input value="${tag}">`)
++        const text = t.tags.locator(sel.tagText)
++
++        await t.tag(tag).dblclick()
++        await expect(text).toBeFocused()
++        for (const key of keys) await page.keyboard.press(key)
++        await t.paste(pasted, text)
++        await page.keyboard.type('Z')
++        await page.keyboard.press('Enter')
++
++        await t.expectTags(saved)
++    })
++
+ test('an edit ended by a click outside saves the text and fires "edit:beforeUpdate", "edit:updated" and "change" once each', async ({ mount, page }) => {
+     const t = await mount('<input value="a,b"><button>outside</button>')
+ 
