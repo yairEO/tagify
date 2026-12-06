@@ -971,11 +971,14 @@ export default {
 
             e.preventDefault()
 
-            var newNode = injectAtCaret(pastedText)
-            this.setRangeAtStartEnd(false, newNode)
+            var newNode = injectAtCaret(pastedText),
+                caretOffset = (newNode.previousSibling?.length || 0) + pastedText.length // the text before the caret is one text node
 
             // join the pasted text to the text around it: "input.normalize" reads each text node as a line of its own
             tagElm.normalize()
+
+            // the caret goes after the pasted text ("setRangeAtStartEnd" leaves a tag being edited alone)
+            window.getSelection().collapse(tagElm.firstChild, caretOffset)
         },
 
         onEditTagClick( tagElm, e) {

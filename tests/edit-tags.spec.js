@@ -82,6 +82,26 @@ test('text pasted into a tag being edited is inserted as plain text at the caret
     await t.expectTags('a', 'bXY')
 })
 
+// each row: where the caret is when the text is pasted, the tag, the keys that put the caret there, the pasted text, and
+// the tag once `Z` is typed and Enter is pressed
+for (const [where, tag, keys, pasted, saved] of [
+    ['at the end', 'a', [], 'bold', 'aboldZ'],
+    ['in the middle', 'ab', ['ArrowLeft'], 'X', 'aXZb'],
+])
+    test(`text pasted into a tag being edited, ${where}, leaves the caret after it`, async ({ mount, page }) => {
+        const t = await mount(`<input value="${tag}">`)
+        const text = t.tags.locator(sel.tagText)
+
+        await t.tag(tag).dblclick()
+        await expect(text).toBeFocused()
+        for (const key of keys) await page.keyboard.press(key)
+        await t.paste(pasted, text)
+        await page.keyboard.type('Z')
+        await page.keyboard.press('Enter')
+
+        await t.expectTags(saved)
+    })
+
 test('an edit ended by a click outside saves the text and fires "edit:beforeUpdate", "edit:updated" and "change" once each', async ({ mount, page }) => {
     const t = await mount('<input value="a,b"><button>outside</button>')
 
