@@ -105,8 +105,8 @@
 
 ## 12. For the maintainer
 
-- [ ] 12.1 **(maintainer)** In a desktop browser, on the branch's `index.html` served after `pnpm run test:dist`, or on a page that loads `src/`: open a list with more suggestions than `maxItems` and look at the default footer. Note in `design.md`, under "Not verified", what you saw.
-- [ ] 12.2 **(maintainer)** Confirm or change the release-notes lines of `design.md`, decision 6, and put them in the notes of the next release. Record the answer here.
+- 12.1 Dropped by the maintainer on 2026-12-06: the tests check the footer's count in three engines, and only its look in a desktop browser is unchecked. ~~**(maintainer)** In a desktop browser, on the branch's `index.html` served after `pnpm run test:dist`, or on a page that loads `src/`: open a list with more suggestions than `maxItems` and look at the default footer. Note in `design.md`, under "Not verified", what you saw.~~
+- [x] 12.2 **(maintainer)** Confirm or change the release-notes lines of `design.md`, decision 6, and put them in the notes of the next release. Record the answer here. Confirmed by the maintainer on 2026-12-06, as merged with #1540.
 
 ## 13. Follow-up: spaces around the text are no change
 
@@ -148,4 +148,5 @@ Added on 2026-12-06 after the review of #1537 (`design.md`, cause 4, "Follow-up"
 
 - The pull request into `next` carries the release-notes lines of decision 6 (`tagify-ci-and-prs`).
 - Group 13 has its own branch, `fix/unchanged-edit-whitespace`, from `origin/next`, and its own pull request into `next`: first the commit `docs(openspec): Plan the follow-up of fix-event-and-api-defects`, then, after group 13, `git apply --cached P/11-unchanged-edit-whitespace.patch` committed as `fix: Ignore spaces around the text when an edit is checked for a change`, then `docs(openspec): Record the follow-up of fix-event-and-api-defects` with `decisions.md` and this file.
+- On `next`, the commit of patch 09 (`9f02267`) is corrected by `3016135` `fix: Declare sortedList once in filterListItems()`, the last commit of #1537: DeepScan flagged the `var sortedList` that patch 09 declared a second time in `filterListItems()`. The maintainer merged it as a commit of its own, after the record commit.
 - After the merge, the change is archived in its own pull request (`tagify-openspec`, "Archiving").
