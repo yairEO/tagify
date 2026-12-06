@@ -43,6 +43,7 @@
 - [Installation](#installation)
   - [Option 1 - import from CDN:](#option-1---import-from-cdn)
   - [Option 2 - import as a *Node module*:](#option-2---import-as-a-node-module)
+  - [TypeScript](#typescript)
 - [Basic Usage Examples](#basic-usage-examples)
   - [Debugging](#debugging)
 - [Features](#features)
@@ -99,6 +100,29 @@ To load specific version use `@` - for example: `unpkg.com/@yaireo/tagify@3.1.0`
 ```sh
 npm i @yaireo/tagify --save
 ```
+
+### TypeScript
+
+The package comes with its own type declarations, so no `@types` package is needed. They need TypeScript 5.4 or later, and cover what this README documents:
+the settings, methods, events, hooks and templates, and the props of the [React](#react) component.
+
+```ts
+import Tagify from '@yaireo/tagify'
+import type { TagData } from '@yaireo/tagify'
+
+// optional: the properties of your own tags
+interface Person extends TagData {
+  email: string
+}
+
+const tagify = new Tagify<Person>(inputElem, {
+  whitelist: [{ value: 'foo', email: 'foo@whatever.com' }]
+})
+
+tagify.on('add', e => console.log(e.detail.data?.email))
+```
+
+Nothing changes for a project that does not use TypeScript: the declarations are files that only TypeScript, and code editors, read.
 
 ## Basic Usage Examples
 
