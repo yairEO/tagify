@@ -1,0 +1,15 @@
+{
+    // How most projects use Tagify: through a bundler. `pnpm run test:types` compiles this folder; nothing is emitted
+    "compilerOptions": {
+        "strict": true,
+        "noEmit": true,
+        "target": "es2022",
+        "lib": ["es2022", "dom", "dom.iterable"],
+        "module": "preserve",
+        "moduleResolution": "bundler",
+        "jsx": "react-jsx",
+        "allowJs": true,
+        "types": []
+    },
+    "include": ["usage.ts", "react.tsx", "defaults.ts"]
+}
