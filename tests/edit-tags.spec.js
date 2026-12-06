@@ -102,6 +102,27 @@ for (const [where, tag, keys, pasted, saved] of [
         await t.expectTags(saved)
     })
 
+test('text pasted into a tag being edited leaves the caret after it, also when the template puts an element before the text', async ({ mount, page }) => {
+    const t = await mount('<input value="a">', el => new Tagify(el, {
+        templates: {
+            tag(tagData) {
+                return `<tag class="${this.settings.classNames.tag}" ${this.getAttributes(tagData)}><x class="${this.settings.classNames.tagX}"></x>
+                    <div><span class="${this.settings.classNames.tagText}"><i>*</i>${tagData.value}</span></div></tag>`
+            },
+        },
+    }))
+    const text = t.tags.locator(sel.tagText)
+
+    await t.tags.dblclick()
+    await expect(text).toBeFocused()
+    await t.paste('bold', text)
+    await page.keyboard.type('Z')
+    await page.keyboard.press('Enter')
+
+    await expect(editing(t)).toHaveCount(0)
+    expect(await t.settled(tagify => tagify.value.map(tag => tag.value))).toEqual(['aboldZ'])
+})
+
 test('an edit ended by a click outside saves the text and fires "edit:beforeUpdate", "edit:updated" and "change" once each', async ({ mount, page }) => {
     const t = await mount('<input value="a,b"><button>outside</button>')
 
