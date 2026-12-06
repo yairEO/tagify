@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { test, expect, sel } from './support/fixtures'
 
 // collects the warnings Tagify prints to the console from now on. Only those that start with "[Tagify]:" count:
@@ -849,4 +851,25 @@ test.describe('the constructor', () => {
         expect(await t.run(tagify => ({ reads: window.installTriggerReads, isFirefox: tagify.isFirefox === /firefox/i.test(navigator.userAgent) })))
             .toEqual({ reads: 0, isFirefox: true })
     })
+})
+
+// src/tagify.d.ts is written by hand: nothing but this test ties the names it declares to the source
+test('every member that the type declarations declare exists on an instance', async ({ mount }) => {
+    const declarations = fs.readFileSync(path.resolve(__dirname, '../src/tagify.d.ts'), 'utf8')
+    // the members of `declare class Tagify`: the lines indented by four spaces that start with a name
+    const classBody = declarations.slice(declarations.indexOf('declare class Tagify'), declarations.indexOf('declare namespace Tagify'))
+    const members = [...new Set([...classBody.matchAll(/^ {4}(?:get |set )?(\w+)[<(?:]/gm)].map(match => match[1]))].filter(name => name != 'constructor')
+    // ...and those of its `dropdown`, which is declared just before `on()`: the lines indented by eight spaces
+    const dropdownBody = classBody.slice(classBody.indexOf('    dropdown: {'), classBody.indexOf('    on<'))
+    const dropdownMembers = [...dropdownBody.matchAll(/^ {8}(\w+)\(/gm)].map(match => match[1])
+    const t = await mount('<input value="a">')
+
+    // the regular expressions found what they were written for
+    expect(members).toEqual(expect.arrayContaining(['value', 'whitelist', 'dropdown', 'on', 'addTags', 'getAttributes']))
+    expect(dropdownMembers).toEqual(['show', 'hide', 'toggle', 'selectAll'])
+
+    expect(await t.run((tagify, [members, dropdownMembers]) => [
+        ...members.filter(name => !(name in tagify)),
+        ...dropdownMembers.filter(name => typeof tagify.dropdown[name] != 'function').map(name => 'dropdown.' + name),
+    ], [members, dropdownMembers])).toEqual([])
 })

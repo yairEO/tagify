@@ -83,6 +83,29 @@ jobs:
           # there are no results when a step before the tests failed
           if-no-files-found: ignore
 
+  # the type declarations (src/*.d.ts) must compile against tests/types/. No browser is needed
+  types:
+    name: types
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Compile the type tests
+        run: pnpm run test:types
+
   # one HTML report for all five jobs, and a link to it in the list of checks of the commit or pull request
   report:
     name: report
