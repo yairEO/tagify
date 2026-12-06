@@ -166,6 +166,7 @@ Defects of this file that were fixed afterwards. Their tests lost the expected-f
 | 2026-12-06 | paste 1.3, 1.4 (decision 8, #267) | A line break in pasted text ends a tag: the paste handler cuts the text into lines, and each line is split by the delimiters |
 | 2026-12-06 | deferred 1.3, 3.4 (#1131) | Text pasted into a tag being edited is saved as it shows: the text nodes of the tag are merged after the paste, so reading its text no longer joins them with the delimiter. The caret is then put after the pasted text, which used to stay selected (decided by the maintainer on 2026-12-06, with a new test) |
 | 2026-12-06 | edit-tags 3.2, 3.15, keyboard 1.10, 2.9, select-mode 3.11 (#900) | Tagify no longer takes the caret or the focus from another element: the guard of `setRangeAtStartEnd` returns unless the active element of the field's root node is inside `<tags>`, where it read the selection and compared it with the input only. Firefox puts the caret at the end of an edited tag and keeps the focus where Tab, Escape or a click sent it; Chromium logs nothing when the field leaves the page in a `change` listener (the change `fix-validation-and-paste`, after the review of #1538) |
+| 2026-12-06 | edit-tags (decision 17) | Spaces around the text are no change when an edit is confirmed, since the saved text is trimmed: in mix mode, Enter on an unchanged tag no longer fires the edit events (follow-up of `fix-event-and-api-defects`, from the review of #1537) |
 
 ## Anything not decided here
 

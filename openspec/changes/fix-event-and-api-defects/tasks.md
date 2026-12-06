@@ -108,6 +108,26 @@
 - [ ] 12.1 **(maintainer)** In a desktop browser, on the branch's `index.html` served after `pnpm run test:dist`, or on a page that loads `src/`: open a list with more suggestions than `maxItems` and look at the default footer. Note in `design.md`, under "Not verified", what you saw.
 - [ ] 12.2 **(maintainer)** Confirm or change the release-notes lines of `design.md`, decision 6, and put them in the notes of the next release. Record the answer here.
 
+## 13. Follow-up: spaces around the text are no change
+
+Added on 2026-12-06 after the review of #1537 (`design.md`, cause 4, "Follow-up"). Groups 0 to 11 are done and merged; only this group is applied now, on the branch `fix/unchanged-edit-whitespace`. Rules 1, 3 and 6 above hold. In place of rule 2, the files you change, and only these: `src/parts/events.js` and `tests/edit-tags.spec.js`, only by applying `P/11-unchanged-edit-whitespace.patch`; `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, one row, as task 13.6 says; this file, to tick tasks.
+
+- [x] 13.0 Verify all of: `git status --short` prints nothing; `git merge-base --is-ancestor origin/next HEAD` exits 0; `git log -1 --format=%s` prints `docs(openspec): Plan the follow-up of fix-event-and-api-defects`; `git apply --check P/11-unchanged-edit-whitespace.patch` exits 0.
+- [x] 13.1 Run `git apply --exclude=src/* P/11-unchanged-edit-whitespace.patch`, then `pnpm exec playwright test tests/edit-tags.spec.js` in the three engines. Verify: the first exits 0. The second is expected to exit 1 with exactly `6 failed`, each an `expect(received).toEqual(expected)` that receives `edit:beforeUpdate` and `edit:updated` besides `edit:start`: in each engine, "an edit confirmed without a change fires neither "edit:beforeUpdate" nor "edit:updated", with a space typed after the text, and Enter" and "an edit of a tag in a mix field confirmed without a change fires neither "edit:beforeUpdate" nor "edit:updated", with Enter".
+- [x] 13.2 Run `git apply --include=src/* P/11-unchanged-edit-whitespace.patch`, then `pnpm exec playwright test tests/edit-tags.spec.js tests/mix-mode.spec.js tests/validation.spec.js` in the three engines. Verify: the first exits 0; the second exits 0 and its summary has no `failed` (on 2026-12-06: 742 passed, 2 skipped).
+- [x] 13.3 Run `pnpm exec playwright test --project=chromium`, then `--project=firefox`, then `--project=webkit`, each as its own command. Verify: each exits 0 and no summary says `failed` (on 2026-12-06: Chromium 1011 passed, 18 skipped; Firefox 1010 passed, 19 skipped; WebKit 1002 passed, 27 skipped). If a test fails, run it alone in that engine with `--repeat-each=20 --retries=0`, report both results and stop.
+- [x] 13.4 Run `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first exits 0, and `git status --short -- dist docs index.html` prints nothing afterwards.
+- [x] 13.5 Run `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs`, then the same with the argument `deferred`. Verify: both exit 0.
+- [x] 13.6 In `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, in the table of "Fixed since", add this row after the last one, with the day you apply it in place of `YYYY-MM-DD`:
+
+  ```
+  | YYYY-MM-DD | edit-tags (decision 17) | Spaces around the text are no change when an edit is confirmed, since the saved text is trimmed: in mix mode, Enter on an unchanged tag no longer fires the edit events (follow-up of `fix-event-and-api-defects`, from the review of #1537) |
+  ```
+
+  Verify: `git diff --numstat -- openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md` prints `1`, `0` and the path.
+- [x] 13.7 Run `git grep -c "test.fail(" -- "tests/*.spec.js"`. Verify: the counts add up to 75, the same as before this group, and `tests/edit-tags.spec.js` is not listed.
+- [x] 13.8 Run `git status --short`. Verify: it lists exactly these 4 files as modified, and nothing else: `src/parts/events.js`, `tests/edit-tags.spec.js`, `decisions.md` in `openspec/changes/archive/2026-12-05-overhaul-test-suite/`, and this file.
+
 ## Workflow follow-up
 
 - Before handing over the tasks, the orchestrating session makes the branch `fix/event-and-api-defects` from `origin/next` and commits this change folder on it as `docs(openspec): Plan the change fix-event-and-api-defects`.
@@ -127,4 +147,5 @@
   | 10 | `fix: Give "dropdown:select" the data of a string item as an object` |
 
 - The pull request into `next` carries the release-notes lines of decision 6 (`tagify-ci-and-prs`).
+- Group 13 has its own branch, `fix/unchanged-edit-whitespace`, from `origin/next`, and its own pull request into `next`: first the commit `docs(openspec): Plan the follow-up of fix-event-and-api-defects`, then, after group 13, `git apply --cached P/11-unchanged-edit-whitespace.patch` committed as `fix: Ignore spaces around the text when an edit is checked for a change`, then `docs(openspec): Record the follow-up of fix-event-and-api-defects` with `decisions.md` and this file.
 - After the merge, the change is archived in its own pull request (`tagify-openspec`, "Archiving").

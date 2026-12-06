@@ -39,6 +39,14 @@ When a user edits a tag and confirms a changed text, `edit:beforeUpdate` and `ed
 - **WHEN** the tag `b` is double-clicked and the edit is confirmed with Enter, or with a click outside, without a change
 - **THEN** the tags are unchanged, `edit:start` is the only edit event, and no `change` fires
 
+#### Scenario: Only a space added after the text
+- **WHEN** the tag `b` is double-clicked, a space is typed after its text and Enter is pressed
+- **THEN** the tags are unchanged, `edit:start` is the only edit event, and no `change` fires, because the text is saved trimmed
+
+#### Scenario: Confirmed without a change in a mix field
+- **WHEN** the tag `a` of a mix field is double-clicked and the edit is confirmed with Enter, or with a click outside, without a change
+- **THEN** the tag `a` is unchanged and `edit:start` is the only edit event
+
 ### Requirement: "invalid" gives its reason for an edited tag over `maxTags`
 When an edited tag cannot be saved because the field holds `maxTags` valid tags, the `invalid` event SHALL have the message "number of tags exceeded".
 

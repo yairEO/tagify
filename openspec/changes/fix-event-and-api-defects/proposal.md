@@ -31,6 +31,8 @@ Three passing tests change, each by a decision of the maintainer:
 - `the templates \`dropdownHeader\` and \`dropdownFooter\` frame the items and get the listed suggestions` (`tests/dropdown.spec.js`) becomes `…and get every suggestion, also those \`maxItems\` hides`, and expects `head 3` and `foot 3` instead of 2 (9; decided 2026-12-05).
 - `#572 "dropdown:select" gives the whitelist item itself, …` (`tests/events.spec.js`) becomes `#572 "dropdown:select" gives the data of the whitelist item as an object, …`, and its row of strings expects `{ value: 'aaa' }` instead of `'aaa'` (10; decided 2026-12-05). It contradicted the marked test of row "deferred 1.8" of `scenarios.md`.
 
+**Follow-up (2026-12-06), group 13 of `tasks.md`, its own pull request:** the review of #1537 found that cause 4 counted spaces around the text as a change, so in a mix field Enter on an unchanged tag still fired both edit events. The comparison now ignores them, as the saving does. It removes no mark; it adds one row to the table test of cause 4 and one test with two cases (`design.md`, cause 4, "Follow-up").
+
 Not in this change: the mark of decision 35 (`onChangeAfterBlur`, `tests/events.spec.js`). Its fix changes when `change` fires for every user of the default, and 12 passing tests pin a `change` while the field has the focus; the maintainer decided on 2026-12-05 that it is planned as a change of its own.
 
 **Can a correct program observe the difference?** Yes, for 3, 4, 6, 9 and 10; the others turn a throw, a wrong caret, a missing reason, an ignored callback or a slow page into what the README says. The release-notes lines are in `design.md`, decision 6; the maintainer confirms them (task 12.2).

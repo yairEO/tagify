@@ -41,6 +41,11 @@ Measured before and after the fix, in Chromium, Firefox and WebKit before and in
 
 What no longer runs on that path, and was a no-op there: `editTagToggleValidity` on unchanged data, `dropdown.hide()` (the list is shown during an edit only after typing; the blur that ends the edit closes it), and `reCheckInvalidTags()` with `keepInvalidTags` (nothing changed that could make another tag valid or invalid).
 
+**Follow-up (2026-12-06, from the review of #1537, group 13 of `tasks.md`).** Two findings of that review:
+
+- **Spaces around the text counted as a change.** `onEditTagBlur` compared the text as typed with the data from before the edit, while it saves the text trimmed. In a mix field, Enter leaves a space after the text of the edited tag before the edit ends, so Enter on an unchanged tag still fired both edit events (measured: `editTagChangeDetected` received `"a "` for the tag `a`; with Tab it received `"a"`). A space typed after the text of a tag in a normal field did the same, and the saved value stayed as it was. The fix compares the text as it would be saved, `this.trim(textValue)`, in the call to `editTagChangeDetected` only. Rejected: trimming `dataForChangedProp` itself, which would also change the text that the first `validateTag` of the function checks, a change of validation that is not asked for. The maintainer decided on 2026-12-06 that spaces around the text are no change, because the saved value is the same. Tests: the row "a space typed after the text, and Enter" of "an edit confirmed without a change fires neither …", and "an edit of a tag in a mix field confirmed without a change fires neither …", with Enter and with a click outside (`tests/edit-tags.spec.js`).
+- **Where the focus goes.** The measurement above did not cover mix mode. There, after an unchanged edit ended by a click outside, `onEditTagDone` used to put the caret back after the tag, inside the field, so text typed afterwards went into it; now the focus stays where the click went, as after Escape. An edit with a change still puts the caret back. The maintainer accepted this on 2026-12-06 as intended; it is recorded in `decisions.md` when the change is archived. The other things that the restoring path skips have no visible effect: `this.value` keeps its own objects for the tags, as after Escape, and `getTagIdx` finds them by `__tagId`.
+
 ### 5. The reason of "invalid" for a tag over `maxTags` (row deferred 1.1)
 
 `src/parts/events.js`, `onEditTagBlur`: `(!hasMaxTags || originalData.__isValid === true) && this.validateTag(newTagData)` gives `false` when the limit is the reason. `hasMaxTags()` returns the text "number of tags exceeded" or `false`; the fix uses it as the result in that case and keeps the rest of the logic. Test: `tests/validation.spec.js`, "an edited tag, with `editTags.keepInvalid: false` › that was kept for `maxTags` fires "invalid" with the reason "number of tags exceeded"".
@@ -74,7 +79,7 @@ For a program or a page that uses Tagify:
 - `addTags({ value })` adds the tag instead of throwing.
 - `setRangeAtStartEnd(true, node)` puts the caret at the start of the node.
 - `previousData` of `edit:beforeUpdate` and `edit:updated` holds the data from before the edit.
-- An edit confirmed without a change fires no `edit:beforeUpdate` and no `edit:updated`.
+- An edit confirmed without a change fires no `edit:beforeUpdate` and no `edit:updated`. Spaces added or removed around the text are no change (group 13).
 - The `invalid` event of an edited tag over `maxTags` has `message: "number of tags exceeded"`.
 - A change in the same burst as a load (`addTags()` in the same tick as `new Tagify()` on a field with a value, or right after `loadOriginalValues()`) fires one `change`.
 - A `dblclick` function in `callbacks` is called; `customEventsList` has 22 names.
@@ -121,11 +126,22 @@ With the default `onChangeAfterBlur: true`, `update()` fires `change` after ever
 
 ### 6. Release notes
 
-Proposed, for the maintainer to confirm (task 12.2):
+Worded in plain English by the maintainer's request of 2026-12-06; the maintainer confirms them for the release (task 12.2):
 
-> Breaking: `dropdown:select` gives the item of a whitelist of strings as `{ value }` also when the list was opened without typed text (before: the string). An edit confirmed without a change fires no `edit:beforeUpdate` or `edit:updated`. `previousData` of these events holds the data from before the edit. A change made right after a load (`addTags()` in the same tick as `new Tagify()`, or after `loadOriginalValues()`) fires `change`. The suggestions list shows its default footer ("N more items. Refine your search.") when `maxItems` hides items, and custom `dropdownHeader` and `dropdownFooter` templates get the whole list; to hide the footer: `templates: { dropdownFooter: () => '' }`.
+> **Changes that may affect you**
+> - **`dropdown:select`:** when your whitelist is a list of plain strings and someone picks a suggestion before typing anything, `e.detail.data` is now an object like `{ value: "apple" }`. It used to be the bare string `"apple"`. It was already an object when something had been typed.
+> - **Editing without a change:** confirming an edited tag without changing it no longer fires `edit:beforeUpdate` or `edit:updated`. Spaces added or removed around the text don't count as a change.
+> - **`previousData`:** in `edit:beforeUpdate` and `edit:updated`, it now holds the tag as it was before the edit. It used to hold the new text already.
+> - **`change` after a load:** calling `addTags()` right after creating Tagify, or right after `loadOriginalValues()`, now fires `change`. That change used to be lost silently.
+> - **The suggestions footer:** when there are more suggestions than `dropdown.maxItems` shows, the list now ends with a footer such as "5 more items. Refine your search." To hide it: `templates: { dropdownFooter: () => '' }`. Custom `dropdownHeader` and `dropdownFooter` templates now get every matching suggestion, not only the ones shown.
 >
-> Fixed: `addTags()` with one object; `setRangeAtStartEnd(true)`; the reason of `invalid` for an edited tag over `maxTags`; a `dblclick` function in `callbacks`; `dropdown.selectAll()` beyond `maxItems`; `dropdown:show` and `dropdown:hide` no longer read every property of the list element (#1513).
+> **Fixes**
+> - `addTags({ value: 'a' })`, one object not in an array, adds the tag instead of throwing an error.
+> - `setRangeAtStartEnd(true, node)` puts the caret at the start of the node, not after its first character.
+> - An edited tag that goes over `maxTags` gets the reason "number of tags exceeded" in its `invalid` event.
+> - A `dblclick` function in the `callbacks` setting is called.
+> - `dropdown.selectAll()` adds every suggestion, not only the first `maxItems`.
+> - Firefox no longer logs deprecation warnings when the suggestions list opens or closes (#1513).
 
 ## Not verified
 
@@ -134,6 +150,7 @@ Proposed, for the maintainer to confirm (task 12.2):
 - **A custom `sortby` with `maxItems`.** The list is not cut then (before and after this change), so the default footer would say "N more items" for items that are shown. Not measured.
 - **Code outside `src/` that reads `state.dropdown.suggestions`** (it is not documented) now gets the whole list.
 - **The focus after an unchanged edit** was measured in Chromium after the fix and in the three engines before it, not in Firefox and WebKit after it.
+- **The space that Enter leaves in an edited mix tag** (group 13): why it is there was not looked into; after group 13 it changes nothing that a program can see. It is left to the mix-mode change, as is the `change` that a double-click on a tag of a mix field fires (older than this change, and not marked).
 - **Mix mode and change after a load** (cause 6): covered by the suite only; decision 21 notes one mix-mode scenario in Firefox that was unstable with and without the fix.
 
 ## Risks / Trade-offs

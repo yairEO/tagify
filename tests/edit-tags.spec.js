@@ -152,6 +152,12 @@ test('Escape restores the text and fires neither', async ({ mount, page }) => {
 const confirmations = [
     ['Enter', page => page.keyboard.press('Enter')],
     ['a click outside', page => page.mouse.click(700, 500)],
+    // the saved text is trimmed, so spaces around it are no change
+    ['a space typed after the text, and Enter', async page => {
+        await page.keyboard.press('End')
+        await page.keyboard.type(' ')
+        await page.keyboard.press('Enter')
+    }],
 ]
 
 for (const [confirmation, confirm] of confirmations)
@@ -165,6 +171,21 @@ for (const [confirmation, confirm] of confirmations)
         await expect(editing(t)).toHaveCount(0)
         expect(await editEvents(t)).toEqual(['edit:start'])
         expect(await t.changes()).toEqual([])
+    })
+
+// in a mix field, Enter leaves a space after the text of the edited tag before the edit ends
+for (const [confirmation, confirm] of confirmations.slice(0, 2))
+    test(`an edit of a tag in a mix field confirmed without a change fires neither "edit:beforeUpdate" nor "edit:updated", with ${confirmation}`, async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[{"value":"a"}]] y</textarea>', el => new Tagify(el, { mode: 'mix', pattern: '@' }))
+
+        await t.tag('a').dblclick()
+        await expect(editing(t)).toHaveCount(1)
+        await confirm(page)
+
+        await expect(editing(t)).toHaveCount(0)
+        await expect(t.tag('a')).toHaveCount(1)
+        await expect(t.original).toHaveValue(/^x \[\[\{"value":"a"\}\]\] y/)
+        expect(await editEvents(t)).toEqual(['edit:start'])
     })
 
 test('#1450 a double-click puts only that tag in edit mode, with the focus in its text', async ({ mount }) => {

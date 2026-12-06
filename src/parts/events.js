@@ -1035,7 +1035,7 @@ export default {
                 textValue    = this.input.normalize.call(this, editableElm),
                 dataForChangedProp = {[_s.tagTextProp]: textValue, __tagId: tagData.__tagId}, // "__tagId" is needed so validation will skip current tag when checking for dups
                 originalData = tagData.__originalData, // pre-edit data
-                hasChanged   = this.editTagChangeDetected(extend(tagData, dataForChangedProp)),
+                hasChanged   = this.editTagChangeDetected(extend(tagData, dataForChangedProp, {[_s.tagTextProp]: this.trim(textValue)})), // compared as it would be saved: spaces around the text are no change
                 isValid      = this.validateTag(dataForChangedProp), // "__tagId" is needed so validation will skip current tag when checking for dups
                 hasMaxTags,
                 newTagData;
