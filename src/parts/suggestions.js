@@ -364,7 +364,13 @@ export default {
 
         setTimeout(() => {
             this.DOM.input.focus()
-            isMixMode || this.setRangeAtStartEnd(false, this.DOM.input) // a refused or kept text stays in the input: type on after it
+
+            // text can stay in the input after a choice (a refused value, or "clearOnSelect: false"), and "focus()" puts
+            // the caret at its start: put it at the end, so typing goes on after it. Not in mix mode, where the caret
+            // is already placed after the new tag
+            if( !isMixMode )
+                this.setRangeAtStartEnd(false, this.DOM.input)
+
             this.toggleFocusClass(true)
         })
 
