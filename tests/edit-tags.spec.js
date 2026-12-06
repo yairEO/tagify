@@ -72,8 +72,6 @@ test('an edit confirmed with Enter gives both update events the data from before
 })
 
 test('text pasted into a tag being edited is inserted as plain text at the caret', async ({ mount, page }) => {
-    test.fail(true, 'the tag shows `bXY` while it is edited, but is saved as `b,XY,` (the pieces of text are joined with the delimiter)')
-
     const t = await mount('<input value="a,b">')
 
     await t.tag('b').dblclick()
