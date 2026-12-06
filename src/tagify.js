@@ -1511,7 +1511,7 @@ Tagify.prototype = {
 
             if( !_s.createInvalidTags ){
                 aggregatedInvalidInput.push(tagData.value)
-                return
+                return {aggregatedInvalidInput}
             }
         }
 
@@ -1637,10 +1637,14 @@ Tagify.prototype = {
 
             if( !newTagNode) return;
 
+            // a refused value which is not created ("createInvalidTags: false") goes back to the input
+            aggregatedInvalidInput.push(...newTagNode.aggregatedInvalidInput)
+
+            if( !newTagNode.tagElm ) return;
+
             const tagElm = newTagNode.tagElm;
 
             tagData = newTagNode.tagData
-            aggregatedInvalidInput = newTagNode.aggregatedInvalidInput
 
             tagElems.push(tagElm)
 
