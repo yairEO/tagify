@@ -43,8 +43,6 @@ test('pasting text with delimiters adds one tag per part and fires "paste" once'
 })
 
 test('pasting several lines adds one tag per line', async ({ mount }) => {
-    test.fail(true, 'one tag is created, and it contains the line breaks')
-
     const t = await mount(FIELD)
 
     await t.paste('one\ntwo\nthree')
@@ -111,8 +109,6 @@ test.describe('pasting as tags', () => {
     })
 
     test('pasting three lines into an empty field adds one tag per line', async ({ mount }) => {
-        test.fail(true, 'one tag whose value contains the line breaks')
-
         const t = await mount('<input>')
 
         await t.paste('a\nb\nc')
@@ -121,8 +117,6 @@ test.describe('pasting as tags', () => {
     })
 
     test('#267 pasted lines of e-mail addresses become one tag each, and a repeated one is refused', async ({ mount }) => {
-        test.fail(true, 'one tag whose value is the four lines')
-
         const t = await mount('<input>', el => new Tagify(el, { delimiters: ',| |:', keepInvalidTags: true, duplicates: false }))
 
         await t.paste('example@fake.com\nexample2@fake.com\nexample@fake.com\nexample3@fake.com')

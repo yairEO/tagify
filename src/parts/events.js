@@ -908,7 +908,8 @@ export default {
                     this.injectAtCaret(result, window.getSelection().getRangeAt(0))
 
                     if( this.settings.pasteAsTags ){
-                        tagsElems = this.addTags(this.state.inputText + result, true)
+                        // a line break ends a tag, as a delimiter does: each line is split by the delimiters on its own
+                        tagsElems = this.addTags((this.state.inputText + result).split(/\r\n|\r|\n/), true)
                     }
                     else {
                         this.state.inputText = result
