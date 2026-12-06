@@ -613,9 +613,7 @@ test.describe('editTag()', () => {
         await t.expectTags('abcX')
     })
 
-    test("called while Tagify's input has the focus, puts the caret at the end of the tag", async ({ mount, page, browserName }) => {
-        test.fail(browserName == 'firefox', 'the caret is at the start, the tag becomes `Xabc`')
-
+    test("called while Tagify's input has the focus, puts the caret at the end of the tag", async ({ mount, page }) => {
         const t = await mount('<input value="abc">')
 
         await t.input.click()
@@ -770,9 +768,7 @@ test.describe('`backspace: \'edit\'`', () => {
         expect(await t.events('remove')).toEqual([])
     })
 
-    test('the caret is at the end of the tag that Backspace put in edit mode', async ({ mount, page, browserName }) => {
-        test.fail(browserName == 'firefox', 'the caret is at the start, tags are `a`, `xb`')
-
+    test('the caret is at the end of the tag that Backspace put in edit mode', async ({ mount, page }) => {
         const t = await mount(FIELD, el => new Tagify(el, { backspace: 'edit' }))
 
         await t.input.click()

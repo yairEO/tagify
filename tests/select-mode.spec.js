@@ -700,9 +700,7 @@ test('with `userInput: false`, nothing can be typed, and an item can still be ch
     await t.expectTags('b')
 })
 
-test('#900 removing the field from the page in a "change" listener throws and logs nothing', async ({ mount, page, browserName }) => {
-    test.fail(browserName == 'chromium', '`console.warn` logs `IndexSizeError: Failed to execute \'getRangeAt\' on \'Selection\': 0 is not a valid index`')
-
+test('#900 removing the field from the page in a "change" listener throws and logs nothing', async ({ mount, page }) => {
     await page.clock.install()
 
     const messages = consoleProblems(page)

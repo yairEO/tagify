@@ -331,6 +331,73 @@ test.describe('not taking the focus', () => {
         await expect(t.dropdown).toHaveCount(0)
     })
 
+    const CE = '<input value="a"><div id="ce" contenteditable>hello</div>'
+
+    // each row: what happens, the page, the `init`, what the test does then, the text of #ce once a key is typed (null:
+    // no key is typed), and the text of the page that stays selected (null: none)
+    const outside = [
+        ['the field written from outside while another editable element has the caret', CE, undefined, async (t, page) => {
+            await page.locator('#ce').click()
+            await page.keyboard.press('Home')
+            await page.keyboard.press('ArrowRight')
+            await page.keyboard.press('ArrowRight')
+            await t.original.evaluate(field => { field.value = 'b' })
+            await t.expectTags('b')
+        }, 'heZllo', null],
+        ['creating the field while another editable element has the caret', CE, el => {
+            const range = document.createRange()
+
+            document.querySelector('#ce').focus()
+            range.setStart(document.querySelector('#ce').firstChild, 2)
+            getSelection().removeAllRanges()
+            getSelection().addRange(range)
+
+            return new Tagify(el)
+        }, async () => {}, 'heZllo', null],
+        ['creating the field while text of the page is selected', '<input value="a"><p>hello world</p>', el => {
+            const range = document.createRange()
+
+            range.setStart(document.querySelector('p').firstChild, 6)
+            range.setEnd(document.querySelector('p').firstChild, 11)
+            getSelection().removeAllRanges()
+            getSelection().addRange(range)
+
+            return new Tagify(el)
+        }, async () => {}, null, 'world'],
+        // in WebKit a click does not focus a button, and the caret stays where the typing left it: only the focus is checked.
+        // The button comes first, so that the tag added by the blur does not move it away from under the mouse
+        ['addTags() called by a button after typing in the field', '<button>add</button><input value="a">', el => {
+            const tagify = new Tagify(el)
+
+            document.querySelector('button').addEventListener('click', () => tagify.addTags('x', true))
+            return tagify
+        }, async (t, page) => {
+            await t.type('q')
+            await page.locator('button').click()
+            await t.expectTags('a', 'q', 'x')
+        }, null, null],
+        ['a click into another editable element after typing in the field, which adds the typed text', CE, undefined, async (t, page) => {
+            await t.type('q')
+            await page.locator('#ce').click()
+            await t.expectTags('a', 'q')
+        }, /Z/, null],
+    ]
+
+    for (const [what, html, init, act, typed, selected] of outside)
+        test(`${what} leaves the focus and the caret outside alone`, async ({ mount, page }) => {
+            const t = await mount(html, init)
+
+            await act(t, page)
+
+            await expect(t.input).not.toBeFocused()
+            if (selected) expect(await page.evaluate(() => String(getSelection()))).toBe(selected)
+            if (typed == null) return
+
+            await page.keyboard.type('Z')
+            await expect(page.locator('#ce')).toHaveText(typed)
+            await expect(t.input).toHaveText('')
+        })
+
     test('#1064 #949 a click beside or below the field does not focus it', async ({ mount, page, browserName }) => {
         // seen in the WebKit build for Windows only: the build for Linux, which CI runs, passes
         test.fail(browserName == 'webkit' && process.platform == 'win32', 'the click below the box puts the focus in Tagify\'s input and `focus` fires (the class is not set)')

@@ -469,8 +469,8 @@ Tagify.prototype = {
         node = node.lastChild || node;
         var sel = document.getSelection()
 
-        // do not force caret placement if the current selection (focus) is on another element (not this tagify instance)
-        if( sel.focusNode instanceof Element && !this.DOM.input.contains(sel.focusNode) ) {
+        // do not take the caret, nor the focus, from an element outside this tagify instance
+        if( !this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement) ) {
             return true
         }
 
