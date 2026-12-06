@@ -1,0 +1,52 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 8c0e353..69096e0 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -1035,7 +1035,7 @@ export default {
+                 textValue    = this.input.normalize.call(this, editableElm),
+                 dataForChangedProp = {[_s.tagTextProp]: textValue, __tagId: tagData.__tagId}, // "__tagId" is needed so validation will skip current tag when checking for dups
+                 originalData = tagData.__originalData, // pre-edit data
+-                hasChanged   = this.editTagChangeDetected(extend(tagData, dataForChangedProp)),
++                hasChanged   = this.editTagChangeDetected(extend(tagData, dataForChangedProp, {[_s.tagTextProp]: this.trim(textValue)})), // compared as it would be saved: spaces around the text are no change
+                 isValid      = this.validateTag(dataForChangedProp), // "__tagId" is needed so validation will skip current tag when checking for dups
+                 hasMaxTags,
+                 newTagData;
+diff --git a/tests/edit-tags.spec.js b/tests/edit-tags.spec.js
+index 7e6553e..e0831fa 100644
+--- a/tests/edit-tags.spec.js
++++ b/tests/edit-tags.spec.js
+@@ -152,6 +152,12 @@ test('Escape restores the text and fires neither', async ({ mount, page }) => {
+ const confirmations = [
+     ['Enter', page => page.keyboard.press('Enter')],
+     ['a click outside', page => page.mouse.click(700, 500)],
++    // the saved text is trimmed, so spaces around it are no change
++    ['a space typed after the text, and Enter', async page => {
++        await page.keyboard.press('End')
++        await page.keyboard.type(' ')
++        await page.keyboard.press('Enter')
++    }],
+ ]
+ 
+ for (const [confirmation, confirm] of confirmations)
+@@ -167,6 +173,21 @@ for (const [confirmation, confirm] of confirmations)
+         expect(await t.changes()).toEqual([])
+     })
+ 
++// in a mix field, Enter leaves a space after the text of the edited tag before the edit ends
++for (const [confirmation, confirm] of confirmations.slice(0, 2))
++    test(`an edit of a tag in a mix field confirmed without a change fires neither "edit:beforeUpdate" nor "edit:updated", with ${confirmation}`, async ({ mount, page }) => {
++        const t = await mount('<textarea>x [[{"value":"a"}]] y</textarea>', el => new Tagify(el, { mode: 'mix', pattern: '@' }))
++
++        await t.tag('a').dblclick()
++        await expect(editing(t)).toHaveCount(1)
++        await confirm(page)
++
++        await expect(editing(t)).toHaveCount(0)
++        await expect(t.tag('a')).toHaveCount(1)
++        await expect(t.original).toHaveValue(/^x \[\[\{"value":"a"\}\]\] y/)
++        expect(await editEvents(t)).toEqual(['edit:start'])
++    })
++
+ test('#1450 a double-click puts only that tag in edit mode, with the focus in its text', async ({ mount }) => {
+     const t = await mount(FIELD)
+ 
