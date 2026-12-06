@@ -1,0 +1,26 @@
+diff --git a/.agents/skills/tagify-internals/SKILL.md b/.agents/skills/tagify-internals/SKILL.md
+index a1d7c66..0add12e 100644
+--- a/.agents/skills/tagify-internals/SKILL.md
++++ b/.agents/skills/tagify-internals/SKILL.md
+@@ -59,6 +59,21 @@ Both `onKeydown` and the list handler do their work inside `hooks.beforeKeyDown(
+ - `state.hasFocus` is a timestamp or `false`, kept by `onFocusBlur` (focusin and focusout on `<tags>`) and `onClickAnywhere` (capture on `document`). `e.relatedTarget` tells a move into a tag, into the list, or onto `<tags>` itself (then the input is refocused) from a real blur.
+ - On a real blur the typed text becomes a tag (`addTagOnBlur`, `addTagOn`), unless the guard `state.actions.selectOption` says a suggestion was just chosen.
+ - The list element is appended to `dropdown.appendTarget` (`document.body` by default), outside `<tags>`: "inside Tagify" checks also test `DOM.dropdown` (it carries `__tagify`).
++- Invariant: Tagify never takes the caret or the focus from an element outside it. `setRangeAtStartEnd` returns unless the active element of `DOM.scope`'s root node (the document, or a shadow root) is inside `<tags>`; every caret placement after adding tags, loading the original field or choosing a suggestion goes through it. Its guard (added for #1115, changed for #1149) read the selection until 2026-12-06: creating Tagify, or an outside change of the field, moved the caret out of another editable element, and Firefox took the focus back after a blur.
++
++## Refused values
++
++`prepareNewTagNode` refuses a value when `hasMaxTags()` or `validateTag()` says so. Three settings decide what follows, and the first that applies wins:
++
++1. `skipInvalid`, the setting or the third argument of `addTags()`: dropped silently. No element, no `invalid`, nothing goes back to the input.
++2. `createInvalidTags: false`: no element, no `invalid`. The user's text goes back to the input (below).
++3. Otherwise a refused tag element is shown, `invalid` then `add` fire (decision 55), and it is removed after 1000 ms unless `keepInvalidTags`.
++
++So `skipInvalid` and `createInvalidTags: false` differ on purpose (the maintainer kept both, 2026-12-06): one drops the text, the other keeps the user's text to be corrected.
++
++The text goes back only on a **user path**: Enter, Tab and ArrowRight (`onKeydown`), the blur (`onFocusBlur`), a paste (`onPaste`), Enter in the list and a chosen suggestion (`suggestions.js`). Each passes the internal fourth argument of `addTags()`, `keepInvalidInput`, which the README leaves out. The initial value and an outside change of the field (`loadOriginalValues`), `dropdown.selectAll()` and calls from user code drop the text. A new path where the user adds tags passes it too. What goes back is the text as typed, `originalData[tagTextProp] || originalData.value`, from before `transformTag`. `prepareNewTagNode` returns it to `addTags`: the refactoring that created that function (2c12c02, 2024) once left the array behind, and the text was lost until 2026-12-06.
++
++Known gaps, not marked: typing a delimiter after a refused value clears it (`onInput` clears the input itself; left out by the maintainer on 2026-12-06); in mix mode `addMixTags` and `prefixedTextToTag` read `.tagElm` without a check, so `createInvalidTags: false` throws there on a refused value.
+ 
+ ## Guards
+ 

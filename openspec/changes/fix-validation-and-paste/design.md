@@ -80,7 +80,7 @@ Measured with a scratch spec (not committed). "Before" was measured in Chromium 
 **Not verified.**
 
 - Desktop browsers and the real clipboard. Every paste in the tests and in the measurements is a `ClipboardEvent` dispatched by the page (`t.paste()`), which Tagify handles like a real paste; a real paste of lines copied from a text editor or a spreadsheet, and of rich text from a web page into an edited tag, was not tried (task 7.1).
-- Patch 5 counts the caret's offset from the text node before the pasted one, which holds all the text before the caret when the edited text is plain text, as with the default template. A custom `tag` template whose editable element holds other elements before the caret was not tried; there the caret could land elsewhere in the text, but the text itself stays right.
+- Patch 5 counts the caret's offset from the text node before the pasted one. The review found that a custom `tag` template whose editable element holds an element before the text made it throw `IndexSizeError`, because it collapsed the selection on `tagElm.firstChild`, that element; patch 8 collapses it on the text node that the merge keeps, and a test covers it. Not tried: edited text split into several text nodes before the paste (the merge then keeps the first of them, and the caret is not moved).
 - Android and IME input. `onEditTagPaste` and `onPaste` were run only with the synthetic event.
 - Mix mode: a string `pattern` keeps today's handling, and the paste of mix mode is a separate path (`convertPastedTextToMixTags`) that this change does not touch. Its tests pass.
 - A `delimiters` setting given as a regular expression of several characters, with `createInvalidTags: false` and several refused values: they go back to the input joined with the setting as written (`_s._delimiters`), measured below; that the user finds this useful was not judged.
@@ -102,6 +102,8 @@ Measured with a scratch spec (not committed). "Before" was measured in Chromium 
 - `pasteAsTags: false`: pasted lines stay in the input as they are.
 - Line breaks inside text pasted into an edited tag: they still become delimiters when the edit ends, as today.
 - Rebuilding or committing `dist/`.
+- Line breaks on the typing path (`input.normalize`, Enter and the blur with `pasteAsTags: false`): a later change of their own.
+- The shadow DOM beyond what patch 9 must not break: Tagify claims no support for it, and no test is committed for it.
 
 ## Decisions
 
@@ -164,6 +166,77 @@ The 12 marked tests are the specification and are not changed beyond removing th
 Patch 5 adds one test to `tests/edit-tags.spec.js`, after "text pasted into a tag being edited is inserted as plain text at the caret": a table of two rows, "text pasted into a tag being edited, at the end, leaves the caret after it" (`a`, `bold`, `aboldZ`) and "…, in the middle, …" (`ab`, ArrowLeft, `X`, `aXZb`). It waits for the edited text to have the focus, as the test of #1131 does. Without its source part it fails five times (group 5).
 
 No other test is added. The scenarios of the specs that no test covers were measured in the prototype; whether they get tests is task 7.3.
+
+## Review follow-ups
+
+The review of #1538 on 2026-12-06 led to patches 6 to 11, decided by the maintainer in rounds of questions the same day. Measured in the three engines on the branch, with a scratch spec (not committed) and with the committed tests.
+
+### 6. The text that goes back is the stored value
+
+**Cause.** `prepareNewTagNode` pushed `tagData.value`: the value after `transformTag`, and for a whitelist item its `value`, not the text the user typed and saw. **Fix.** `originalData[_s.tagTextProp] || originalData.value`: `originalData` is the copy made before `transformTag`. With `tagTextProp: 'name'`, choosing the suggestion `John` (the item `{ value: 'u1', name: 'John' }`) when that tag is already there gave `u1` in the input and now gives `John`; a typed `a` that `transformTag` turns into the duplicate `A` gave `A` and now gives `a`. Typed text that matches a whitelist item is not that item yet when it is refused, so typing `John` gave `John` before as well: the suggestion is the case that shows it.
+
+### 7. Only the user's own text goes back
+
+**Cause.** The end of `addTags` puts the refused text back for every call with `clearInput`, and `clearInput` is also passed by `loadOriginalValues` (the initial value, an outside change of the field), `dropdown.selectAll()` and user code. So the first version of patch 2 wrote text nobody typed into the input, on page load among others (`a,a` gave the tag `a` and the text `a`).
+
+**Decision.** The maintainer chose (a) of three: only the user's paths keep the text, and the argument that says so is internal. `addTags( tagsItems, clearInput, skipInvalid, keepInvalidInput )`, with `keepInvalidInput` documented in the JSDoc as internal and left out of the README; the input gets `keepInvalidInput ? aggregatedInvalidInput.join(_s._delimiters) : ''`. `aggregatedInvalidInput` is empty unless `createInvalidTags` is `false`, so with the default nothing changes. The six calls that pass it: `onFocusBlur` (blur), `onKeydown` (ArrowRight with `autoComplete.rightKey`, Enter and Tab), `onPaste`, the list's Enter (`suggestions.js`, `onKeyDown`) and `selectOption`. 9 lines added and 8 removed.
+
+*Alternatives rejected:* the same argument documented in the README (a public opt-in nobody asked for); an internal method `addUserTags()` that sets a flag in `state` around `addTags` (16 lines added and 7 removed, and an `add` listener that calls `addTags(x, true)` during a user path would see the flag and keep its text).
+
+**The caret after a chosen suggestion.** With the text kept, a refused suggestion clicked in the list stayed in the input, but the caret was at its start in Chromium and WebKit: typing gave `Za`. The same happens on `next` with `clearOnSelect: false` (`b_`, a click on `b_1`, then `2` gave `2b_`). The cause is the `focus()` that `selectOption` calls from a timer, which puts the caret at the start of the input in those engines. One line after it, `isMixMode || this.setRangeAtStartEnd(false, this.DOM.input)`, puts it at the end in the three engines. Mix mode is left out: there the caret is placed after the new tag, and the line broke the mix-mode test of #1169 and #1109.
+
+### 8. The caret on the text node that the merge keeps
+
+**Cause.** Patch 5 collapsed the selection on `tagElm.firstChild`. With a template whose editable element starts with an element (`<span class="tagify__tag-text"><i>*</i>a</span>`), that is the `<i>`, and the offset counted in characters is beyond its children: `IndexSizeError`, uncaught, where the code before the change did nothing. **Fix.** `normalize()` merges the pasted text node into the text node before it when that one holds text, and otherwise keeps the pasted node: the selection is collapsed on that node, at the same offset. The same three lines, and the text node before the caret is all `normalize()` touches.
+
+### 9. Tagify takes the caret and the focus from other elements
+
+**Cause.** `setRangeAtStartEnd` (`src/tagify.js`) is how Tagify puts the caret at the end of its input after adding tags, loading the original field or choosing a suggestion. Its guard, "do not force caret placement if the current selection (focus) is on another element", read the selection's `focusNode` and returned only when it was an element outside Tagify's input. A caret in the text of another editable element has a text node as its `focusNode`, so the guard let it through, and the range of that selection was moved into Tagify's input. Chromium leaves the focus where it was, so the next key is lost; Firefox and WebKit follow the selection, so the focus moves into Tagify. The guard came with #1115 (`d112fa7`) and was narrowed for #1149 (`22c90ec`).
+
+Measured before the patch, then after it:
+
+| Case | Before | After |
+|---|---|---|
+| the caret in another editable element after `he` of `hello`, `b` written to the original field, `Z` typed | Chromium: `hello`, the key lost; Firefox and WebKit: the focus in Tagify, `Z` in its input | `heZllo`, the three engines |
+| Tagify created on `a,b` while another editable element has the caret, `Z` typed | the same | `heZllo` |
+| Tagify created on `a,b` while `world` of a paragraph is selected | the selection moved into Tagify's input (Firefox and WebKit: with the focus) | `world` stays selected, the focus on the page |
+| `q` typed, a button that calls `addTags('x', true)` clicked | Firefox: the focus back in Tagify's input | the focus stays where the click left it (WebKit: on the page, and the caret where the typing left it, before and after) |
+| `q` typed, another editable element clicked | Firefox: the focus back in Tagify, `Z` in its input | `Z` in the other element |
+
+**Decision.** The guard reads the focus instead: `if( !this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement) ) return true`. The root node is the document, or the shadow root the field is in, whose `activeElement` is the element focused inside it (`document.activeElement` would be the shadow host, and Tagify would never place the caret there). For a field removed from the page the root node is the removed subtree, which has no `activeElement`, so the guard returns.
+
+*Alternatives rejected:* `document.activeElement` (the shadow root, above); `state.hasFocus`, a timestamp that Tagify's own focus and blur handlers set in four places, which can be stale for a moment.
+
+The full suite in the three engines found five marks that the patch makes pass, and no other change: each records a part of this defect.
+
+- `tests/edit-tags.spec.js`, Firefox: "editTag() › called while Tagify's input has the focus, puts the caret at the end of the tag", and "`backspace: 'edit'` › the caret is at the end of the tag that Backspace put in edit mode". The old guard compared the selection with the input only, so it refused a tag being edited, where Firefox leaves the caret at the start.
+- `tests/keyboard.spec.js`, Firefox: "Tab and Enter with suggestions › Tab with no highlighted suggestion adds the typed text and moves to the next field", and "the arrow keys, Backspace and Escape › Escape with no list leaves the field, which adds the typed text": the blur adds the tag, and the caret placed after it took the focus back.
+- `tests/select-mode.spec.js`, Chromium: "#900 removing the field from the page in a "change" listener throws and logs nothing": the caret was placed in a field no longer in the page, and `getRangeAt` logged `IndexSizeError`.
+
+In a shadow root (measured once, as the maintainer decided; no test committed): a field whose `<input>` is inside an open shadow root, with Tagify's stylesheet there. `b` typed and Enter, then `c` typed: the tags `a`, `b` and `c` in the input, in the three engines, before and after the patch. `dropdown.clearOnSelect: false`, `ap` typed, the suggestion `apple` clicked, then `Z` typed: before, `Zap` in Chromium and WebKit and `apZ` in Firefox; after, `apZ` in Chromium and Firefox, and still `Zap` in WebKit (why was not looked into). So nothing that worked there stops working.
+
+### 10. More pasted lines
+
+The scenarios of `specs/paste/spec.md` that patch 3 was measured with, and that no test covered (task 7.3 asked), get a table of four rows in `tests/paste.spec.js`, each also checking that one `paste` event fires. They pass with patch 3 and fail without it.
+
+### 11. The three settings of refused values
+
+The maintainer asked whether `skipInvalid` and `createInvalidTags: false` are the same, to deprecate one. They are not: both create no tag, but `createInvalidTags: false` keeps the user's text to correct, and `skipInvalid` drops it silently, without an `invalid` event, and wins when both are set (`prepareNewTagNode` checks it first). Nothing is deprecated; the README rows and the comments of `defaults.js` say what each does, and the skill `tagify-internals` gets a section "Refused values" for agents. A refused value is marked in the input only when `validateTag()` refuses its text (`input.validate`); one refused for `maxTags` is not, so the README row does not promise the mark.
+
+### Answers of the maintainer (2026-12-06)
+
+1. The refused text goes back only after the user's own input: (a), as above (7).
+2. The caret goes on the node that the merge keeps, and "Not verified" is corrected (8).
+3. The release-notes line of the string `pattern` says to write it without slashes and to give a RegExp for flags (`proposal.md`).
+4. The text goes back as typed, with a test for `tagTextProp` and for `transformTag` (6).
+5. No shared helper for line breaks: `input.normalize` is the only other place, it reads a DOM node rather than a string, and its handling of the first delimiter character is one of the typing-path defects left for later.
+6. `skipInvalid` and `createInvalidTags: false` stay both, documented (11).
+7. Four rows of pasted lines are tested (10).
+8. The six user paths pass the fourth argument; it is internal, in the JSDoc only (7).
+9. The caret goes to the end after a chosen suggestion, in the commit of patch 7.
+10. Seven rows test the paths of `createInvalidTags: false`.
+11. The caret-stealing defect is fixed here, with a test (9); the guard reads the root node's `activeElement`; the shadow root is measured once and recorded, without a test.
+12. The typing-path defects of line breaks, and the missing mark of a value refused for `maxTags`, are recorded under "Seen on the way" of `proposal.md`, for later.
 
 ## Risks / Trade-offs
 

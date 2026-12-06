@@ -55,3 +55,7 @@ Text pasted into a tag that is being edited SHALL be inserted at the caret as pl
 #### Scenario: A paste in the middle of the text
 - **WHEN** the tag `ab` is double-clicked, ArrowLeft is pressed, `X` is pasted, `Z` is typed, and Enter is pressed
 - **THEN** the only tag is `aXZb`
+
+#### Scenario: A template that puts an element before the text
+- **WHEN** a custom `tag` template puts an element before the text inside the editable element, the tag `a` is double-clicked, `bold` is pasted, `Z` is typed, and Enter is pressed
+- **THEN** no error is thrown, and the tag's value is `aboldZ`

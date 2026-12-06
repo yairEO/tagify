@@ -1,0 +1,173 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index d85cd86..a1b1270 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -978,7 +978,7 @@ export default {
+             // join the pasted text to the text around it: "input.normalize" reads each text node as a line of its own
+             tagElm.normalize()
+ 
+-            // the caret goes after the pasted text ("setRangeAtStartEnd" leaves a tag being edited alone)
++            // the caret goes after the pasted text
+             window.getSelection().collapse(textBefore || newNode, caretOffset)
+         },
+ 
+diff --git a/src/tagify.js b/src/tagify.js
+index 6eb014d..ef1e206 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -469,8 +469,8 @@ Tagify.prototype = {
+         node = node.lastChild || node;
+         var sel = document.getSelection()
+ 
+-        // do not force caret placement if the current selection (focus) is on another element (not this tagify instance)
+-        if( sel.focusNode instanceof Element && !this.DOM.input.contains(sel.focusNode) ) {
++        // do not take the caret, nor the focus, from an element outside this tagify instance
++        if( !this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement) ) {
+             return true
+         }
+ 
+diff --git a/tests/edit-tags.spec.js b/tests/edit-tags.spec.js
+index ffbe8c9..7e6553e 100644
+--- a/tests/edit-tags.spec.js
++++ b/tests/edit-tags.spec.js
+@@ -613,9 +613,7 @@ test.describe('editTag()', () => {
+         await t.expectTags('abcX')
+     })
+ 
+-    test("called while Tagify's input has the focus, puts the caret at the end of the tag", async ({ mount, page, browserName }) => {
+-        test.fail(browserName == 'firefox', 'the caret is at the start, the tag becomes `Xabc`')
+-
++    test("called while Tagify's input has the focus, puts the caret at the end of the tag", async ({ mount, page }) => {
+         const t = await mount('<input value="abc">')
+ 
+         await t.input.click()
+@@ -770,9 +768,7 @@ test.describe('`backspace: \'edit\'`', () => {
+         expect(await t.events('remove')).toEqual([])
+     })
+ 
+-    test('the caret is at the end of the tag that Backspace put in edit mode', async ({ mount, page, browserName }) => {
+-        test.fail(browserName == 'firefox', 'the caret is at the start, tags are `a`, `xb`')
+-
++    test('the caret is at the end of the tag that Backspace put in edit mode', async ({ mount, page }) => {
+         const t = await mount(FIELD, el => new Tagify(el, { backspace: 'edit' }))
+ 
+         await t.input.click()
+diff --git a/tests/focus.spec.js b/tests/focus.spec.js
+index 73b3435..ce7ef95 100644
+--- a/tests/focus.spec.js
++++ b/tests/focus.spec.js
+@@ -331,6 +331,73 @@ test.describe('not taking the focus', () => {
+         await expect(t.dropdown).toHaveCount(0)
+     })
+ 
++    const CE = '<input value="a"><div id="ce" contenteditable>hello</div>'
++
++    // each row: what happens, the page, the `init`, what the test does then, the text of #ce once a key is typed (null:
++    // no key is typed), and the text of the page that stays selected (null: none)
++    const outside = [
++        ['the field written from outside while another editable element has the caret', CE, undefined, async (t, page) => {
++            await page.locator('#ce').click()
++            await page.keyboard.press('Home')
++            await page.keyboard.press('ArrowRight')
++            await page.keyboard.press('ArrowRight')
++            await t.original.evaluate(field => { field.value = 'b' })
++            await t.expectTags('b')
++        }, 'heZllo', null],
++        ['creating the field while another editable element has the caret', CE, el => {
++            const range = document.createRange()
++
++            document.querySelector('#ce').focus()
++            range.setStart(document.querySelector('#ce').firstChild, 2)
++            getSelection().removeAllRanges()
++            getSelection().addRange(range)
++
++            return new Tagify(el)
++        }, async () => {}, 'heZllo', null],
++        ['creating the field while text of the page is selected', '<input value="a"><p>hello world</p>', el => {
++            const range = document.createRange()
++
++            range.setStart(document.querySelector('p').firstChild, 6)
++            range.setEnd(document.querySelector('p').firstChild, 11)
++            getSelection().removeAllRanges()
++            getSelection().addRange(range)
++
++            return new Tagify(el)
++        }, async () => {}, null, 'world'],
++        // in WebKit a click does not focus a button, and the caret stays where the typing left it: only the focus is checked.
++        // The button comes first, so that the tag added by the blur does not move it away from under the mouse
++        ['addTags() called by a button after typing in the field', '<button>add</button><input value="a">', el => {
++            const tagify = new Tagify(el)
++
++            document.querySelector('button').addEventListener('click', () => tagify.addTags('x', true))
++            return tagify
++        }, async (t, page) => {
++            await t.type('q')
++            await page.locator('button').click()
++            await t.expectTags('a', 'q', 'x')
++        }, null, null],
++        ['a click into another editable element after typing in the field, which adds the typed text', CE, undefined, async (t, page) => {
++            await t.type('q')
++            await page.locator('#ce').click()
++            await t.expectTags('a', 'q')
++        }, /Z/, null],
++    ]
++
++    for (const [what, html, init, act, typed, selected] of outside)
++        test(`${what} leaves the focus and the caret outside alone`, async ({ mount, page }) => {
++            const t = await mount(html, init)
++
++            await act(t, page)
++
++            await expect(t.input).not.toBeFocused()
++            if (selected) expect(await page.evaluate(() => String(getSelection()))).toBe(selected)
++            if (typed == null) return
++
++            await page.keyboard.type('Z')
++            await expect(page.locator('#ce')).toHaveText(typed)
++            await expect(t.input).toHaveText('')
++        })
++
+     test('#1064 #949 a click beside or below the field does not focus it', async ({ mount, page, browserName }) => {
+         // seen in the WebKit build for Windows only: the build for Linux, which CI runs, passes
+         test.fail(browserName == 'webkit' && process.platform == 'win32', 'the click below the box puts the focus in Tagify\'s input and `focus` fires (the class is not set)')
+diff --git a/tests/keyboard.spec.js b/tests/keyboard.spec.js
+index a2da29d..b6dde0c 100644
+--- a/tests/keyboard.spec.js
++++ b/tests/keyboard.spec.js
+@@ -251,9 +251,7 @@ test.describe('Tab and Enter with suggestions', () => {
+         await t.expectTags()
+     })
+ 
+-    test('Tab with no highlighted suggestion adds the typed text and moves to the next field', async ({ mount, page, browserName }) => {
+-        test.fail(browserName == 'firefox', 'the tag is added, then the focus comes back to Tagify\'s input')
+-
++    test('Tab with no highlighted suggestion adds the typed text and moves to the next field', async ({ mount, page }) => {
+         const t = await mount('<input><button>next</button>', el => new Tagify(el, { whitelist: ['apple', 'banana'], dropdown: { highlightFirst: false } }))
+ 
+         await t.type('ap')
+@@ -501,9 +499,7 @@ test.describe('the arrow keys, Backspace and Escape', () => {
+         await t.expectTags()
+     })
+ 
+-    test('Escape with no list leaves the field, which adds the typed text', async ({ mount, browserName }) => {
+-        test.fail(browserName == 'firefox', 'the tag is added, then the focus comes back to Tagify\'s input')
+-
++    test('Escape with no list leaves the field, which adds the typed text', async ({ mount }) => {
+         const t = await mount('<input>')
+ 
+         await t.type('abc')
+diff --git a/tests/select-mode.spec.js b/tests/select-mode.spec.js
+index bc12400..37d5f4e 100644
+--- a/tests/select-mode.spec.js
++++ b/tests/select-mode.spec.js
+@@ -700,9 +700,7 @@ test('with `userInput: false`, nothing can be typed, and an item can still be ch
+     await t.expectTags('b')
+ })
+ 
+-test('#900 removing the field from the page in a "change" listener throws and logs nothing', async ({ mount, page, browserName }) => {
+-    test.fail(browserName == 'chromium', '`console.warn` logs `IndexSizeError: Failed to execute \'getRangeAt\' on \'Selection\': 0 is not a valid index`')
+-
++test('#900 removing the field from the page in a "change" listener throws and logs nothing', async ({ mount, page }) => {
+     await page.clock.install()
+ 
+     const messages = consoleProblems(page)
