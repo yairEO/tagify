@@ -1,0 +1,180 @@
+diff --git a/openspec/changes/archive/2026-12-05-overhaul-test-suite/written/dropdown.md b/openspec/changes/archive/2026-12-05-overhaul-test-suite/written/dropdown.md
+index f73dae2..951d928 100644
+--- a/openspec/changes/archive/2026-12-05-overhaul-test-suite/written/dropdown.md
++++ b/openspec/changes/archive/2026-12-05-overhaul-test-suite/written/dropdown.md
+@@ -41,7 +41,7 @@ dropdown 3.8 | "dropdown:show" and "dropdown:hide" carry the instance, whose lis
+ dropdown 3.9 | removing a tag while the list is open lists it again, and fires "dropdown:updated"
+ dropdown 3.10 | #382 scrolling the list fires "dropdown:scroll" with the scrolled percentage, a whole number
+ dropdown 3.11 | #299 with `closeOnSelect: false`, the list stays open after a click and after Enter
+-dropdown 3.12 | #600 with `clearOnSelect: false`, the typed text stays after a click on a suggestion
++dropdown 3.12 | #600 with `clearOnSelect: false`, the typed text stays after a click on a suggestion, and a key typed next goes after it
+ dropdown 3.13 | by default, the typed text is cleared after a click on a suggestion
+ dropdown 3.14 | #249 a suggestion of a whitelist set on "input" is added once, and later typing stays in the input
+ dropdown 3.15 | #122 #116 an empty whitelist shows no list, and `dropdown.show()` after filling it does
+diff --git a/src/parts/events.js b/src/parts/events.js
+index ac17283..642f8fd 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -278,7 +278,7 @@ export default {
+ 
+                 shouldAddTags = text && !this.state.actions.selectOption && _s.addTagOnBlur && _s.addTagOn.includes('blur');
+                 // do not add a tag if "selectOption" action was just fired (this means a tag was just added from the dropdown)
+-                shouldAddTags && this.addTags(text, true)
++                shouldAddTags && this.addTags(text, true, false, true)
+             }
+ 
+             // when clicking a tag, do not consider this is a "blur" event
+@@ -562,7 +562,7 @@ export default {
+                             }
+                             let tagData = this.state.inputSuggestion || this.state.ddItemData
+                             if( tagData && _s.autoComplete.rightKey ){
+-                                this.addTags([tagData], true)
++                                this.addTags([tagData], true, false, true)
+                                 return;
+                             }
+                             break;
+@@ -593,7 +593,7 @@ export default {
+ 
+                             setTimeout(()=>{
+                                 if( (!this.state.dropdown.visible || isManualDropdown) && !this.state.actions.selectOption && _s.addTagOn.includes(e.key.toLowerCase()) ) {
+-                                    this.addTags([thingToAdd], true)
++                                    this.addTags([thingToAdd], true, false, true)
+                                     this.state.autoCompleteData = null
+                                 }
+                             })
+@@ -909,7 +909,7 @@ export default {
+ 
+                     if( this.settings.pasteAsTags ){
+                         // a line break ends a tag, as a delimiter does: each line is split by the delimiters on its own
+-                        tagsElems = this.addTags((this.state.inputText + result).split(/\r\n|\r|\n/), true)
++                        tagsElems = this.addTags((this.state.inputText + result).split(/\r\n|\r|\n/), true, false, true)
+                     }
+                     else {
+                         this.state.inputText = result
+diff --git a/src/parts/suggestions.js b/src/parts/suggestions.js
+index ea3d557..3b545f5 100644
+--- a/src/parts/suggestions.js
++++ b/src/parts/suggestions.js
+@@ -162,7 +162,7 @@ export default {
+                                             this.dropdown.hide()
+ 
+                                         if( !isMixMode )
+-                                            this.addTags(this.state.inputText.trim(), true)
++                                            this.addTags(this.state.inputText.trim(), true, false, true)
+                                     })
+                                     .catch(err => logger.warn(err))
+ 
+@@ -356,7 +356,7 @@ export default {
+         }
+         // Tagify instances should re-focus to the input element once an option was selected, to allow continuous typing
+         else {
+-            this[isMixMode ? "addMixTags" : "addTags"]([tagData || this.input.raw.call(this)], clearOnSelect)
++            this[isMixMode ? "addMixTags" : "addTags"]([tagData || this.input.raw.call(this)], clearOnSelect, false, true)
+         }
+ 
+         if( !isMixMode && !this.DOM.input.parentNode )
+@@ -364,6 +364,7 @@ export default {
+ 
+         setTimeout(() => {
+             this.DOM.input.focus()
++            isMixMode || this.setRangeAtStartEnd(false, this.DOM.input) // a refused or kept text stays in the input: type on after it
+             this.toggleFocusClass(true)
+         })
+ 
+diff --git a/src/tagify.js b/src/tagify.js
+index 6712681..6eb014d 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -1606,9 +1606,10 @@ Tagify.prototype = {
+      * @param {String/Array} tagsItems   [A string (single or multiple values with a delimiter), or an Array of Objects or just Array of Strings]
+      * @param {Boolean}      clearInput  [flag if the input's value should be cleared after adding tags]
+      * @param {Boolean}      skipInvalid [do not add, mark & remove invalid tags]
++     * @param {Boolean}      keepInvalidInput [internal: with "createInvalidTags: false", the user's refused value goes back to the input]
+      * @return {Array} Array of DOM elements (tags)
+      */
+-    addTags( tagsItems, clearInput, skipInvalid ){
++    addTags( tagsItems, clearInput, skipInvalid, keepInvalidInput ){
+         var tagElems = [],
+             _s = this.settings,
+             aggregatedInvalidInput = [],
+@@ -1670,7 +1671,7 @@ Tagify.prototype = {
+ 
+ 
+         if( tagsItems.length && clearInput ){
+-            this.input.set.call(this, _s.createInvalidTags ? '' : aggregatedInvalidInput.join(_s._delimiters))
++            this.input.set.call(this, keepInvalidInput ? aggregatedInvalidInput.join(_s._delimiters) : '')
+             this.setRangeAtStartEnd(false, this.DOM.input)
+         }
+ 
+diff --git a/tests/dropdown.spec.js b/tests/dropdown.spec.js
+index 24dc03f..a69ba12 100644
+--- a/tests/dropdown.spec.js
++++ b/tests/dropdown.spec.js
+@@ -740,7 +740,7 @@ test.describe('after a selection', () => {
+             await expect(t.dropdown).toHaveCount(0)
+         })
+ 
+-    test('#600 with `clearOnSelect: false`, the typed text stays after a click on a suggestion', async ({ mount }) => {
++    test('#600 with `clearOnSelect: false`, the typed text stays after a click on a suggestion, and a key typed next goes after it', async ({ mount, page }) => {
+         const t = await mount('<input>', fruit, { whitelist: ['a_1', 'b_1', 'b_2', 'b_3'], dropdown: { enabled: 1, clearOnSelect: false } })
+ 
+         await t.type('b_')
+@@ -748,6 +748,11 @@ test.describe('after a selection', () => {
+ 
+         await t.expectTags('b_1')
+         await expect(t.input).toHaveText('b_')
++
++        // the focus comes back to the input from a timer, and typing waits for the guard of the choice to end
++        await expect.poll(() => t.run(tagify => !tagify.state.actions.selectOption && document.activeElement == tagify.DOM.input)).toBe(true)
++        await page.keyboard.type('2')
++        await expect(t.input).toHaveText('b_2')
+     })
+ 
+     test('by default, the typed text is cleared after a click on a suggestion', async ({ mount }) => {
+diff --git a/tests/validation.spec.js b/tests/validation.spec.js
+index 27fc90a..fadc10b 100644
+--- a/tests/validation.spec.js
++++ b/tests/validation.spec.js
+@@ -311,6 +311,42 @@ for (const [refused, value, init, give, text] of typedAsIs)
+         expect(await t.run(tagify => tagify.value.length)).toBe(1)
+     })
+ 
++// each row: how a refused value arrives, the field's value, the settings besides `createInvalidTags: false`, the action,
++// the text Tagify's input holds afterwards, and the text it holds once `Z` is typed (null when the input has not the
++// focus). What the user typed, pasted or chose stays, to be corrected; what came from anywhere else is dropped
++const arrivals = [
++    ['typed, when the focus leaves the field', 'a', {}, async t => { await t.type('a'); await t.page.locator('#outside').click() }, 'a', null],
++    ['pasted', 'a', {}, t => t.paste('a'), 'a', 'aZ'],
++    ['chosen from the suggestions', 'a', { whitelist: ['a'], dropdown: { enabled: 0, includeSelectedTags: true } }, async t => {
++        await t.input.click()
++        await t.listReady()
++        await t.suggestion('a').click()
++        // the focus comes back to the input from a timer, and typing waits for the guard of the choice to end
++        await expect.poll(() => t.run(tagify => !tagify.state.actions.selectOption && document.activeElement == tagify.DOM.input)).toBe(true)
++    }, 'a', 'aZ'],
++    ['in the initial value', 'a,a', {}, async () => {}, '', null],
++    ['written to the field from outside', 'a', {}, async t => {
++        await t.original.evaluate(field => { field.value = 'b,b' })
++        await t.expectTags('b')
++    }, '', null],
++    ['chosen by dropdown.selectAll() over `maxTags`', '', { whitelist: ['a', 'b', 'c', 'd', 'e'], maxTags: 2 }, t => t.run(tagify => { tagify.dropdown.selectAll() }), '', null],
++    ['given to addTags() with its second parameter', 'a', {}, t => t.run(tagify => { tagify.addTags('a', true) }), '', null],
++]
++
++for (const [way, value, settings, arrive, kept, typed] of arrivals)
++    test(`with \`createInvalidTags: false\` a refused value ${way} ${kept ? 'stays in the input' : 'is dropped'}`, async ({ mount, page }) => {
++        const t = await mount(`<input value="${value}"><button id="outside">outside</button>`, (el, settings) => new Tagify(el, { ...settings, createInvalidTags: false }), settings)
++
++        await arrive(t)
++
++        await t.events()                    // let Tagify finish before the input is read
++        await expect(t.input).toHaveText(kept)
++        if (typed == null) return
++
++        await page.keyboard.type('Z')
++        await expect(t.input).toHaveText(typed)
++    })
++
+ test.describe('`skipInvalid`', () => {
+     test('#1303 with an enforced whitelist, a refused value never becomes a tag element and fires no "invalid"', async ({ mount }) => {
+         const t = await mount('<input>', el => new Tagify(el, { skipInvalid: true, enforceWhitelist: true, whitelist: ['a'] }))

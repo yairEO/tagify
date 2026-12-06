@@ -77,7 +77,21 @@
 
 - [ ] 7.1 **(maintainer)** In a desktop browser, on the branch's `index.html` served after `pnpm run test:dist`, or on a page that loads `src/`, with the real clipboard: copy three lines from a text editor and paste them into a field; double-click a tag, put the caret in the middle of its text, paste a word copied from a web page, type a letter, and press Enter. Note in `design.md`, under "Not verified", what you saw.
 - [ ] 7.2 **(maintainer)** Confirm or change the wording of the release-notes lines of `proposal.md` (decided on 2026-12-06: the string `pattern` under "Breaking change", the three others as fixes), and put them in the notes of the next release. Record the answer here.
-- [ ] 7.3 **(maintainer)** Decide whether the scenarios of `specs/validation/spec.md` and `specs/paste/spec.md` that no test covers yet get tests, in this pull request or later (they were measured in the prototype: `design.md`, "What the fix does"). Record the answer here.
+- [x] 7.3 **(maintainer)** Decide whether the scenarios of `specs/validation/spec.md` and `specs/paste/spec.md` that no test covers yet get tests, in this pull request or later (they were measured in the prototype: `design.md`, "What the fix does"). Record the answer here. Answered on 2026-12-06, in the review of #1538: in this pull request, the four rows of pasted lines (patch 10) and the paths of `createInvalidTags: false` (patch 7).
+
+## 8. Review follow-ups
+
+Applied by the orchestrating session on 2026-12-06, after the review of #1538 (`design.md`, "Review follow-ups"); the rules above hold. Each patch of `P/06` to `P/12` is one commit on top of the branch, in that order.
+
+- [ ] 8.1 Verify: `git log -1 --format=%s` prints `docs(openspec): Plan the review follow-ups of fix-validation-and-paste`, `git status --short` prints nothing but untracked files that were there before, and `git apply --check P/06-typed-text-back.patch` exits 0.
+- [ ] 8.2 Apply `P/06-typed-text-back.patch` without its `src/` part, and run `pnpm exec playwright test tests/validation.spec.js -g "as it was typed"` in the three engines. Expected: exit 1, exactly `6 failed`, each an assertion of the input's text (`u1` or `A`). Then apply the `src/` part and run it again. Verify: exit 0.
+- [ ] 8.3 Apply `P/07-user-paths-keep-the-text.patch` without its `src/` part, and run `pnpm exec playwright test tests/validation.spec.js tests/dropdown.spec.js -g "createInvalidTags: false. a refused value|#600"` in the three engines. Expected: exit 1, the rows "in the initial value", "written to the field from outside", "chosen by dropdown.selectAll() over `maxTags`" and "given to addTags() with its second parameter" fail in each engine, and "chosen from the suggestions" and #600 in Chromium and WebKit (the key lands before the text). Then apply the `src/` part and run it again. Verify: exit 0.
+- [ ] 8.4 Apply `P/08-caret-on-the-merged-text.patch` without its `src/` part, and run `pnpm exec playwright test tests/edit-tags.spec.js -g "template puts an element"` in the three engines. Expected: exit 1, in each engine: Chromium and Firefox save `aZ` (the selection stays on the pasted text, because `collapse` threw), WebKit reports the uncaught error "The index is not in the allowed range.". Then apply the `src/` part and run it again. Verify: exit 0.
+- [ ] 8.5 Apply `P/09-caret-and-focus-outside.patch` without its `src/` part, and run `pnpm exec playwright test tests/focus.spec.js tests/edit-tags.spec.js tests/keyboard.spec.js tests/select-mode.spec.js` in the three engines. Expected: exit 1; failed: the five rows of "leaves the focus and the caret outside alone" in the engines `design.md` (9) lists, and the five tests whose marks the patch removes, in their engine. Then apply the `src/` part and run it again. Verify: exit 0.
+- [ ] 8.6 Apply `P/10-more-pasted-lines.patch` and run `pnpm exec playwright test tests/paste.spec.js` in the three engines. Verify: exit 0.
+- [ ] 8.7 Apply `P/11-refused-value-settings.patch` (README and `src/parts/defaults.js`) and `P/12-refused-values-skill.patch` (`.agents/skills/tagify-internals/SKILL.md`). Verify: both exit 0.
+- [ ] 8.8 Run the three engines on the whole suite, `pnpm run test:dist` (then restore), and both runs of `check-scenarios.mjs`. Verify: each exits 0; record the counts in `design.md`.
+- [ ] 8.9 In "Fixed since" of `decisions.md`, add one row for patch 9 (the five marks) and extend the row of validation 1.15 with patches 6 and 7. Verify: `git grep -c "test.fail(" -- "tests/*.spec.js"` adds up to 75.
 
 ## Workflow follow-up
 
