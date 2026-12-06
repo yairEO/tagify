@@ -978,7 +978,7 @@ export default {
             // join the pasted text to the text around it: "input.normalize" reads each text node as a line of its own
             tagElm.normalize()
 
-            // the caret goes after the pasted text ("setRangeAtStartEnd" leaves a tag being edited alone)
+            // the caret goes after the pasted text
             window.getSelection().collapse(textBefore || newNode, caretOffset)
         },
 

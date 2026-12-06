@@ -251,9 +251,7 @@ test.describe('Tab and Enter with suggestions', () => {
         await t.expectTags()
     })
 
-    test('Tab with no highlighted suggestion adds the typed text and moves to the next field', async ({ mount, page, browserName }) => {
-        test.fail(browserName == 'firefox', 'the tag is added, then the focus comes back to Tagify\'s input')
-
+    test('Tab with no highlighted suggestion adds the typed text and moves to the next field', async ({ mount, page }) => {
         const t = await mount('<input><button>next</button>', el => new Tagify(el, { whitelist: ['apple', 'banana'], dropdown: { highlightFirst: false } }))
 
         await t.type('ap')
@@ -501,9 +499,7 @@ test.describe('the arrow keys, Backspace and Escape', () => {
         await t.expectTags()
     })
 
-    test('Escape with no list leaves the field, which adds the typed text', async ({ mount, browserName }) => {
-        test.fail(browserName == 'firefox', 'the tag is added, then the focus comes back to Tagify\'s input')
-
+    test('Escape with no list leaves the field, which adds the typed text', async ({ mount }) => {
         const t = await mount('<input>')
 
         await t.type('abc')
