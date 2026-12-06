@@ -124,6 +124,9 @@ tagify.on('add', e => console.log(e.detail.data?.email))
 
 Nothing changes for a project that does not use TypeScript: the declarations are files that only TypeScript, and code editors, read.
 
+> If TypeScript says that the module "can only be default-imported using the 'esModuleInterop' flag" (or `allowSyntheticDefaultImports`),
+> turn that option on in your `tsconfig.json`. This happens with the old `"moduleResolution": "node"` when neither option is set.
+
 ## Basic Usage Examples
 
 - Many demos with code examples can be [seen here](https://yaireo.github.io/tagify/)
