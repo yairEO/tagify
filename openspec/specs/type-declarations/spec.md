@@ -1,10 +1,10 @@
-# Spec Delta
+# type-declarations Specification
 
 ## Purpose
 
 Defines what the type declarations shipped with Tagify cover, how a TypeScript project resolves them, and how they are kept in step with the source. Added by the change `add-typescript-declarations`.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: The package ships type declarations for the documented API
 The package SHALL ship type declarations, written by hand in `src/tagify.d.ts` and `src/react.tagify.d.ts`, for what `README.md` documents: the constructor, the settings, the methods, the events and their `detail`, the hooks, the templates, and the props of the React component. Where `README.md` and the code disagree, the declarations SHALL describe what the code does.
@@ -45,3 +45,10 @@ The type tests SHALL fail to compile when a setting with a default, a class name
 #### Scenario: A new default without its type
 - **WHEN** a key is added to `src/parts/defaults.js` and not to `Tagify.Settings`
 - **THEN** `pnpm run test:types` fails, and the error names the key
+
+### Requirement: The declared members exist in the source
+The test suite SHALL fail when `src/tagify.d.ts` declares a member of the class, or of its `dropdown`, that an instance of Tagify does not have.
+
+#### Scenario: A method is renamed in the source
+- **WHEN** a method that the declarations declare is renamed or removed in `src/tagify.js`
+- **THEN** the test `every member that the type declarations declare exists on an instance` of `tests/api.spec.js` fails, and its message names the member
