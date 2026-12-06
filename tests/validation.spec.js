@@ -6,15 +6,13 @@ const invalids = async t => (await t.events('invalid')).map(event => [event.data
 
 test.describe('a refused value', () => {
     // each rule: what the field has besides its value, the settings (a function, because a RegExp cannot travel to the
-    // page as data), a value it refuses, the reason Tagify gives, and why the test fails with it today (nothing when it
-    // works). The field starts with the tag "a" in every case
+    // page as data), a value it refuses, and the reason Tagify gives. The field starts with the tag "a" in every case
     const rules = [
         ['a duplicate', '', el => new Tagify(el), 'a', texts.duplicate],
         ['a blacklisted value', '', el => new Tagify(el, { blacklist: ['bad'] }), 'bad', texts.notAllowed],
         ['a value that does not match `pattern`', '', el => new Tagify(el, { pattern: /^[a-z]+$/ }), 'B1', texts.pattern],
         ['a value that does not match the `pattern` attribute', ' pattern="^[a-z]+$"', el => new Tagify(el), 'B1', texts.pattern],
-        ['a value that does not match `pattern` given as a string', '', el => new Tagify(el, { pattern: '^[a-z]+$' }), 'B1', texts.pattern,
-            'the string is ignored and `B1` becomes a tag, in all four ways'],
+        ['a value that does not match `pattern` given as a string', '', el => new Tagify(el, { pattern: '^[a-z]+$' }), 'B1', texts.pattern],
         ['one tag more than `maxTags`', '', el => new Tagify(el, { maxTags: 1 }), 'b', texts.exceed],
         ['a value outside an enforced whitelist', '', el => new Tagify(el, { whitelist: ['a', 'b'], enforceWhitelist: true }), 'zzz', texts.notAllowed],
     ]
@@ -26,11 +24,9 @@ test.describe('a refused value', () => {
         ['given to addTags()', (t, value) => t.run((tagify, value) => { tagify.addTags(value) }, value)],
     ]
 
-    for (const [rule, attributes, init, refused, reason, defect] of rules) {
+    for (const [rule, attributes, init, refused, reason] of rules) {
         for (const [way, arrive] of ways)
             test(`${rule}, ${way}, adds no tag, fires "invalid" with the reason and leaves the input empty`, async ({ mount }) => {
-                test.fail(!!defect, defect)
-
                 const t = await mount(`<input value="a"${attributes}>`, init)
 
                 await arrive(t, refused)
@@ -41,8 +37,6 @@ test.describe('a refused value', () => {
             })
 
         test(`${rule}, in the initial value, becomes no tag`, async ({ mount }) => {
-            test.fail(!!defect, defect)
-
             const t = await mount(`<input value="a,${refused}"${attributes}>`, init)
 
             await t.expectTags('a')
@@ -51,17 +45,15 @@ test.describe('a refused value', () => {
 })
 
 test.describe('`pattern`', () => {
-    // each row: how the pattern is given, and why the test fails with it today (nothing when it works)
+    // each row: how the pattern is given
     const cases = [
         ['a RegExp setting', '<input>', el => new Tagify(el, { pattern: /^a/ })],
         ['the `pattern` attribute', '<input pattern="^a">', el => new Tagify(el)],
-        ['a string setting', '<input>', el => new Tagify(el, { pattern: '^a' }), 'a string given as the setting is ignored: every value is accepted'],
+        ['a string setting', '<input>', el => new Tagify(el, { pattern: '^a' })],
     ]
 
-    for (const [how, html, init, defect] of cases)
+    for (const [how, html, init] of cases)
         test(`given as ${how}, refuses a value that does not match`, async ({ mount }) => {
-            test.fail(!!defect, defect)
-
             const t = await mount(html, init)
 
             await t.run(tagify => { tagify.addTags(['apple', 'banana']) })
