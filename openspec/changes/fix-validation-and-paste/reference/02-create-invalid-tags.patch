@@ -1,0 +1,55 @@
+ src/tagify.js            | 8 ++++++--
+ tests/validation.spec.js | 4 ----
+ 2 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/src/tagify.js b/src/tagify.js
+index f5f977a..e0aa5d1 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -1511,7 +1511,7 @@ Tagify.prototype = {
+ 
+             if( !_s.createInvalidTags ){
+                 aggregatedInvalidInput.push(tagData.value)
+-                return
++                return {aggregatedInvalidInput}
+             }
+         }
+ 
+@@ -1637,10 +1637,14 @@ Tagify.prototype = {
+ 
+             if( !newTagNode) return;
+ 
++            // a refused value which is not created ("createInvalidTags: false") goes back to the input
++            aggregatedInvalidInput.push(...newTagNode.aggregatedInvalidInput)
++
++            if( !newTagNode.tagElm ) return;
++
+             const tagElm = newTagNode.tagElm;
+ 
+             tagData = newTagNode.tagData
+-            aggregatedInvalidInput = newTagNode.aggregatedInvalidInput
+ 
+             tagElems.push(tagElm)
+ 
+diff --git a/tests/validation.spec.js b/tests/validation.spec.js
+index 9fc293d..e017da9 100644
+--- a/tests/validation.spec.js
++++ b/tests/validation.spec.js
+@@ -253,8 +253,6 @@ test.describe('`keepInvalidTags`', () => {
+ })
+ 
+ test('with `createInvalidTags: false` a refused value stays in the input', async ({ mount }) => {
+-    test.fail(true, 'no tag is created, but the typed text is cleared')
+-
+     const t = await mount('<input value="a">', el => new Tagify(el, { createInvalidTags: false }))
+ 
+     await t.type('a')
+@@ -266,8 +264,6 @@ test('with `createInvalidTags: false` a refused value stays in the input', async
+ })
+ 
+ test('#1074 with `createInvalidTags: false` a value that does not match `pattern` creates no tag and stays in the input', async ({ mount }) => {
+-    test.fail(true, 'no tag element is created, but the input is emptied')
+-
+     const t = await mount('<input>', el => new Tagify(el, { createInvalidTags: false, pattern: /^\d+$/ }))
+ 
+     await t.watchTags()

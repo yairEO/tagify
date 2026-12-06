@@ -1,0 +1,49 @@
+ src/parts/events.js | 3 ++-
+ tests/paste.spec.js | 6 ------
+ 2 files changed, 2 insertions(+), 7 deletions(-)
+
+diff --git a/src/parts/events.js b/src/parts/events.js
+index f069a5d..54806aa 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -908,7 +908,8 @@ export default {
+                     this.injectAtCaret(result, window.getSelection().getRangeAt(0))
+ 
+                     if( this.settings.pasteAsTags ){
+-                        tagsElems = this.addTags(this.state.inputText + result, true)
++                        // a line break ends a tag, as a delimiter does: each line is split by the delimiters on its own
++                        tagsElems = this.addTags((this.state.inputText + result).split(/\r\n|\r|\n/), true)
+                     }
+                     else {
+                         this.state.inputText = result
+diff --git a/tests/paste.spec.js b/tests/paste.spec.js
+index d6e0ec2..6aeb495 100644
+--- a/tests/paste.spec.js
++++ b/tests/paste.spec.js
+@@ -43,8 +43,6 @@ test('pasting text with delimiters adds one tag per part and fires "paste" once'
+ })
+ 
+ test('pasting several lines adds one tag per line', async ({ mount }) => {
+-    test.fail(true, 'one tag is created, and it contains the line breaks')
+-
+     const t = await mount(FIELD)
+ 
+     await t.paste('one\ntwo\nthree')
+@@ -111,8 +109,6 @@ test.describe('pasting as tags', () => {
+     })
+ 
+     test('pasting three lines into an empty field adds one tag per line', async ({ mount }) => {
+-        test.fail(true, 'one tag whose value contains the line breaks')
+-
+         const t = await mount('<input>')
+ 
+         await t.paste('a\nb\nc')
+@@ -121,8 +117,6 @@ test.describe('pasting as tags', () => {
+     })
+ 
+     test('#267 pasted lines of e-mail addresses become one tag each, and a repeated one is refused', async ({ mount }) => {
+-        test.fail(true, 'one tag whose value is the four lines')
+-
+         const t = await mount('<input>', el => new Tagify(el, { delimiters: ',| |:', keepInvalidTags: true, duplicates: false }))
+ 
+         await t.paste('example@fake.com\nexample2@fake.com\nexample@fake.com\nexample3@fake.com')

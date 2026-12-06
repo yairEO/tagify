@@ -1,0 +1,45 @@
+ src/parts/events.js     | 3 +++
+ tests/edit-tags.spec.js | 2 --
+ tests/paste.spec.js     | 2 --
+ 3 files changed, 3 insertions(+), 4 deletions(-)
+
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 54806aa..f2d89c1 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -973,6 +973,9 @@ export default {
+ 
+             var newNode = injectAtCaret(pastedText)
+             this.setRangeAtStartEnd(false, newNode)
++
++            // join the pasted text to the text around it: "input.normalize" reads each text node as a line of its own
++            tagElm.normalize()
+         },
+ 
+         onEditTagClick( tagElm, e) {
+diff --git a/tests/edit-tags.spec.js b/tests/edit-tags.spec.js
+index 2efc802..f54c803 100644
+--- a/tests/edit-tags.spec.js
++++ b/tests/edit-tags.spec.js
+@@ -72,8 +72,6 @@ test('an edit confirmed with Enter gives both update events the data from before
+ })
+ 
+ test('text pasted into a tag being edited is inserted as plain text at the caret', async ({ mount, page }) => {
+-    test.fail(true, 'the tag shows `bXY` while it is edited, but is saved as `b,XY,` (the pieces of text are joined with the delimiter)')
+-
+     const t = await mount('<input value="a,b">')
+ 
+     await t.tag('b').dblclick()
+diff --git a/tests/paste.spec.js b/tests/paste.spec.js
+index 6aeb495..39bba65 100644
+--- a/tests/paste.spec.js
++++ b/tests/paste.spec.js
+@@ -371,8 +371,6 @@ test('#1167 text pasted into a new empty tag is kept when the focus leaves it',
+ })
+ 
+ test('#1131 text and markup pasted into a tag being edited are inserted as plain text, and the tag keeps one value', async ({ mount, page }) => {
+-    test.fail(true, 'the text shows `abold` without child elements, but after Enter the value is `a,bold,`: each text piece is joined with the delimiter')
+-
+     const t = await mount('<input value="a">')
+     // the text of the only tag, whatever it reads
+     const text = t.tags.locator(sel.tagText)
