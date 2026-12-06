@@ -49,12 +49,15 @@ export interface TagsProps<T extends Tagify.TagData = Tagify.TagData> {
     onDropdownUpdated?: Listener<'dropdown:updated', T>
 }
 
+/**
+ * `NoInfer` keeps `T` from being guessed from the whitelist or the value: it is `Tagify.TagData` unless given, as in `<Tags<MyTag> ... />`
+ */
 declare const Tags: {
-    <T extends Tagify.TagData = Tagify.TagData>(props: TagsProps<T>): ReactElement | null
+    <T extends Tagify.TagData = Tagify.TagData>(props: TagsProps<NoInfer<T>>): ReactElement | null
     displayName?: string
 }
 
 /** `<Tags InputMode="textarea">`: a mix-mode field */
-export declare const MixedTags: <T extends Tagify.TagData = Tagify.TagData>(props: TagsProps<T>) => ReactElement | null
+export declare const MixedTags: <T extends Tagify.TagData = Tagify.TagData>(props: TagsProps<NoInfer<T>>) => ReactElement | null
 
 export default Tags

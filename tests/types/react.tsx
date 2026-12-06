@@ -5,10 +5,16 @@ import Tags, { MixedTags } from '@yaireo/tagify/react'
 import type { TagsProps } from '@yaireo/tagify/react'
 import TagsByItsOldPath from '@yaireo/tagify/dist/react.tagify'
 import type Tagify from '@yaireo/tagify'
-import type { TagifyEvent } from '@yaireo/tagify'
+import type { TagData, TagifyEvent } from '@yaireo/tagify'
+
+interface Person extends TagData {
+    value: string
+    email: string
+}
 
 export const App = () => {
     const tagifyRef = useRef<Tagify>(null)
+    const personRef = useRef<Tagify<Person>>(undefined)
 
     const onChange = useCallback((e: TagifyEvent<'change'>) => {
         console.log(e.detail.tagify.value, e.detail.tagify.getCleanValue(), e.detail.value, e.detail.tagify.DOM.originalInput)
@@ -34,6 +40,13 @@ export const App = () => {
                 onEditBeforeUpdate={e => console.log(e.detail.previousData.value)}
             />
             <TagsByItsOldPath value={[{ value: 'a' }, 'b']} InputMode="textarea" />
+            {/* objects in the whitelist do not narrow what a tag may be */}
+            <Tags whitelist={[{ value: 'a', email: 'a@a.com' }]} onChange={e => e.detail.tagify.addTags([{ value: 'z' }])} />
+            <MixedTags settings={{ whitelist: [{ value: 'a', email: 'a@a.com' }] }} onChange={e => e.detail.tagify.addTags([{ value: 'z' }])} />
+            {/* a type of one's own for the data of the tags */}
+            <Tags<Person> tagifyRef={personRef} whitelist={[{ value: 'a', email: 'a@a.com' }]} onAdd={e => console.log(e.detail.data?.email.toUpperCase())} />
+            {/* @ts-expect-error `email` is required for a Person */}
+            <Tags<Person> whitelist={[{ value: 'a' }]} />
             <MixedTags
                 settings={{ pattern: /@/ }}
                 onChange={onChange}
