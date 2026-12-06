@@ -14,13 +14,13 @@ export default {
     userInput           : true,           // disable manually typing/pasting/editing tags (tags may only be added from the whitelist)
     focusable           : true,           // Allow the component as a whole to recieve focus. There are implementations of Tagify without external border and so 'focusability' causes unwanted behaviour
     focusInputOnRemove  : true,           // Refocus the input when a tag is removed
-    keepInvalidTags     : false,          // if true, do not remove tags which did not pass validation
-    createInvalidTags   : true,           // if false, do not create invalid tags from invalid user input
+    keepInvalidTags     : false,          // if true, do not remove tags which did not pass validation (only when such tags are created)
+    createInvalidTags   : true,           // if false, a refused value creates no tag: typed, pasted or chosen text stays in the input to be corrected
     mixTagsAllowedAfter : /,|\.|\:|\s/,   // RegEx - Define conditions in which mix-tags content allows a tag to be added after
     mixTagsInterpolator : ['[[', ']]'],   // Interpolation for mix mode. Everything between these will become a tag, if is a valid Object
     backspace           : true,           // false / true / "edit"
     allowCaretBetweenTags : true,         // if true, allows for caret between tags
-    skipInvalid         : false,          // If `true`, do not add invalid, temporary, tags before automatically removing them
+    skipInvalid         : false,          // if true, a refused value is dropped silently: no temporary tag, no "invalid" event. Wins over "createInvalidTags: false"
     pasteAsTags         : true,           // automatically converts pasted text into tags. if "false", allows for further text editing
     editTags            : {
         clicks      : 2,                  // clicks to enter "edit-mode": 1 for single click. any other value is considered as double-click
