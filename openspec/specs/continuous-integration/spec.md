@@ -89,3 +89,10 @@ The workflow SHALL run only on GitHub's standard hosted runners, which are free 
 #### Scenario: Workflow permissions
 - **WHEN** the workflow file is read
 - **THEN** the permission of the workflow is `contents: read`, the only job that adds to it is `report` with `statuses: write`, every job runs on `ubuntu-latest`, and no secret is referenced
+
+### Requirement: The type declarations are compiled on every run
+The workflow SHALL have a job `types` that runs `pnpm run test:types`, beside the test jobs and without a browser.
+
+#### Scenario: A declaration that no longer matches the type tests
+- **WHEN** a pull request changes `src/tagify.d.ts` so that a file of `tests/types/` no longer compiles
+- **THEN** the job `types` fails
