@@ -161,6 +161,10 @@ Defects of this file that were fixed afterwards. Their tests lost the expected-f
 | 2026-12-05 | deferred 4.1 (#1513) | Firing an event reads only the own properties of its data (commit 39533fa of `master`) |
 | 2026-12-05 | deferred 1.11 (decision 39), decision 28 | `state.dropdown.suggestions` holds the whole sorted list again: `selectAll()` adds every item, the default footer appears, and custom header and footer templates get every suggestion (decided by the maintainer on 2026-12-05; the test of row dropdown 6.1 now expects the whole list) |
 | 2026-12-05 | deferred 1.8, events 2.13 | `dropdown:select` gives a string item as `{ value }` also when the list was opened without typed text (decided by the maintainer on 2026-12-05; the test of row events 2.13 now expects the object) |
+| 2026-12-06 | validation 1.2 (decision 7) | A `pattern` given as a string validates like the `pattern` attribute: `applySettings` compiles it with `new RegExp()`, except in mix mode, where the string is the start of a tag (the change `fix-validation-and-paste`, as are the rows below) |
+| 2026-12-06 | validation 1.15 (decision 6, #1074) | With `createInvalidTags: false` a refused value stays in the input after Enter, a paste or a blur: `prepareNewTagNode` gives its text back to `addTags`, as before the refactoring of 2024 (commit 2c12c02) |
+| 2026-12-06 | paste 1.3, 1.4 (decision 8, #267) | A line break in pasted text ends a tag: the paste handler cuts the text into lines, and each line is split by the delimiters |
+| 2026-12-06 | deferred 1.3, 3.4 (#1131) | Text pasted into a tag being edited is saved as it shows: the text nodes of the tag are merged after the paste, so reading its text no longer joins them with the delimiter. The caret is then put after the pasted text, which used to stay selected (decided by the maintainer on 2026-12-06, with a new test) |
 
 ## Anything not decided here
 

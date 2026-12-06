@@ -16,51 +16,51 @@
 
 ## 0. Starting state
 
-- [ ] 0.1 Verify all of: `git status --short` prints nothing; `git merge-base --is-ancestor origin/next HEAD` exits 0; `git log -1 --format=%s` prints `docs(openspec): Plan the change fix-validation-and-paste`; `git apply --check P/01-pattern-string.patch` exits 0.
+- [x] 0.1 Verify all of: `git status --short` prints nothing; `git merge-base --is-ancestor origin/next HEAD` exits 0; `git log -1 --format=%s` prints `docs(openspec): Plan the change fix-validation-and-paste`; `git apply --check P/01-pattern-string.patch` exits 0.
 
 ## 1. A `pattern` given as a string
 
-- [ ] 1.1 Run `git apply --include=src/* P/01-pattern-string.patch`. Verify: it exits 0, and `git status --short` lists only `src/tagify.js`.
-- [ ] 1.2 Run `pnpm exec playwright test tests/validation.spec.js` in the three engines. Expected: exit 1, exactly `15 failed`, each `Expected to fail, but passed.`: these five tests in each engine.
+- [x] 1.1 Run `git apply --include=src/* P/01-pattern-string.patch`. Verify: it exits 0, and `git status --short` lists only `src/tagify.js`.
+- [x] 1.2 Run `pnpm exec playwright test tests/validation.spec.js` in the three engines. Expected: exit 1, exactly `15 failed`, each `Expected to fail, but passed.`: these five tests in each engine.
   - "a refused value › a value that does not match `pattern` given as a string, typed, adds no tag, fires "invalid" with the reason and leaves the input empty"
   - the same with `pasted` in place of `typed`, and with `given to addTags()`
   - "a refused value › a value that does not match `pattern` given as a string, in the initial value, becomes no tag"
   - "`pattern` › given as a string setting, refuses a value that does not match"
-- [ ] 1.3 Run `git apply --exclude=src/* P/01-pattern-string.patch`, then the command of 1.2 again. Verify: both exit 0, and the second has no `failed` in its summary. (The patch also adds one sentence to the `pattern` row of `README.md`.)
+- [x] 1.3 Run `git apply --exclude=src/* P/01-pattern-string.patch`, then the command of 1.2 again. Verify: both exit 0, and the second has no `failed` in its summary. (The patch also adds one sentence to the `pattern` row of `README.md`.)
 
 ## 2. `createInvalidTags: false`
 
-- [ ] 2.1 Run `git apply --include=src/* P/02-create-invalid-tags.patch`. Verify: it exits 0.
-- [ ] 2.2 Run `pnpm exec playwright test tests/validation.spec.js` in the three engines. Expected: exit 1, exactly `6 failed`, each `Expected to fail, but passed.`: in each engine, "with `createInvalidTags: false` a refused value stays in the input" and "#1074 with `createInvalidTags: false` a value that does not match `pattern` creates no tag and stays in the input".
-- [ ] 2.3 Run `git apply --exclude=src/* P/02-create-invalid-tags.patch`, then the command of 2.2 again. Verify: both exit 0, no `failed`.
+- [x] 2.1 Run `git apply --include=src/* P/02-create-invalid-tags.patch`. Verify: it exits 0.
+- [x] 2.2 Run `pnpm exec playwright test tests/validation.spec.js` in the three engines. Expected: exit 1, exactly `6 failed`, each `Expected to fail, but passed.`: in each engine, "with `createInvalidTags: false` a refused value stays in the input" and "#1074 with `createInvalidTags: false` a value that does not match `pattern` creates no tag and stays in the input".
+- [x] 2.3 Run `git apply --exclude=src/* P/02-create-invalid-tags.patch`, then the command of 2.2 again. Verify: both exit 0, no `failed`.
 
 ## 3. Pasted lines
 
-- [ ] 3.1 Run `git apply --include=src/* P/03-pasted-lines.patch`. Verify: it exits 0.
-- [ ] 3.2 Run `pnpm exec playwright test tests/paste.spec.js` in the three engines. Expected: exit 1, exactly `9 failed`, each `Expected to fail, but passed.`: in each engine, "pasting several lines adds one tag per line", "pasting as tags › pasting three lines into an empty field adds one tag per line" and "pasting as tags › #267 pasted lines of e-mail addresses become one tag each, and a repeated one is refused".
-- [ ] 3.3 Run `git apply --exclude=src/* P/03-pasted-lines.patch`, then the command of 3.2 again. Verify: both exit 0, no `failed`.
+- [x] 3.1 Run `git apply --include=src/* P/03-pasted-lines.patch`. Verify: it exits 0.
+- [x] 3.2 Run `pnpm exec playwright test tests/paste.spec.js` in the three engines. Expected: exit 1, exactly `9 failed`, each `Expected to fail, but passed.`: in each engine, "pasting several lines adds one tag per line", "pasting as tags › pasting three lines into an empty field adds one tag per line" and "pasting as tags › #267 pasted lines of e-mail addresses become one tag each, and a repeated one is refused".
+- [x] 3.3 Run `git apply --exclude=src/* P/03-pasted-lines.patch`, then the command of 3.2 again. Verify: both exit 0, no `failed`.
 
 ## 4. A paste into a tag being edited
 
-- [ ] 4.1 Run `git apply --include=src/* P/04-paste-while-editing.patch`. Verify: it exits 0.
-- [ ] 4.2 Run `pnpm exec playwright test tests/paste.spec.js tests/edit-tags.spec.js` in the three engines. Expected: exit 1, exactly `6 failed`, each `Expected to fail, but passed.`: in each engine, "#1131 text and markup pasted into a tag being edited are inserted as plain text, and the tag keeps one value" (`tests/paste.spec.js`) and "text pasted into a tag being edited is inserted as plain text at the caret" (`tests/edit-tags.spec.js`).
-- [ ] 4.3 Run `git apply --exclude=src/* P/04-paste-while-editing.patch`, then the command of 4.2 again. Verify: both exit 0, no `failed`.
+- [x] 4.1 Run `git apply --include=src/* P/04-paste-while-editing.patch`. Verify: it exits 0.
+- [x] 4.2 Run `pnpm exec playwright test tests/paste.spec.js tests/edit-tags.spec.js` in the three engines. Expected: exit 1, exactly `6 failed`, each `Expected to fail, but passed.`: in each engine, "#1131 text and markup pasted into a tag being edited are inserted as plain text, and the tag keeps one value" (`tests/paste.spec.js`) and "text pasted into a tag being edited is inserted as plain text at the caret" (`tests/edit-tags.spec.js`).
+- [x] 4.3 Run `git apply --exclude=src/* P/04-paste-while-editing.patch`, then the command of 4.2 again. Verify: both exit 0, no `failed`.
 
 ## 5. The caret after a paste into a tag being edited
 
-- [ ] 5.1 Run `git apply --exclude=src/* P/05-caret-after-paste.patch`. Verify: it exits 0, and `git diff --numstat -- tests/edit-tags.spec.js` now prints `20`, `2` and the path (the two lines of the mark of group 4, and the new test).
-- [ ] 5.2 Run `pnpm exec playwright test tests/edit-tags.spec.js` in the three engines. Expected: exit 1, exactly `5 failed`, each an assertion of `t.expectTags`, not `Expected to fail, but passed.`:
+- [x] 5.1 Run `git apply --exclude=src/* P/05-caret-after-paste.patch`. Verify: it exits 0, and `git diff --numstat -- tests/edit-tags.spec.js` now prints `20`, `2` and the path (the two lines of the mark of group 4, and the new test).
+- [x] 5.2 Run `pnpm exec playwright test tests/edit-tags.spec.js` in the three engines. Expected: exit 1, exactly `5 failed`, each an assertion of `t.expectTags`, not `Expected to fail, but passed.`:
   - "text pasted into a tag being edited, at the end, leaves the caret after it" in Chromium and in Firefox, which receive `aZ` where `aboldZ` is expected (it passes in WebKit);
   - "text pasted into a tag being edited, in the middle, leaves the caret after it" in the three engines, which receive `aZb` (Chromium, Firefox) or `aXbZ` (WebKit) where `aXZb` is expected.
-- [ ] 5.3 Run `git apply --include=src/* P/05-caret-after-paste.patch`, then the command of 5.2 again. Verify: both exit 0, no `failed`.
+- [x] 5.3 Run `git apply --include=src/* P/05-caret-after-paste.patch`, then the command of 5.2 again. Verify: both exit 0, no `failed`.
 
 ## 6. Prove it and record it
 
-- [ ] 6.1 Run `git diff --shortstat -- src tests README.md`. Verify: it prints `6 files changed, 48 insertions(+), 34 deletions(-)`.
-- [ ] 6.2 Run `pnpm exec playwright test --project=chromium`, then `pnpm exec playwright test --project=firefox`, then `pnpm exec playwright test --project=webkit`. Verify: each exits 0, and no summary says `failed` (on 2026-12-06, in the prototype: Chromium 989 passed, 18 skipped; Firefox 988 passed, 19 skipped; WebKit 980 passed, 27 skipped. Once, Firefox timed out while setting up the page of "a listener added with on("dblclick") gets the element, the index and the data of the tag"; see `design.md`). If a test fails, run it alone in that engine with `--repeat-each=20 --retries=0`, report both results and stop. The flaky tests that `tagify-ci-and-prs` lists are reported like any other failure; the orchestrating session decides.
-- [ ] 6.3 Run `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first exits 0 (on 2026-12-06, in the prototype: 990 passed, 17 skipped), and `git status --short -- dist docs index.html` prints nothing afterwards.
-- [ ] 6.4 Run `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs`, then the same command with the argument `deferred`. Verify: both exit 0.
-- [ ] 6.5 In `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, in the table of the section "Fixed since", add these four rows after the last one, with the day you apply them in place of `YYYY-MM-DD`:
+- [x] 6.1 Run `git diff --shortstat -- src tests README.md`. Verify: it prints `6 files changed, 48 insertions(+), 34 deletions(-)`.
+- [x] 6.2 Run `pnpm exec playwright test --project=chromium`, then `pnpm exec playwright test --project=firefox`, then `pnpm exec playwright test --project=webkit`. Verify: each exits 0, and no summary says `failed` (on 2026-12-06, in the prototype: Chromium 989 passed, 18 skipped; Firefox 988 passed, 19 skipped; WebKit 980 passed, 27 skipped. Once, Firefox timed out while setting up the page of "a listener added with on("dblclick") gets the element, the index and the data of the tag"; see `design.md`). If a test fails, run it alone in that engine with `--repeat-each=20 --retries=0`, report both results and stop. The flaky tests that `tagify-ci-and-prs` lists are reported like any other failure; the orchestrating session decides.
+- [x] 6.3 Run `pnpm run test:dist`, then `git restore dist index.html docs/examples/dist`. Verify: the first exits 0 (on 2026-12-06, in the prototype: 990 passed, 17 skipped), and `git status --short -- dist docs index.html` prints nothing afterwards.
+- [x] 6.4 Run `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs`, then the same command with the argument `deferred`. Verify: both exit 0.
+- [x] 6.5 In `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, in the table of the section "Fixed since", add these four rows after the last one, with the day you apply them in place of `YYYY-MM-DD`:
 
   ```
   | YYYY-MM-DD | validation 1.2 (decision 7) | A `pattern` given as a string validates like the `pattern` attribute: `applySettings` compiles it with `new RegExp()`, except in mix mode, where the string is the start of a tag (the change `fix-validation-and-paste`, as are the rows below) |
@@ -70,8 +70,8 @@
   ```
 
   Verify: `git diff --numstat -- openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md` prints `4`, `0` and the path.
-- [ ] 6.6 Run `git grep -c "test.fail(" -- "tests/*.spec.js"`. Verify: the counts add up to 80, `tests/edit-tags.spec.js:2` is among them, and neither `tests/validation.spec.js` nor `tests/paste.spec.js` is listed.
-- [ ] 6.7 Run `git status --short`. Verify: it lists exactly these 8 files as modified, and nothing else: `README.md`, `src/tagify.js`, `src/parts/events.js`, `tests/validation.spec.js`, `tests/paste.spec.js`, `tests/edit-tags.spec.js`, `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md` and `openspec/changes/fix-validation-and-paste/tasks.md`.
+- [x] 6.6 Run `git grep -c "test.fail(" -- "tests/*.spec.js"`. Verify: the counts add up to 80, `tests/edit-tags.spec.js:2` is among them, and neither `tests/validation.spec.js` nor `tests/paste.spec.js` is listed.
+- [x] 6.7 Run `git status --short`. Verify: it lists exactly these 8 files as modified, and nothing else: `README.md`, `src/tagify.js`, `src/parts/events.js`, `tests/validation.spec.js`, `tests/paste.spec.js`, `tests/edit-tags.spec.js`, `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md` and `openspec/changes/fix-validation-and-paste/tasks.md`.
 
 ## 7. For the maintainer
 
