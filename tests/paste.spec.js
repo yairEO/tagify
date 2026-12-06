@@ -50,6 +50,23 @@ test('pasting several lines adds one tag per line', async ({ mount }) => {
     await t.expectTags('tag1', 'tag2', 'one', 'two', 'three')
 })
 
+// each row: the lines, the text typed before the paste, what is pasted, and the tags it gives in an empty field
+for (const [lines, typed, pasted, tags] of [
+    ['with the line breaks of Windows and of old Macs', '', 'a\r\nb\rc', ['a', 'b', 'c']],
+    ['with empty and blank lines', '', '\na\n\n  \nb\n', ['a', 'b']],
+    ['that also hold delimiters', '', 'a, b\nc', ['a', 'b', 'c']],
+    ['after typed text, which joins the first line', 'x', 'a\nb', ['xa', 'b']],
+])
+    test(`pasting lines ${lines} adds one tag per line, with one "paste" event`, async ({ mount }) => {
+        const t = await mount('<input>', recordPastes)
+
+        if (typed) await t.type(typed)
+        await t.paste(pasted)
+
+        await t.expectTags(...tags)
+        expect(await pastedTexts(t)).toEqual([pasted])
+    })
+
 test('with `pasteAsTags: false` the pasted text stays in the input', async ({ mount }) => {
     const t = await mount(FIELD, el => new Tagify(el, { pasteAsTags: false }))
 
