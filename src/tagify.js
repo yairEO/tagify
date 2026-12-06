@@ -168,6 +168,11 @@ Tagify.prototype = {
                 _s.dropdown.searchKeys.push(_s.tagTextProp)
         }
 
+        // a "pattern" given as a string validates like the "pattern" attribute (mix mode reads it as the prefix of a tag)
+        if( typeof _s.pattern == 'string' && _s.mode != 'mix' )
+            try { _s.pattern = new RegExp(_s.pattern) }
+            catch(e){}
+
         if( input.pattern )
             try { _s.pattern = new RegExp(input.pattern)  }
             catch(e){}
