@@ -371,8 +371,6 @@ test('#1167 text pasted into a new empty tag is kept when the focus leaves it', 
 })
 
 test('#1131 text and markup pasted into a tag being edited are inserted as plain text, and the tag keeps one value', async ({ mount, page }) => {
-    test.fail(true, 'the text shows `abold` without child elements, but after Enter the value is `a,bold,`: each text piece is joined with the delimiter')
-
     const t = await mount('<input value="a">')
     // the text of the only tag, whatever it reads
     const text = t.tags.locator(sel.tagText)

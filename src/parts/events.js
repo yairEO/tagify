@@ -973,6 +973,9 @@ export default {
 
             var newNode = injectAtCaret(pastedText)
             this.setRangeAtStartEnd(false, newNode)
+
+            // join the pasted text to the text around it: "input.normalize" reads each text node as a line of its own
+            tagElm.normalize()
         },
 
         onEditTagClick( tagElm, e) {
