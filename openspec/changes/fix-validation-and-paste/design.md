@@ -223,6 +223,12 @@ The scenarios of `specs/paste/spec.md` that patch 3 was measured with, and that 
 
 The maintainer asked whether `skipInvalid` and `createInvalidTags: false` are the same, to deprecate one. They are not: both create no tag, but `createInvalidTags: false` keeps the user's text to correct, and `skipInvalid` drops it silently, without an `invalid` event, and wins when both are set (`prepareNewTagNode` checks it first). Nothing is deprecated; the README rows and the comments of `defaults.js` say what each does, and the skill `tagify-internals` gets a section "Refused values" for agents. A refused value is marked in the input only when `validateTag()` refuses its text (`input.validate`); one refused for `maxTags` is not, so the README row does not promise the mark.
 
+### Proof (2026-12-06)
+
+- Each new test, and each test whose mark patch 9 removes, was run against the branch before the follow-ups and failed as task group 8 says; with the follow-ups they pass in the three engines.
+- Each fix commit was checked out alone and its spec files run in the three engines: patch 6 (6 passed), patch 7 (`validation` and `dropdown`, 662 passed; one Firefox timeout while setting up the page of an unrelated test), patch 8 (`paste` tests of `edit-tags`, 12 passed); patch 9 leaves `src/` as the final state.
+- The whole suite in the three engines: 3013 passed, 64 skipped; one WebKit failure of the known flaky test "Backspace while the frame of the field has the focus never reaches the original field, in select mode, ...", 40 of 40 alone. `pnpm run test:dist`: 1009 passed, 17 skipped. Both runs of `check-scenarios.mjs` exit 0. 75 marks remain.
+
 ### Answers of the maintainer (2026-12-06)
 
 1. The refused text goes back only after the user's own input: (a), as above (7).
