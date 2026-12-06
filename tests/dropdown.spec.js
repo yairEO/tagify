@@ -740,7 +740,7 @@ test.describe('after a selection', () => {
             await expect(t.dropdown).toHaveCount(0)
         })
 
-    test('#600 with `clearOnSelect: false`, the typed text stays after a click on a suggestion', async ({ mount }) => {
+    test('#600 with `clearOnSelect: false`, the typed text stays after a click on a suggestion, and a key typed next goes after it', async ({ mount, page }) => {
         const t = await mount('<input>', fruit, { whitelist: ['a_1', 'b_1', 'b_2', 'b_3'], dropdown: { enabled: 1, clearOnSelect: false } })
 
         await t.type('b_')
@@ -748,6 +748,11 @@ test.describe('after a selection', () => {
 
         await t.expectTags('b_1')
         await expect(t.input).toHaveText('b_')
+
+        // the focus comes back to the input from a timer, and typing waits for the guard of the choice to end
+        await expect.poll(() => t.run(tagify => !tagify.state.actions.selectOption && document.activeElement == tagify.DOM.input)).toBe(true)
+        await page.keyboard.type('2')
+        await expect(t.input).toHaveText('b_2')
     })
 
     test('by default, the typed text is cleared after a click on a suggestion', async ({ mount }) => {

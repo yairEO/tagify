@@ -278,7 +278,7 @@ export default {
 
                 shouldAddTags = text && !this.state.actions.selectOption && _s.addTagOnBlur && _s.addTagOn.includes('blur');
                 // do not add a tag if "selectOption" action was just fired (this means a tag was just added from the dropdown)
-                shouldAddTags && this.addTags(text, true)
+                shouldAddTags && this.addTags(text, true, false, true)
             }
 
             // when clicking a tag, do not consider this is a "blur" event
@@ -562,7 +562,7 @@ export default {
                             }
                             let tagData = this.state.inputSuggestion || this.state.ddItemData
                             if( tagData && _s.autoComplete.rightKey ){
-                                this.addTags([tagData], true)
+                                this.addTags([tagData], true, false, true)
                                 return;
                             }
                             break;
@@ -593,7 +593,7 @@ export default {
 
                             setTimeout(()=>{
                                 if( (!this.state.dropdown.visible || isManualDropdown) && !this.state.actions.selectOption && _s.addTagOn.includes(e.key.toLowerCase()) ) {
-                                    this.addTags([thingToAdd], true)
+                                    this.addTags([thingToAdd], true, false, true)
                                     this.state.autoCompleteData = null
                                 }
                             })
@@ -909,7 +909,7 @@ export default {
 
                     if( this.settings.pasteAsTags ){
                         // a line break ends a tag, as a delimiter does: each line is split by the delimiters on its own
-                        tagsElems = this.addTags((this.state.inputText + result).split(/\r\n|\r|\n/), true)
+                        tagsElems = this.addTags((this.state.inputText + result).split(/\r\n|\r|\n/), true, false, true)
                     }
                     else {
                         this.state.inputText = result

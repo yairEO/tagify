@@ -311,6 +311,42 @@ for (const [refused, value, init, give, text] of typedAsIs)
         expect(await t.run(tagify => tagify.value.length)).toBe(1)
     })
 
+// each row: how a refused value arrives, the field's value, the settings besides `createInvalidTags: false`, the action,
+// the text Tagify's input holds afterwards, and the text it holds once `Z` is typed (null when the input has not the
+// focus). What the user typed, pasted or chose stays, to be corrected; what came from anywhere else is dropped
+const arrivals = [
+    ['typed, when the focus leaves the field', 'a', {}, async t => { await t.type('a'); await t.page.locator('#outside').click() }, 'a', null],
+    ['pasted', 'a', {}, t => t.paste('a'), 'a', 'aZ'],
+    ['chosen from the suggestions', 'a', { whitelist: ['a'], dropdown: { enabled: 0, includeSelectedTags: true } }, async t => {
+        await t.input.click()
+        await t.listReady()
+        await t.suggestion('a').click()
+        // the focus comes back to the input from a timer, and typing waits for the guard of the choice to end
+        await expect.poll(() => t.run(tagify => !tagify.state.actions.selectOption && document.activeElement == tagify.DOM.input)).toBe(true)
+    }, 'a', 'aZ'],
+    ['in the initial value', 'a,a', {}, async () => {}, '', null],
+    ['written to the field from outside', 'a', {}, async t => {
+        await t.original.evaluate(field => { field.value = 'b,b' })
+        await t.expectTags('b')
+    }, '', null],
+    ['chosen by dropdown.selectAll() over `maxTags`', '', { whitelist: ['a', 'b', 'c', 'd', 'e'], maxTags: 2 }, t => t.run(tagify => { tagify.dropdown.selectAll() }), '', null],
+    ['given to addTags() with its second parameter', 'a', {}, t => t.run(tagify => { tagify.addTags('a', true) }), '', null],
+]
+
+for (const [way, value, settings, arrive, kept, typed] of arrivals)
+    test(`with \`createInvalidTags: false\` a refused value ${way} ${kept ? 'stays in the input' : 'is dropped'}`, async ({ mount, page }) => {
+        const t = await mount(`<input value="${value}"><button id="outside">outside</button>`, (el, settings) => new Tagify(el, { ...settings, createInvalidTags: false }), settings)
+
+        await arrive(t)
+
+        await t.events()                    // let Tagify finish before the input is read
+        await expect(t.input).toHaveText(kept)
+        if (typed == null) return
+
+        await page.keyboard.type('Z')
+        await expect(t.input).toHaveText(typed)
+    })
+
 test.describe('`skipInvalid`', () => {
     test('#1303 with an enforced whitelist, a refused value never becomes a tag element and fires no "invalid"', async ({ mount }) => {
         const t = await mount('<input>', el => new Tagify(el, { skipInvalid: true, enforceWhitelist: true, whitelist: ['a'] }))

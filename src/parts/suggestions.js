@@ -162,7 +162,7 @@ export default {
                                             this.dropdown.hide()
 
                                         if( !isMixMode )
-                                            this.addTags(this.state.inputText.trim(), true)
+                                            this.addTags(this.state.inputText.trim(), true, false, true)
                                     })
                                     .catch(err => logger.warn(err))
 
@@ -356,7 +356,7 @@ export default {
         }
         // Tagify instances should re-focus to the input element once an option was selected, to allow continuous typing
         else {
-            this[isMixMode ? "addMixTags" : "addTags"]([tagData || this.input.raw.call(this)], clearOnSelect)
+            this[isMixMode ? "addMixTags" : "addTags"]([tagData || this.input.raw.call(this)], clearOnSelect, false, true)
         }
 
         if( !isMixMode && !this.DOM.input.parentNode )
@@ -364,6 +364,7 @@ export default {
 
         setTimeout(() => {
             this.DOM.input.focus()
+            isMixMode || this.setRangeAtStartEnd(false, this.DOM.input) // a refused or kept text stays in the input: type on after it
             this.toggleFocusClass(true)
         })
 

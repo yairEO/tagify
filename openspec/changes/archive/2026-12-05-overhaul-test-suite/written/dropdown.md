@@ -41,7 +41,7 @@ dropdown 3.8 | "dropdown:show" and "dropdown:hide" carry the instance, whose lis
 dropdown 3.9 | removing a tag while the list is open lists it again, and fires "dropdown:updated"
 dropdown 3.10 | #382 scrolling the list fires "dropdown:scroll" with the scrolled percentage, a whole number
 dropdown 3.11 | #299 with `closeOnSelect: false`, the list stays open after a click and after Enter
-dropdown 3.12 | #600 with `clearOnSelect: false`, the typed text stays after a click on a suggestion
+dropdown 3.12 | #600 with `clearOnSelect: false`, the typed text stays after a click on a suggestion, and a key typed next goes after it
 dropdown 3.13 | by default, the typed text is cleared after a click on a suggestion
 dropdown 3.14 | #249 a suggestion of a whitelist set on "input" is added once, and later typing stays in the input
 dropdown 3.15 | #122 #116 an empty whitelist shows no list, and `dropdown.show()` after filling it does
