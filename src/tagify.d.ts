@@ -99,7 +99,7 @@ declare class Tagify<T extends Tagify.TagData = Tagify.TagData> {
     /**
      * Removes tags. Without arguments: the last tag
      * @param tagElms a tag element, a tag's value, or an array of these
-     * @param silent removes the element only: the value of the field stays, and no "remove" fires
+     * @param silent removes the element only: the value of the field stays as it is
      * @param tranDuration the length of the hide transition, in milliseconds
      * @returns a promise that settles once the `beforeRemoveTag` hook has allowed or refused it; `undefined` when there was nothing to remove
      */
@@ -456,7 +456,7 @@ declare namespace Tagify {
          * Mix mode gives `tags` for `addMixTags()`. For a tag the user typed it gives `data` and, in `tag`, a copy of an internal object which is not an element
          */
         add: { tag?: HTMLElement; index?: number; data?: T; tags?: Array<{ tagElm: HTMLElement; tagData: T } | Element> }
-        /** `data` is missing for a refused tag that Tagify removes by itself. `removeAllTags()` fires the event once, with none of the three */
+        /** `data` is missing when the removed tag is a refused one that was kept (`keepInvalidTags`). `removeAllTags()` fires the event once, with none of the three */
         remove: { tag?: HTMLElement; index?: number; data?: T }
         /** `message`: the reason the tag was refused. `index` is missing when the tag was refused at the end of an edit */
         invalid: { tag: HTMLElement; index?: number; data: T; message: string | boolean }
