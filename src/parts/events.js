@@ -908,8 +908,16 @@ export default {
                     this.injectAtCaret(result, window.getSelection().getRangeAt(0))
 
                     if( this.settings.pasteAsTags ){
-                        // a line break ends a tag, as a delimiter does: each line is split by the delimiters on its own
-                        tagsElems = this.addTags((this.state.inputText + result).split(/\r\n|\r|\n/), true, false, true)
+                        // the text already typed joins the start of the pasted text
+                        var fullText = this.state.inputText + result,
+                            // a line break ends a tag, as a delimiter does: "addTags" then splits each line by the delimiters
+                            lines = fullText.split(/\r\n|\r|\n/),
+                            clearInput = true,
+                            skipInvalid = false,
+                            // with "createInvalidTags: false", a refused pasted value goes back to the input, to be corrected
+                            keepInvalidInput = true;
+
+                        tagsElems = this.addTags(lines, clearInput, skipInvalid, keepInvalidInput)
                     }
                     else {
                         this.state.inputText = result

@@ -93,6 +93,8 @@ Applied by the orchestrating session on 2026-12-06, after the review of #1538 (`
 - [x] 8.8 Run the three engines on the whole suite, `pnpm run test:dist` (then restore), and both runs of `check-scenarios.mjs`. Verify: each exits 0; record the counts in `design.md`. Done on 2026-12-06: Chromium, Firefox and WebKit 3013 passed, 64 skipped, and one WebKit failure of the known flaky test "Backspace while the frame of the field has the focus never reaches the original field, in select mode, ...", which then passed 40 of 40 alone; `pnpm run test:dist` 1009 passed, 17 skipped; both `check-scenarios.mjs` runs exit 0.
 - [x] 8.9 In "Fixed since" of `decisions.md`, add one row for patch 9 (the five marks) and extend the row of validation 1.15 with patches 6 and 7. Verify: `git grep -c "test.fail(" -- "tests/*.spec.js"` adds up to 75.
 
+- [x] 8.10 The maintainer's review of 2026-12-06 asked for two passages to be easier to read: the paste's call of `addTags` (`onPaste`), now in named steps, and the caret after a chosen suggestion (`selectOption`), now an `if` with its reason. No behaviour changes; patches 03 and 07 of `reference/` keep the first wording.
+
 ## Workflow follow-up
 
 - Before handing over the tasks, the orchestrating session makes the branch `fix/validation-and-paste` from `origin/next` and commits this change folder on it as `docs(openspec): Plan the change fix-validation-and-paste`.
