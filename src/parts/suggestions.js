@@ -435,6 +435,7 @@ export default {
             searchBy,
             isDuplicate,
             niddle,
+            sortedList,
             i = 0;
 
         value = (_s.mode == 'select' && this.value.length && this.value[0][_s.tagTextProp] == value
@@ -446,7 +447,7 @@ export default {
                 ? whitelist
                 : whitelist.filter(item => !this.isTagDuplicate( isObject(item) ? item.value : item )) // don't include tags which have already been added.
 
-            var sortedList = hasCustomSort ? _sd.sortby(list, niddle) : list
+            sortedList = hasCustomSort ? _sd.sortby(list, niddle) : list
 
             // the whole list, for "selectAll" and the templates of the header and the footer
             this.state.dropdown.suggestions = sortedList;
@@ -520,7 +521,7 @@ export default {
         this.state.dropdown.suggestions = exactMatchesList.concat(list);
 
         // custom sorting function
-        var sortedList = hasCustomSort ? _sd.sortby(exactMatchesList.concat(list), niddle) : exactMatchesList.concat(list)
+        sortedList = hasCustomSort ? _sd.sortby(exactMatchesList.concat(list), niddle) : exactMatchesList.concat(list)
 
         // the whole list, for "selectAll" and the templates of the header and the footer
         this.state.dropdown.suggestions = sortedList;
