@@ -282,6 +282,35 @@ test('#1074 with `createInvalidTags: false` a value that does not match `pattern
     expect(await t.addedTags()).toEqual(['123'])
 })
 
+// each row: the refused value, the field's value, the settings (a function, because a function setting cannot travel to
+// the page as data), how the user gives the value, and the text that goes back to the input, which is not the value
+// Tagify refuses
+const typedAsIs = [
+    ['a duplicate whitelist item chosen from the suggestions, shown by its `tagTextProp`', '[{"value":"u1","name":"John"}]', el => new Tagify(el, {
+        createInvalidTags: false, tagTextProp: 'name', whitelist: [{ value: 'u1', name: 'John' }, { value: 'u2', name: 'Jane' }],
+        dropdown: { enabled: 0, includeSelectedTags: true, mapValueTo: 'name' },
+    }), async t => {
+        await t.input.click()
+        await t.listReady()
+        await t.suggestion('John').click()
+    }, 'John'],
+    ['a duplicate made by `transformTag`', 'A', el => new Tagify(el, { createInvalidTags: false, transformTag: tagData => { tagData.value = tagData.value.toUpperCase() } }), async t => {
+        await t.type('a')
+        await t.press('Enter')
+    }, 'a'],
+]
+
+for (const [refused, value, init, give, text] of typedAsIs)
+    test(`with \`createInvalidTags: false\` ${refused} goes back to the input as it was typed`, async ({ mount }) => {
+        const t = await mount(`<input value='${value}'>`, init)
+
+        await give(t)
+
+        await t.events()                        // let Tagify finish before the input is read
+        await expect(t.input).toHaveText(text)
+        expect(await t.run(tagify => tagify.value.length)).toBe(1)
+    })
+
 test.describe('`skipInvalid`', () => {
     test('#1303 with an enforced whitelist, a refused value never becomes a tag element and fires no "invalid"', async ({ mount }) => {
         const t = await mount('<input>', el => new Tagify(el, { skipInvalid: true, enforceWhitelist: true, whitelist: ['a'] }))

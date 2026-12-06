@@ -1510,7 +1510,7 @@ Tagify.prototype = {
                 this.flashTag( this.getTagElmByValue(tagData.value) )
 
             if( !_s.createInvalidTags ){
-                aggregatedInvalidInput.push(tagData.value)
+                aggregatedInvalidInput.push(originalData[_s.tagTextProp] || originalData.value) // the text as it was typed
                 return {aggregatedInvalidInput}
             }
         }
