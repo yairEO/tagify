@@ -253,8 +253,6 @@ test.describe('`keepInvalidTags`', () => {
 })
 
 test('with `createInvalidTags: false` a refused value stays in the input', async ({ mount }) => {
-    test.fail(true, 'no tag is created, but the typed text is cleared')
-
     const t = await mount('<input value="a">', el => new Tagify(el, { createInvalidTags: false }))
 
     await t.type('a')
@@ -266,8 +264,6 @@ test('with `createInvalidTags: false` a refused value stays in the input', async
 })
 
 test('#1074 with `createInvalidTags: false` a value that does not match `pattern` creates no tag and stays in the input', async ({ mount }) => {
-    test.fail(true, 'no tag element is created, but the input is emptied')
-
     const t = await mount('<input>', el => new Tagify(el, { createInvalidTags: false, pattern: /^\d+$/ }))
 
     await t.watchTags()
