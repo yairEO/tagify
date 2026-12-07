@@ -1,0 +1,75 @@
+diff --git a/src/parts/suggestions.js b/src/parts/suggestions.js
+index e0bc460..3874dd6 100644
+--- a/src/parts/suggestions.js
++++ b/src/parts/suggestions.js
+@@ -342,7 +342,8 @@ export default {
+         // A whitelist of strings listed without typed text holds its items as strings: the event gets them as objects, as after typing
+         this.trigger('dropdown:select', {data: tagData == null || isObject(tagData) ? tagData : {value: tagData}, elm, event})
+ 
+-        if( !tagData && !isNoMatch ){
++        // the number 0 is an item too (#1363)
++        if( tagData == null && !isNoMatch ){
+             closeOnSelect && setTimeout(this.dropdown.hide.bind(this))
+             return
+         }
+@@ -356,7 +357,7 @@ export default {
+         }
+         // Tagify instances should re-focus to the input element once an option was selected, to allow continuous typing
+         else {
+-            this[isMixMode ? "addMixTags" : "addTags"]([tagData || this.input.raw.call(this)], clearOnSelect, false, true)
++            this[isMixMode ? "addMixTags" : "addTags"]([tagData ?? this.input.raw.call(this)], clearOnSelect, false, true)
+         }
+ 
+         if( !isMixMode && !this.DOM.input.parentNode )
+diff --git a/tests/dropdown.spec.js b/tests/dropdown.spec.js
+index a69ba12..31e2e97 100644
+--- a/tests/dropdown.spec.js
++++ b/tests/dropdown.spec.js
+@@ -17,17 +17,15 @@ const boxes = page => page.evaluate(() => {
+ })
+ 
+ test.describe('values that need care', () => {
+-    // each row: the whitelist, and why selecting its first item fails today (nothing when it works)
++    // each row: the whitelist
+     const zeros = [
+         [[{ value: 0 }, { value: 1 }]],
+         [['0', '1']],
+-        [[0, 1], 'the click fires "dropdown:select" but adds no tag: a whitelist item that is the number 0 counts as "no value"'],
++        [[0, 1]],
+     ]
+ 
+-    for (const [whitelist, defect] of zeros)
++    for (const [whitelist] of zeros)
+         test(`#1363 the suggestion 0 of the whitelist ${JSON.stringify(whitelist)} can be selected`, async ({ mount }) => {
+-            test.fail(!!defect, defect)
+-
+             const t = await mount('<input>', withWhitelist, whitelist)
+ 
+             await t.input.click()
+diff --git a/tests/recipes.spec.js b/tests/recipes.spec.js
+index dadb614..85860e7 100644
+--- a/tests/recipes.spec.js
++++ b/tests/recipes.spec.js
+@@ -10,18 +10,16 @@ const loading = new RegExp(sel.tagLoading.slice(1))
+ test.describe('README: Basic Usage Examples', () => {
+     const whitelist = ['foo', 'bar', 'and baz', 0, 1, 2]
+ 
+-    // each case: the `dropdown` settings, the text typed (none: the list opens on a click), the list then shown, the
+-    // suggestion clicked, and why adding it fails today (nothing when it works)
++    // each case: the `dropdown` settings, the text typed (none: the list opens on a click), the list then shown, and the
++    // suggestion clicked
+     const cases = [
+         [{}, 'ba', ['bar', 'and baz'], 'and baz'],
+         [{ enabled: 0 }, null, ['foo', 'bar', 'and baz', '0', '1', '2'], '1'],
+-        [{ enabled: 0 }, null, ['foo', 'bar', 'and baz', '0', '1', '2'], '0', 'the click on `0` adds no tag'],
++        [{ enabled: 0 }, null, ['foo', 'bar', 'and baz', '0', '1', '2'], '0'],
+     ]
+ 
+-    for (const [dropdown, typed, list, chosen, defect] of cases)
++    for (const [dropdown, typed, list, chosen] of cases)
+         test(`README: Basic Usage Examples, a whitelist of strings and numbers lists ${JSON.stringify(list)} and a click on "${chosen}" adds it`, async ({ mount }) => {
+-            test.fail(!!defect, defect)
+-
+             const t = await mount('<input>', (el, { whitelist, dropdown }) => new Tagify(el, { whitelist, dropdown }), { whitelist, dropdown })
+ 
+             if (typed) await t.type(typed)

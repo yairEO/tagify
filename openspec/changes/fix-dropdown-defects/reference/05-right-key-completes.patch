@@ -1,0 +1,79 @@
+diff --git a/README.md b/README.md
+index 1efde35..a048a12 100644
+--- a/README.md
++++ b/README.md
+@@ -1214,7 +1214,7 @@ userInput                      | <sub>Boolean</sub>           | true
+ focusable                      | <sub>Boolean</sub>           | true                                        | Allow the component as a whole to recieve focus. Implementations of Tagify without an external border should not allow 'focusability' which causes unwanted behaviour.
+ focusInputOnRemove             | <sub>Boolean</sub>           | true                                        | Refocus the input when a tag is removed
+ autoComplete.enabled           | <sub>Boolean</sub>           | true                                        | Tries to suggest the input's value while typing (match from whitelist) by adding the rest of term as grayed-out text
+-autoComplete.rightKey          | <sub>Boolean</sub>           | false                                       | If `true`, when `→` is pressed, use the suggested value to create a tag, else just auto-completes the input. In mixed-mode this is ignored and treated as "true". When **`allowCaretBetweenTags`** is `true`, <kbd>→</kbd> first moves the input past the next tag if possible; accepting a suggestion with <kbd>→</kbd> applies when the input does not move. Arrow behavior also interacts with the suggestions dropdown in that mode.
++autoComplete.rightKey          | <sub>Boolean</sub>           | false                                       | If `true`, when `→` is pressed, use the suggested value to create a tag, else just auto-completes the input (when the caret is at the end of the typed text). In mixed-mode this is ignored and treated as "true". When **`allowCaretBetweenTags`** is `true`, <kbd>→</kbd> first moves the input past the next tag if possible; accepting a suggestion with <kbd>→</kbd> applies when the input does not move. Arrow behavior also interacts with the suggestions dropdown in that mode.
+ autoComplete.tabKey            | <sub>Boolean</sub>           | true                                        | If `true`, the first <kbd>Tab</kbd> on a highlighted suggestion only auto-completes the input's text, and a second one adds it as a tag (considering the `addTagOn` setting). If `false`, one <kbd>Tab</kbd> adds the highlighted suggestion as a tag, as <kbd>Enter</kbd> does.
+ whitelist                      | <sub>Array</sub>             | `[]`                                        | An array of allowed tags (*Strings* or *Objects*). When using *Objects* in the *whitelist* array a `value` property is a must & should be unique. <br/>Also, the *whitelist used for auto-completion when `autoComplete.enabled` is `true`
+ blacklist                      | <sub>Array</sub>             | `[]`                                        | An array of tags which aren't allowed
+diff --git a/src/parts/suggestions.js b/src/parts/suggestions.js
+index 3b228eb..bc39450 100644
+--- a/src/parts/suggestions.js
++++ b/src/parts/suggestions.js
+@@ -1,4 +1,4 @@
+-import { isObject, escapeHTML, extend, unaccent, logger } from './helpers'
++import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag } from './helpers'
+ 
+ 
+ /**
+@@ -114,12 +114,18 @@ export default {
+                                 this.dropdown.hide();
+                                 break;
+ 
+-                            case 'ArrowRight' :
++                            case 'ArrowRight' : {
++                                // the text from the caret to the end of the input
++                                let afterCaret = window.getSelection().rangeCount && window.getSelection().getRangeAt(0).cloneRange()
++                                afterCaret && afterCaret.setEnd(this.DOM.input, this.DOM.input.childNodes.length)
++
+                                 // do not continue if the left arrow key was pressed while typing, because assuming the user wants to bypass any of the below logic and edit the content without intervention.
+                                 // also do not procceed if a tag should be created when the setting `autoComplete.rightKey` is set to `true`.
+-                                // also do not procceed if the caret is between tags and the user is trying to move the caret to the right
+-                                if( this.state.actions.ArrowLeft || _s.autoComplete.rightKey || _s.allowCaretBetweenTags )
++                                // also do not procceed if the caret is between tags and the user is trying to move the caret to the right,
++                                // or if text follows the caret: the key moves the caret then
++                                if( this.state.actions.ArrowLeft || _s.autoComplete.rightKey || (_s.allowCaretBetweenTags && isNodeTag.call(this, this.DOM.input.nextElementSibling)) || !afterCaret || afterCaret.toString() )
+                                     return
++                            }
+                             case 'Tab' : {
+                                 let shouldAutocompleteOnKey = e.key != 'Tab' || _s.autoComplete.tabKey,
+                                     // with nothing typed there is nothing to complete: Tab leaves the field (#1480)
+diff --git a/tests/dropdown.spec.js b/tests/dropdown.spec.js
+index 2194c6c..9d5efc7 100644
+--- a/tests/dropdown.spec.js
++++ b/tests/dropdown.spec.js
+@@ -95,8 +95,6 @@ test.describe('the Tab key', () => {
+ 
+ test.describe('the right arrow key', () => {
+     test('completes the suggested text', async ({ mount }) => {
+-        test.fail(true, 'nothing happens with the default settings: it completes only when `allowCaretBetweenTags` is off')
+-
+         const t = await mount('<input>', fruit)
+ 
+         await t.type('ap')
+@@ -107,6 +105,20 @@ test.describe('the right arrow key', () => {
+         await t.expectTags()
+     })
+ 
++    test('with the caret inside the typed text, moves the caret and completes nothing', async ({ mount }) => {
++        const t = await mount('<input>', fruit)
++
++        await t.type('ap')
++        await t.listReady()
++        await t.press('ArrowLeft')
++        await t.press('ArrowLeft')
++        await t.press('ArrowRight')
++        await t.type('x')
++
++        await expect(t.input).toHaveText('axp')
++        await t.expectTags()
++    })
++
+     test('with `autoComplete.rightKey: true`, adds the suggested tag', async ({ mount }) => {
+         const t = await mount('<input>', fruit, { autoComplete: { rightKey: true } })
+ 
