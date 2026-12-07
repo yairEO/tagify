@@ -1,0 +1,80 @@
+diff --git a/README.md b/README.md
+index a6cb139..1efde35 100644
+--- a/README.md
++++ b/README.md
+@@ -1215,7 +1215,7 @@ focusable                      | <sub>Boolean</sub>           | true
+ focusInputOnRemove             | <sub>Boolean</sub>           | true                                        | Refocus the input when a tag is removed
+ autoComplete.enabled           | <sub>Boolean</sub>           | true                                        | Tries to suggest the input's value while typing (match from whitelist) by adding the rest of term as grayed-out text
+ autoComplete.rightKey          | <sub>Boolean</sub>           | false                                       | If `true`, when `→` is pressed, use the suggested value to create a tag, else just auto-completes the input. In mixed-mode this is ignored and treated as "true". When **`allowCaretBetweenTags`** is `true`, <kbd>→</kbd> first moves the input past the next tag if possible; accepting a suggestion with <kbd>→</kbd> applies when the input does not move. Arrow behavior also interacts with the suggestions dropdown in that mode.
+-autoComplete.tabKey            | <sub>Boolean</sub>           | false                                       | If `true`, pressing `tab` key would only auto-complete (if a suggestion is highlighted) but will not convert to a tag (like `rightKey` does) also, unless clicked again (considering the `addTagOn` setting).
++autoComplete.tabKey            | <sub>Boolean</sub>           | true                                        | If `true`, the first <kbd>Tab</kbd> on a highlighted suggestion only auto-completes the input's text, and a second one adds it as a tag (considering the `addTagOn` setting). If `false`, one <kbd>Tab</kbd> adds the highlighted suggestion as a tag, as <kbd>Enter</kbd> does.
+ whitelist                      | <sub>Array</sub>             | `[]`                                        | An array of allowed tags (*Strings* or *Objects*). When using *Objects* in the *whitelist* array a `value` property is a must & should be unique. <br/>Also, the *whitelist used for auto-completion when `autoComplete.enabled` is `true`
+ blacklist                      | <sub>Array</sub>             | `[]`                                        | An array of tags which aren't allowed
+ addTagOnBlur                   | <sub>Boolean</sub>           | true                                        | Automatically adds the text which was inputed as a tag when blur event happens
+diff --git a/src/parts/defaults.js b/src/parts/defaults.js
+index 2227879..feba1fc 100644
+--- a/src/parts/defaults.js
++++ b/src/parts/defaults.js
+@@ -40,7 +40,7 @@ export default {
+     autoComplete: {
+         enabled: true,        // Tries to suggest the input's value while typing (match from whitelist) by adding the rest of term as grayed-out text
+         rightKey: false,      // If `true`, when Right key is pressed, use the suggested value to create a tag, else just auto-completes the input. in mixed-mode this is set to "true"
+-        tabKey: false,        // If 'true`, pressing `tab` key would only auto-complete but not also convert to a tag (like `rightKey` does).
++        tabKey: true,         // If `true`, the first Tab on a highlighted suggestion only auto-completes and a second Tab adds the tag. If `false`, one Tab adds it.
+     },
+ 
+     classNames: {
+diff --git a/src/parts/suggestions.js b/src/parts/suggestions.js
+index f1488ea..006567f 100644
+--- a/src/parts/suggestions.js
++++ b/src/parts/suggestions.js
+@@ -53,8 +53,8 @@ export default {
+                     isSelectMode = _s.mode == 'select';
+ 
+                 // prevented here, at once, for the same reason as in the "keydown" handler of the input:
+-                // Enter always, and Tab when it is about to complete the highlighted suggestion (the condition of that case below)
+-                if( e.key == 'Enter' || (e.key == 'Tab' && !isMixMode && !isSelectMode && selectedElm && (!_s.autoComplete.rightKey || !_s.autoComplete.tabKey) && !this.state.editing && selectedElmData) )
++                // Enter always, and Tab when it is about to complete or choose the highlighted suggestion (the condition of that case below)
++                if( e.key == 'Enter' || (e.key == 'Tab' && !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData) )
+                     e.preventDefault()
+ 
+                 _s.hooks.beforeKeyDown(e, {tagify:this})
+@@ -121,10 +121,11 @@ export default {
+                                 if( this.state.actions.ArrowLeft || _s.autoComplete.rightKey || _s.allowCaretBetweenTags )
+                                     return
+                             case 'Tab' : {
+-                                let shouldAutocompleteOnKey = !_s.autoComplete.rightKey || !_s.autoComplete.tabKey
++                                let shouldAutocompleteOnKey = e.key != 'Tab' || _s.autoComplete.tabKey,
++                                    hasHighlighted = !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData
+ 
+                                 // in mix-mode, treat arrowRight like Enter key, so a tag will be created
+-                                if( !isMixMode && !isSelectMode && selectedElm && shouldAutocompleteOnKey && !this.state.editing && selectedElmData ){
++                                if( hasHighlighted && shouldAutocompleteOnKey ){
+                                     e.preventDefault() // prevents blur so the autocomplete suggestion will not become a tag
+                                     var value = this.dropdown.getMappedValue(selectedElmData)
+ 
+@@ -132,7 +133,10 @@ export default {
+                                     this.input.autocomplete.set.call(this, value)
+                                     return false
+                                 }
+-                                return true
++
++                                // with "autoComplete.tabKey: false" Tab chooses the highlighted suggestion, as Enter does (the case below)
++                                if( !hasHighlighted )
++                                    return true
+                             }
+                             case 'Enter' : {
+                                 e.preventDefault()
+diff --git a/tests/dropdown.spec.js b/tests/dropdown.spec.js
+index 31e2e97..420ce4a 100644
+--- a/tests/dropdown.spec.js
++++ b/tests/dropdown.spec.js
+@@ -71,8 +71,6 @@ test.describe('the Tab key', () => {
+         })
+ 
+     test('with `autoComplete.tabKey: false`, one Tab adds the highlighted suggestion', async ({ mount }) => {
+-        test.fail(true, 'the setting is ignored: the first Tab only completes the text, whatever its value')
+-
+         const t = await mount('<input>', fruit, { autoComplete: { tabKey: false } })
+ 
+         await t.type('ap')

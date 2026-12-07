@@ -1,0 +1,36 @@
+diff --git a/src/parts/suggestions.js b/src/parts/suggestions.js
+index 006567f..3b228eb 100644
+--- a/src/parts/suggestions.js
++++ b/src/parts/suggestions.js
+@@ -54,7 +54,7 @@ export default {
+ 
+                 // prevented here, at once, for the same reason as in the "keydown" handler of the input:
+                 // Enter always, and Tab when it is about to complete or choose the highlighted suggestion (the condition of that case below)
+-                if( e.key == 'Enter' || (e.key == 'Tab' && !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData) )
++                if( e.key == 'Enter' || (e.key == 'Tab' && !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText) )
+                     e.preventDefault()
+ 
+                 _s.hooks.beforeKeyDown(e, {tagify:this})
+@@ -122,7 +122,8 @@ export default {
+                                     return
+                             case 'Tab' : {
+                                 let shouldAutocompleteOnKey = e.key != 'Tab' || _s.autoComplete.tabKey,
+-                                    hasHighlighted = !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData
++                                    // with nothing typed there is nothing to complete: Tab leaves the field (#1480)
++                                    hasHighlighted = !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText
+ 
+                                 // in mix-mode, treat arrowRight like Enter key, so a tag will be created
+                                 if( hasHighlighted && shouldAutocompleteOnKey ){
+diff --git a/tests/dropdown.spec.js b/tests/dropdown.spec.js
+index 420ce4a..2194c6c 100644
+--- a/tests/dropdown.spec.js
++++ b/tests/dropdown.spec.js
+@@ -81,8 +81,6 @@ test.describe('the Tab key', () => {
+     })
+ 
+     test('#1480 #293 with nothing typed, leaves a field whose list is open', async ({ mount, page }) => {
+-        test.fail(true, 'the first suggestion is copied into the input and the focus stays in the field')
+-
+         const t = await mount('<input><button>next</button>', fruit, { dropdown: { enabled: 0 } })
+ 
+         await t.input.click()
