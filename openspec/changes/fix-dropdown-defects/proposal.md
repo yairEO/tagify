@@ -25,7 +25,7 @@ Left out:
 - The two marks of a list closed before it was drawn (rows deferred 1.6 and 1.7, `tests/dropdown.spec.js`, "a list closed before it was drawn"). The fix built for them (`hide()` also closing a list that `show()` has not drawn yet) made a passing test fail in WebKit, 40 runs of 40: "#1383 a click on the padding of an unfocused field shows the list". WebKit's focus sequence for that click hides the list before it is drawn, and the list appeared only because of the defect. Repairing both reaches into the focus handling (`onFocusBlur`), which the change for the keys and the focus is planning; see `design.md`, "Left out". The marks stay.
 - The dead assignment in `filterListItems` (`this.state.dropdown.suggestions = exactMatchesList.concat(list)`, overwritten six lines later), left for this change by the review of #1537. No patch here touches `filterListItems`.
 
-**Can a correct program observe the difference?** Yes, for 2, 3 and 5; 1 and 4 turn a choice that did nothing, and a Tab that kept the focus, into what the decisions say. Cause 3 is breaking: the default of `autoComplete.tabKey` changes from `false` to `true`, and a page that sets `tabKey: false` gets one Tab that adds the tag. The release-notes lines are in `design.md`, decision 4; the maintainer confirms them (task 7.2).
+**Can a correct program observe the difference?** Yes, for 2, 3 and 5; 1 and 4 turn a choice that did nothing, and a Tab that kept the focus, into what the decisions say. Cause 3 is breaking: the default of `autoComplete.tabKey` changes from `false` to `true`, and a page that sets `tabKey: false` gets one Tab that adds the tag. The release-notes lines are in `design.md`, decision 4; the maintainer confirms them (task 7.1).
 
 ## Capabilities
 
