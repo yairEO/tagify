@@ -11,7 +11,7 @@
    Do not edit `dist/`, `docs/` or `index.html`, nor `README.md` or the skill by hand. Do not change an assertion by hand, and do not add `test.skip`, `test.fixme` or a mark.
 3. If a command fails or a verification does not hold, stop: leave the working tree as it is and report the task number, the command and its complete output. A failure that this file announces as expected is not a failure; any other one is, and so is an announced failure that does not happen.
 4. Never commit, push or open a pull request. The session that orchestrates does that (`tagify-ci-and-prs`), one commit per group, from the patches (see "Workflow follow-up").
-5. Groups 1 to 6 must be done in their order: each patch is made on top of the one before. Every group has the same three steps: apply the source part of its patch and see its marked tests pass unexpectedly; apply the rest; see its files pass. Group 6 starts only after the maintainer's answer of task 6.0.
+5. Groups 1 to 6 must be done in their order: each patch is made on top of the one before. Every group has the same three steps (group 4 adds a fourth, and group 6 starts with the maintainer's task 6.0): apply the source part of its patch and see its marked tests pass unexpectedly; apply the rest; see its files pass. Group 6 starts only after the maintainer's answer of task 6.0.
 6. `P` stands for `openspec/changes/fix-keyboard-and-focus-defects/reference`. "In the three engines" means the command ends with `--project=chromium --project=firefox --project=webkit`.
 
 ## 0. Starting state
@@ -21,7 +21,7 @@
 
 ## 1. A rejected key in the open list
 
-- [ ] 1.1 Run `git apply --include=src/* P/01-list-hook-rejects.patch`. Verify: it exits 0, and `git status --short` lists only `src/parts/suggestions.js`.
+- [ ] 1.1 Run `git apply --include=src/* P/01-list-hook-rejects.patch`. Verify: it exits 0, and `git status --short` lists only `src/parts/suggestions.js` and this file, `openspec/changes/fix-keyboard-and-focus-defects/tasks.md` (ticked, with the sum of 0.2).
 - [ ] 1.2 Run `pnpm exec playwright test tests/keyboard.spec.js` in the three engines. Expected: exit 1 with exactly `6 failed`, each `Expected to fail, but passed.`: in each engine, "the `beforeKeyDown` hook › when it rejects ArrowDown in an open list, the key does nothing and nothing is thrown" and the same with `Enter`.
 - [ ] 1.3 Run `git apply --exclude=src/* P/01-list-hook-rejects.patch`, then the command of 1.2 again. Verify: the first exits 0; the second exits 0 and its summary has no `failed`.
 
@@ -42,7 +42,7 @@
 - [ ] 4.1 Run `git apply --include=src/* P/04-x-button-keeps-the-focus.patch`. Verify: it exits 0.
 - [ ] 4.2 Run `pnpm exec playwright test tests/keyboard.spec.js` in the three engines. Expected: exit 1, exactly `9 failed`, each `Expected to fail, but passed.`: in each engine, the three tests of "accessibility" whose titles start with "with `a11y.focusableTags`, Tab walks", "with `a11y.focusableTags`, Shift+Tab from the input walks" and "with `a11y.focusableTags`, Enter on the focused × button".
 - [ ] 4.3 Run `git apply --exclude=src/* P/04-x-button-keeps-the-focus.patch`, then the command of 4.2 again. Verify: both exit 0, no `failed`.
-- [ ] 4.4 Run `pnpm exec playwright test tests/remove-tags.spec.js` in the three engines. Verify: it exits 0 and its summary has no `failed`. This file holds most tests that click a ×, among them the two of "#1444 focus after a click on the X button"; its #910 test still carries its mark here (group 5).
+- [ ] 4.4 Run `pnpm exec playwright test tests/remove-tags.spec.js` in the three engines. Verify: it exits 0 and its summary has no `failed`. This file holds many of the tests that click a ×, among them the two of "#1444 focus after a click on the X button" (the others are spread over the suite, which 7.3 runs); its #910 test still carries its mark here (group 5).
 
 ## 5. Backspace reads the text when the key is pressed
 
@@ -52,7 +52,7 @@
 
 ## 6. A click on the padding (only after task 6.0)
 
-- [ ] 6.0 **(maintainer)** Answer "Open Questions", 2, of `design.md`: may the two passing tests change as patch 06 changes them? Record the answer here. If the answer is no, do not apply patch 06: mark 6.1 to 6.3 as dropped, and in group 7 leave out the row of deferred 3.12, count 7 marks fewer instead of 8 in 7.6 (with `tests/focus.spec.js:4`), and expect 8 modified files in 7.7, without `tests/focus.spec.js`, `tests/add-tags.spec.js`, `tests/select-mode.spec.js` and the skill, plus nothing else.
+- [ ] 6.0 **(maintainer)** Answer "Open Questions", 2, of `design.md`: may the two passing tests change as patch 06 changes them? Record the answer here. If the answer is no, do not apply patch 06: mark 6.1 to 6.3 as dropped, and in group 7 expect `6 files changed, 16 insertions(+), 22 deletions(-)` in 7.1, leave out the row of deferred 3.12 in 7.5 (its `numstat` then prints `5`), count 7 marks fewer instead of 8 in 7.6 (with `tests/focus.spec.js:4`), and expect 8 modified files in 7.7, without `tests/focus.spec.js`, `tests/add-tags.spec.js`, `tests/select-mode.spec.js` and the skill, plus nothing else.
 - [ ] 6.1 Run `git apply --include=src/* P/06-click-on-the-padding.patch`. Verify: it exits 0.
 - [ ] 6.2 Run `pnpm exec playwright test tests/focus.spec.js tests/add-tags.spec.js tests/select-mode.spec.js` in the three engines. Expected: exit 1, exactly `9 failed`. In each engine: "keeping the focus › a click on the padding of a field that does not have the focus focuses the input, and the typed text lands in it" with `Expected to fail, but passed.`; "reported bugs › #1309 focusing the border of the field and leaving it adds nothing" with `Expected: true`, `Received: false`; and "the frame of the field › Backspace while the frame of the field has the focus never reaches the original field, in normal mode, where it changes nothing", whose `t.expectTags` lacks `banana`.
 - [ ] 6.3 Run `git apply --exclude=src/* P/06-click-on-the-padding.patch`, then the command of 6.2 again. Verify: both exit 0, no `failed`. (The patch also changes one sentence of `.agents/skills/tagify-internals/SKILL.md`.) Known noise: "Backspace while the frame of the field has the focus never reaches the original field, in select mode, …" fails now and then in WebKit, before and after this change (4 of 20 runs on `origin/next`); if it is the only failure, run it alone with `--project=webkit --repeat-each=20 --retries=0` and report both results.
