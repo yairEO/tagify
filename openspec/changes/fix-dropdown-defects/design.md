@@ -119,7 +119,7 @@ The marked tests change only by the removal of their marks. Where the last faili
 
 ### 4. Release notes
 
-Proposed, for the maintainer to confirm (task 7.2):
+Proposed, for the maintainer to confirm (task 7.1):
 
 > **Changes that may affect you**
 > - **`autoComplete.tabKey`** now defaults to `true`, which is what Tab already did: the first Tab on a highlighted suggestion completes the text, the second adds the tag. Set `tabKey: false` to make one Tab add the suggestion. Until now the setting changed nothing, except that with `rightKey: true` a `tabKey: true` stopped Tab from completing.
@@ -132,7 +132,7 @@ Proposed, for the maintainer to confirm (task 7.2):
 
 ## Not verified
 
-- **Desktop browsers.** Everything ran in Playwright's builds (task 7.3).
+- **Desktop browsers.** Everything ran in Playwright's builds (task 7.2).
 - **Select mode for cause 2** (open question 5) and **the right arrow key with a tag after the input** (open question 4): reasoned from the code, not measured.
 - **A hook `beforeKeyDown` that resolves late**, with `tabKey: false`: the Tab goes into the `Enter` case inside the promise callback, as Enter does; the early `preventDefault()` covers it. Not measured with a slow hook.
 - **The caret test of cause 5 in Firefox**, where the default action of a key can come before the promise callback (`fix-browser-differences`, part 1): the added test passed there 5 runs of 5, with the caret two characters from the end; with the caret one character from the end, Firefox may already have moved it to the end and complete. Not measured.
@@ -149,7 +149,7 @@ Five commits in the order of the patches, then one commit with the rows of `deci
 
 ## Open Questions
 
-Each with the recommendation the patches follow. An answer that differs changes one patch (task 7.1).
+Each with the recommendation the patches follow. An answer that differs changes one patch (task 0.1).
 
 1. **Where the focus goes after the one Tab of `tabKey: false`.** Decision 1 says that one Tab adds the tag, not where the focus goes. The patch keeps it in the field, as Enter on a suggestion and the completing Tab do: the early `preventDefault()` covers both. Alternative: let Tab move the focus after adding, as Tab does on a typed text in an open list with no suggestion highlighted (decision 4; with no list open the focus stays). *Recommendation: keep it in the field*, so that the next tag can be typed at once; a second Tab with nothing typed leaves (cause 4).
 2. **`tabKey: false` with an `addTagOn` that has no `'tab'`.** The patch chooses the suggestion all the same, as Enter in the list does whatever `addTagOn` says (`addTagOn` is about turning typed text into a tag). *Recommendation: keep it.* The alternative needs another condition in both places that test Tab.
