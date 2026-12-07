@@ -30,9 +30,9 @@ One commit per cause, each with the removal of its marks:
 
 Eight marks are removed, from nine tests (the mark of 1 is in a loop of two). No test is added.
 
-Cause 6 changes two passing tests that pin what decision 34 calls a defect: `#1309 focusing the border of the field and leaving it adds nothing` (`tests/add-tags.spec.js`) checks first that `<tags>` keeps the focus, and the normal-mode row of `Backspace while the frame of the field has the focus never reaches the original field` (`tests/select-mode.spec.js`) expects Backspace to do nothing, where the input now has the focus and removes the last tag. Both keep their subject. A passing test changes only by the maintainer's decision, so group 6 waits for that answer (`design.md`, "Open Questions", 2) and is the last patch, which can be dropped alone.
+Cause 6 changes two passing tests that pin what decision 34 calls a defect: `#1309 focusing the border of the field and leaving it adds nothing` (`tests/add-tags.spec.js`) checks first that `<tags>` keeps the focus, and the normal-mode row of `Backspace while the frame of the field has the focus never reaches the original field` (`tests/select-mode.spec.js`) expects Backspace to do nothing, where the input now has the focus and removes the last tag. Both keep their subject, though the #1309 test would then no longer catch a return of its defect (`design.md`, cause 6). A passing test changes only by the maintainer's decision, so group 6 waits for that answer (`design.md`, "Open Questions", 2) and is the last patch, which can be dropped alone.
 
-Left out, with the reasons in `design.md`: the mark of `#1064 #949 a click beside or below the field does not focus it` (`tests/focus.spec.js`, WebKit on Windows only). WebKit itself puts the caret into Tagify's input on a click outside every element; Tagify runs no code before that focus, and the build that shows it is not one any user runs.
+Left out, with the reasons in `design.md`: the mark of `#1064 #949 a click beside or below the field does not focus it` (`tests/focus.spec.js`, WebKit on Windows only). WebKit itself puts the caret into Tagify's input on a click on the page beside or below the field; Tagify runs no code before that focus, and the build that shows it is not one any user runs.
 
 **Can a correct program observe the difference?** Yes, for 2, 3, 4 and 6:
 
