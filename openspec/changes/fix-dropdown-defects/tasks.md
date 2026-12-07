@@ -2,7 +2,7 @@
 
 ## Rules for whoever applies these tasks
 
-1. Work in the worktree and on the branch the orchestrating session gives you (`.agents/skills/tagify-openspec/APPLYING.md`): it is made from `origin/next` and already holds this change folder in its own commit. Run every command from its root, one at a time, without pipes. "Exits 0" means the exit code of that command.
+1. Work in the worktree and on the branch the orchestrating session gives you (`.agents/skills/tagify-openspec/APPLYING.md`): it is made from `origin/next` and already holds this change folder in its own commits. Run every command from its root, one at a time, without pipes. "Exits 0" means the exit code of that command.
 2. The files you change, and only these:
    - `src/parts/suggestions.js`, `src/parts/defaults.js`, `tests/dropdown.spec.js`, `tests/recipes.spec.js`, `tests/add-tags.spec.js` and `README.md`: only by applying the patches of `openspec/changes/fix-dropdown-defects/reference/`, in the order of the groups;
    - `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`: five rows, as task 6.5 says;
@@ -12,15 +12,15 @@
 3. If a command fails or a verification does not hold, stop: leave the working tree as it is and report the task number, the command and its complete output. A failure that this file announces as expected is not a failure; any other one is, and so is an announced failure that does not happen.
 4. Never commit, push or open a pull request. The session that orchestrates does that (`tagify-ci-and-prs`), one commit per group, from the patches (see "Workflow follow-up").
 5. Groups 1 to 5 must be done in their order: each patch is made on top of the one before. Every group has the same three steps: apply the source part of its patch and see its marked tests pass unexpectedly; apply the rest; see its files pass.
-6. `P` stands for `openspec/changes/fix-dropdown-defects/reference`. "In the three engines" means the command ends with `--project=chromium --project=firefox --project=webkit`. Run a complete engine (task 6.2) as its own command, in the foreground: it takes about 4 minutes in Chromium and up to 11 in Firefox.
+6. `P` stands for `openspec/changes/fix-dropdown-defects/reference`. "In the three engines" means the command ends with `--project=chromium --project=firefox --project=webkit`. Run a complete engine (task 6.2) as its own command, in the foreground: it takes about 4 minutes in Chromium, 10 in Firefox and 12 in WebKit.
 
 ## 0. Starting state
 
-- [ ] 0.1 Verify all of: `git status --short` prints nothing; `git merge-base --is-ancestor origin/next HEAD` exits 0; `git log -1 --format=%s` prints `docs(openspec): Plan the change fix-dropdown-defects`; `git apply --check P/01-zero-item.patch` exits 0.
+- [ ] 0.1 Verify all of: `git status --short` prints nothing; `git merge-base --is-ancestor origin/next HEAD` exits 0; `git diff --name-only origin/next HEAD` prints only paths under `openspec/changes/fix-dropdown-defects/`; `git apply --check P/01-zero-item.patch` exits 0.
 
 ## 1. The item `0`
 
-- [ ] 1.1 Run `git apply --include=src/* P/01-zero-item.patch`. Verify: it exits 0, and `git status --short` lists only `src/parts/suggestions.js`.
+- [ ] 1.1 Run `git apply --include=src/* P/01-zero-item.patch`. Verify: it exits 0, and `git status --short` lists `src/parts/suggestions.js` and no other file but this one (ticked tasks).
 - [ ] 1.2 Run `pnpm exec playwright test tests/dropdown.spec.js tests/recipes.spec.js` in the three engines. It is expected to exit 1 with exactly `6 failed`, each `Expected to fail, but passed.`: in each engine, "#1363 the suggestion 0 of the whitelist [0,1] can be selected" (`tests/dropdown.spec.js`) and "README: Basic Usage Examples, a whitelist of strings and numbers lists ["foo","bar","and baz","0","1","2"] and a click on "0" adds it" (`tests/recipes.spec.js`).
 - [ ] 1.3 Run `git apply --exclude=src/* P/01-zero-item.patch`, then the command of 1.2 again. Verify: the first exits 0; the second exits 0 and its summary has no `failed`.
 
