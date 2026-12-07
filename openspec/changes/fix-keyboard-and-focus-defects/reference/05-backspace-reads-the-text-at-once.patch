@@ -1,0 +1,37 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 2fd8b3e..7308684 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -363,7 +363,9 @@ export default {
+                 e.preventDefault()
+             }
+ 
+-            var s = this.trim(e.target.textContent);
++            // read the text now: Firefox runs the promise callback below after the key's own action, a deleted character included
++            var text = e.target.textContent,
++                s = this.trim(text);
+ 
+             // What the key must not do by itself is prevented here, at once. Further down it is prevented again, but only
+             // after the "beforeKeyDown" hook has resolved, and a browser may have done the key's own action by then
+@@ -522,7 +524,7 @@ export default {
+                                 tagBefore && this.removeTags(tagBefore)
+ 
+                             else if( !this.state.dropdown.visible || _s.dropdown.position == 'manual' ){
+-                                if( e.target.textContent == "" || s.charCodeAt(0) == 8203 ){  // 8203: ZERO WIDTH SPACE unicode
++                                if( text == "" || s.charCodeAt(0) == 8203 ){  // 8203: ZERO WIDTH SPACE unicode
+                                     if( _s.backspace === true )
+                                         tagBefore && this.removeTags(tagBefore)
+                                     else if( _s.backspace == 'edit' )
+diff --git a/tests/remove-tags.spec.js b/tests/remove-tags.spec.js
+index 9739700..af2a67b 100644
+--- a/tests/remove-tags.spec.js
++++ b/tests/remove-tags.spec.js
+@@ -85,8 +85,6 @@ test.describe('Backspace', () => {
+     })
+ 
+     test('#910 Backspace deletes typed spaces first, and removes a tag only in an empty input', async ({ mount, browserName }) => {
+-        test.fail(browserName == 'firefox', 'the second Backspace, the one that deletes the last typed character, also removes tag `b`')
+-
+         const t = await mount('<input value="a,b">')
+ 
+         await t.press('Space')
