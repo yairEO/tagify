@@ -1,0 +1,94 @@
+diff --git a/.agents/skills/tagify-internals/SKILL.md b/.agents/skills/tagify-internals/SKILL.md
+index 0add12e..fc1ba4e 100644
+--- a/.agents/skills/tagify-internals/SKILL.md
++++ b/.agents/skills/tagify-internals/SKILL.md
+@@ -49,7 +49,7 @@ Invariant: the original field never has the focus and no key event reaches it. O
+ ## Keys: three keydown handlers
+ 
+ - `onKeydown`, on the input.
+-- `onWindowKeyDown`, on `window`, for every instance and every key on the page. It returns when the input has the focus and acts while a tag, or `<tags>` itself, has it. A click on the padding or edge focuses `<tags>` (a mark, decision 34); Backspace there is then only prevented.
++- `onWindowKeyDown`, on `window`, for every instance and every key on the page. It returns when the input has the focus and acts while a tag, or `<tags>` itself, has it. A click on the padding or edge focuses `<tags>`, which in normal mode hands the focus on to the input at once (`onFocusBlur`, decision 34); where `<tags>` keeps it (select and mix mode), Backspace there is only prevented.
+ - The suggestions list's `onKeyDown`, on `window`, bound from a timer after `dropdown.show()` and removed by `hide()`; it ignores keys while `state.hasFocus` is false. On Backspace with nothing typed it removes the last tag as the `backspace` setting says. In select mode this is what removes the chosen value: focusing the frame opens the list.
+ 
+ Both `onKeydown` and the list handler do their work inside `hooks.beforeKeyDown(e).then(…)`. A promise callback runs after the key's own action, so whatever the key must not do by itself is `preventDefault()`ed synchronously, before the hook is called (commit a3071bd: Enter added the tag twice in Firefox). The Tab condition is written in both files; keep the two in step. A hook that rejects cancels the key. The other hooks (`beforeRemoveTag`, `suggestionClick`, `beforePaste`) also mean "reject to prevent", which is why `removeTags()` is asynchronous.
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 7308684..d19e3e5 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -162,6 +162,12 @@ export default {
+                 isFocused = e.type == 'focusin',
+                 lostFocus = e.type == 'focusout';
+ 
++            // a click on the padding or the edge focuses `<tags>` itself, which hands the focus on to the input at once
++            if( e.target === this.DOM.scope && _s.mode != 'select' && _s.mode != 'mix' ){
++                isFocused && this.DOM.input.focus()
++                return
++            }
++
+             // when focusing within a tag which is in edit-mode, only and specifically on the text-part of the tag node
+             // and not the X button or any other custom element thatmight be there
+             // var tagTextNode = e.target?.closest(this.settings.classNames.tagTextSelector)
+diff --git a/tests/add-tags.spec.js b/tests/add-tags.spec.js
+index b6bd621..cc97541 100644
+--- a/tests/add-tags.spec.js
++++ b/tests/add-tags.spec.js
+@@ -258,8 +258,9 @@ test.describe('reported bugs', () => {
+     test('#1309 focusing the border of the field and leaving it adds nothing', async ({ mount, page }) => {
+         const t = await mount('<input value="a,b"><button>outside</button>')
+ 
++        // the click on the border focuses the frame, which hands the focus on to the input (decision 34)
+         await t.scope.click({ position: { x: 1, y: 1 } })
+-        expect(await t.run(tagify => document.activeElement == tagify.DOM.scope)).toBe(true)
++        await expect(t.input).toBeFocused()
+ 
+         await page.getByRole('button', { name: 'outside' }).click()
+ 
+diff --git a/tests/focus.spec.js b/tests/focus.spec.js
+index ce7ef95..52a05b6 100644
+--- a/tests/focus.spec.js
++++ b/tests/focus.spec.js
+@@ -134,8 +134,6 @@ test.describe('keeping the focus', () => {
+     })
+ 
+     test('a click on the padding of a field that does not have the focus focuses the input, and the typed text lands in it', async ({ mount, page }) => {
+-        test.fail(true, 'the `<tags>` element itself takes the focus and gets `tagify--focus`; the typed text goes nowhere')
+-
+         const t = await mount('<style>.tagify{padding:30px}</style><input value="a">')
+ 
+         await t.scope.click({ position: { x: 8, y: 8 } })
+diff --git a/tests/select-mode.spec.js b/tests/select-mode.spec.js
+index 37d5f4e..d624d31 100644
+--- a/tests/select-mode.spec.js
++++ b/tests/select-mode.spec.js
+@@ -749,15 +749,16 @@ test('a long value stays inside the field, on one line, and is cut with an ellip
+ test.describe('the frame of the field', () => {
+     // The frame (the <tags> element) takes the focus after a click on its edge. Backspace then must never reach the
+     // original field, which is the next element: it used to get the focus, and the key then cut its JSON.
+-    // each row: the mode, the field, how Tagify is created, its settings, and the tags of the field after Backspace.
+-    // In select mode the frame's focus opens the suggestions, and Backspace in an open list with nothing typed
+-    // removes the last tag, as the `backspace` setting says: so the value is removed there, cleanly
++    // each row: the mode, the field, how Tagify is created, its settings, the tags of the field after Backspace, and
++    // what has the focus then. In select mode the frame's focus opens the suggestions, and Backspace in an open list
++    // with nothing typed removes the last tag, as the `backspace` setting says: so the value is removed there, cleanly.
++    // In normal mode the frame hands the focus on to the input at once (decision 34), where Backspace removes the last tag
+     const fields = [
+-        ['select mode, where it removes the value', '<input value="apple">', select, { whitelist: ['apple', 'banana'] }, [], ['remove']],
+-        ['normal mode, where it changes nothing', '<input value="apple,banana">', el => new Tagify(el), undefined, ['apple', 'banana'], []],
++        ['select mode, where it removes the value', '<input value="apple">', select, { whitelist: ['apple', 'banana'] }, [], ['remove'], 'scope'],
++        ['normal mode, where the input gets the focus and the key removes the last tag', '<input value="apple,banana">', el => new Tagify(el), undefined, ['apple'], ['remove'], 'input'],
+     ]
+ 
+-    for (const [mode, html, init, settings, values, removes] of fields)
++    for (const [mode, html, init, settings, values, removes, focused] of fields)
+         test(`Backspace while the frame of the field has the focus never reaches the original field, in ${mode}`, async ({ mount, page }) => {
+             const t = await mount(html, init, settings)
+ 
+@@ -768,7 +769,7 @@ test.describe('the frame of the field', () => {
+             await t.expectTags(...values)
+             expect((await t.events('remove')).map(event => event.type)).toEqual(removes)
+             await expect(t.original).not.toBeFocused()
+-            await expect(t.scope).toBeFocused()
++            await expect(t[focused]).toBeFocused()
+         })
+ })
+ 

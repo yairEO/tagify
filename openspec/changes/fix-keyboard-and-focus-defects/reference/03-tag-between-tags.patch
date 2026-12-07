@@ -1,0 +1,28 @@
+diff --git a/src/tagify.js b/src/tagify.js
+index ef1e206..b26dc18 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -1663,6 +1663,10 @@ Tagify.prototype = {
+ 
+         this.appendTag(frag)
+ 
++        // the input can stand between two tags (`allowCaretBetweenTags`): the value follows the order of the tag elements
++        if( addedTags.length && isNodeTag.call(this, this.DOM.input.nextElementSibling) )
++            this.updateValueByDOMTags()
++
+         addedTags.forEach(({tagElm, tagData}) =>
+             this.trigger('add', {tag:tagElm, index:this.getTagIdx(tagData), data:tagData})
+         )
+diff --git a/tests/keyboard.spec.js b/tests/keyboard.spec.js
+index c04a3f9..8b7fe7f 100644
+--- a/tests/keyboard.spec.js
++++ b/tests/keyboard.spec.js
+@@ -427,8 +427,6 @@ test.describe('the arrow keys, Backspace and Escape', () => {
+     })
+ 
+     test('a tag typed with the input between two tags is added there, in the DOM, in the value and in the field', async ({ mount, page }) => {
+-        test.fail(true, 'the tag element is between `a` and `c`, but `tagify.value` and the field hold `a`, `c`, `b`')
+-
+         const t = await mount('<input value="a,c">')
+ 
+         await t.input.click()

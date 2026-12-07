@@ -1,0 +1,57 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 6c8f123..2fd8b3e 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -166,10 +166,6 @@ export default {
+             // and not the X button or any other custom element thatmight be there
+             // var tagTextNode = e.target?.closest(this.settings.classNames.tagTextSelector)
+ 
+-            if(isTargetXBtn && _s.mode != 'mix' && _s.focusInputOnRemove) {
+-                this.DOM.input.focus()
+-            }
+-
+             if( nodeTag && isFocused && (!targetIsTagNode) && !isTargetXBtn) {
+                 this.toggleFocusClass(this.state.hasFocus = +new Date())
+ 
+@@ -816,6 +812,10 @@ export default {
+ 
+             if( e.target.matches(_s.classNames.tagXSelector) ){
+                 this.removeTags( e.target.parentNode )
++
++                // on the click, not when the × gets the focus: with `a11y.focusableTags` Tab and Shift+Tab stop on it
++                if( _s.mode != 'mix' && _s.focusInputOnRemove )
++                    this.DOM.input.focus()
+                 return
+             }
+ 
+diff --git a/tests/keyboard.spec.js b/tests/keyboard.spec.js
+index 8b7fe7f..ab5ad70 100644
+--- a/tests/keyboard.spec.js
++++ b/tests/keyboard.spec.js
+@@ -656,8 +656,6 @@ test.describe('accessibility', () => {
+     }
+ 
+     test('with `a11y.focusableTags`, Tab walks over each tag and its × button, then the input and the next field', async ({ mount, page }) => {
+-        test.fail(true, 'from the tag `a` the next Tab ends in Tagify\'s input; `b` is never reached. A × button that receives the focus hands it to the input at once')
+-
+         const { inside, before, next } = await focusableField(mount, page)
+ 
+         await before.focus()
+@@ -669,8 +667,6 @@ test.describe('accessibility', () => {
+     })
+ 
+     test('with `a11y.focusableTags`, Shift+Tab from the input walks back over each × button and tag to the previous field', async ({ mount, page }) => {
+-        test.fail(true, 'the focus never leaves the input: every Shift+Tab lands on the × of `b`, which sends it back. With the keyboard the field can only be left forwards')
+-
+         const { t, inside, before } = await focusableField(mount, page)
+ 
+         await t.input.focus()
+@@ -682,8 +678,6 @@ test.describe('accessibility', () => {
+     })
+ 
+     test('with `a11y.focusableTags`, Enter on the focused × button of a tag removes the tag', async ({ mount, page }) => {
+-        test.fail(true, 'the × cannot keep the focus (see above), so the Enter goes to the empty input and nothing is removed')
+-
+         const t = await mount('<input value="a,b">', el => new Tagify(el, { a11y: { focusableTags: true } }))
+ 
+         await t.tag('a').locator(sel.tagX).focus()

@@ -1,0 +1,69 @@
+# Spec Delta
+
+## Purpose
+
+Defines, for the cases fixed by the change `fix-keyboard-and-focus-defects`, what the keys and the clicks do to the tags, the input and the focus of a field in normal mode. The decisions behind them are in `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`.
+
+## ADDED Requirements
+
+### Requirement: A rejected key in the open list is cancelled quietly
+When the `beforeKeyDown` hook rejects a key while the suggestions list is open, the list SHALL do nothing for that key, and no unhandled promise rejection SHALL reach the page.
+
+#### Scenario: ArrowDown or Enter rejected
+- **WHEN** a field with `whitelist: ['apple', 'banana']` and `dropdown: { enabled: 0 }` has a `beforeKeyDown` hook that rejects ArrowDown (or Enter), the input is clicked and that key is pressed
+- **THEN** `apple` is still highlighted, no tag is added, no `add` fires, and the page reports no error
+
+### Requirement: ArrowLeft moves only an empty input between the tags
+With `allowCaretBetweenTags` (the default), ArrowLeft SHALL move Tagify's input in front of the tag before it only while the input holds no text. While it holds text, ArrowLeft SHALL move the caret inside that text, and the input SHALL stay where it is.
+
+#### Scenario: Text typed after the tags
+- **WHEN** the field holds `a` and `b`, `abcd` is typed, ArrowLeft is pressed twice and `X` is typed
+- **THEN** the input holds `abXcd`, the tags are still `a` and `b`, and the input is still after `b`
+
+#### Scenario: An empty input
+- **WHEN** the field holds `a` and `b`, the input is clicked and ArrowLeft is pressed
+- **THEN** the input stands between `a` and `b` and keeps the focus
+
+### Requirement: A tag added between two tags is saved at its place
+When tags are added while Tagify's input stands between two tags, the new tags SHALL be at that place in the field, in `tagify.value` and in the original field, and the `index` of each `add` event SHALL be that place.
+
+#### Scenario: A tag typed between two tags
+- **WHEN** the field holds `a` and `c`, the input is clicked, ArrowLeft is pressed, `b` is typed and Enter is pressed
+- **THEN** the tags are `a`, `b`, `c` in the field, in `tagify.value` and in the original field
+
+### Requirement: With focusable tags, the keyboard reaches every tag and × button
+With `a11y.focusableTags`, a × button that gets the focus SHALL keep it: Tab and Shift+Tab SHALL stop on each tag and on its × button, and Enter on a focused × SHALL remove its tag. A click on a × SHALL still remove the tag and, with `focusInputOnRemove` (the default), put the focus in the input.
+
+#### Scenario: Tab through the field
+- **WHEN** a field holding `a` and `b`, with `a11y.focusableTags`, stands between a button `before` and a button `next`, `before` is focused and Tab is pressed six times
+- **THEN** the focus goes to the tag `a`, its ×, the tag `b`, its ×, Tagify's input, and `next`
+
+#### Scenario: Shift+Tab out of the field
+- **WHEN** in the same page Tagify's input is focused and Shift+Tab is pressed five times
+- **THEN** the focus goes to the × of `b`, the tag `b`, the × of `a`, the tag `a`, and `before`
+
+#### Scenario: Enter on a focused ×
+- **WHEN** a field holding `a` and `b`, with `a11y.focusableTags`, has the × of `a` focused and Enter is pressed
+- **THEN** the tag `a` is removed and `remove` fires once
+
+#### Scenario: A click on a × (#1444)
+- **WHEN** the × of a tag is clicked
+- **THEN** the tag is removed and the input has the focus; with `focusInputOnRemove: false` the input does not get the focus
+
+### Requirement: A click anywhere in the field focuses the input
+In normal mode, a click on the padding or the edge of the field SHALL put the focus in Tagify's input, whether the field had the focus or not (decision 34, #1166).
+
+#### Scenario: A field without the focus
+- **WHEN** a field with `padding: 30px` that holds `a` and does not have the focus is clicked on its padding, and `abc` is typed
+- **THEN** Tagify's input has the focus and holds `abc`
+
+#### Scenario: A field with the focus
+- **WHEN** Tagify's input is clicked, then the padding of the field, and `abc` is typed
+- **THEN** Tagify's input still has the focus and holds `abc`
+
+### Requirement: Backspace removes a tag only from an empty input
+Backspace SHALL remove the tag before the input only when the input was empty when the key was pressed, in every engine. A Backspace that deletes the last typed character SHALL remove no tag.
+
+#### Scenario: Typed spaces (#910)
+- **WHEN** the field holds `a` and `b`, Space is pressed twice and then Backspace three times
+- **THEN** after the second Backspace the input is empty and both tags remain with no `remove`; the third Backspace removes `b` and fires `remove` once

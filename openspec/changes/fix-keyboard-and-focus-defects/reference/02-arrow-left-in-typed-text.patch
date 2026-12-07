@@ -1,0 +1,40 @@
+diff --git a/README.md b/README.md
+index a6cb139..21cdda2 100644
+--- a/README.md
++++ b/README.md
+@@ -1234,7 +1234,7 @@ keepInvalidTags                | <sub>Boolean</sub>           | false
+ createInvalidTags              | <sub>Boolean</sub>           | true                                        | If `true`, a value that fails validation is shown as a tag for a moment, marked as invalid, then removed (see `keepInvalidTags`). If `false`, no tag is created: a refused value that the user typed, pasted or chose from the suggestions stays in the input, so it can be corrected; one given to `addTags()`, read from the original field's value or added by `dropdown.selectAll()` is dropped. `skipInvalid: true` wins over it
+ skipInvalid                    | <sub>Boolean</sub>           | false                                       | If `true`, a value that fails validation is dropped at once: no tag is created, not even for a moment, no `invalid` event fires, and typed text is cleared. Wins over `createInvalidTags: false`. `addTags()` takes the same switch as its third argument
+ backspace                      | <sub>*</sub>                 | true                                        | On pressing backspace key while the input is **empty** (incl. zero-width space):<br> `true` - remove the **tag immediately before the input** <br>`edit` - edit that tag<br>`false` - do nothing (useful for outside style)
+-allowCaretBetweenTags          | <sub>Boolean</sub>           | true                                        | When `true` (non-`mix` modes), <kbd>←</kbd> / <kbd>→</kbd> reposition the internal input among tags so new tags can be added between existing ones. No effect in **`mix`** mode. On **blur**, the input returns **after the last tag** unless focus moves into the suggestions dropdown. See also `repositionScopeInput` and `getTagElmBeforeInput` in [Methods](#methods). Full behavior is documented in JSDoc on `Tagify.prototype.repositionScopeInput` in the source.
++allowCaretBetweenTags          | <sub>Boolean</sub>           | true                                        | When `true` (non-`mix` modes), <kbd>←</kbd> / <kbd>→</kbd> reposition the internal input among tags so new tags can be added between existing ones. <kbd>←</kbd> moves it only while it is empty: in typed text it moves the caret inside the text. No effect in **`mix`** mode. On **blur**, the input returns **after the last tag** unless focus moves into the suggestions dropdown. See also `repositionScopeInput` and `getTagElmBeforeInput` in [Methods](#methods). Full behavior is documented in JSDoc on `Tagify.prototype.repositionScopeInput` in the source.
+ originalInputValueFormat       | <sub>Function</sub>          |                                             | If you wish your original input/textarea `value` property format to other than the default (which I recommend keeping) you may use this and make sure it returns a *string*.
+ mixMode.*insertAfterTag*       | <sub>Node/String</sub>       | `\u00A0`                                    | `node` or `string` to add after a tag added |
+ a11y.*focusableTags*           | <sub>Boolean</sub>           | false                                       | allows tags to get focus, and also to be deleted via <kbd>Backspace</kbd>
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 69096e0..6c8f123 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -550,7 +550,8 @@ export default {
+                             break;
+ 
+                         case 'ArrowLeft' : {
+-                            if( this.repositionScopeInput('left') )
++                            // with typed text the key moves the caret inside it; only an empty input moves between the tags
++                            if( !s && this.repositionScopeInput('left') )
+                                 e.preventDefault();
+                             break;
+                         }
+diff --git a/tests/keyboard.spec.js b/tests/keyboard.spec.js
+index 4fe51d2..c04a3f9 100644
+--- a/tests/keyboard.spec.js
++++ b/tests/keyboard.spec.js
+@@ -414,8 +414,6 @@ test.describe('the arrow keys, Backspace and Escape', () => {
+     })
+ 
+     test('ArrowLeft in text typed after the tags moves the caret inside the text, and the input stays after the last tag', async ({ mount, page }) => {
+-        test.fail(true, 'the first ArrowLeft moves the input in front of the tag `b`; in chromium the typed text becomes the tag `abcd` at once (the move blurs the input), in firefox and webkit the text stays but the caret jumps to its start (`Xabcd`)')
+-
+         const t = await mount('<input value="a,b">')
+ 
+         await t.type('abcd')
