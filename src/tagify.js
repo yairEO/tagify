@@ -1663,6 +1663,10 @@ Tagify.prototype = {
 
         this.appendTag(frag)
 
+        // the input can stand between two tags (`allowCaretBetweenTags`): the value follows the order of the tag elements
+        if( addedTags.length && isNodeTag.call(this, this.DOM.input.nextElementSibling) )
+            this.updateValueByDOMTags()
+
         addedTags.forEach(({tagElm, tagData}) =>
             this.trigger('add', {tag:tagElm, index:this.getTagIdx(tagData), data:tagData})
         )
