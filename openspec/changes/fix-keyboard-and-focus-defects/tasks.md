@@ -27,7 +27,7 @@
 
 ## 0. Before anything is applied
 
-- [ ] 0.1 **(maintainer)** Answer the five open questions of `design.md` ("Open Questions") and record the answers there. Question 2 decides group 6 alone: "yes" applies patch 06, "no" skips group 6 (task 6.0), and neither answer changes patches 01 to 05. An answer to question 1, 3, 4 or 5 that differs from its recommendation can change a patch or add work: the orchestrating session then regenerates that patch and this file. The orchestrating session ticks this task and commits the answers before handing the tasks over. The applier does not start while this task is unticked.
+- [x] 0.1 **(maintainer)** (Answered on 2026-12-08: every recommendation accepted, no patch changed; question 2 "yes".) Answer the five open questions of `design.md` ("Open Questions") and record the answers there. Question 2 decides group 6 alone: "yes" applies patch 06, "no" skips group 6 (task 6.0), and neither answer changes patches 01 to 05. An answer to question 1, 3, 4 or 5 that differs from its recommendation can change a patch or add work: the orchestrating session then regenerates that patch and this file. The orchestrating session ticks this task and commits the answers before handing the tasks over. The applier does not start while this task is unticked.
 - [ ] 0.2 Run `git status --short`. Verify: it prints nothing. (You have not ticked anything yet; this file is unmodified.)
 - [ ] 0.3 Run `git branch --show-current`. Verify: it prints `fix/keyboard-and-focus-defects`.
 - [ ] 0.4 Run `git merge-base --is-ancestor origin/next HEAD`. Verify: it exits 0 and prints nothing.
