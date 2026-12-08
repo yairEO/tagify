@@ -427,8 +427,6 @@ test.describe('the arrow keys, Backspace and Escape', () => {
     })
 
     test('a tag typed with the input between two tags is added there, in the DOM, in the value and in the field', async ({ mount, page }) => {
-        test.fail(true, 'the tag element is between `a` and `c`, but `tagify.value` and the field hold `a`, `c`, `b`')
-
         const t = await mount('<input value="a,c">')
 
         await t.input.click()
