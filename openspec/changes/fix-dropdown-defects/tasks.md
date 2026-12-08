@@ -23,76 +23,76 @@
 ## 0. Before anything is applied
 
 - [x] 0.1 **(maintainer)** (Answered on 2026-12-08: every recommendation accepted, no patch changed.) Answer the open questions of `design.md` ("Open Questions"). An answer that differs from its recommendation changes a patch: the orchestrating session then regenerates that patch, records the answers in `design.md`, ticks this task and commits all of it before handing the tasks over. The applier does not start while this task is unticked.
-- [ ] 0.2 Run `git status --short`. Verify: it prints nothing. (You have not ticked anything yet; this file is unmodified.)
-- [ ] 0.3 Run `git branch --show-current`. Verify: it prints `fix/dropdown-defects`.
-- [ ] 0.4 Run `git merge-base --is-ancestor origin/next HEAD`. Verify: it exits 0 and prints nothing.
-- [ ] 0.5 Run `git diff --name-only origin/next HEAD`. Verify: every line it prints starts with `openspec/changes/fix-dropdown-defects/`.
-- [ ] 0.6 If the folder `node_modules` does not exist in the worktree root, run `pnpm install --frozen-lockfile --prefer-offline`; if it exists, run nothing. Then run `pnpm exec playwright --version`. Verify: the last command prints `Version 1.65.1`.
-- [ ] 0.7 Run `git apply --check openspec/changes/fix-dropdown-defects/reference/01-zero-item.patch`. Verify: it exits 0 and prints nothing.
+- [x] 0.2 Run `git status --short`. Verify: it prints nothing. (You have not ticked anything yet; this file is unmodified.)
+- [x] 0.3 Run `git branch --show-current`. Verify: it prints `fix/dropdown-defects`.
+- [x] 0.4 Run `git merge-base --is-ancestor origin/next HEAD`. Verify: it exits 0 and prints nothing.
+- [x] 0.5 Run `git diff --name-only origin/next HEAD`. Verify: every line it prints starts with `openspec/changes/fix-dropdown-defects/`.
+- [x] 0.6 If the folder `node_modules` does not exist in the worktree root, run `pnpm install --frozen-lockfile --prefer-offline`; if it exists, run nothing. Then run `pnpm exec playwright --version`. Verify: the last command prints `Version 1.65.1`.
+- [x] 0.7 Run `git apply --check openspec/changes/fix-dropdown-defects/reference/01-zero-item.patch`. Verify: it exits 0 and prints nothing.
 
 ## 1. The item `0`
 
-- [ ] 1.1 Run `git apply --include='src/*' openspec/changes/fix-dropdown-defects/reference/01-zero-item.patch`. Verify: it exits 0, and then `git diff --shortstat -- src` prints ` 1 file changed, 3 insertions(+), 2 deletions(-)` (one file: `src/parts/suggestions.js`).
-- [ ] 1.2 Run `pnpm exec playwright test tests/dropdown.spec.js tests/recipes.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-1.2.txt`. This run is expected to fail. Verify all of:
+- [x] 1.1 Run `git apply --include='src/*' openspec/changes/fix-dropdown-defects/reference/01-zero-item.patch`. Verify: it exits 0, and then `git diff --shortstat -- src` prints ` 1 file changed, 3 insertions(+), 2 deletions(-)` (one file: `src/parts/suggestions.js`).
+- [x] 1.2 Run `pnpm exec playwright test tests/dropdown.spec.js tests/recipes.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-1.2.txt`. This run is expected to fail. Verify all of:
   - the Playwright command exits 1;
   - `grep -c " 6 failed" ../fdd-1.2.txt` prints `1`;
   - `grep -c " 645 passed" ../fdd-1.2.txt` prints `1`;
   - `grep -c "Expected to fail, but passed." ../fdd-1.2.txt` prints `6`;
   - the list of failed tests at the end of `../fdd-1.2.txt` names these two tests, once in each engine (`[chromium]`, `[firefox]`, `[webkit]`), and no other test: `values that need care › #1363 the suggestion 0 of the whitelist [0,1] can be selected` (`tests/dropdown.spec.js`) and `README: Basic Usage Examples › README: Basic Usage Examples, a whitelist of strings and numbers lists ["foo","bar","and baz","0","1","2"] and a click on "0" adds it` (`tests/recipes.spec.js`).
-- [ ] 1.3 Run `git apply --exclude='src/*' openspec/changes/fix-dropdown-defects/reference/01-zero-item.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints ` 3 files changed, 10 insertions(+), 13 deletions(-)`.
-- [ ] 1.4 Run `pnpm exec playwright test tests/dropdown.spec.js tests/recipes.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-1.4.txt`. Verify: it exits 0, and `grep -c " 651 passed" ../fdd-1.4.txt` prints `1`.
+- [x] 1.3 Run `git apply --exclude='src/*' openspec/changes/fix-dropdown-defects/reference/01-zero-item.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints ` 3 files changed, 10 insertions(+), 13 deletions(-)`.
+- [x] 1.4 Run `pnpm exec playwright test tests/dropdown.spec.js tests/recipes.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-1.4.txt`. Verify: it exits 0, and `grep -c " 651 passed" ../fdd-1.4.txt` prints `1`.
 
 ## 2. A string item with a comma, after typing
 
-- [ ] 2.1 Run `git apply --include='src/*' openspec/changes/fix-dropdown-defects/reference/02-string-item-after-typing.patch`. Verify: it exits 0, and then `git diff --shortstat -- src` prints ` 1 file changed, 8 insertions(+), 2 deletions(-)`.
-- [ ] 2.2 Run `pnpm exec playwright test tests/add-tags.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-2.2.txt`. This run is expected to fail. Verify all of:
+- [x] 2.1 Run `git apply --include='src/*' openspec/changes/fix-dropdown-defects/reference/02-string-item-after-typing.patch`. Verify: it exits 0, and then `git diff --shortstat -- src` prints ` 1 file changed, 8 insertions(+), 2 deletions(-)`.
+- [x] 2.2 Run `pnpm exec playwright test tests/add-tags.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-2.2.txt`. This run is expected to fail. Verify all of:
   - the Playwright command exits 1;
   - `grep -c " 3 failed" ../fdd-2.2.txt` prints `1`;
   - `grep -c " 147 passed" ../fdd-2.2.txt` prints `1`;
   - `grep -c "Expected to fail, but passed." ../fdd-2.2.txt` prints `3`;
   - the list of failed tests at the end of `../fdd-2.2.txt` names this test once in each engine, and no other test: `#208 a whitelist item that holds a comma, clicked in the suggestions › #208 a whitelist item that holds a comma, clicked in the suggestions after typing, becomes two tags`.
-- [ ] 2.3 Run `git apply --exclude='src/*' openspec/changes/fix-dropdown-defects/reference/02-string-item-after-typing.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints ` 4 files changed, 19 insertions(+), 19 deletions(-)`.
-- [ ] 2.4 Run `pnpm exec playwright test tests/add-tags.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-2.4.txt`. Verify: it exits 0, and `grep -c " 150 passed" ../fdd-2.4.txt` prints `1`.
+- [x] 2.3 Run `git apply --exclude='src/*' openspec/changes/fix-dropdown-defects/reference/02-string-item-after-typing.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints ` 4 files changed, 19 insertions(+), 19 deletions(-)`.
+- [x] 2.4 Run `pnpm exec playwright test tests/add-tags.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-2.4.txt`. Verify: it exits 0, and `grep -c " 150 passed" ../fdd-2.4.txt` prints `1`.
 
 ## 3. `autoComplete.tabKey`
 
-- [ ] 3.1 Run `git apply --include='src/*' openspec/changes/fix-dropdown-defects/reference/03-tab-key-setting.patch`. Verify: it exits 0, and then `git diff --shortstat -- src` prints ` 2 files changed, 18 insertions(+), 8 deletions(-)` (the second file is `src/parts/defaults.js`).
-- [ ] 3.2 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-3.2.txt`. This run is expected to fail. Verify all of:
+- [x] 3.1 Run `git apply --include='src/*' openspec/changes/fix-dropdown-defects/reference/03-tab-key-setting.patch`. Verify: it exits 0, and then `git diff --shortstat -- src` prints ` 2 files changed, 18 insertions(+), 8 deletions(-)` (the second file is `src/parts/defaults.js`).
+- [x] 3.2 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-3.2.txt`. This run is expected to fail. Verify all of:
   - the Playwright command exits 1;
   - `grep -c " 3 failed" ../fdd-3.2.txt` prints `1`;
   - `grep -c " 411 passed" ../fdd-3.2.txt` prints `1`;
   - `grep -c "Expected to fail, but passed." ../fdd-3.2.txt` prints `3`;
   - the list of failed tests at the end of `../fdd-3.2.txt` names this test once in each engine, and no other test: ``the Tab key › with `autoComplete.tabKey: false`, one Tab adds the highlighted suggestion``.
-- [ ] 3.3 Run `git apply --exclude='src/*' openspec/changes/fix-dropdown-defects/reference/03-tab-key-setting.patch`. This also changes the row `autoComplete.tabKey` of `README.md`: its default becomes `true`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints ` 6 files changed, 30 insertions(+), 28 deletions(-)`.
-- [ ] 3.4 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-3.4.txt`. Verify: it exits 0, and `grep -c " 414 passed" ../fdd-3.4.txt` prints `1`.
+- [x] 3.3 Run `git apply --exclude='src/*' openspec/changes/fix-dropdown-defects/reference/03-tab-key-setting.patch`. This also changes the row `autoComplete.tabKey` of `README.md`: its default becomes `true`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints ` 6 files changed, 30 insertions(+), 28 deletions(-)`.
+- [x] 3.4 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-3.4.txt`. Verify: it exits 0, and `grep -c " 414 passed" ../fdd-3.4.txt` prints `1`.
 
 ## 4. Tab with nothing typed
 
-- [ ] 4.1 Run `git apply --include='src/*' openspec/changes/fix-dropdown-defects/reference/04-tab-with-nothing-typed.patch`. Verify: it exits 0, and then `git diff --shortstat -- src` prints ` 2 files changed, 19 insertions(+), 8 deletions(-)`.
-- [ ] 4.2 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-4.2.txt`. This run is expected to fail. Verify all of:
+- [x] 4.1 Run `git apply --include='src/*' openspec/changes/fix-dropdown-defects/reference/04-tab-with-nothing-typed.patch`. Verify: it exits 0, and then `git diff --shortstat -- src` prints ` 2 files changed, 19 insertions(+), 8 deletions(-)`.
+- [x] 4.2 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-4.2.txt`. This run is expected to fail. Verify all of:
   - the Playwright command exits 1;
   - `grep -c " 3 failed" ../fdd-4.2.txt` prints `1`;
   - `grep -c " 411 passed" ../fdd-4.2.txt` prints `1`;
   - `grep -c "Expected to fail, but passed." ../fdd-4.2.txt` prints `3`;
   - the list of failed tests at the end of `../fdd-4.2.txt` names this test once in each engine, and no other test: `the Tab key › #1480 #293 with nothing typed, leaves a field whose list is open`.
-- [ ] 4.3 Run `git apply --exclude='src/*' openspec/changes/fix-dropdown-defects/reference/04-tab-with-nothing-typed.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints ` 6 files changed, 31 insertions(+), 30 deletions(-)`.
-- [ ] 4.4 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-4.4.txt`. Verify: it exits 0, and `grep -c " 414 passed" ../fdd-4.4.txt` prints `1`.
+- [x] 4.3 Run `git apply --exclude='src/*' openspec/changes/fix-dropdown-defects/reference/04-tab-with-nothing-typed.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints ` 6 files changed, 31 insertions(+), 30 deletions(-)`.
+- [x] 4.4 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-4.4.txt`. Verify: it exits 0, and `grep -c " 414 passed" ../fdd-4.4.txt` prints `1`.
 
 ## 5. The right arrow key
 
-- [ ] 5.1 Run `git apply --include='src/*' openspec/changes/fix-dropdown-defects/reference/05-right-key-completes.patch`. Verify: it exits 0, and then `git diff --shortstat -- src` prints ` 2 files changed, 29 insertions(+), 12 deletions(-)`.
-- [ ] 5.2 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-5.2.txt`. This run is expected to fail. Verify all of:
+- [x] 5.1 Run `git apply --include='src/*' openspec/changes/fix-dropdown-defects/reference/05-right-key-completes.patch`. Verify: it exits 0, and then `git diff --shortstat -- src` prints ` 2 files changed, 29 insertions(+), 12 deletions(-)`.
+- [x] 5.2 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-5.2.txt`. This run is expected to fail. Verify all of:
   - the Playwright command exits 1;
   - `grep -c " 3 failed" ../fdd-5.2.txt` prints `1`;
   - `grep -c " 411 passed" ../fdd-5.2.txt` prints `1`;
   - `grep -c "Expected to fail, but passed." ../fdd-5.2.txt` prints `3`;
   - the list of failed tests at the end of `../fdd-5.2.txt` names this test once in each engine, and no other test: `the right arrow key › completes the suggested text`.
-- [ ] 5.3 Run `git apply --exclude='src/*' openspec/changes/fix-dropdown-defects/reference/05-right-key-completes.patch`. This also changes the row `autoComplete.rightKey` of `README.md` and adds the test "the right arrow key › with the caret inside the typed text, moves the caret and completes nothing" to `tests/dropdown.spec.js`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints ` 6 files changed, 56 insertions(+), 37 deletions(-)`.
-- [ ] 5.4 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-5.4.txt`. Verify: it exits 0, and `grep -c " 417 passed" ../fdd-5.4.txt` prints `1` (414 and the added test in three engines).
+- [x] 5.3 Run `git apply --exclude='src/*' openspec/changes/fix-dropdown-defects/reference/05-right-key-completes.patch`. This also changes the row `autoComplete.rightKey` of `README.md` and adds the test "the right arrow key › with the caret inside the typed text, moves the caret and completes nothing" to `tests/dropdown.spec.js`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints ` 6 files changed, 56 insertions(+), 37 deletions(-)`.
+- [x] 5.4 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fdd-5.4.txt`. Verify: it exits 0, and `grep -c " 417 passed" ../fdd-5.4.txt` prints `1` (414 and the added test in three engines).
 
 ## 6. Prove it and record it
 
-- [ ] 6.1 Run `git status --short`. Verify: it prints exactly these seven lines, and nothing else:
+- [x] 6.1 Run `git status --short`. Verify: it prints exactly these seven lines, and nothing else:
 
   ```
    M README.md
@@ -104,15 +104,15 @@
    M tests/recipes.spec.js
   ```
 
-- [ ] 6.2 Run `pnpm exec playwright test --project=chromium --reporter=line --retries=0 > ../fdd-6.2.txt` (about 4 minutes). Verify: it exits 0, `grep -c " 1012 passed" ../fdd-6.2.txt` prints `1` and `grep -c " 18 skipped" ../fdd-6.2.txt` prints `1` (the counts of 2026-12-07).
-- [ ] 6.3 Run `pnpm exec playwright test --project=firefox --reporter=line --retries=0 > ../fdd-6.3.txt` (about 10 minutes). Verify: it exits 0, `grep -c " 1011 passed" ../fdd-6.3.txt` prints `1` and `grep -c " 19 skipped" ../fdd-6.3.txt` prints `1`.
-- [ ] 6.4 Run `pnpm exec playwright test --project=webkit --reporter=line --retries=0 > ../fdd-6.4.txt` (about 12 minutes). Verify: it exits 0, `grep -c " 1003 passed" ../fdd-6.4.txt` prints `1` and `grep -c " 27 skipped" ../fdd-6.4.txt` prints `1`.
+- [x] 6.2 Run `pnpm exec playwright test --project=chromium --reporter=line --retries=0 > ../fdd-6.2.txt` (about 4 minutes). Verify: it exits 0, `grep -c " 1012 passed" ../fdd-6.2.txt` prints `1` and `grep -c " 18 skipped" ../fdd-6.2.txt` prints `1` (the counts of 2026-12-07).
+- [x] 6.3 Run `pnpm exec playwright test --project=firefox --reporter=line --retries=0 > ../fdd-6.3.txt` (about 10 minutes). Verify: it exits 0, `grep -c " 1011 passed" ../fdd-6.3.txt` prints `1` and `grep -c " 19 skipped" ../fdd-6.3.txt` prints `1`.
+- [x] 6.4 Run `pnpm exec playwright test --project=webkit --reporter=line --retries=0 > ../fdd-6.4.txt` (about 12 minutes). Verify: it exits 0, `grep -c " 1003 passed" ../fdd-6.4.txt` prints `1` and `grep -c " 27 skipped" ../fdd-6.4.txt` prints `1`.
 
   For 6.2 to 6.4: if a test fails, run it alone in that engine, 20 times: `pnpm exec playwright test <its file> -g "<its title, without the describe part>" --project=<the engine> --repeat-each=20 --retries=0 --reporter=line > ../fdd-repeat.txt`. Then stop and report both files. The flaky tests that `tagify-ci-and-prs` lists are reported like any other failure; the orchestrating session decides.
-- [ ] 6.5 Run `pnpm run test:dist --reporter=line --retries=0 > ../fdd-6.5.txt` (pnpm passes the two options on to `playwright test`). It rebuilds `dist/`, `index.html` and `docs/examples/dist/` (`rollup -c`), then runs the suite against the build. Verify: it exits 0, `grep -c " 1013 passed" ../fdd-6.5.txt` prints `1` and `grep -c " 17 skipped" ../fdd-6.5.txt` prints `1`. Whatever the outcome, do task 6.6 next, before you stop or report.
-- [ ] 6.6 Run `git restore dist index.html docs/examples/dist`. Verify: it exits 0, and then `git status --short -- dist docs index.html` prints nothing.
-- [ ] 6.7 Run `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs`, then `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs deferred`. Verify: both exit 0.
-- [ ] 6.8 Open `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`. In the table of the section "Fixed since", the last row starts with `| 2026-12-06 | edit-tags (decision 17) | In a mix field`; below it come a blank line and the heading `## Anything not decided here`. Insert these five rows directly below that last row, above the blank line, in this order. Replace each `YYYY-MM-DD` with today's date, the day you apply this task (for example `2026-12-08`):
+- [x] 6.5 Run `pnpm run test:dist --reporter=line --retries=0 > ../fdd-6.5.txt` (pnpm passes the two options on to `playwright test`). It rebuilds `dist/`, `index.html` and `docs/examples/dist/` (`rollup -c`), then runs the suite against the build. Verify: it exits 0, `grep -c " 1013 passed" ../fdd-6.5.txt` prints `1` and `grep -c " 17 skipped" ../fdd-6.5.txt` prints `1`. Whatever the outcome, do task 6.6 next, before you stop or report.
+- [x] 6.6 Run `git restore dist index.html docs/examples/dist`. Verify: it exits 0, and then `git status --short -- dist docs index.html` prints nothing.
+- [x] 6.7 Run `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs`, then `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs deferred`. Verify: both exit 0.
+- [x] 6.8 Open `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`. In the table of the section "Fixed since", the last row starts with `| 2026-12-06 | edit-tags (decision 17) | In a mix field`; below it come a blank line and the heading `## Anything not decided here`. Insert these five rows directly below that last row, above the blank line, in this order. Replace each `YYYY-MM-DD` with today's date, the day you apply this task (for example `2026-12-08`):
 
   ```
   | YYYY-MM-DD | dropdown 4.5, recipes 1.1 (decision 10, #1363) | A whitelist item that is the number `0` is chosen like any other: `selectOption` tests the item with `== null` and adds it with `??` (the change `fix-dropdown-defects`, as are the rows below) |
@@ -123,7 +123,7 @@
   ```
 
   Verify: `git diff --numstat -- openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md` prints one line: `5`, `0` and the path, separated by tabs.
-- [ ] 6.9 Run `git grep -c "test.fail(" -- "tests/*.spec.js"`. Verify: it prints exactly these twelve lines, which add up to 69 (75 before this change); `tests/add-tags.spec.js` is not among them:
+- [x] 6.9 Run `git grep -c "test.fail(" -- "tests/*.spec.js"`. Verify: it prints exactly these twelve lines, which add up to 69 (75 before this change); `tests/add-tags.spec.js` is not among them:
 
   ```
   tests/api.spec.js:1
@@ -140,7 +140,7 @@
   tests/templates.spec.js:2
   ```
 
-- [ ] 6.10 Run `git status --short`. Verify: it prints exactly these eight lines, and nothing else. `tasks.md` is among them because tasks 0.2 to 6.9 are ticked; this check does not depend on whether 6.10 itself is ticked yet.
+- [x] 6.10 Run `git status --short`. Verify: it prints exactly these eight lines, and nothing else. `tasks.md` is among them because tasks 0.2 to 6.9 are ticked; this check does not depend on whether 6.10 itself is ticked yet.
 
   ```
    M README.md
