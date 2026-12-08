@@ -71,8 +71,6 @@ test.describe('the Tab key', () => {
         })
 
     test('with `autoComplete.tabKey: false`, one Tab adds the highlighted suggestion', async ({ mount }) => {
-        test.fail(true, 'the setting is ignored: the first Tab only completes the text, whatever its value')
-
         const t = await mount('<input>', fruit, { autoComplete: { tabKey: false } })
 
         await t.type('ap')
