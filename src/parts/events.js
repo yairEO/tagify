@@ -550,7 +550,8 @@ export default {
                             break;
 
                         case 'ArrowLeft' : {
-                            if( this.repositionScopeInput('left') )
+                            // with typed text the key moves the caret inside it; only an empty input moves between the tags
+                            if( !s && this.repositionScopeInput('left') )
                                 e.preventDefault();
                             break;
                         }
