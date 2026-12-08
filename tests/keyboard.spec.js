@@ -656,8 +656,6 @@ test.describe('accessibility', () => {
     }
 
     test('with `a11y.focusableTags`, Tab walks over each tag and its × button, then the input and the next field', async ({ mount, page }) => {
-        test.fail(true, 'from the tag `a` the next Tab ends in Tagify\'s input; `b` is never reached. A × button that receives the focus hands it to the input at once')
-
         const { inside, before, next } = await focusableField(mount, page)
 
         await before.focus()
@@ -669,8 +667,6 @@ test.describe('accessibility', () => {
     })
 
     test('with `a11y.focusableTags`, Shift+Tab from the input walks back over each × button and tag to the previous field', async ({ mount, page }) => {
-        test.fail(true, 'the focus never leaves the input: every Shift+Tab lands on the × of `b`, which sends it back. With the keyboard the field can only be left forwards')
-
         const { t, inside, before } = await focusableField(mount, page)
 
         await t.input.focus()
@@ -682,8 +678,6 @@ test.describe('accessibility', () => {
     })
 
     test('with `a11y.focusableTags`, Enter on the focused × button of a tag removes the tag', async ({ mount, page }) => {
-        test.fail(true, 'the × cannot keep the focus (see above), so the Enter goes to the empty input and nothing is removed')
-
         const t = await mount('<input value="a,b">', el => new Tagify(el, { a11y: { focusableTags: true } }))
 
         await t.tag('a').locator(sel.tagX).focus()
@@ -691,6 +685,51 @@ test.describe('accessibility', () => {
 
         await t.expectTags('b')
         expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'a' } }])
+    })
+
+    // each row: what has the focus (the tag `b` or its × button), the key, the tags then, and what has the focus then
+    // (null: not checked here; after Enter or Space on a × the focus is left on the × that fades out)
+    const onFocusedTag = [
+        ['tag', 'Backspace', ['a', 'c'], 'tag c'],
+        ['tag', 'Delete', ['a', 'c'], 'tag c'],
+        ['tag', 'ArrowLeft', ['a', 'b', 'c'], 'tag b'],
+        ['tag', 'ArrowRight', ['a', 'b', 'c'], 'tag b'],
+        ['tag', 'Escape', ['a', 'b', 'c'], 'tag b'],
+        ['tag', 'Space', ['a', 'b', 'c'], 'tag b'],
+        ['tag', 'x', ['a', 'b', 'c'], 'tag b'],
+        ['× button', 'Backspace', ['a', 'c'], 'tag c'],
+        ['× button', 'Delete', ['a', 'c'], 'tag c'],
+        ['× button', 'Enter', ['a', 'c'], null],
+        ['× button', 'Space', ['a', 'c'], null],
+        ['× button', 'ArrowLeft', ['a', 'b', 'c'], '× button b'],
+        ['× button', 'ArrowRight', ['a', 'b', 'c'], '× button b'],
+        ['× button', 'Escape', ['a', 'b', 'c'], '× button b'],
+        ['× button', 'x', ['a', 'b', 'c'], '× button b'],
+    ]
+
+    for (const [on, key, tags, focus] of onFocusedTag)
+        test(`with \`a11y.focusableTags\`, ${key} on ${on == 'tag' ? 'the focused tag `b`' : 'the focused × button of the tag `b`'} leaves the tags ${tags.join(', ')}${focus ? ` and the focus on the ${focus}` : ''}`, async ({ mount, page }) => {
+            const t = await mount('<input value="a,b,c">', el => new Tagify(el, { a11y: { focusableTags: true } }))
+            const element = (what, value) => what == 'tag' ? t.tag(value) : t.tag(value).locator(sel.tagX)
+
+            await element(on, 'b').focus()
+            await page.keyboard.press(key)
+
+            await t.expectTags(...tags)
+            if (focus) await expect(element(focus.startsWith('tag') ? 'tag' : '×', focus.at(-1))).toBeFocused()
+        })
+
+    test('Backspace in a field of its own inside a tag deletes a character there and removes no tag', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { a11y: { focusableTags: true } }))
+        // a field that a custom tag template could hold
+        await t.run(tagify => { tagify.getTagElms()[0].append(Object.assign(document.createElement('input'), { className: 'qty' })) })
+
+        await t.tag('a').locator('.qty').focus()
+        await page.keyboard.type('12')
+        await page.keyboard.press('Backspace')
+
+        await expect(t.tag('a').locator('.qty')).toHaveValue('1')
+        await t.expectTags('a', 'b')
     })
 
     // each row: the settings, and the label of the input they give
