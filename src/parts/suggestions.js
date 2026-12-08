@@ -342,7 +342,8 @@ export default {
         // A whitelist of strings listed without typed text holds its items as strings: the event gets them as objects, as after typing
         this.trigger('dropdown:select', {data: tagData == null || isObject(tagData) ? tagData : {value: tagData}, elm, event})
 
-        if( !tagData && !isNoMatch ){
+        // the number 0 is an item too (#1363)
+        if( tagData == null && !isNoMatch ){
             closeOnSelect && setTimeout(this.dropdown.hide.bind(this))
             return
         }
@@ -356,7 +357,7 @@ export default {
         }
         // Tagify instances should re-focus to the input element once an option was selected, to allow continuous typing
         else {
-            this[isMixMode ? "addMixTags" : "addTags"]([tagData || this.input.raw.call(this)], clearOnSelect, false, true)
+            this[isMixMode ? "addMixTags" : "addTags"]([tagData ?? this.input.raw.call(this)], clearOnSelect, false, true)
         }
 
         if( !isMixMode && !this.DOM.input.parentNode )

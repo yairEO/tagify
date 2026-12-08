@@ -10,18 +10,16 @@ const loading = new RegExp(sel.tagLoading.slice(1))
 test.describe('README: Basic Usage Examples', () => {
     const whitelist = ['foo', 'bar', 'and baz', 0, 1, 2]
 
-    // each case: the `dropdown` settings, the text typed (none: the list opens on a click), the list then shown, the
-    // suggestion clicked, and why adding it fails today (nothing when it works)
+    // each case: the `dropdown` settings, the text typed (none: the list opens on a click), the list then shown, and the
+    // suggestion clicked
     const cases = [
         [{}, 'ba', ['bar', 'and baz'], 'and baz'],
         [{ enabled: 0 }, null, ['foo', 'bar', 'and baz', '0', '1', '2'], '1'],
-        [{ enabled: 0 }, null, ['foo', 'bar', 'and baz', '0', '1', '2'], '0', 'the click on `0` adds no tag'],
+        [{ enabled: 0 }, null, ['foo', 'bar', 'and baz', '0', '1', '2'], '0'],
     ]
 
-    for (const [dropdown, typed, list, chosen, defect] of cases)
+    for (const [dropdown, typed, list, chosen] of cases)
         test(`README: Basic Usage Examples, a whitelist of strings and numbers lists ${JSON.stringify(list)} and a click on "${chosen}" adds it`, async ({ mount }) => {
-            test.fail(!!defect, defect)
-
             const t = await mount('<input>', (el, { whitelist, dropdown }) => new Tagify(el, { whitelist, dropdown }), { whitelist, dropdown })
 
             if (typed) await t.type(typed)
