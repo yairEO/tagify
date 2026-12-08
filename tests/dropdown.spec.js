@@ -17,17 +17,15 @@ const boxes = page => page.evaluate(() => {
 })
 
 test.describe('values that need care', () => {
-    // each row: the whitelist, and why selecting its first item fails today (nothing when it works)
+    // each row: the whitelist
     const zeros = [
         [[{ value: 0 }, { value: 1 }]],
         [['0', '1']],
-        [[0, 1], 'the click fires "dropdown:select" but adds no tag: a whitelist item that is the number 0 counts as "no value"'],
+        [[0, 1]],
     ]
 
-    for (const [whitelist, defect] of zeros)
+    for (const [whitelist] of zeros)
         test(`#1363 the suggestion 0 of the whitelist ${JSON.stringify(whitelist)} can be selected`, async ({ mount }) => {
-            test.fail(!!defect, defect)
-
             const t = await mount('<input>', withWhitelist, whitelist)
 
             await t.input.click()
