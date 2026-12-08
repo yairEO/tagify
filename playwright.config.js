@@ -10,6 +10,8 @@ module.exports = defineConfig({
     testDir: './tests',
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
+    // one run at a time on a machine: a second run waits for the first (tests/support/one-run-at-a-time.js)
+    globalSetup: './tests/support/one-run-at-a-time.js',
     retries: process.env.CI ? 2 : 0,
     // locally: the HTML report in playwright-report/, which never opens by itself (`pnpm exec playwright show-report`).
     // In CI: failures as annotations, and a "blob" per job that the workflow merges into one HTML report for all jobs

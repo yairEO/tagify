@@ -69,4 +69,4 @@ Run the smallest command that proves the change (durations on the maintainer's m
 | `pnpm run test:browsers` | the suite, three engines | about 9.5 min |
 | `pnpm run test:dist` | the built bundle and the example pages | about 2 min |
 
-`pnpm run test:dist` runs the build, which rewrites tracked files: afterwards restore them with `git restore dist index.html docs/examples/dist`. A run failed only if its summary says `failed`.
+One run at a time per machine: a run that prints `Another Playwright run … is running on this machine; waiting for it to end` starts when that run ends (`tests/support/one-run-at-a-time.js`; CI is not affected). `pnpm run test:dist` runs the build, which rewrites tracked files: afterwards restore them with `git restore dist index.html docs/examples/dist`. A run failed only if its summary says `failed`.
