@@ -1,4 +1,4 @@
-import { isObject, escapeHTML, extend, unaccent, logger } from './helpers'
+import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag } from './helpers'
 
 
 /**
@@ -114,12 +114,18 @@ export default {
                                 this.dropdown.hide();
                                 break;
 
-                            case 'ArrowRight' :
+                            case 'ArrowRight' : {
+                                // the text from the caret to the end of the input
+                                let afterCaret = window.getSelection().rangeCount && window.getSelection().getRangeAt(0).cloneRange()
+                                afterCaret && afterCaret.setEnd(this.DOM.input, this.DOM.input.childNodes.length)
+
                                 // do not continue if the left arrow key was pressed while typing, because assuming the user wants to bypass any of the below logic and edit the content without intervention.
                                 // also do not procceed if a tag should be created when the setting `autoComplete.rightKey` is set to `true`.
-                                // also do not procceed if the caret is between tags and the user is trying to move the caret to the right
-                                if( this.state.actions.ArrowLeft || _s.autoComplete.rightKey || _s.allowCaretBetweenTags )
+                                // also do not procceed if the caret is between tags and the user is trying to move the caret to the right,
+                                // or if text follows the caret: the key moves the caret then
+                                if( this.state.actions.ArrowLeft || _s.autoComplete.rightKey || (_s.allowCaretBetweenTags && isNodeTag.call(this, this.DOM.input.nextElementSibling)) || !afterCaret || afterCaret.toString() )
                                     return
+                            }
                             case 'Tab' : {
                                 let shouldAutocompleteOnKey = e.key != 'Tab' || _s.autoComplete.tabKey,
                                     // with nothing typed there is nothing to complete: Tab leaves the field (#1480)

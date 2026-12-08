@@ -95,8 +95,6 @@ test.describe('the Tab key', () => {
 
 test.describe('the right arrow key', () => {
     test('completes the suggested text', async ({ mount }) => {
-        test.fail(true, 'nothing happens with the default settings: it completes only when `allowCaretBetweenTags` is off')
-
         const t = await mount('<input>', fruit)
 
         await t.type('ap')
@@ -104,6 +102,20 @@ test.describe('the right arrow key', () => {
         await t.press('ArrowRight')
 
         await expect(t.input).toHaveText('apple')
+        await t.expectTags()
+    })
+
+    test('with the caret inside the typed text, moves the caret and completes nothing', async ({ mount }) => {
+        const t = await mount('<input>', fruit)
+
+        await t.type('ap')
+        await t.listReady()
+        await t.press('ArrowLeft')
+        await t.press('ArrowLeft')
+        await t.press('ArrowRight')
+        await t.type('x')
+
+        await expect(t.input).toHaveText('axp')
         await t.expectTags()
     })
 
