@@ -105,8 +105,6 @@ test.describe('the `beforeKeyDown` hook', () => {
 
     for (const key of ['ArrowDown', 'Enter'])
         test(`when it rejects ${key} in an open list, the key does nothing and nothing is thrown`, async ({ mount }) => {
-            test.fail(true, 'the page reports an unhandled promise rejection: the list\'s own `keydown` handler calls the hook without a `catch` (suggestions.js)')
-
             const t = await mount('<input>', (el, key) => new Tagify(el, {
                 whitelist: ['apple', 'banana'],
                 dropdown: { enabled: 0 },
