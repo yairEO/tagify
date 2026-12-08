@@ -22,7 +22,7 @@
 
 ## 0. Before anything is applied
 
-- [ ] 0.1 **(maintainer)** Answer the open questions of `design.md` ("Open Questions"). An answer that differs from its recommendation changes a patch: the orchestrating session then regenerates that patch, records the answers in `design.md`, ticks this task and commits all of it before handing the tasks over. The applier does not start while this task is unticked.
+- [x] 0.1 **(maintainer)** (Answered on 2026-12-08: every recommendation accepted, no patch changed.) Answer the open questions of `design.md` ("Open Questions"). An answer that differs from its recommendation changes a patch: the orchestrating session then regenerates that patch, records the answers in `design.md`, ticks this task and commits all of it before handing the tasks over. The applier does not start while this task is unticked.
 - [ ] 0.2 Run `git status --short`. Verify: it prints nothing. (You have not ticked anything yet; this file is unmodified.)
 - [ ] 0.3 Run `git branch --show-current`. Verify: it prints `fix/dropdown-defects`.
 - [ ] 0.4 Run `git merge-base --is-ancestor origin/next HEAD`. Verify: it exits 0 and prints nothing.
