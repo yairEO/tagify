@@ -506,16 +506,14 @@ test('#595 adding and removing tags leaves no non-breaking space in the field', 
 })
 
 test.describe('#208 a whitelist item that holds a comma, clicked in the suggestions', () => {
-    // each row: what is done before the click, and why the test fails with it today (nothing when it works)
+    // each row: what is done before the click
     const cases = [
-        ['after typing', t => t.type('F2'), 'one tag `F2YXJC2, F46R3L2` is added'],
-        ['without typed text', async () => {}, null],
+        ['after typing', t => t.type('F2')],
+        ['without typed text', async () => {}],
     ]
 
-    for (const [when, before, failure] of cases)
+    for (const [when, before] of cases)
         test(`#208 a whitelist item that holds a comma, clicked in the suggestions ${when}, becomes two tags`, async ({ mount }) => {
-            test.fail(!!failure, failure)
-
             const t = await mount('<input>', el => new Tagify(el, { whitelist: ['F2YXJC2, F46R3L2'], dropdown: { enabled: 0 } }))
 
             await t.input.click()
