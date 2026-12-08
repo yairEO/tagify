@@ -40,7 +40,7 @@ export default {
     autoComplete: {
         enabled: true,        // Tries to suggest the input's value while typing (match from whitelist) by adding the rest of term as grayed-out text
         rightKey: false,      // If `true`, when Right key is pressed, use the suggested value to create a tag, else just auto-completes the input. in mixed-mode this is set to "true"
-        tabKey: false,        // If 'true`, pressing `tab` key would only auto-complete but not also convert to a tag (like `rightKey` does).
+        tabKey: true,         // If `true`, the first Tab on a highlighted suggestion only auto-completes and a second Tab adds the tag. If `false`, one Tab adds it.
     },
 
     classNames: {

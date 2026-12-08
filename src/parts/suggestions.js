@@ -53,8 +53,8 @@ export default {
                     isSelectMode = _s.mode == 'select';
 
                 // prevented here, at once, for the same reason as in the "keydown" handler of the input:
-                // Enter always, and Tab when it is about to complete the highlighted suggestion (the condition of that case below)
-                if( e.key == 'Enter' || (e.key == 'Tab' && !isMixMode && !isSelectMode && selectedElm && (!_s.autoComplete.rightKey || !_s.autoComplete.tabKey) && !this.state.editing && selectedElmData) )
+                // Enter always, and Tab when it is about to complete or choose the highlighted suggestion (the condition of that case below)
+                if( e.key == 'Enter' || (e.key == 'Tab' && !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData) )
                     e.preventDefault()
 
                 _s.hooks.beforeKeyDown(e, {tagify:this})
@@ -121,10 +121,11 @@ export default {
                                 if( this.state.actions.ArrowLeft || _s.autoComplete.rightKey || _s.allowCaretBetweenTags )
                                     return
                             case 'Tab' : {
-                                let shouldAutocompleteOnKey = !_s.autoComplete.rightKey || !_s.autoComplete.tabKey
+                                let shouldAutocompleteOnKey = e.key != 'Tab' || _s.autoComplete.tabKey,
+                                    hasHighlighted = !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData
 
                                 // in mix-mode, treat arrowRight like Enter key, so a tag will be created
-                                if( !isMixMode && !isSelectMode && selectedElm && shouldAutocompleteOnKey && !this.state.editing && selectedElmData ){
+                                if( hasHighlighted && shouldAutocompleteOnKey ){
                                     e.preventDefault() // prevents blur so the autocomplete suggestion will not become a tag
                                     var value = this.dropdown.getMappedValue(selectedElmData)
 
@@ -132,7 +133,10 @@ export default {
                                     this.input.autocomplete.set.call(this, value)
                                     return false
                                 }
-                                return true
+
+                                // with "autoComplete.tabKey: false" Tab chooses the highlighted suggestion, as Enter does (the case below)
+                                if( !hasHighlighted )
+                                    return true
                             }
                             case 'Enter' : {
                                 e.preventDefault()
