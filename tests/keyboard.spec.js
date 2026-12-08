@@ -414,8 +414,6 @@ test.describe('the arrow keys, Backspace and Escape', () => {
     })
 
     test('ArrowLeft in text typed after the tags moves the caret inside the text, and the input stays after the last tag', async ({ mount, page }) => {
-        test.fail(true, 'the first ArrowLeft moves the input in front of the tag `b`; in chromium the typed text becomes the tag `abcd` at once (the move blurs the input), in firefox and webkit the text stays but the caret jumps to its start (`Xabcd`)')
-
         const t = await mount('<input value="a,b">')
 
         await t.type('abcd')
