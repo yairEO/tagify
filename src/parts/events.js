@@ -162,13 +162,13 @@ export default {
                 isFocused = e.type == 'focusin',
                 lostFocus = e.type == 'focusout';
 
+            // without `a11y.focusableTags` no key reaches a ×: a press on it that does not end in a click keeps no focus there
+            if( isTargetXBtn && !_s.a11y.focusableTags && _s.mode != 'mix' && _s.focusInputOnRemove )
+                this.DOM.input.focus()
+
             // when focusing within a tag which is in edit-mode, only and specifically on the text-part of the tag node
             // and not the X button or any other custom element thatmight be there
             // var tagTextNode = e.target?.closest(this.settings.classNames.tagTextSelector)
-
-            if(isTargetXBtn && _s.mode != 'mix' && _s.focusInputOnRemove) {
-                this.DOM.input.focus()
-            }
 
             if( nodeTag && isFocused && (!targetIsTagNode) && !isTargetXBtn) {
                 this.toggleFocusClass(this.state.hasFocus = +new Date())
@@ -309,12 +309,11 @@ export default {
 
             if( !(e.key === 'Tab' && isDropdownVisible) && !this.state.hasFocus && (!isBelong || isReadyOnlyTag) || isInputNode ) return;
 
-            nextTag = focusedElm.nextElementSibling;
-
             var targetIsRemoveBtn = e.target.matches(_s.classNames.tagXSelector);
 
             switch( e.key ){
                 // remove tag if has focus
+                case 'Delete':
                 case 'Backspace': {
                     // when the scope itself has the focus (a click on its edge) there is no tag to remove here, and its next sibling is
                     // the original field, which must never be focused: the key would then edit its value.
@@ -323,10 +322,30 @@ export default {
                         e.preventDefault()
 
                     if( !_s.readonly && !this.state.editing && isBelong ) {
-                        this.removeTags(focusedElm);
+                        // the tag itself or its ×, which stands for it: any other element inside a tag (a custom template) keeps the key
+                        let tagElm = targetIsRemoveBtn ? focusedElm.closest(_s.classNames.tagSelector) : isNodeTag.call(this, focusedElm) ? focusedElm : null
+                        if( !tagElm ) break
+
+                        // the focus may then land on another tag, which is not editable: WebKit would go back a page
+                        e.preventDefault()
+
+                        // a read-only tag stays, and so does the focus
+                        if( tagElm.hasAttribute('readonly') ) break
+
+                        nextTag = tagElm.nextElementSibling
+                        this.removeTags(tagElm);
                         (nextTag ? nextTag : this.DOM.input).focus()
                     }
 
+                    break;
+                }
+
+                // a focused × is a button: Space presses it, as Enter does (and does not scroll the page)
+                case ' ': {
+                    if( targetIsRemoveBtn ) {
+                        e.preventDefault()
+                        this.removeTags( e.target.parentNode )
+                    }
                     break;
                 }
 
@@ -816,6 +835,10 @@ export default {
 
             if( e.target.matches(_s.classNames.tagXSelector) ){
                 this.removeTags( e.target.parentNode )
+
+                // on the click, not when the × gets the focus: with `a11y.focusableTags` Tab and Shift+Tab stop on it
+                if( _s.mode != 'mix' && _s.focusInputOnRemove )
+                    this.DOM.input.focus()
                 return
             }
 

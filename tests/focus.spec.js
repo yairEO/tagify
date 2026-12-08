@@ -145,6 +145,19 @@ test.describe('keeping the focus', () => {
         await expect(t.input).toHaveText('abc')
     })
 
+    test('a press on a × that is dragged off before the release leaves the focus in the input', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b"><button>outside</button>')
+        const box = await t.tag('a').locator(sel.tagX).boundingBox()
+
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+        await page.mouse.down()
+        await page.mouse.move(box.x + box.width / 2, box.y + 200)
+        await page.mouse.up()
+
+        await t.expectTags('a', 'b')
+        await expect(t.input).toBeFocused()
+    })
+
     test('#749 a click on a suggestion that lies over another field adds it to its own field', async ({ mount }) => {
         const t = await mount('<div><input></div><div><input></div>', () => [...document.querySelectorAll('input')].map(field =>
             new Tagify(field, { whitelist: ['a', 'b', 'c'], dropdown: { enabled: 0 } })))
