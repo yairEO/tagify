@@ -357,6 +357,11 @@ export default {
         }
         // Tagify instances should re-focus to the input element once an option was selected, to allow continuous typing
         else {
+            // after typing, a string of the whitelist is listed as `{value}`: add the string itself, so that a delimiter in it
+            // splits it, as in a list opened without typed text (#208)
+            if( !isMixMode && isObject(tagData) && _s.whitelist.includes(tagData.value) )
+                tagData = tagData.value
+
             this[isMixMode ? "addMixTags" : "addTags"]([tagData ?? this.input.raw.call(this)], clearOnSelect, false, true)
         }
 
