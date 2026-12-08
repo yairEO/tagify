@@ -54,7 +54,7 @@ export default {
 
                 // prevented here, at once, for the same reason as in the "keydown" handler of the input:
                 // Enter always, and Tab when it is about to complete or choose the highlighted suggestion (the condition of that case below)
-                if( e.key == 'Enter' || (e.key == 'Tab' && !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData) )
+                if( e.key == 'Enter' || (e.key == 'Tab' && !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText) )
                     e.preventDefault()
 
                 _s.hooks.beforeKeyDown(e, {tagify:this})
@@ -122,7 +122,8 @@ export default {
                                     return
                             case 'Tab' : {
                                 let shouldAutocompleteOnKey = e.key != 'Tab' || _s.autoComplete.tabKey,
-                                    hasHighlighted = !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData
+                                    // with nothing typed there is nothing to complete: Tab leaves the field (#1480)
+                                    hasHighlighted = !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText
 
                                 // in mix-mode, treat arrowRight like Enter key, so a tag will be created
                                 if( hasHighlighted && shouldAutocompleteOnKey ){

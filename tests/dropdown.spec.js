@@ -81,8 +81,6 @@ test.describe('the Tab key', () => {
     })
 
     test('#1480 #293 with nothing typed, leaves a field whose list is open', async ({ mount, page }) => {
-        test.fail(true, 'the first suggestion is copied into the input and the focus stays in the field')
-
         const t = await mount('<input><button>next</button>', fruit, { dropdown: { enabled: 0 } })
 
         await t.input.click()
