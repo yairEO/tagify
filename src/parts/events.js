@@ -386,7 +386,9 @@ export default {
                 e.preventDefault()
             }
 
-            var s = this.trim(e.target.textContent);
+            // read the text now: Firefox runs the promise callback below after the key's own action, a deleted character included
+            var text = e.target.textContent,
+                s = this.trim(text);
 
             // What the key must not do by itself is prevented here, at once. Further down it is prevented again, but only
             // after the "beforeKeyDown" hook has resolved, and a browser may have done the key's own action by then
@@ -545,7 +547,7 @@ export default {
                                 tagBefore && this.removeTags(tagBefore)
 
                             else if( !this.state.dropdown.visible || _s.dropdown.position == 'manual' ){
-                                if( e.target.textContent == "" || s.charCodeAt(0) == 8203 ){  // 8203: ZERO WIDTH SPACE unicode
+                                if( text == "" || s.charCodeAt(0) == 8203 ){  // 8203: ZERO WIDTH SPACE unicode
                                     if( _s.backspace === true )
                                         tagBefore && this.removeTags(tagBefore)
                                     else if( _s.backspace == 'edit' )

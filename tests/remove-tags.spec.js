@@ -85,8 +85,6 @@ test.describe('Backspace', () => {
     })
 
     test('#910 Backspace deletes typed spaces first, and removes a tag only in an empty input', async ({ mount, browserName }) => {
-        test.fail(browserName == 'firefox', 'the second Backspace, the one that deletes the last typed character, also removes tag `b`')
-
         const t = await mount('<input value="a,b">')
 
         await t.press('Space')
