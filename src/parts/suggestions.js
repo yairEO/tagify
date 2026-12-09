@@ -145,6 +145,7 @@ export default {
                                 if( !hasHighlighted )
                                     return true
                             }
+                            // falls through
                             case 'Enter' : {
                                 e.preventDefault()
 
