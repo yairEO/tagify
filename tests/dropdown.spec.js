@@ -99,6 +99,7 @@ test.describe('the right arrow key', () => {
 
         await t.type('ap')
         await expect(t.input).toHaveAttribute('data-suggest', 'ple')
+        await t.listReady()
         await t.press('ArrowRight')
 
         await expect(t.input).toHaveText('apple')
