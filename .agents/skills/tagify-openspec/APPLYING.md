@@ -6,7 +6,7 @@ Read before delegating the tasks of a change, or any other piece of work in this
 
 - **The applier is a cheaper model.** The maintainer's choice for applying was Opus at medium effort; planning and review stay with the strongest model.
 - **Hand over work whose answer is in the files**: applying a patch, writing the tests of a batch, extracting conventions from the history. Keep what rests on experience from this session; a brief good enough to transfer it is most of the work itself.
-- **Parallel only across files.** Two appliers that edit the same spec file collide: batches of one area run one after the other, areas run side by side.
+- **Parallel only across files, and one test run at a time.** Two appliers that edit the same spec file collide: batches of one area run one after the other. Appliers whose tasks run Playwright work one after the other even in separate worktrees: on 2026-12-08 two appliers each ran the suite on one machine and WebKit crashed under the load, which stopped one of them at a step it had done right. Start the second when the first reports.
 
 ## One worktree per applier
 
