@@ -186,6 +186,7 @@ Defects of this file that were fixed afterwards. Their tests lost the expected-f
 | 2026-12-11 | dropdown (open question 10 of `fix-dropdown-defects`) | Shift+Tab in the open list completes and chooses nothing, whatever `autoComplete.tabKey` says: the browser moves the focus backwards, and the blur adds the typed text as on any blur |
 | 2026-12-11 | remove-tags 1.3 (#910), with the list open | Firefox: Backspace in the open list reads the input's text when the key is pressed, so the Backspace that deletes the last typed character no longer also removes a tag |
 | 2026-12-11 | select mode, `backspace: "edit"` with the list open (review of #1552) | The list's Backspace edits or removes the tag before the input (`getTagElmBeforeInput`), as the input's own handler does: in an empty select field there is none, so it no longer throws `Cannot read properties of undefined (reading 'querySelector')`. With the input between two tags it no longer takes the last tag. |
+| 2026-12-13 | api 1.2 (decision 25, #1068, #1546) | `destroy()` stops the interval that watches the original field: its id is kept on `listeners`, which `binding()` does not clear, instead of `listeners.main`, which it does (since 213853d). A destroyed instance no longer rewrites the field, and is no longer kept in memory, with its field and the elements around it, by that interval |
 
 ## Anything not decided here
 
