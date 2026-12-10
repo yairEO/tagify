@@ -35,7 +35,7 @@ An interval (`observeOriginalInputValue`, events.js) compares `field.value` with
 
 Invariant: the original field never has the focus and no key event reaches it. Once Backspace on the focused `<tags>` frame moved the focus to its next sibling, the field, deleted one character of its JSON, and the interval loaded the broken value as tags (commit 34b99fc). `build()` gives the field `tabIndex = -1`; a `<label for>` and a refused `required` submit still focus it (marks in `original-field.spec.js`).
 
-`binding()` sets `this.listeners.main` to `undefined` at its end. The interval id lives there, so `destroy()` cannot stop the interval (decision 25 is a mark), the re-arm in `update()` returns early, and `binding(false)` creates new bound callbacks that remove nothing. A fix here touches all three.
+`binding()` sets `this.listeners.main` to `undefined` at its end, so the re-arm in `update()` returns early, and `binding(false)` creates new bound callbacks that remove nothing. A fix here touches both. The interval id is kept on `this.listeners` itself, which `binding()` leaves alone, so that `destroy()` can stop the interval (decision 25).
 
 `loadOriginalValues()` sets the guard `blockChangeEvent`; only the delayed `postUpdate()` clears it, so a change made in the same burst as a load fires no `change` (decision 21 is a mark; the decision records a one-line fix).
 
