@@ -258,8 +258,6 @@ test.describe('destroy()', () => {
     })
 
     test('#1068 afterwards, a value assigned to the field stays as it was assigned', async ({ mount, page }) => {
-        test.fail(true, 'the interval that watches the field is not stopped, so the value is replaced by JSON of tags')
-
         // Tagify looks at the field on an interval: with a clock the test can let that time pass at once
         await page.clock.install()
 
@@ -272,6 +270,35 @@ test.describe('destroy()', () => {
 
         await expect(field).toHaveValue('x,y')
     })
+
+    // each row: how the instance ends
+    const endings = [
+        ['destroy()', tagify => { tagify.destroy() }],
+        // Tagify destroys itself when it next looks at the field and finds it out of the page
+        ['the removal of its field from the page, without destroy()', tagify => { tagify.DOM.originalInput.remove() }],
+    ]
+
+    for (const [name, end] of endings)
+        test(`#1068 the instance can be garbage collected after ${name}`, async ({ mount, page, browserName }) => {
+            test.skip(browserName != 'chromium', 'only Chromium lets a test force a garbage collection')
+
+            const t = await mount('<input value="a">')
+
+            await t.run(end)
+            await page.evaluate(() => {
+                window.instance = new WeakRef(window.tagify)
+                // the references of the test fixture: from here on only Tagify itself can keep the instance
+                window.tagify = window.tagifies = undefined
+            })
+
+            const devtools = await page.context().newCDPSession(page)
+
+            await expect.poll(async () => {
+                await devtools.send('HeapProfiler.collectGarbage')
+
+                return page.evaluate(() => window.instance.deref() === undefined)
+            }).toBe(true)
+        })
 
     test('#5 afterwards, the field can be made a new Tagify, which shows the old tags and takes new ones', async ({ mount, page }) => {
         const t = await mount('<input value="a,b">')
