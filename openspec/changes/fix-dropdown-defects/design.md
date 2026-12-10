@@ -147,6 +147,17 @@ Proposed, for the maintainer to confirm (task 7.1):
 
 Five commits in the order of the patches, then one commit with the rows of `decisions.md`. Rollback of a cause: `git revert` of its commit; for cause 3 the README row and the default go with it.
 
+## Review of #1543 (2026-12-10)
+
+A code review of the pull request (`/code-review`) reported six findings. Each was checked against the code; findings 1 and 3 were measured in Chromium on this branch and on `origin/next`, typed and untyped.
+
+1. **`enforceWhitelist: true` refuses a whitelist string with a delimiter, after typing** (`selectOption`, cause 2). Measured: `{ whitelist: ['F2YXJC2, F46R3L2'], enforceWhitelist: true }`, typed `F2`, suggestion clicked: `origin/next` adds the one tag `F2YXJC2, F46R3L2`; this branch adds none (the string is split, and neither part is in the whitelist). Without typed text, `origin/next` already adds none: the untyped path had the defect, cause 2 carried it to the typed path. Real, made worse by this change. See open question 7.
+2. **The right arrow key with a `beforeKeyDown` hook that resolves late** (`onKeyDown`, case `ArrowRight`, cause 5). The text after the caret is read inside the hook's `.then`; a hook that resolves after the browser moved the caret lets the key complete from inside the text. Not measured; follows from the code, as the early `preventDefault()` of Tab (causes 3 and 4) already does for Tab. Only with an asynchronous hook. See open question 8.
+3. **A number of the whitelist becomes a string after typing** (`selectOption`, cause 2). Not confirmed: measured with `{ whitelist: [10, 11] }`, the tag's `value` is the string `"10"` on `origin/next` too, typed and untyped (`normalizeTags` trims every value to a string). No change of behaviour; the review's "before this PR the number was kept" is wrong. Restricting the unwrapping to strings would still state its purpose (only a string has delimiters). See open question 9.
+4. **Shift+Tab is handled as Tab in the open list** (`onKeyDown`, early `preventDefault()` and case `Tab`). Real and older than this change: `e.shiftKey` is read nowhere. Not a mark of this change. See open question 10.
+5. **`tabKey: false` chooses the suggestion whatever `addTagOn` says.** As decided: open question 2, answered on 2026-12-08. The README row of `tabKey` does not say it. See open question 11.
+6. **The README row of `rightKey`** says that → accepts the suggestion "when the input does not move"; with a tag after the input and the list open, the key does nothing (open question 4, decision 3). Real: the README row is short of the decided behaviour. See open question 11.
+
 ## Open Questions
 
 Each with the recommendation the patches follow. Answered by the maintainer on 2026-12-08: every recommendation accepted, so no patch changes (task 0.1). The breaking change of cause 3 (`tabKey` default `true`) is accepted too.
@@ -163,3 +174,11 @@ Each with the recommendation the patches follow. Answered by the maintainer on 2
    **Answer (maintainer, 2026-12-08):** the recommendation: accept the change in select mode.
 6. **The list closed before it was drawn** (left out, see "Left out"). Who plans it, and what should a click on the padding do in WebKit: the scope click that closes an open list (`onFocusBlur`, `relatedTarget` the scope) also closes a list that the same click is opening. *Recommendation:* plan it as a change of its own after the change for the keys and the focus, with the WebKit focus sequence of #1383 as a test that must stay green; the fix built here (above) is its starting point.
    **Answer (maintainer, 2026-12-08):** the recommendation: a change of its own after fix-keyboard-and-focus-defects, with #1383 in WebKit as a test that must stay green.
+
+Second round, from the review of #1543 (2026-12-10), each with options ranked 1 to 5 (5 the best fix):
+
+7. **`enforceWhitelist` and a whitelist string with a delimiter** (finding 1). (a) 5: in `selectOption`, a chosen whitelist item is added whole when `enforceWhitelist` is on (wrapped as `{ value }` in both paths) and split when it is off: the item is allowed by definition, both paths agree, and the untyped defect goes too; a test with `enforceWhitelist` per path. (b) 3: unwrap only when `enforceWhitelist` is off: the typed path goes back to one tag, the untyped path keeps the older defect. (c) 1: revert cause 2. *Recommendation: (a).*
+8. **The right arrow key with a late hook** (finding 2). (a) 4: read the text after the caret before calling the hook, as the early `preventDefault()` does, and use that in the case; 3 lines move. (b) 2: leave it, and say under "Not verified" that an asynchronous `beforeKeyDown` can complete from inside the text. *Recommendation: (a).*
+9. **Numbers** (finding 3). (a) 4: unwrap only a `typeof … == 'string'` value: no change of behaviour, the condition says why. (b) 3: leave the code as it is. *Recommendation: (a), one condition.*
+10. **Shift+Tab** (finding 4). (a) 4: a change of its own, with the decision (Shift+Tab leaves the field backwards in an open list) and a test. (b) 3: add `!e.shiftKey` to both Tab conditions here, with a test: small, but a behaviour outside this change's marks. (c) 1: leave it unrecorded. *Recommendation: (a).*
+11. **The README rows** (findings 5 and 6). (a) 5: `tabKey`: "…whatever `addTagOn` says"; `rightKey`: "…when the input does not move and no tag follows it". (b) 1: leave them. *Recommendation: (a).*
