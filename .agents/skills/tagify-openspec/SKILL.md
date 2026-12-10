@@ -18,17 +18,19 @@ Two worked examples show the artifacts: `openspec/changes/fix-browser-difference
    - `tasks.md`: by the rules of the next section.
 
    Done when `openspec validate <name>` exits 0.
-4. **Collect the questions, ask them last.** Finish everything that needs no answer, then put the open questions to the maintainer in rounds of a few, each with a recommendation. Record every answer in the change. Done when "Open Questions" of `design.md` is empty or lists only what the maintainer chose to leave open.
+4. **Have it checked by agents that did not write it.** One checks every fact (paths, functions, line numbers, titles, commands, counts) against the code and the patches. Then a cheaper model applies `tasks.md` literally in a throwaway worktree and lists every place where it had to guess. On their first plans the two found 21 wrong facts and 33 such places, with every patch right. Done when both lists are worked into the plan.
+5. **Collect the questions, ask them last.** Finish everything that needs no answer, then put the open questions to the maintainer in rounds of a few, each with a recommendation. Record every answer in the change. Done when "Open Questions" of `design.md` is empty or lists only what the maintainer chose to leave open.
 
 ## Tasks an applier can follow
 
 - **Open with the rules.** `tasks.md` starts with "Rules for whoever applies these tasks": where commands run, the files that may change (by name), and the stop rule.
 - **The stop rule**: when a command fails or a verification does not hold, the applier stops, leaves the working tree as it is, and reports the task number, the command and its complete output. An applier without it improvises, and an improvised fix is one nobody planned.
 - **One action per task, ending on `Verify:`** with something observable: an exit code, a count, a line of output quoted exactly.
-- **The first task checks the starting state**: the branch, a clean tree, and that the patch still applies.
+- **The first task checks the starting state**: the branch, a clean tree, and that the patch still applies. Check what stays true when more plan commits land on top: `git diff --name-only origin/next HEAD` lists only the change folder (the subject of the last commit does not).
 - **Say which red is expected.** Applying a fix makes its marked tests fail with `Expected to fail, but passed.`; the task names those tests, tells the applier to delete their marks, and calls any other failure a stop.
-- **One command at a time, unpiped**: a pipe replaces the exit code the task asks about.
-- **`(maintainer)` marks a task that needs the human**: a check in a real desktop browser, a release-notes line, a decision. Committing and opening the pull request belong to the session that orchestrates (`tagify-ci-and-prs`), never to the applier.
+- **One command at a time, unpiped**: a pipe replaces the exit code the task asks about. A test run writes to a file outside the worktree (`> ../<change>-<task>.txt`), and the Verify counts lines in it with `grep -c`.
+- **The rules say when to tick**: as soon as the task's Verify holds. Every later `git status` check then expects `tasks.md` among the modified files.
+- **`(maintainer)` marks a task that needs the human**: a check in a real desktop browser, a release-notes line, a decision. The answers to the open questions are task 0.1, before anything is applied, when an answer can change a patch. Committing and opening the pull request belong to the session that orchestrates (`tagify-ci-and-prs`), never to the applier.
 - **Make batches independent** where the work allows it, so that a stop in one leaves the others doable.
 
 ## Applying

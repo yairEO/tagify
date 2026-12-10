@@ -9,7 +9,7 @@ A fix changes `src/` until the test passes. The assertions of the test change on
 
 ## Steps
 
-1. **Collect the marks of the defect.** Search the reasons: `grep -n "test.fail(" tests/*.spec.js`, by issue number and by the words of the symptom. One defect usually has several marks: per mode, per file, per engine. Done when every mark you will remove is listed with file and title. No mark at all means the defect is not known yet: write its test first (`tagify-testing`) and see it fail.
+1. **Collect the marks of the defect.** Search the reasons: `grep -n "test.fail(" tests/*.spec.js`, by issue number and by the words of the symptom. One defect usually has several marks: per mode, per file, per engine. Done when every mark you will remove is listed with file and title, from the search: a list handed to you may name marks that are gone. No mark at all means the defect is not known yet: write its test first (`tagify-testing`) and see it fail.
 
 2. **Read the target.** The assertions say what must happen. `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md` says who decided it and why; the row of `scenarios.md` in that folder has the exact setup. Done when you can state the intended behaviour in one sentence and name its decision. A behaviour that `decisions.md` settles as "As today" is intended: leave it, and say so.
 
@@ -22,8 +22,9 @@ A fix changes `src/` until the test passes. The assertions of the test change on
    - `pnpm run test:browsers`. Read its two kinds of failure differently. A marked test that "passed unexpectedly" is a sibling the fix also repaired: remove that mark and add it to your list. A test that newly fails is a behaviour your fix changed and another test pins: the fix is too wide.
    - `pnpm run test:dist`, then restore what it rebuilt (`tagify-testing`).
    - `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs` exits 0.
+   - The tests whose marks you removed, alone: `pnpm exec playwright test <file> -g "<title>" --project=<engine> --repeat-each=20 --retries=0` in the three engines and `dist`. Under its mark a test never had to pass, so a wait it lacks shows only now (`completes the suggested text` pressed → without waiting for `t.listReady()`, and CI's `dist` job caught it).
 
-   Done when all four are green and the count of marks dropped by exactly the number you list.
+   Done when all five are green and the count of marks dropped by exactly the number you list.
 
 6. **Record it.**
    - Add a row to the table "Fixed since" of `decisions.md`: the date, the rows or issue numbers, and what changed.
