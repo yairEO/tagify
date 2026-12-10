@@ -158,6 +158,10 @@
 - [ ] 7.1 **(maintainer)** Confirm or change the release-notes lines of `design.md`, decision 4, and put them in the notes of the next release. Record the answer here.
 - [ ] 7.2 **(maintainer)** In a desktop browser, on a page that loads `src/` (or the branch's `index.html` after `pnpm run test:dist`): type the start of a suggestion and press the right arrow key with the caret at the end, then with the caret inside the text; and with `autoComplete.tabKey: false`, press Tab on a highlighted suggestion. Note in `design.md`, under "Not verified", what you saw.
 
+## 8. Review follow-ups of #1543
+
+- [ ] 8.1 **(maintainer)** Answer open questions 7 to 11 of `design.md` (the review of #1543, 2026-12-10). The orchestrating session then proves each chosen fix, adds its patch to `reference/` and its tasks to this group, and commits them before they are applied.
+
 ## Workflow follow-up
 
 - Before handing over the tasks, the orchestrating session makes the branch `fix/dropdown-defects` from `origin/next` and commits this change folder on it as `docs(openspec): Plan the change fix-dropdown-defects`. (Done on 2026-12-07.) It hands the tasks over only once task 0.1 is ticked and committed.
