@@ -58,6 +58,7 @@ The agent's work ends at an open pull request into `next` with its CI result rep
 | Flaky, listed under known noise | normal | name it in the report |
 | Any other flaky test | a finding | report it by name and error; diagnosis is `tagify-test-timing` |
 | No check of this workflow at all | the change touches only files that `paths-ignore` of `tests.yml` lists (documentation, skills, plans) | report that there is no run; nothing is waiting |
+| `DeepScan` reports new issues | a static finding in the diff: a repeated `var` (#1537), a `case` that falls through (#1543) | fix it; where the code is meant that way, say so in the code with the comment the rule knows (`// falls through` before the next `case`), so that nothing has to be dismissed on DeepScan |
 | A cancelled run on `next` | superseded by a later push (`concurrency` in `tests.yml`) | read the later run |
 
 ## Known flaky tests (as of 2026-12-05)
@@ -68,5 +69,5 @@ Noise, the only one:
 
 Findings that recur, undiagnosed: report each time one appears, and say that it recurs.
 
-- **Chromium, `#563 custom classNames replace the default ones everywhere`** (`tests/templates.spec.js`): flaky in 3 of those 11 runs, with the tag `a` missing.
-- **WebKit, `Backspace while the frame of the field has the focus never reaches the original field, in select mode, ...`** (`tests/select-mode.spec.js`): flaky in the push run of `775f9ac`.
+- **Chromium, `#563 custom classNames replace the default ones everywhere`** (`tests/templates.spec.js`): flaky in 3 of those 11 runs, with the tag `a` missing, and again on #1544.
+- **WebKit and Firefox, `Backspace while the frame of the field has the focus never reaches the original field, in select mode, ...`** (`tests/select-mode.spec.js`): flaky in the push run of `775f9ac` (WebKit), and locally in Firefox under load (2026-12-08; 40 of 40 alone).

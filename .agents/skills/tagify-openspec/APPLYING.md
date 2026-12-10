@@ -10,7 +10,7 @@ Read before delegating the tasks of a change, or any other piece of work in this
 
 ## One worktree per applier
 
-`git worktree add -b <branch> <path outside the repository> origin/next`, then `pnpm install --frozen-lockfile` in it. Each applier gets its own, so that no one's half-done work is another's starting state. Remove the worktree once its pull request is open; the branch stays.
+`git worktree add -b <branch> <path outside the repository> origin/next`, then `pnpm install --frozen-lockfile` in it. Make it with git and name its path in the brief: the Agent tool's own worktree option refuses on Windows, where it reads `c:\` and `C:/` as two paths. Each applier gets its own, so that no one's half-done work is another's starting state. Remove the worktree once its pull request is open; the branch stays.
 
 ## The brief
 
@@ -27,7 +27,9 @@ Give it the evidence, not your conclusion: an agent handed a hypothesis returns 
 
 ## When an applier stalls
 
-An applier that answers "waiting on background work" has stopped; nothing is running. Resume the same agent, so that it keeps its context, and tell it to run every command in the foreground, finish the task, and report. A complete three-engine run takes about ten minutes, which is at the limit of what one background command may take: have it run the three engines and the bundle as separate commands.
+An applier that answers "waiting on background work" resumes by itself when that work ends: wait for its report. One stopped by the end of the session stays stopped: resume the same agent with SendMessage, so that it keeps its context, and tell it that its running commands were killed.
+
+The Bash tool moves a command to the background after about three minutes, so a test run outlives the call that started it. The brief says: run the three engines and the bundle as separate commands, and wait until each has ended, its exit code in hand, before the next one.
 
 ## Reading the report
 
