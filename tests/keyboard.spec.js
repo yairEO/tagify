@@ -688,7 +688,6 @@ test.describe('accessibility', () => {
     })
 
     // each row: what has the focus (the tag `b` or its × button), the key, the tags then, and what has the focus then
-    // (null: not checked here; after Enter or Space on a × the focus is left on the × that fades out)
     const onFocusedTag = [
         ['tag', 'Backspace', ['a', 'c'], 'tag c'],
         ['tag', 'Delete', ['a', 'c'], 'tag c'],
@@ -699,8 +698,8 @@ test.describe('accessibility', () => {
         ['tag', 'x', ['a', 'b', 'c'], 'tag b'],
         ['× button', 'Backspace', ['a', 'c'], 'tag c'],
         ['× button', 'Delete', ['a', 'c'], 'tag c'],
-        ['× button', 'Enter', ['a', 'c'], null],
-        ['× button', 'Space', ['a', 'c'], null],
+        ['× button', 'Enter', ['a', 'c'], 'tag c'],
+        ['× button', 'Space', ['a', 'c'], 'tag c'],
         ['× button', 'ArrowLeft', ['a', 'b', 'c'], '× button b'],
         ['× button', 'ArrowRight', ['a', 'b', 'c'], '× button b'],
         ['× button', 'Escape', ['a', 'b', 'c'], '× button b'],
@@ -708,7 +707,7 @@ test.describe('accessibility', () => {
     ]
 
     for (const [on, key, tags, focus] of onFocusedTag)
-        test(`with \`a11y.focusableTags\`, ${key} on ${on == 'tag' ? 'the focused tag `b`' : 'the focused × button of the tag `b`'} leaves the tags ${tags.join(', ')}${focus ? ` and the focus on the ${focus}` : ''}`, async ({ mount, page }) => {
+        test(`with \`a11y.focusableTags\`, ${key} on ${on == 'tag' ? 'the focused tag `b`' : 'the focused × button of the tag `b`'} leaves the tags ${tags.join(', ')} and the focus on the ${focus}`, async ({ mount, page }) => {
             const t = await mount('<input value="a,b,c">', el => new Tagify(el, { a11y: { focusableTags: true } }))
             const element = (what, value) => what == 'tag' ? t.tag(value) : t.tag(value).locator(sel.tagX)
 
@@ -716,7 +715,21 @@ test.describe('accessibility', () => {
             await page.keyboard.press(key)
 
             await t.expectTags(...tags)
-            if (focus) await expect(element(focus.startsWith('tag') ? 'tag' : '×', focus.at(-1))).toBeFocused()
+            await expect(element(focus.startsWith('tag') ? 'tag' : '×', focus.at(-1))).toBeFocused()
+            expect(await t.events('edit:start')).toEqual([])
+        })
+
+    for (const key of ['Enter', 'Space'])
+        test(`with \`a11y.focusableTags\`, ${key} on the focused × button of the last tag removes it and focuses the empty input`, async ({ mount, page }) => {
+            const t = await mount('<input value="a,b">', el => new Tagify(el, { a11y: { focusableTags: true } }))
+
+            await t.tag('b').locator(sel.tagX).focus()
+            await page.keyboard.press(key)
+
+            await t.expectTags('a')
+            await expect(t.input).toBeFocused()
+            expect(await t.settled(tagify => tagify.DOM.input.innerHTML)).toBe('')
+            expect(await t.events('add', 'edit:start')).toEqual([])
         })
 
     test('Backspace in a field of its own inside a tag deletes a character there and removes no tag', async ({ mount, page }) => {
