@@ -426,6 +426,38 @@ test.describe('the arrow keys, Backspace and Escape', () => {
         expect(await order(t)).toEqual(['a', 'b', 'input'])
     })
 
+    test('ArrowRight in text typed between two tags moves the caret inside the text, and the input stays before the next tag', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">')
+
+        await t.input.click()
+        await page.keyboard.press('ArrowLeft')
+        await expect.poll(() => order(t)).toEqual(['a', 'input', 'b'])
+        await page.keyboard.type('xy')
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.press('ArrowRight')
+        await page.keyboard.type('Z')
+
+        await expect(t.input).toHaveText('xyZ')
+        await t.expectTags('a', 'b')
+        expect(await order(t)).toEqual(['a', 'input', 'b'])
+    })
+
+    test('with `autoComplete.rightKey`, ArrowRight in text typed between two tags adds no suggestion', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['apple'], autoComplete: { rightKey: true } }))
+
+        await t.input.click()
+        await page.keyboard.press('ArrowLeft')
+        await expect.poll(() => order(t)).toEqual(['a', 'input', 'b'])
+        await page.keyboard.type('ap')
+        await t.listReady()
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.press('ArrowRight')
+
+        expect(await t.settled(tagify => tagify.DOM.input.textContent)).toBe('ap')
+        await t.expectTags('a', 'b')
+    })
+
     test('a tag typed with the input between two tags is added there, in the DOM, in the value and in the field', async ({ mount, page }) => {
         const t = await mount('<input value="a,c">')
 

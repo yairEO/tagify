@@ -590,12 +590,14 @@ export default {
                         }
 
                         case 'ArrowRight' : {
-                            if( this.repositionScopeInput('right') ){
+                            // as ArrowLeft: only an empty input moves between the tags
+                            if( !s && this.repositionScopeInput('right') ){
                                 e.preventDefault();
                                 break;
                             }
+                            // `rightKey` adds the suggestion only where no tag follows the input, as in the list (decision 3)
                             let tagData = this.state.inputSuggestion || this.state.ddItemData
-                            if( tagData && _s.autoComplete.rightKey ){
+                            if( tagData && _s.autoComplete.rightKey && !isNodeTag.call(this, this.DOM.input.nextElementSibling) ){
                                 this.addTags([tagData], true, false, true)
                                 return;
                             }
