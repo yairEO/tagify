@@ -25,7 +25,7 @@
 
 ## 0. Before anything is applied
 
-- [ ] 0.1 **(maintainer)** Answer the three open questions of `design.md` ("Open Questions") and record the answers there. The patches follow the recommendations; an answer that differs from a recommendation can change patch 03 (question 1) or add work (questions 2 and 3): the orchestrating session then regenerates that patch and this file. The orchestrating session ticks this task and commits the answers before handing the tasks over. The applier does not start while this task is unticked.
+- [x] 0.1 (Answered on 2026-12-11: every recommendation; no patch changes.) **(maintainer)** Answer the three open questions of `design.md` ("Open Questions") and record the answers there. The patches follow the recommendations; an answer that differs from a recommendation can change patch 03 (question 1) or add work (questions 2 and 3): the orchestrating session then regenerates that patch and this file. The orchestrating session ticks this task and commits the answers before handing the tasks over. The applier does not start while this task is unticked.
 - [ ] 0.2 Run `git status --short`. Verify: it prints nothing. (You have not ticked anything yet; this file is unmodified.)
 - [ ] 0.3 Run `git branch --show-current`. Verify: it prints `fix/keyboard-follow-ups`.
 - [ ] 0.4 Run `git merge-base --is-ancestor origin/next HEAD`. Verify: it exits 0 and prints nothing.
