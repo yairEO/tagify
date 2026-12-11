@@ -420,8 +420,6 @@ test.describe('leaving the field', () => {
 
 test.describe('clearing and changing the value with Backspace', () => {
     test('with `backspace: "edit"`, Backspace in the empty field while the list is open throws nothing', async ({ mount }) => {
-        test.fail(true, 'throws `Cannot read properties of undefined (reading \'querySelector\')`')
-
         const t = await mount('<input>', select, { backspace: 'edit', whitelist: ['a', 'b'] })
 
         await t.input.click()

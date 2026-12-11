@@ -62,6 +62,9 @@ export default {
                 afterCaret && afterCaret.setEnd(this.DOM.input, this.DOM.input.childNodes.length)
                 let textAfterCaret = afterCaret ? afterCaret.toString() : null
 
+                // the text of the input, read now: Firefox runs the callback below after the key's own action, a deleted character included (#910)
+                const text = this.input.raw.call(this)
+
                 _s.hooks.beforeKeyDown(e, {tagify:this})
                     .then(result => {
                         switch( e.key ){
@@ -188,13 +191,14 @@ export default {
                             case 'Backspace' : {
                                 if( isMixMode || this.state.editing.scope ) return;
 
-                                const value = this.input.raw.call(this)
+                                if( text == "" || text.charCodeAt(0) == 8203 ){
+                                    // the tag before the input, which can stand between tags, as in the input's own handler
+                                    const tagBefore = this.getTagElmBeforeInput()
 
-                                if( value == "" || value.charCodeAt(0) == 8203 ){
                                     if( _s.backspace === true )
-                                        this.removeTags()
+                                        tagBefore && this.removeTags(tagBefore)
                                     else if( _s.backspace == 'edit' )
-                                        setTimeout(this.editTag.bind(this), 0)
+                                        tagBefore && setTimeout(this.editTag.bind(this), 0, tagBefore)
                                 }
                             }
                         }

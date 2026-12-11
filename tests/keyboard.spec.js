@@ -458,6 +458,23 @@ test.describe('the arrow keys, Backspace and Escape', () => {
         await t.expectTags('a', 'b')
     })
 
+    test('with the list open and the input between two tags, Backspace in the empty input removes the tag before it', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['xa', 'xb'], dropdown: { enabled: 0 } }))
+
+        await t.input.click()
+        await t.listReady()
+        // the input moves only while the list is closed: close it, move the input, open it again
+        await page.keyboard.press('Escape')
+        await expect.poll(() => t.run(tagify => !!tagify.state.dropdown.visible)).toBe(false)
+        await page.keyboard.press('ArrowLeft')
+        await expect.poll(() => order(t)).toEqual(['a', 'input', 'b'])
+        await page.keyboard.press('ArrowDown')
+        await t.listReady(2)
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags('b')
+    })
+
     test('a tag typed with the input between two tags is added there, in the DOM, in the value and in the field', async ({ mount, page }) => {
         const t = await mount('<input value="a,c">')
 
