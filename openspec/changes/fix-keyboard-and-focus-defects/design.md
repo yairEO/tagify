@@ -137,6 +137,7 @@ Proposed, in the plain style of the release of `fix-event-and-api-defects`; the 
 > - A tag typed or chosen while the caret is between two tags is saved at that place: `tagify.value`, the original field and the `index` of the `add` event follow the order on screen.
 > - ← in text you are typing moves the caret inside the text; it moves between the tags only when nothing is typed.
 > - With `a11y.focusableTags`, Tab and Shift+Tab reach every tag and its × button, and Enter on a focused × removes its tag.
+> - With `a11y.focusableTags`, Delete removes a focused tag as Backspace does, Backspace or Delete on a focused × removes its tag, and Space on a focused × removes its tag as Enter does.
 > - Firefox: Backspace no longer removes a tag together with the last typed character (#910).
 > - A `beforeKeyDown` hook that rejects a key while the suggestions are open no longer leaves an unhandled promise rejection.
 > - (group 6) A click on the padding of the field puts the focus in its input, also when the field did not have the focus (#1166).
@@ -150,6 +151,8 @@ Only patch 01 touches `src/parts/suggestions.js`: in `callbacks.onKeyDown` (line
 **Seen on the way, not changed:** the list's case `Backspace` (same function, lines 171 to 182) reads `this.input.raw.call(this)` inside the same promise callback, so cause 5 has a twin there. Measured with `whitelist: ['xyz']`, `dropdown: { enabled: 1 }`, tags `a` and `b`: `x` typed, the list shown, Backspace: Firefox removes the tag `b` together with the `x` (3 of 3 runs); Chromium and WebKit keep both tags. No test or mark covers it. The fix would be the same as patch 05 (read the text before the hook is called), in the sibling's file; see "Open Questions", 4.
 
 ## Not verified
+
+- **An input that holds only U+200B in normal mode** (review finding 6): ArrowLeft would then not move between the tags, as `!s` reads the trimmed text. Not seen; the Backspace branch beside it checks for U+200B.
 
 - **Desktop browsers.** Everything ran in Playwright's builds. Tab and Shift+Tab over focusable tags, the click on the padding and Backspace in Firefox are worth one look in a desktop browser (task 8.1).
 - **Real Safari** for the click below the field (the mark left out).
@@ -166,6 +169,21 @@ Only patch 01 touches `src/parts/suggestions.js`: in `callbacks.onKeyDown` (line
 ## Migration Plan
 
 Six commits in the order of the patches (five if the maintainer drops group 6), then one commit with the rows of `decisions.md` and this change's `tasks.md`. Rollback of a cause: `git revert` of its commit.
+
+## Review of #1544 (2026-12-11)
+
+A code review of the pull request (`/code-review`) reported eight findings, each checked against the code. Options were ranked 1 to 5 (5 the best fix); the maintainer accepted every recommendation on 2026-12-11.
+
+1. **Enter on a focused × leaves the focus on `<body>`.** Real; open question 5 of this change, decided as a follow-up. Unchanged here.
+2. **Backspace on a focused × does nothing.** Real and new: before cause 4 a × never kept the focus. `onWindowKeyDown` removed `focusedElm`, the × itself, and focused its next sibling, the tag's text. Fixed: a focused × stands for its tag, for the removal and for the next focus. Test: `tests/keyboard.spec.js`, "with `a11y.focusableTags`, Backspace on the focused × button of a tag removes the tag and focuses the next one".
+3. **ArrowRight with typed text still moves the input.** Real; open question 1, decided as a follow-up. Unchanged here.
+4. **A click on the padding focuses the input with `focusable: false`.** Real and new: cause 6's early return came before `if( !_s.focusable ) return`. Fixed: the early return applies only with `focusable`. Test: `tests/focus.spec.js`, "with `focusable: false`, a click on the padding does not focus the input".
+5. **A press on a × dragged off before the release leaves the focus on the ×.** Real and new: cause 4 moved the redirect to the click. Fixed: without `a11y.focusableTags`, where no key reaches a ×, its focus goes on to the input as before. Test: `tests/focus.spec.js`, "a press on a × that is dragged off before the release leaves the focus in the input".
+6. **An input holding only U+200B blocks ArrowLeft.** Not seen in normal mode; left, see "Not verified".
+7. **`.catch(err => err)` also hides errors of the callback.** True; the input's own handler does the same. Left as it is.
+8. **The README row of `focusInputOnRemove`.** Fixed: "Refocus the input when a tag is removed with a click on its ×".
+
+Each of the three tests failed before its fix in Chromium, Firefox and WebKit.
 
 ## Open Questions
 

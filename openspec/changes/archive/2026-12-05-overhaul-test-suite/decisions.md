@@ -173,6 +173,12 @@ Defects of this file that were fixed afterwards. Their tests lost the expected-f
 | 2026-12-08 | dropdown 2.8, keyboard 1.6 (decision 1) | `autoComplete.tabKey` defaults to `true` (two Tabs: complete, then add); `false` makes one Tab add the highlighted suggestion, as Enter does, and the focus stays in the field. `rightKey` no longer plays a part in what Tab does |
 | 2026-12-08 | dropdown 2.9 (decision 2, #1480, #293) | Tab with nothing typed gives the key back to the browser, also while the list is open with a highlighted suggestion: the focus moves on and nothing is copied into the input |
 | 2026-12-08 | dropdown 2.10, keyboard 1.14 (decision 3) | The right arrow key completes the suggested text with the default settings, when no tag follows the input and no text follows the caret; with the caret inside the text it moves the caret, also with `allowCaretBetweenTags: false` (a new test pins it) |
+| 2026-12-08 | keyboard 2.14 | A `beforeKeyDown` hook that rejects a key while the list is open cancels it without an unhandled rejection: the list's `onKeyDown` catches it, as the input's handler does (the change `fix-keyboard-and-focus-defects`, as are the rows below) |
+| 2026-12-08 | deferred 3.5 | ArrowLeft moves only an empty input between the tags; with typed text it moves the caret inside the text (the README row of `allowCaretBetweenTags` says so) |
+| 2026-12-08 | deferred 3.6 | A tag added while the input stands between two tags is at that place in `tagify.value`, in the original field and in the `index` of `add`: `addTags` rebuilds the value from the tag elements then |
+| 2026-12-08 | deferred 3.8, 3.9, 3.10 | With `a11y.focusableTags`, a focused × keeps the focus: Tab and Shift+Tab walk over every tag and ×, and Enter on a × removes its tag. The input is focused on the click of a × (`focusInputOnRemove`), no longer when the × gets the focus |
+| 2026-12-08 | deferred 3.12 (decision 34, #1166) | A click on the padding or the edge of a field that does not have the focus puts the focus in its input: `<tags>` hands it on at once, in normal mode. The tests of add-tags 1.8 (#1309) and of deferred 1.12 in normal mode now expect the focus in the input, and there Backspace removes the last tag (decided by the maintainer in task 0.1 of that change) |
+| 2026-12-08 | remove-tags 1.3 (#910) | Firefox: Backspace reads the input's text when the key is pressed, so the Backspace that deletes the last typed character no longer also removes a tag |
 
 ## Anything not decided here
 
