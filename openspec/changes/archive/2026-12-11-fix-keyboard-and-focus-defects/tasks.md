@@ -209,8 +209,8 @@ The counts of 7.2 to 7.6 are the same with and without group 6: a marked test th
 
 ## 8. For the maintainer, after the tasks are applied
 
-- [ ] 8.1 **(maintainer)** In a desktop browser (Chrome, Firefox, and Safari if at hand), on a page that loads `src/` or on the branch's `index.html` served after `pnpm run test:dist`: with `a11y: { focusableTags: true }`, Tab and Shift+Tab through a field of two tags, and press Enter on a focused ×; click the padding of a field that does not have the focus and type; in Firefox, type two spaces and press Backspace twice. Note in `design.md`, under "Not verified", what you saw.
-- [ ] 8.2 **(maintainer)** Confirm or change the release-notes lines of `design.md`, decision 5 (without its line "(group 6)" if group 6 was skipped), and put them in the notes of the next release. Record the answer here.
+- 8.1 **(maintainer)** Dropped by the maintainer on 2026-12-11, who relied on the three engines of the automated suite: In a desktop browser (Chrome, Firefox, and Safari if at hand), on a page that loads `src/` or on the branch's `index.html` served after `pnpm run test:dist`: with `a11y: { focusableTags: true }`, Tab and Shift+Tab through a field of two tags, and press Enter on a focused ×; click the padding of a field that does not have the focus and type; in Firefox, type two spaces and press Backspace twice. Note in `design.md`, under "Not verified", what you saw.
+- [x] 8.2 **(maintainer)** (Confirmed as written in the description of #1544 on 2026-12-11.) Confirm or change the release-notes lines of `design.md`, decision 5 (without its line "(group 6)" if group 6 was skipped), and put them in the notes of the next release. Record the answer here.
 
 ## 9. Review follow-ups of #1544
 
