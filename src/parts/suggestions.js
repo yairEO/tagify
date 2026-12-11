@@ -54,7 +54,7 @@ export default {
 
                 // prevented here, at once, for the same reason as in the "keydown" handler of the input:
                 // Enter always, and Tab when it is about to complete or choose the highlighted suggestion (the condition of that case below)
-                if( e.key == 'Enter' || (e.key == 'Tab' && !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText) )
+                if( e.key == 'Enter' || (e.key == 'Tab' && !e.shiftKey && !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText) )
                     e.preventDefault()
 
                 // the text from the caret to the end of the input, read now: a hook that resolves later finds the caret moved by the key
@@ -128,6 +128,10 @@ export default {
                                     return
                             }
                             case 'Tab' : {
+                                // Shift+Tab leaves the field backwards: it completes and chooses nothing
+                                if( e.key == 'Tab' && e.shiftKey )
+                                    return true
+
                                 let shouldAutocompleteOnKey = e.key != 'Tab' || _s.autoComplete.tabKey,
                                     // with nothing typed there is nothing to complete: Tab leaves the field (#1480)
                                     hasHighlighted = !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText
