@@ -5,7 +5,7 @@ description: OpenSpec changes in Tagify - how a change is planned, written for a
 
 Work in this repository is planned as an OpenSpec **change** by the strongest model, applied task by task by an **applier** (a cheaper model that follows instructions and does not design), and archived when done. The split only works when the plan holds every decision, so the plan is where the thinking happens.
 
-Two worked examples show the artifacts: `openspec/changes/fix-browser-differences/` (a small fix change, with its patches in `reference/`) and `openspec/changes/archive/2026-12-05-overhaul-test-suite/` (a large one, with batches).
+Two worked examples show the artifacts: `openspec/changes/archive/2026-12-11-fix-browser-differences/` (a small fix change, with its patches in `reference/`) and `openspec/changes/archive/2026-12-05-overhaul-test-suite/` (a large one, with batches).
 
 ## Planning a fix change
 
