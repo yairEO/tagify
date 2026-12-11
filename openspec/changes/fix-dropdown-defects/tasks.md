@@ -160,7 +160,8 @@
 
 ## 8. Review follow-ups of #1543
 
-- [ ] 8.1 **(maintainer)** Answer open questions 7 to 11 of `design.md` (the review of #1543, 2026-12-10). The orchestrating session then proves each chosen fix, adds its patch to `reference/` and its tasks to this group, and commits them before they are applied.
+- [x] 8.1 **(maintainer)** Answer open questions 7 to 11 of `design.md` (the review of #1543, 2026-12-10). (Answered on 2026-12-11: every recommendation.)
+- [x] 8.2 Applied by the orchestrating session on 2026-12-11, not by an applier (three small edits it had proven itself): in `src/parts/suggestions.js`, `selectOption` adds a whitelist string whole with `enforceWhitelist` and unwraps only strings (questions 7 and 9), and `onKeyDown` reads the text after the caret before the hook (question 8); the README rows of `tabKey` and `rightKey` (question 11); three tests, each red before the fix in the three engines.
 
 ## Workflow follow-up
 
