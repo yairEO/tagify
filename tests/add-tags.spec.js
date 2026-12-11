@@ -524,6 +524,19 @@ test.describe('#208 a whitelist item that holds a comma, clicked in the suggesti
 
             await t.expectTags('F2YXJC2', 'F46R3L2')
         })
+
+    for (const [when, before] of cases)
+        test(`with \`enforceWhitelist\`, a whitelist item that holds a comma, clicked in the suggestions ${when}, becomes one tag`, async ({ mount }) => {
+            const t = await mount('<input>', el => new Tagify(el, { whitelist: ['F2YXJC2, F46R3L2'], enforceWhitelist: true, dropdown: { enabled: 0 } }))
+
+            await t.input.click()
+            await t.listReady()
+            await before(t)
+            await expect(t.suggestions).toHaveCount(1)
+            await t.suggestions.first().click()
+
+            await t.expectTags('F2YXJC2, F46R3L2')
+        })
 })
 
 test('with the delimiters comma, dot (escaped) and space, each of them ends a tag', async ({ mount }) => {
