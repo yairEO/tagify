@@ -589,7 +589,8 @@ export default {
                         }
 
                         case 'ArrowRight' : {
-                            if( this.repositionScopeInput('right') ){
+                            // as ArrowLeft: only an empty input moves between the tags
+                            if( !s && this.repositionScopeInput('right') ){
                                 e.preventDefault();
                                 break;
                             }
