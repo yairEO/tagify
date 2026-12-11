@@ -155,8 +155,8 @@
 
 ## 7. For the maintainer, after the tasks are applied
 
-- [ ] 7.1 **(maintainer)** Confirm or change the release-notes lines of `design.md`, decision 4, and put them in the notes of the next release. Record the answer here.
-- [ ] 7.2 **(maintainer)** In a desktop browser, on a page that loads `src/` (or the branch's `index.html` after `pnpm run test:dist`): type the start of a suggestion and press the right arrow key with the caret at the end, then with the caret inside the text; and with `autoComplete.tabKey: false`, press Tab on a highlighted suggestion. Note in `design.md`, under "Not verified", what you saw.
+- [x] 7.1 **(maintainer)** (Confirmed as written in the description of #1543 on 2026-12-11.) Confirm or change the release-notes lines of `design.md`, decision 4, and put them in the notes of the next release. Record the answer here.
+- 7.2 **(maintainer)** Dropped by the maintainer on 2026-12-11, who relied on the three engines of the automated suite: In a desktop browser, on a page that loads `src/` (or the branch's `index.html` after `pnpm run test:dist`): type the start of a suggestion and press the right arrow key with the caret at the end, then with the caret inside the text; and with `autoComplete.tabKey: false`, press Tab on a highlighted suggestion. Note in `design.md`, under "Not verified", what you saw.
 
 ## 8. Review follow-ups of #1543
 
