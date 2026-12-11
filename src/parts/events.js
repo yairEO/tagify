@@ -346,22 +346,28 @@ export default {
                     break;
                 }
 
-                // a focused × is a button: Space presses it, as Enter does (and does not scroll the page)
+                // a focused × is a button: Space presses it, as Enter does (and does not scroll the page).
+                // The focus then goes on as after Backspace
                 case ' ': {
                     if( targetIsRemoveBtn ) {
                         e.preventDefault()
-                        this.removeTags( e.target.parentNode )
+                        nextTag = e.target.parentNode.nextElementSibling
+                        this.removeTags( e.target.parentNode );
+                        (nextTag ? nextTag : this.DOM.input).focus()
                     }
                     break;
                 }
 
                 case 'Enter': {
                     if( targetIsRemoveBtn ) {
-                        this.removeTags( e.target.parentNode )
+                        nextTag = e.target.parentNode.nextElementSibling
+                        this.removeTags( e.target.parentNode );
+                        (nextTag ? nextTag : this.DOM.input).focus()
                         return
                     }
 
-                    if( _s.a11y.focusableTags && isNodeTag.call(this, focusedElm) )
+                    // not a held Enter: its repeats reach the tag that took the focus from a removed one
+                    if( _s.a11y.focusableTags && isNodeTag.call(this, focusedElm) && !e.repeat )
                         setTimeout(this.editTag.bind(this), 0, focusedElm)
 
                     break;
