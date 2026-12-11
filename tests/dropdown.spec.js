@@ -120,6 +120,22 @@ test.describe('the right arrow key', () => {
         await t.expectTags()
     })
 
+    test('with a `beforeKeyDown` hook that resolves later, the caret inside the typed text still completes nothing', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, {
+            whitelist: ['apple', 'banana'],
+            hooks: { beforeKeyDown: () => new Promise(resolve => setTimeout(resolve, 50)) },
+        }))
+
+        await t.type('ap')
+        await t.listReady()
+        await t.press('ArrowLeft')
+        await t.press('ArrowRight')
+
+        // read once the hook has resolved, after the key moved the caret to the end
+        expect(await t.settled(tagify => tagify.DOM.input.textContent)).toBe('ap')
+        await t.expectTags()
+    })
+
     test('with `autoComplete.rightKey: true`, adds the suggested tag', async ({ mount }) => {
         const t = await mount('<input>', fruit, { autoComplete: { rightKey: true } })
 
