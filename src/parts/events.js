@@ -162,6 +162,12 @@ export default {
                 isFocused = e.type == 'focusin',
                 lostFocus = e.type == 'focusout';
 
+            // a click on the padding or the edge focuses `<tags>` itself, which hands the focus on to the input at once
+            if( e.target === this.DOM.scope && _s.focusable && _s.mode != 'select' && _s.mode != 'mix' ){
+                isFocused && this.DOM.input.focus()
+                return
+            }
+
             // without `a11y.focusableTags` no key reaches a ×: a press on it that does not end in a click keeps no focus there
             if( isTargetXBtn && !_s.a11y.focusableTags && _s.mode != 'mix' && _s.focusInputOnRemove )
                 this.DOM.input.focus()

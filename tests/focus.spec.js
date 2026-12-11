@@ -134,8 +134,6 @@ test.describe('keeping the focus', () => {
     })
 
     test('a click on the padding of a field that does not have the focus focuses the input, and the typed text lands in it', async ({ mount, page }) => {
-        test.fail(true, 'the `<tags>` element itself takes the focus and gets `tagify--focus`; the typed text goes nowhere')
-
         const t = await mount('<style>.tagify{padding:30px}</style><input value="a">')
 
         await t.scope.click({ position: { x: 8, y: 8 } })
@@ -143,6 +141,14 @@ test.describe('keeping the focus', () => {
 
         await expect(t.input).toBeFocused()
         await expect(t.input).toHaveText('abc')
+    })
+
+    test('with `focusable: false`, a click on the padding does not focus the input', async ({ mount }) => {
+        const t = await mount('<style>.tagify{padding:30px}</style><input value="a">', el => new Tagify(el, { focusable: false }))
+
+        await t.scope.click({ position: { x: 8, y: 8 } })
+
+        expect(await t.settled(tagify => document.activeElement == tagify.DOM.input)).toBe(false)
     })
 
     test('a press on a × that is dragged off before the release leaves the focus in the input', async ({ mount, page }) => {
