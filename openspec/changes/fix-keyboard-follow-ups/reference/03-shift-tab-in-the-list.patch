@@ -1,0 +1,75 @@
+diff --git a/README.md b/README.md
+index ee2d523..36d9a10 100644
+--- a/README.md
++++ b/README.md
+@@ -1215,7 +1215,7 @@ focusable                      | <sub>Boolean</sub>           | true
+ focusInputOnRemove             | <sub>Boolean</sub>           | true                                        | Refocus the input when a tag is removed with a click on its ×
+ autoComplete.enabled           | <sub>Boolean</sub>           | true                                        | Tries to suggest the input's value while typing (match from whitelist) by adding the rest of term as grayed-out text
+ autoComplete.rightKey          | <sub>Boolean</sub>           | false                                       | If `true`, when `→` is pressed, use the suggested value to create a tag, else just auto-completes the input (when the caret is at the end of the typed text). In mixed-mode this is ignored and treated as "true". When **`allowCaretBetweenTags`** is `true`, <kbd>→</kbd> first moves an empty input past the next tag if possible; accepting a suggestion with <kbd>→</kbd> applies when no tag follows the input. Arrow behavior also interacts with the suggestions dropdown in that mode.
+-autoComplete.tabKey            | <sub>Boolean</sub>           | true                                        | If `true`, the first <kbd>Tab</kbd> on a highlighted suggestion only auto-completes the input's text, and a second one adds it as a tag (considering the `addTagOn` setting). If `false`, one <kbd>Tab</kbd> adds the highlighted suggestion as a tag, as <kbd>Enter</kbd> does, whatever `addTagOn` says.
++autoComplete.tabKey            | <sub>Boolean</sub>           | true                                        | If `true`, the first <kbd>Tab</kbd> on a highlighted suggestion only auto-completes the input's text, and a second one adds it as a tag (considering the `addTagOn` setting). If `false`, one <kbd>Tab</kbd> adds the highlighted suggestion as a tag, as <kbd>Enter</kbd> does, whatever `addTagOn` says. <kbd>Shift</kbd>+<kbd>Tab</kbd> leaves the field backwards, without completing or adding the suggestion.
+ whitelist                      | <sub>Array</sub>             | `[]`                                        | An array of allowed tags (*Strings* or *Objects*). When using *Objects* in the *whitelist* array a `value` property is a must & should be unique. <br/>Also, the *whitelist used for auto-completion when `autoComplete.enabled` is `true`
+ blacklist                      | <sub>Array</sub>             | `[]`                                        | An array of tags which aren't allowed
+ addTagOnBlur                   | <sub>Boolean</sub>           | true                                        | Automatically adds the text which was inputed as a tag when blur event happens
+diff --git a/src/parts/suggestions.js b/src/parts/suggestions.js
+index 7ff9a86..984a82b 100644
+--- a/src/parts/suggestions.js
++++ b/src/parts/suggestions.js
+@@ -54,7 +54,7 @@ export default {
+ 
+                 // prevented here, at once, for the same reason as in the "keydown" handler of the input:
+                 // Enter always, and Tab when it is about to complete or choose the highlighted suggestion (the condition of that case below)
+-                if( e.key == 'Enter' || (e.key == 'Tab' && !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText) )
++                if( e.key == 'Enter' || (e.key == 'Tab' && !e.shiftKey && !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText) )
+                     e.preventDefault()
+ 
+                 // the text from the caret to the end of the input, read now: a hook that resolves later finds the caret moved by the key
+@@ -128,6 +128,10 @@ export default {
+                                     return
+                             }
+                             case 'Tab' : {
++                                // Shift+Tab leaves the field backwards: it completes and chooses nothing
++                                if( e.key == 'Tab' && e.shiftKey )
++                                    return true
++
+                                 let shouldAutocompleteOnKey = e.key != 'Tab' || _s.autoComplete.tabKey,
+                                     // with nothing typed there is nothing to complete: Tab leaves the field (#1480)
+                                     hasHighlighted = !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText
+diff --git a/tests/dropdown.spec.js b/tests/dropdown.spec.js
+index 3f37789..0aec455 100644
+--- a/tests/dropdown.spec.js
++++ b/tests/dropdown.spec.js
+@@ -80,6 +80,33 @@ test.describe('the Tab key', () => {
+         await t.expectTags('apple')
+     })
+ 
++    for (const [how, settings] of [['by default', {}], ['with `autoComplete.tabKey: false`', { autoComplete: { tabKey: false } }]])
++        test(`${how}, Shift+Tab on a highlighted suggestion leaves the field backwards, and completes and chooses nothing`, async ({ mount, page }) => {
++            const t = await mount('<button>before</button><input>', fruit, settings)
++
++            await t.type('ap')
++            await expect(t.suggestion('apple')).toHaveClass(active)
++            await t.listReady()
++            await t.press('Shift+Tab')
++
++            await expect(page.getByRole('button', { name: 'before' })).toBeFocused()
++            expect(await t.events('dropdown:select')).toEqual([])
++            await t.expectTags('ap')
++        })
++
++    test('with `a11y.focusableTags`, Shift+Tab on a highlighted suggestion moves the focus back to the × button of the tag before the input', async ({ mount }) => {
++        const t = await mount('<input value="a,b">', fruit, { a11y: { focusableTags: true } })
++
++        await t.type('ap')
++        await expect(t.suggestion('apple')).toHaveClass(active)
++        await t.listReady()
++        await t.press('Shift+Tab')
++
++        await expect(t.tag('b').locator(sel.tagX)).toBeFocused()
++        expect(await t.events('dropdown:select')).toEqual([])
++        await t.expectTags('a', 'b', 'ap')
++    })
++
+     test('#1480 #293 with nothing typed, leaves a field whose list is open', async ({ mount, page }) => {
+         const t = await mount('<input><button>next</button>', fruit, { dropdown: { enabled: 0 } })
+ 

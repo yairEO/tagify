@@ -1,0 +1,48 @@
+diff --git a/src/parts/suggestions.js b/src/parts/suggestions.js
+index 984a82b..9853f31 100644
+--- a/src/parts/suggestions.js
++++ b/src/parts/suggestions.js
+@@ -62,6 +62,9 @@ export default {
+                 afterCaret && afterCaret.setEnd(this.DOM.input, this.DOM.input.childNodes.length)
+                 let textAfterCaret = afterCaret ? afterCaret.toString() : null
+ 
++                // the text of the input, read now: Firefox runs the callback below after the key's own action, a deleted character included (#910)
++                const text = this.input.raw.call(this)
++
+                 _s.hooks.beforeKeyDown(e, {tagify:this})
+                     .then(result => {
+                         switch( e.key ){
+@@ -188,9 +191,7 @@ export default {
+                             case 'Backspace' : {
+                                 if( isMixMode || this.state.editing.scope ) return;
+ 
+-                                const value = this.input.raw.call(this)
+-
+-                                if( value == "" || value.charCodeAt(0) == 8203 ){
++                                if( text == "" || text.charCodeAt(0) == 8203 ){
+                                     if( _s.backspace === true )
+                                         this.removeTags()
+                                     else if( _s.backspace == 'edit' )
+diff --git a/tests/remove-tags.spec.js b/tests/remove-tags.spec.js
+index af2a67b..53a75b0 100644
+--- a/tests/remove-tags.spec.js
++++ b/tests/remove-tags.spec.js
+@@ -102,6 +102,18 @@ test.describe('Backspace', () => {
+         expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'b' } }])
+     })
+ 
++    test('#910 with the suggestions open, the Backspace that deletes the last typed character removes no tag', async ({ mount }) => {
++        const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['xyz'], dropdown: { enabled: 1 } }))
++
++        await t.type('x')
++        await t.listReady()
++        await t.press('Backspace')
++
++        await expect.poll(() => t.input.evaluate(input => input.textContent)).toBe('')
++        await t.expectTags('a', 'b')
++        expect(await t.events('remove')).toEqual([])
++    })
++
+     test('deletes a typed character and leaves the tags', async ({ mount }) => {
+         const t = await mount('<input value="a,b">')
+ 
