@@ -1,0 +1,74 @@
+# validation Specification
+
+## Purpose
+
+Defines how a `pattern` validates a new value in normal and select mode, and what happens to a refused value when `createInvalidTags` is `false`.
+
+## Requirements
+
+### Requirement: A `pattern` given as a string validates like the attribute
+Outside mix mode, a `pattern` setting given as a string SHALL validate every new value as the same text in the field's `pattern` attribute does: compiled once with `new RegExp(string)`, without flags or anchors, it refuses a value that does not match with the reason "pattern mismatch" (`texts.pattern`), exactly as a RegExp setting does. In mix mode the string keeps its own meaning: what starts a tag.
+
+#### Scenario: A string setting refuses a value that does not match
+- **WHEN** the setting is `pattern: '^a'` and `addTags(['apple', 'banana'])` is called
+- **THEN** the only tag is `apple`
+
+#### Scenario: A refused value, in each way it can arrive
+- **WHEN** the field has the tag `a`, the setting is `pattern: '^[a-z]+$'`, and `B1` is typed and Enter is pressed, or `B1` is pasted, or `B1` is given to `addTags()`
+- **THEN** no tag is added, `invalid` fires once with the value `B1` and the reason "pattern mismatch", and Tagify's input is empty
+
+#### Scenario: A refused value in the initial value
+- **WHEN** the field's value is `a,B1` and the setting is `pattern: '^[a-z]+$'`
+- **THEN** the only tag is `a`
+
+### Requirement: The `pattern` attribute wins, and a pattern that is not valid is ignored
+The field's `pattern` attribute SHALL win over a `pattern` setting, also a string. A string that is not a valid regular expression SHALL be ignored, as an invalid attribute is, without an error.
+
+#### Scenario: The attribute wins over a string setting
+- **WHEN** the field has the attribute `pattern="^a"`, the setting is `pattern: '^b'`, and `addTags(['apple', 'banana'])` is called
+- **THEN** the only tag is `apple`
+
+#### Scenario: A string that is not a regular expression
+- **WHEN** the setting is `pattern: '['` and `addTags('x')` is called
+- **THEN** no error is thrown and `x` becomes a tag
+
+### Requirement: With `createInvalidTags: false` a refused value the user gave stays in the input
+When `createInvalidTags` is `false` and `skipInvalid` is not set, a refused value SHALL create no tag element at any moment. When the user confirmed it (Enter, Tab, ArrowRight, a blur), pasted it, or chose it from the suggestions, its text SHALL go back to Tagify's input, with the caret at its end. Several go back joined with `delimiters` as written.
+
+#### Scenario: A typed duplicate confirmed with Enter
+- **WHEN** the field has the tag `a`, `createInvalidTags` is `false`, and `a` is typed and Enter is pressed
+- **THEN** Tagify's input holds `a`, and the only tag is `a`
+
+#### Scenario: A typed duplicate when the focus leaves the field
+- **WHEN** the field has the tag `a`, `createInvalidTags` is `false`, `a` is typed, and a button outside the field is clicked
+- **THEN** Tagify's input holds `a`, and the only tag is `a`
+
+#### Scenario: A value that does not match `pattern`, then a corrected one (#1074)
+- **WHEN** `createInvalidTags` is `false`, `pattern` is `/^\d+$/`, and `abc` is typed and Enter is pressed
+- **THEN** no tag element is added at any moment and Tagify's input holds `abc`
+- **WHEN** the text is then replaced with `123` and Enter is pressed
+- **THEN** `123` becomes the only tag
+
+#### Scenario: A paste with refused and accepted values
+- **WHEN** the field has the tags `tag1` and `tag2`, `createInvalidTags` is `false`, `blacklist` is `['bad']`, and `tag1, bad, ok` is pasted
+- **THEN** the tags are `tag1`, `tag2` and `ok`, and Tagify's input holds `tag1,bad`
+
+#### Scenario: A refused suggestion chosen in the list
+- **WHEN** the field has the tag `a`, `createInvalidTags` is `false`, the whitelist is `['a']` with `dropdown.includeSelectedTags`, and the suggestion `a` is clicked
+- **THEN** Tagify's input holds `a`, and a key typed next goes after it
+
+### Requirement: The refused text goes back as the user saw it
+The text that goes back to the input SHALL be the text from before `transformTag`: the `tagTextProp` text of a whitelist item, or else its value.
+
+#### Scenario: The text goes back as it was typed
+- **WHEN** `createInvalidTags` is `false`, `tagTextProp` is `name`, the whitelist is `[{ value: 'u1', name: 'John' }, { value: 'u2', name: 'Jane' }]` with `dropdown.includeSelectedTags`, the field holds `John`, and the suggestion `John` is chosen
+- **THEN** Tagify's input holds `John`, not `u1`
+- **WHEN** instead `transformTag` turns every value to upper case, the field holds `A`, and `a` is typed and Enter is pressed
+- **THEN** Tagify's input holds `a`
+
+### Requirement: A refused value the user did not give is dropped
+With `createInvalidTags: false`, a refused value read from the original field (its initial value, or a value written to it from outside), added by `dropdown.selectAll()`, or given to `addTags()` by code SHALL be dropped, and Tagify's input left empty.
+
+#### Scenario: A refused value that the user did not give is dropped
+- **WHEN** `createInvalidTags` is `false` and the field's initial value is `a,a`; or the field holds `a` and `b,b` is written to the original field from outside; or the whitelist holds five items, `maxTags` is `2` and `dropdown.selectAll()` is called; or the field holds `a` and code calls `addTags('a', true)`
+- **THEN** Tagify's input is empty

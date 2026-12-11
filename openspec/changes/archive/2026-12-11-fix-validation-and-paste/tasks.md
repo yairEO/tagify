@@ -75,8 +75,8 @@
 
 ## 7. For the maintainer
 
-- [ ] 7.1 **(maintainer)** In a desktop browser, on the branch's `index.html` served after `pnpm run test:dist`, or on a page that loads `src/`, with the real clipboard: copy three lines from a text editor and paste them into a field; double-click a tag, put the caret in the middle of its text, paste a word copied from a web page, type a letter, and press Enter. Note in `design.md`, under "Not verified", what you saw.
-- [ ] 7.2 **(maintainer)** Confirm or change the wording of the release-notes lines of `proposal.md` (decided on 2026-12-06: the string `pattern` under "Breaking change", the three others as fixes), and put them in the notes of the next release. Record the answer here.
+- 7.1 **(maintainer)** Dropped by the maintainer on 2026-12-11, who relied on the three engines of the automated suite: In a desktop browser, on the branch's `index.html` served after `pnpm run test:dist`, or on a page that loads `src/`, with the real clipboard: copy three lines from a text editor and paste them into a field; double-click a tag, put the caret in the middle of its text, paste a word copied from a web page, type a letter, and press Enter. Note in `design.md`, under "Not verified", what you saw.
+- [x] 7.2 **(maintainer)** (Confirmed as written on 2026-12-11.) Confirm or change the wording of the release-notes lines of `proposal.md` (decided on 2026-12-06: the string `pattern` under "Breaking change", the three others as fixes), and put them in the notes of the next release. Record the answer here.
 - [x] 7.3 **(maintainer)** Decide whether the scenarios of `specs/validation/spec.md` and `specs/paste/spec.md` that no test covers yet get tests, in this pull request or later (they were measured in the prototype: `design.md`, "What the fix does"). Record the answer here. Answered on 2026-12-06, in the review of #1538: in this pull request, the four rows of pasted lines (patch 10) and the paths of `createInvalidTags: false` (patch 7).
 
 ## 8. Review follow-ups
