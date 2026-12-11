@@ -102,6 +102,18 @@ test.describe('Backspace', () => {
         expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'b' } }])
     })
 
+    test('#910 with the suggestions open, the Backspace that deletes the last typed character removes no tag', async ({ mount }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['xyz'], dropdown: { enabled: 1 } }))
+
+        await t.type('x')
+        await t.listReady()
+        await t.press('Backspace')
+
+        await expect.poll(() => t.input.evaluate(input => input.textContent)).toBe('')
+        await t.expectTags('a', 'b')
+        expect(await t.events('remove')).toEqual([])
+    })
+
     test('deletes a typed character and leaves the tags', async ({ mount }) => {
         const t = await mount('<input value="a,b">')
 

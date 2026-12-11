@@ -54,13 +54,16 @@ export default {
 
                 // prevented here, at once, for the same reason as in the "keydown" handler of the input:
                 // Enter always, and Tab when it is about to complete or choose the highlighted suggestion (the condition of that case below)
-                if( e.key == 'Enter' || (e.key == 'Tab' && !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText) )
+                if( e.key == 'Enter' || (e.key == 'Tab' && !e.shiftKey && !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText) )
                     e.preventDefault()
 
                 // the text from the caret to the end of the input, read now: a hook that resolves later finds the caret moved by the key
                 let afterCaret = e.key == 'ArrowRight' && window.getSelection().rangeCount && window.getSelection().getRangeAt(0).cloneRange()
                 afterCaret && afterCaret.setEnd(this.DOM.input, this.DOM.input.childNodes.length)
                 let textAfterCaret = afterCaret ? afterCaret.toString() : null
+
+                // the text of the input, read now: Firefox runs the callback below after the key's own action, a deleted character included (#910)
+                const text = this.input.raw.call(this)
 
                 _s.hooks.beforeKeyDown(e, {tagify:this})
                     .then(result => {
@@ -128,6 +131,10 @@ export default {
                                     return
                             }
                             case 'Tab' : {
+                                // Shift+Tab leaves the field backwards: it completes and chooses nothing
+                                if( e.key == 'Tab' && e.shiftKey )
+                                    return true
+
                                 let shouldAutocompleteOnKey = e.key != 'Tab' || _s.autoComplete.tabKey,
                                     // with nothing typed there is nothing to complete: Tab leaves the field (#1480)
                                     hasHighlighted = !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText
@@ -184,9 +191,7 @@ export default {
                             case 'Backspace' : {
                                 if( isMixMode || this.state.editing.scope ) return;
 
-                                const value = this.input.raw.call(this)
-
-                                if( value == "" || value.charCodeAt(0) == 8203 ){
+                                if( text == "" || text.charCodeAt(0) == 8203 ){
                                     if( _s.backspace === true )
                                         this.removeTags()
                                     else if( _s.backspace == 'edit' )

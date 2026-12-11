@@ -80,6 +80,33 @@ test.describe('the Tab key', () => {
         await t.expectTags('apple')
     })
 
+    for (const [how, settings] of [['by default', {}], ['with `autoComplete.tabKey: false`', { autoComplete: { tabKey: false } }]])
+        test(`${how}, Shift+Tab on a highlighted suggestion leaves the field backwards, and completes and chooses nothing`, async ({ mount, page }) => {
+            const t = await mount('<button>before</button><input>', fruit, settings)
+
+            await t.type('ap')
+            await expect(t.suggestion('apple')).toHaveClass(active)
+            await t.listReady()
+            await t.press('Shift+Tab')
+
+            await expect(page.getByRole('button', { name: 'before' })).toBeFocused()
+            expect(await t.events('dropdown:select')).toEqual([])
+            await t.expectTags('ap')
+        })
+
+    test('with `a11y.focusableTags`, Shift+Tab on a highlighted suggestion moves the focus back to the × button of the tag before the input', async ({ mount }) => {
+        const t = await mount('<input value="a,b">', fruit, { a11y: { focusableTags: true } })
+
+        await t.type('ap')
+        await expect(t.suggestion('apple')).toHaveClass(active)
+        await t.listReady()
+        await t.press('Shift+Tab')
+
+        await expect(t.tag('b').locator(sel.tagX)).toBeFocused()
+        expect(await t.events('dropdown:select')).toEqual([])
+        await t.expectTags('a', 'b', 'ap')
+    })
+
     test('#1480 #293 with nothing typed, leaves a field whose list is open', async ({ mount, page }) => {
         const t = await mount('<input><button>next</button>', fruit, { dropdown: { enabled: 0 } })
 
