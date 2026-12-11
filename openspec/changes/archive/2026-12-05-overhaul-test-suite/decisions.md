@@ -179,6 +179,10 @@ Defects of this file that were fixed afterwards. Their tests lost the expected-f
 | 2026-12-08 | deferred 3.8, 3.9, 3.10 | With `a11y.focusableTags`, a focused × keeps the focus: Tab and Shift+Tab walk over every tag and ×, and Enter on a × removes its tag. The input is focused on the click of a × (`focusInputOnRemove`), no longer when the × gets the focus |
 | 2026-12-08 | deferred 3.12 (decision 34, #1166) | A click on the padding or the edge of a field that does not have the focus puts the focus in its input: `<tags>` hands it on at once, in normal mode. The tests of add-tags 1.8 (#1309) and of deferred 1.12 in normal mode now expect the focus in the input, and there Backspace removes the last tag (decided by the maintainer in task 0.1 of that change) |
 | 2026-12-08 | remove-tags 1.3 (#910) | Firefox: Backspace reads the input's text when the key is pressed, so the Backspace that deletes the last typed character no longer also removes a tag |
+| 2026-12-11 | keyboard (open question 5 of `fix-keyboard-and-focus-defects`) | With `a11y.focusableTags`, Enter or Space on a focused × removes its tag and focuses the next tag, or the input, as Backspace does; the focus used to end on `<body>` (the change `fix-keyboard-follow-ups`, as are the rows below) |
+| 2026-12-11 | keyboard (open question 1 of `fix-keyboard-and-focus-defects`) | ArrowRight moves only an empty input between the tags; with typed text it moves the caret inside the text (the README rows of `allowCaretBetweenTags` and `autoComplete.rightKey` say so) |
+| 2026-12-11 | dropdown (open question 10 of `fix-dropdown-defects`) | Shift+Tab in the open list completes and chooses nothing, whatever `autoComplete.tabKey` says: the browser moves the focus backwards, and the blur adds the typed text as on any blur |
+| 2026-12-11 | remove-tags 1.3 (#910), with the list open | Firefox: Backspace in the open list reads the input's text when the key is pressed, so the Backspace that deletes the last typed character no longer also removes a tag |
 
 ## Anything not decided here
 
