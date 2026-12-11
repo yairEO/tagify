@@ -49,7 +49,7 @@ Invariant: the original field never has the focus and no key event reaches it. O
 ## Keys: three keydown handlers
 
 - `onKeydown`, on the input.
-- `onWindowKeyDown`, on `window`, for every instance and every key on the page. It returns when the input has the focus and acts while a tag, or `<tags>` itself, has it. A click on the padding or edge focuses `<tags>` (a mark, decision 34); Backspace there is then only prevented.
+- `onWindowKeyDown`, on `window`, for every instance and every key on the page. It returns when the input has the focus and acts while a tag, or `<tags>` itself, has it. A click on the padding or edge focuses `<tags>`, which in normal mode hands the focus on to the input at once (`onFocusBlur`, decision 34); where `<tags>` keeps it (select and mix mode), Backspace there is only prevented.
 - The suggestions list's `onKeyDown`, on `window`, bound from a timer after `dropdown.show()` and removed by `hide()`; it ignores keys while `state.hasFocus` is false. On Backspace with nothing typed it removes the last tag as the `backspace` setting says. In select mode this is what removes the chosen value: focusing the frame opens the list.
 
 Both `onKeydown` and the list handler do their work inside `hooks.beforeKeyDown(e).then(…)`. A promise callback runs after the key's own action, so whatever the key must not do by itself is `preventDefault()`ed synchronously, before the hook is called (commit a3071bd: Enter added the tag twice in Firefox). The Tab condition is written in both files; keep the two in step. A hook that rejects cancels the key. The other hooks (`beforeRemoveTag`, `suggestionClick`, `beforePaste`) also mean "reject to prevent", which is why `removeTags()` is asynchronous.

@@ -258,8 +258,22 @@ test.describe('reported bugs', () => {
     test('#1309 focusing the border of the field and leaving it adds nothing', async ({ mount, page }) => {
         const t = await mount('<input value="a,b"><button>outside</button>')
 
+        // the click on the border focuses the frame, which hands the focus on to the input (decision 34)
         await t.scope.click({ position: { x: 1, y: 1 } })
-        expect(await t.run(tagify => document.activeElement == tagify.DOM.scope)).toBe(true)
+        await expect(t.input).toBeFocused()
+
+        await page.getByRole('button', { name: 'outside' }).click()
+
+        await t.expectTags('a', 'b')
+        expect(await t.events('add', 'invalid')).toEqual([])
+    })
+
+    test('#1309 with `focusable: false`, the frame keeps the focus of a click on its border, and leaving it adds nothing', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b"><button>outside</button>', el => new Tagify(el, { focusable: false }))
+
+        // the frame keeps the focus here, so its blur takes the path that #1309 was about
+        await t.scope.click({ position: { x: 1, y: 1 } })
+        await expect(t.scope).toBeFocused()
 
         await page.getByRole('button', { name: 'outside' }).click()
 

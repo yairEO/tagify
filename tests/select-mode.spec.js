@@ -749,15 +749,16 @@ test('a long value stays inside the field, on one line, and is cut with an ellip
 test.describe('the frame of the field', () => {
     // The frame (the <tags> element) takes the focus after a click on its edge. Backspace then must never reach the
     // original field, which is the next element: it used to get the focus, and the key then cut its JSON.
-    // each row: the mode, the field, how Tagify is created, its settings, and the tags of the field after Backspace.
-    // In select mode the frame's focus opens the suggestions, and Backspace in an open list with nothing typed
-    // removes the last tag, as the `backspace` setting says: so the value is removed there, cleanly
+    // each row: the mode, the field, how Tagify is created, its settings, the tags of the field after Backspace, and
+    // what has the focus then. In select mode the frame's focus opens the suggestions, and Backspace in an open list
+    // with nothing typed removes the last tag, as the `backspace` setting says: so the value is removed there, cleanly.
+    // In normal mode the frame hands the focus on to the input at once (decision 34), where Backspace removes the last tag
     const fields = [
-        ['select mode, where it removes the value', '<input value="apple">', select, { whitelist: ['apple', 'banana'] }, [], ['remove']],
-        ['normal mode, where it changes nothing', '<input value="apple,banana">', el => new Tagify(el), undefined, ['apple', 'banana'], []],
+        ['select mode, where it removes the value', '<input value="apple">', select, { whitelist: ['apple', 'banana'] }, [], ['remove'], 'scope'],
+        ['normal mode, where the input gets the focus and the key removes the last tag', '<input value="apple,banana">', el => new Tagify(el), undefined, ['apple'], ['remove'], 'input'],
     ]
 
-    for (const [mode, html, init, settings, values, removes] of fields)
+    for (const [mode, html, init, settings, values, removes, focused] of fields)
         test(`Backspace while the frame of the field has the focus never reaches the original field, in ${mode}`, async ({ mount, page }) => {
             const t = await mount(html, init, settings)
 
@@ -768,7 +769,7 @@ test.describe('the frame of the field', () => {
             await t.expectTags(...values)
             expect((await t.events('remove')).map(event => event.type)).toEqual(removes)
             await expect(t.original).not.toBeFocused()
-            await expect(t.scope).toBeFocused()
+            await expect(t[focused]).toBeFocused()
         })
 })
 
