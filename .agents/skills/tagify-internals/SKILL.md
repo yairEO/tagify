@@ -77,7 +77,7 @@ Known gaps, not marked: typing a delimiter after a refused value clears it (`onI
 
 ## Guards
 
-`state.actions.selectOption` (set when a suggestion is chosen: blur and the deferred Enter skip adding), `state.dropdown.visible` (stays truthy for a while after `hide()`, so a refocus does not reopen the list; while shown it holds the query), `state.blockChangeEvent`, the `state.hasFocus` age that `onClickScope` compares (a click that focused versus a click on a focused field), `state.composing` (IME), `state.editing`. Durations and how tests wait for them: `tagify-test-timing`. Before you shorten or remove a guard, read part 1 of `openspec/changes/fix-browser-differences/design.md`: preventing Enter while the list still counts as open lost typed tags.
+`state.actions.selectOption` (set when a suggestion is chosen: blur and the deferred Enter skip adding), `state.dropdown.visible` (stays truthy for a while after `hide()`, so a refocus does not reopen the list; while shown it holds the query), `state.blockChangeEvent`, the `state.hasFocus` age that `onClickScope` compares (a click that focused versus a click on a focused field), `state.composing` (IME), `state.editing`. Durations and how tests wait for them: `tagify-test-timing`. Before you shorten or remove a guard, read part 1 of `openspec/changes/archive/2026-12-11-fix-browser-differences/design.md`: preventing Enter while the list still counts as open lost typed tags.
 
 ## Edit mode
 

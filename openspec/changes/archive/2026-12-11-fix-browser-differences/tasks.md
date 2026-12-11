@@ -32,6 +32,6 @@
 
 ## 3. For the maintainer
 
-- [ ] 3.1 **(maintainer)** In desktop Firefox, on the demo page of the last release (which does not have the fix): type a word and press Enter with `tagify.on('add invalid', console.log)` in the console. Note in `design.md`, under "Not verified", whether `add` fired once or `add`, `invalid`, `add`. Either way the fix stays: the cases with a hook need it.
+- 3.1 **(maintainer)** Dropped by the maintainer on 2026-12-11, who relied on the three engines of the automated suite: In desktop Firefox, on the demo page of the last release (which does not have the fix): type a word and press Enter with `tagify.on('add invalid', console.log)` in the console. Note in `design.md`, under "Not verified", whether `add` fired once or `add`, `invalid`, `add`. Either way the fix stays: the cases with a hook need it.
 
-- [ ] 3.2 **(maintainer)** Mention in the release notes: a `beforeKeyDown` hook that rejects now stops Enter and Tab.
+- [x] 3.2 **(maintainer)** (Confirmed on 2026-12-11.) Mention in the release notes: a `beforeKeyDown` hook that rejects now stops Enter and Tab.
