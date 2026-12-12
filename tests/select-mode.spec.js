@@ -606,6 +606,26 @@ test.describe('items that are objects', () => {
     })
 })
 
+test.describe('a whitelist item that holds a comma', () => {
+    // each row: what is done before the click
+    const cases = [
+        ['without typed text', async () => {}],
+        ['after typing', t => t.type('Par')],
+    ]
+
+    for (const [when, before] of cases)
+        test(`a whitelist item that holds a comma, clicked in the suggestions ${when}, becomes the value whole`, async ({ mount }) => {
+            const t = await mount('<input>', select, { whitelist: ['Paris, France', 'Berlin'] })
+
+            await t.input.click()
+            await t.listReady()
+            await before(t)
+            await t.suggestion('Paris, France').click()
+
+            await t.expectTags('Paris, France')
+        })
+})
+
 test('#1129 with `dropdown.enabled: 2`, the list opens at the second typed character, not on the click', async ({ mount, page }) => {
     await page.clock.install()
 
