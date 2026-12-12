@@ -87,4 +87,6 @@ One commit with the patch, then one commit with the row of `decisions.md` and `t
 ## Open Questions
 
 1. **Select mode keeps a whitelist string with a delimiter whole.** On 2026-12-08 you accepted that a whitelist string chosen in select mode is split by its delimiters, typed or not, from reasoning, not a measurement (`fix-dropdown-defects`, open question 5). Measured, the split leaves only the last part (`France` of `Paris, France`). (a) Wrap it as `{ value }` in select mode, as with `enforceWhitelist`: both paths select `Paris, France` (this change). (b) Keep the decision of 2026-12-08 and drop this change. *Recommendation: (a).*
+   **Answer (maintainer, 2026-12-12):** (a).
 2. **The release-notes line** under "Release notes": confirm or rewrite it. *Recommendation: as written.*
+   **Answer (maintainer, 2026-12-12):** as written.
