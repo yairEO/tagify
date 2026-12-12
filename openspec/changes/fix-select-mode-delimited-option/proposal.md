@@ -4,7 +4,7 @@
 
 In select mode a field holds one value. When the user chooses a whitelist string that holds a delimiter, such as `'Paris, France'` with the default delimiter `,`, Tagify splits it and selects each part in turn, so the field ends with only the last part, `France`.
 
-Without typed text this has been so since before the change `fix-dropdown-defects`. That change (#1543, merged on 2026-12-11, not yet released) made a whitelist string chosen after typing behave like one chosen without typed text (#208). In select mode that carried the defect to the typed path: on `origin/next` before #1543, typing `Par` and choosing `Paris, France` selected `Paris, France`; now it selects `France`. The plan of #1543 recorded the select-mode case as "reasoned from the code, not measured" (its `design.md`, open question 5), and the maintainer accepted it on that basis on 2026-12-08. The deep review of #1543 on 2026-12-11 measured it.
+Without typed text this has been so since before the change `fix-dropdown-defects`. That change (#1543, merged on 2026-12-11, not yet released) made a whitelist string chosen after typing behave like one chosen without typed text (#208). In select mode that carried the defect to the typed path: on `origin/next` before #1543, typing `Par` and choosing `Paris, France` selected `Paris, France`; now it selects `France`. The plan of #1543 recorded the select-mode case as "reasoned from the code, not measured" (its `design.md`, open question 5), and the maintainer accepted it on that basis on 2026-12-08. A deep review of the merged #1543 measured it on 2026-12-11.
 
 No test carries a mark for it: the defect is new to the suite. This change adds two tests (one per path) and fixes both paths.
 
@@ -34,4 +34,4 @@ None.
 - **Tests**: `tests/select-mode.spec.js`, one `test.describe` with two tests (20 lines added).
 - **README**: no change. It does not describe how a whitelist string with a delimiter is chosen in any mode.
 - **Records**: one row in "Fixed since" of `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`.
-- **Depends on** nothing open. The change `fix-keyboard-follow-ups`, planned in parallel, edits `onKeyDown` of the same file; this change edits only `selectOption`, 200 lines further down.
+- **Depends on** nothing open. The change `fix-keyboard-follow-ups`, planned in parallel, edits `onKeyDown` of the same file; this change edits only `selectOption` (line 379), 185 lines below the last of those edits (line 194). Both add a row at the end of "Fixed since" in `decisions.md`: whichever is merged second has a conflict of one line there to resolve.
