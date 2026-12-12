@@ -1,0 +1,49 @@
+diff --git a/src/parts/suggestions.js b/src/parts/suggestions.js
+index 7ff9a86..d43070f 100644
+--- a/src/parts/suggestions.js
++++ b/src/parts/suggestions.js
+@@ -372,11 +372,11 @@ export default {
+         // Tagify instances should re-focus to the input element once an option was selected, to allow continuous typing
+         else {
+             // a string of the whitelist (listed as `{value}` after typing) is split by its delimiters, typed or not (#208),
+-            // unless `enforceWhitelist` allows only whole items
++            // unless `enforceWhitelist` allows only whole items, or select mode keeps one value
+             let item = isObject(tagData) ? tagData.value : tagData
+ 
+             if( !isMixMode && typeof item == 'string' && _s.whitelist.includes(item) )
+-                tagData = _s.enforceWhitelist ? {value: item} : item
++                tagData = _s.enforceWhitelist || _s.mode == 'select' ? {value: item} : item
+ 
+             this[isMixMode ? "addMixTags" : "addTags"]([tagData ?? this.input.raw.call(this)], clearOnSelect, false, true)
+         }
+diff --git a/tests/select-mode.spec.js b/tests/select-mode.spec.js
+index d624d31..a854fa1 100644
+--- a/tests/select-mode.spec.js
++++ b/tests/select-mode.spec.js
+@@ -606,6 +606,26 @@ test.describe('items that are objects', () => {
+     })
+ })
+ 
++test.describe('a whitelist item that holds a comma', () => {
++    // each row: what is done before the click
++    const cases = [
++        ['without typed text', async () => {}],
++        ['after typing', t => t.type('Par')],
++    ]
++
++    for (const [when, before] of cases)
++        test(`a whitelist item that holds a comma, clicked in the suggestions ${when}, becomes the value whole`, async ({ mount }) => {
++            const t = await mount('<input>', select, { whitelist: ['Paris, France', 'Berlin'] })
++
++            await t.input.click()
++            await t.listReady()
++            await before(t)
++            await t.suggestion('Paris, France').click()
++
++            await t.expectTags('Paris, France')
++        })
++})
++
+ test('#1129 with `dropdown.enabled: 2`, the list opens at the second typed character, not on the click', async ({ mount, page }) => {
+     await page.clock.install()
+ 
