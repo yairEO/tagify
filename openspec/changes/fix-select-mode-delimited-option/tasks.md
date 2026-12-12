@@ -19,7 +19,7 @@
 
 ## 0. Before anything is applied
 
-- [ ] 0.1 **(maintainer)** Answer the open questions of `design.md` ("Open Questions"). If the answer to question 1 is (b), the change is dropped and nothing below is done. The orchestrating session records the answers in `design.md`, ticks this task and commits both before handing the tasks over. The applier does not start while this task is unticked.
+- [x] 0.1 **(maintainer)** (Answered on 2026-12-12: (a) and the release-notes line as written.) Answer the open questions of `design.md` ("Open Questions"). If the answer to question 1 is (b), the change is dropped and nothing below is done. The orchestrating session records the answers in `design.md`, ticks this task and commits both before handing the tasks over. The applier does not start while this task is unticked.
 - [ ] 0.2 Run `git status --short`. Verify: it prints nothing. (You have not ticked anything yet; this file is unmodified.)
 - [ ] 0.3 Run `git branch --show-current`. Verify: it prints `fix/select-mode-delimited-option`.
 - [ ] 0.4 Run `git merge-base --is-ancestor origin/next HEAD`. Verify: it exits 0 and prints nothing.
@@ -70,7 +70,7 @@
 
 ## 4. For the maintainer
 
-- [ ] 4.1 **(maintainer)** Confirm the release-notes line of `design.md` ("Release notes"), or give your own. The pull request carries it.
+- [x] 4.1 **(maintainer)** (Confirmed as written on 2026-12-12.) Confirm the release-notes line of `design.md` ("Release notes"), or give your own. The pull request carries it.
 
 ## Workflow follow-up
 
