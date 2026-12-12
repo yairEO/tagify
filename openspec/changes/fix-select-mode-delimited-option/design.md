@@ -40,7 +40,7 @@ Why: a select field holds one value, so splitting a chosen item can only lose pa
 
 Rejected:
 
-- **Exclude select mode from the unwrapping** (`!isMixMode && !isSelectMode && …`, the alternative named in open question 5 of `fix-dropdown-defects`). It restores the typed path only: without typed text `tagData` is still the bare string, `addTags` still splits it, and the older defect stays.
+- **Exclude select mode from the unwrapping** ("one more condition (`!isSelectMode`) in patch 2", the alternative named in open question 5 of `fix-dropdown-defects`). It restores the typed path only: without typed text `tagData` is still the bare string, `addTags` still splits it, and the older defect stays.
 - **Revert cause 2 of #1543 in select mode only, by reading `tagData` as before**: the same result as the previous item.
 - **Stop `addTags` from splitting in select mode** (in `src/tagify.js`). It would also change text that the user types with a comma and confirms with Enter, and values given to `addTags()` by code: wider than the defect, and not decided. See "Left out".
 
@@ -66,12 +66,13 @@ The titles name no issue: #208 is about normal mode, where the intended result i
 
 - **Desktop browsers**: everything ran in Playwright's builds.
 - **The whole suite**: only the three spec files above ran before planning. Tasks 2.1 to 2.4 run the rest.
-- **`fix-keyboard-follow-ups`**: planned in parallel by another session; that it leaves `selectOption` alone is taken from its list of items (Enter and Space on the × button, the right arrow key with typed text, Shift+Tab in the open list, Backspace in the open list), not from its patches.
+- **`fix-keyboard-follow-ups`**: planned in parallel on the local branch `fix/keyboard-follow-ups`, not yet on `origin/next`. Its edits of `src/parts/suggestions.js` (lines 57, 65, 134 and 194) leave `selectOption` alone, as checked on 2026-12-12; a later version of it may differ.
 - **A whitelist changed after creation** (`tagify.whitelist = […]` or `settings.whitelist`): the test of `_s.whitelist.includes(item)` comes from #1543 and is unchanged here.
 
 ## Risks / Trade-offs
 
 - **The maintainer accepted the opposite on 2026-12-08** → task 0.1 asks again, with the measurement. If they keep that answer, this change is dropped.
+- **`fix-keyboard-follow-ups` also adds rows at the end of "Fixed since" in `decisions.md`** → whichever pull request is merged second resolves a one-line conflict there.
 - **A page relies on the split in select mode** (a whitelist string meant as several values in a one-value field) → unlikely: only the last part ever survived.
 
 ## Release notes
