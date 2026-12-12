@@ -20,17 +20,17 @@
 ## 0. Before anything is applied
 
 - [x] 0.1 **(maintainer)** (Answered on 2026-12-12: (a) and the release-notes line as written.) Answer the open questions of `design.md` ("Open Questions"). If the answer to question 1 is (b), the change is dropped and nothing below is done. The orchestrating session records the answers in `design.md`, ticks this task and commits both before handing the tasks over. The applier does not start while this task is unticked.
-- [ ] 0.2 Run `git status --short`. Verify: it prints nothing. (You have not ticked anything yet; this file is unmodified.)
-- [ ] 0.3 Run `git branch --show-current`. Verify: it prints `fix/select-mode-delimited-option`.
-- [ ] 0.4 Run `git merge-base --is-ancestor origin/next HEAD`. Verify: it exits 0 and prints nothing.
-- [ ] 0.5 Run `git diff --name-only origin/next HEAD`. Verify: every line it prints starts with `openspec/changes/fix-select-mode-delimited-option/`.
-- [ ] 0.6 If the folder `node_modules` does not exist in the worktree root, run `pnpm install --frozen-lockfile --prefer-offline`; if it exists, run nothing. Then run `pnpm exec playwright --version`. Verify: the last command prints `Version 1.65.1`.
-- [ ] 0.7 Run `git apply --check openspec/changes/fix-select-mode-delimited-option/reference/01-select-mode-whole-item.patch`. Verify: it exits 0 and prints nothing.
+- [x] 0.2 Run `git status --short`. Verify: it prints nothing. (You have not ticked anything yet; this file is unmodified.)
+- [x] 0.3 Run `git branch --show-current`. Verify: it prints `fix/select-mode-delimited-option`.
+- [x] 0.4 Run `git merge-base --is-ancestor origin/next HEAD`. Verify: it exits 0 and prints nothing.
+- [x] 0.5 Run `git diff --name-only origin/next HEAD`. Verify: every line it prints starts with `openspec/changes/fix-select-mode-delimited-option/`.
+- [x] 0.6 If the folder `node_modules` does not exist in the worktree root, run `pnpm install --frozen-lockfile --prefer-offline`; if it exists, run nothing. Then run `pnpm exec playwright --version`. Verify: the last command prints `Version 1.65.1`.
+- [x] 0.7 Run `git apply --check openspec/changes/fix-select-mode-delimited-option/reference/01-select-mode-whole-item.patch`. Verify: it exits 0 and prints nothing.
 
 ## 1. The tests, then the fix
 
-- [ ] 1.1 Run `git apply --include='tests/*' openspec/changes/fix-select-mode-delimited-option/reference/01-select-mode-whole-item.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints ` 1 file changed, 20 insertions(+)` (one file: `tests/select-mode.spec.js`).
-- [ ] 1.2 Run `pnpm exec playwright test tests/select-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-1.2.txt`. This run is expected to fail: the two new tests assert the fix, which is not applied yet. Verify all of:
+- [x] 1.1 Run `git apply --include='tests/*' openspec/changes/fix-select-mode-delimited-option/reference/01-select-mode-whole-item.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints ` 1 file changed, 20 insertions(+)` (one file: `tests/select-mode.spec.js`).
+- [x] 1.2 Run `pnpm exec playwright test tests/select-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-1.2.txt`. This run is expected to fail: the two new tests assert the fix, which is not applied yet. Verify all of:
   - the Playwright command exits 1;
   - `grep -c " 6 failed" ../fsm-1.2.txt` prints `1`;
   - `grep -c " 183 passed" ../fsm-1.2.txt` prints `1`;
@@ -39,27 +39,27 @@
   - `grep -c -E "^ +[0-9]+\) \[.*holds a comma, clicked in the suggestions (without typed text|after typing), becomes the value whole" ../fsm-1.2.txt` prints `6` (the two new tests in each of the three engines, and no other test).
 
   For the reader, not a Verify: each fails in `expectTags`, with `France` received where `Paris, France` is expected.
-- [ ] 1.3 Run `git apply --include='src/*' openspec/changes/fix-select-mode-delimited-option/reference/01-select-mode-whole-item.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints ` 2 files changed, 22 insertions(+), 2 deletions(-)`.
-- [ ] 1.4 Run `pnpm exec playwright test tests/select-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-1.4.txt`. Verify: it exits 0, `grep -c " 189 passed" ../fsm-1.4.txt` prints `1`, and `grep -c " failed" ../fsm-1.4.txt` prints `0`.
+- [x] 1.3 Run `git apply --include='src/*' openspec/changes/fix-select-mode-delimited-option/reference/01-select-mode-whole-item.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints ` 2 files changed, 22 insertions(+), 2 deletions(-)`.
+- [x] 1.4 Run `pnpm exec playwright test tests/select-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-1.4.txt`. Verify: it exits 0, `grep -c " 189 passed" ../fsm-1.4.txt` prints `1`, and `grep -c " failed" ../fsm-1.4.txt` prints `0`.
 
 ## 2. Against everything
 
-- [ ] 2.1 Run `pnpm exec playwright test --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-2.1.txt; echo "exit=$?" >> ../fsm-2.1.txt` (the suite of `pnpm run test:browsers`), in the background (rule 5). Verify: `grep -c "^exit=0$" ../fsm-2.1.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../fsm-2.1.txt` prints `0`. Write the `passed` and `skipped` lines of its summary into your report.
-- [ ] 2.2 Run `pnpm run test:dist --reporter=line --retries=0 > ../fsm-2.2.txt; echo "exit=$?" >> ../fsm-2.2.txt` (pnpm passes the two options on to `playwright test`), in the background (rule 5). It rebuilds `dist/`, `index.html` and `docs/examples/dist/` (`rollup -c`, whose output goes into the file too), then runs the suite against the build. Verify: `grep -c "^exit=0$" ../fsm-2.2.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../fsm-2.2.txt` prints `0`. Write the `passed` and `skipped` lines of its summary into your report. **If this Verify does not hold, do task 2.4 (the restore) and then stop**: an exception to rule 8, so that the build does not stay in the tree; skip task 2.3.
-- [ ] 2.3 Run `pnpm exec playwright test tests/select-mode.spec.js -g "holds a comma" --project=chromium --project=firefox --project=webkit --project=dist --repeat-each=20 --reporter=line --retries=0 > ../fsm-2.3.txt; echo "exit=$?" >> ../fsm-2.3.txt` (the two new tests, 20 times in each project; `dist` uses the build of task 2.2). Verify: `grep -c "^exit=0$" ../fsm-2.3.txt` prints `1`, and `grep -c " 160 passed" ../fsm-2.3.txt` prints `1`. If this Verify does not hold, do task 2.4 and then stop.
-- [ ] 2.4 Run `git restore dist index.html docs/examples/dist`. Verify: it exits 0, and then `git status --short -- dist docs index.html` prints nothing.
-- [ ] 2.5 Run `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs`, then `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs deferred`. Verify: both exit 0.
+- [x] 2.1 Run `pnpm exec playwright test --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-2.1.txt; echo "exit=$?" >> ../fsm-2.1.txt` (the suite of `pnpm run test:browsers`), in the background (rule 5). Verify: `grep -c "^exit=0$" ../fsm-2.1.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../fsm-2.1.txt` prints `0`. Write the `passed` and `skipped` lines of its summary into your report.
+- [x] 2.2 Run `pnpm run test:dist --reporter=line --retries=0 > ../fsm-2.2.txt; echo "exit=$?" >> ../fsm-2.2.txt` (pnpm passes the two options on to `playwright test`), in the background (rule 5). It rebuilds `dist/`, `index.html` and `docs/examples/dist/` (`rollup -c`, whose output goes into the file too), then runs the suite against the build. Verify: `grep -c "^exit=0$" ../fsm-2.2.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../fsm-2.2.txt` prints `0`. Write the `passed` and `skipped` lines of its summary into your report. **If this Verify does not hold, do task 2.4 (the restore) and then stop**: an exception to rule 8, so that the build does not stay in the tree; skip task 2.3.
+- [x] 2.3 Run `pnpm exec playwright test tests/select-mode.spec.js -g "holds a comma" --project=chromium --project=firefox --project=webkit --project=dist --repeat-each=20 --reporter=line --retries=0 > ../fsm-2.3.txt; echo "exit=$?" >> ../fsm-2.3.txt` (the two new tests, 20 times in each project; `dist` uses the build of task 2.2). Verify: `grep -c "^exit=0$" ../fsm-2.3.txt` prints `1`, and `grep -c " 160 passed" ../fsm-2.3.txt` prints `1`. If this Verify does not hold, do task 2.4 and then stop.
+- [x] 2.4 Run `git restore dist index.html docs/examples/dist`. Verify: it exits 0, and then `git status --short -- dist docs index.html` prints nothing.
+- [x] 2.5 Run `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs`, then `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs deferred`. Verify: both exit 0.
 
 ## 3. Records
 
-- [ ] 3.1 Open `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`. In the table of the section "Fixed since", the last row starts with `| 2026-12-08 | remove-tags 1.3 (#910) | Firefox: Backspace reads`; below it come a blank line and the heading `## Anything not decided here`. Insert this row directly below that last row, above the blank line. Replace `YYYY-MM-DD` with today's date, as `date +%F` prints it:
+- [x] 3.1 Open `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`. In the table of the section "Fixed since", the last row starts with `| 2026-12-08 | remove-tags 1.3 (#910) | Firefox: Backspace reads`; below it come a blank line and the heading `## Anything not decided here`. Insert this row directly below that last row, above the blank line. Replace `YYYY-MM-DD` with today's date, as `date +%F` prints it:
 
   ```
   | YYYY-MM-DD | select-mode (#208) | In select mode, a whitelist string that holds a delimiter is chosen whole, with or without typed text: `selectOption` adds it as `{ value }`, as with `enforceWhitelist`. It used to be split, so only its last part stayed selected; after typing only since #1543. Two tests in `tests/select-mode.spec.js` pin it (the change `fix-select-mode-delimited-option`, from the review of #1543; the maintainer's answer of 2026-12-08 to question 5 of `fix-dropdown-defects` is reversed) |
   ```
 
   Verify: `git diff --numstat -- openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md` prints a line that starts with `1	0	` (one line added, none removed).
-- [ ] 3.2 Run `git status --short`. Verify: it prints exactly these four lines, and nothing else. `tasks.md` is among them because you ticked tasks; this check does not depend on whether 3.2 itself is ticked yet.
+- [x] 3.2 Run `git status --short`. Verify: it prints exactly these four lines, and nothing else. `tasks.md` is among them because you ticked tasks; this check does not depend on whether 3.2 itself is ticked yet.
 
   ```
    M openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md
