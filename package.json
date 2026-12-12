@@ -37,12 +37,15 @@
     "test:browsers": "playwright test --project=chromium --project=firefox --project=webkit",
     "test:dist": "rollup -c && playwright test --project=dist",
     "test:fuzz": "playwright test --project=fuzz",
+    "test:types": "tsc -p tests/types && tsc -p tests/types/tsconfig.node.json && tsc -p tests/types/tsconfig.global.json",
     "serve": "npx http-server -o index.html -c-1"
   },
   "author": "Yair Even-Or <vsync.design@gmail.com>",
   "main": "./dist/tagify.js",
+  "types": "./src/tagify.d.ts",
   "exports": {
     ".": {
+      "types": "./src/tagify.d.ts",
       "import": "./dist/tagify.esm.js",
       "require": "./dist/tagify.js"
     },
@@ -50,9 +53,18 @@
     "./react.tagify": "./src/react.tagify.js",
     "./dist/react.tagify": "./src/react.tagify.js",
     "./dist/react.tagify.jsx": "./src/react.tagify.js",
-    "./dist/tagify.min.js": "./dist/tagify.js",
-    "./dist/tagify.min": "./dist/tagify.js",
-    "./dist/tagify.esm.js": "./dist/tagify.esm.js",
+    "./dist/tagify.min.js": {
+      "types": "./src/tagify.d.ts",
+      "default": "./dist/tagify.js"
+    },
+    "./dist/tagify.min": {
+      "types": "./src/tagify.d.ts",
+      "default": "./dist/tagify.js"
+    },
+    "./dist/tagify.esm.js": {
+      "types": "./src/tagify.d.ts",
+      "default": "./dist/tagify.esm.js"
+    },
     "./dist/tagify.vue": "./dist/tagify.vue",
     "./vue": "./dist/tagify.vue",
     "./dist/tagify.css": "./dist/tagify.css",
@@ -78,9 +90,11 @@
     "@playwright/test": "^1.65.1",
     "@rollup/plugin-terser": "^1.0.2",
     "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
     "fast-check": "4.11.0",
     "nunjucks": "3.2.4",
     "rollup": "4.68.9",
-    "rollup-plugin-banner2": "^1.3.1"
+    "rollup-plugin-banner2": "^1.3.1",
+    "typescript": "^7.0.2"
   }
 }

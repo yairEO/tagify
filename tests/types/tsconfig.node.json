@@ -1,0 +1,12 @@
+{
+    // Node's own module resolution: an ES module (.mts) and a CommonJS module (.cts) each import the package
+    "compilerOptions": {
+        "strict": true,
+        "noEmit": true,
+        "target": "es2022",
+        "lib": ["es2022", "dom"],
+        "module": "nodenext",
+        "types": []
+    },
+    "include": ["node-esm.mts", "node-cjs.cts"]
+}

@@ -68,5 +68,6 @@ Run the smallest command that proves the change (durations on the maintainer's m
 | `pnpm test` | the suite, Chromium, `src/` | about 1.5 min |
 | `pnpm run test:browsers` | the suite, three engines | about 9.5 min |
 | `pnpm run test:dist` | the built bundle and the example pages | about 2 min |
+| `pnpm run test:types` | the type declarations (`src/*.d.ts`): `tests/types/` compiles against them, and each line under `@ts-expect-error` is refused | seconds |
 
 One run at a time per machine: two at once overload the browsers, and the failures they cause look like regressions. `pnpm run test:dist` runs the build, which rewrites tracked files: afterwards restore them with `git restore dist index.html docs/examples/dist`. A run failed only if its summary says `failed`. Where `rtk --version` answers, rtk rewrites that summary (`PASS (n) FAIL (n)`) and drops the messages: run `rtk proxy pnpm exec playwright test … --reporter=line`.
