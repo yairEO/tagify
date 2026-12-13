@@ -957,6 +957,24 @@ test.describe('with `enforceWhitelist`, the text of the value', () => {
         expect(await t.events('remove')).toHaveLength(1)
     })
 
+    test('#880 Backspace while the list listens removes the value once, also with a `beforeRemoveTag` hook that waits', async ({ mount, page }) => {
+        const t = await mount('<input value="Apple">', el => new Tagify(el, {
+            mode: 'select',
+            enforceWhitelist: true,
+            whitelist: ['Apple', 'Banana'],
+            hooks: { beforeRemoveTag: () => { window.asked = (window.asked || 0) + 1; return new Promise(resolve => setTimeout(resolve, 50)) } },
+        }))
+
+        await valueText(t).click()
+        await listListens(t)
+        await caretAtEndOfValue(t)
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags()
+        expect(await t.events('remove')).toHaveLength(1)
+        expect(await page.evaluate(() => window.asked)).toBe(1)
+    })
+
     test('#880 text that reaches it without a key press, as from an Android keyboard, is undone, and the selection is kept', async ({ mount, page }) => {
         await page.clock.install()
 
