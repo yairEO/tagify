@@ -35,16 +35,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    # the browsers of Playwright with the system libraries they need, ready-made: nothing is installed during the run.
+    # Its tag must name the version of @playwright/test in package.json; the step "Check that the image fits" fails otherwise
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-resolute
+      # the user who owns the runner's workspace. As root with the runner's home folder, Firefox does not start
+      options: --user 1001
+
     strategy:
       fail-fast: false
       matrix:
-        # the projects of playwright.config.js, and the browser each one needs
+        # the projects of playwright.config.js
         include:
-          - { project: chromium, browser: chromium }
-          - { project: firefox, browser: firefox }
-          - { project: webkit, browser: webkit }
-          - { project: dist, browser: chromium }
-          - { project: fuzz, browser: chromium }
+          - { project: chromium }
+          - { project: firefox }
+          - { project: webkit }
+          - { project: dist }
+          - { project: fuzz }
 
     steps:
       - uses: actions/checkout@v7
@@ -60,8 +67,16 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Install the browser
-        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      # the browsers of the image must be those of the Playwright version in pnpm-lock.yaml.
+      # After an update of @playwright/test, change the tag of the image above to the same version
+      - name: Check that the image fits the Playwright version
+        run: |
+          image=$(node -p "JSON.parse(require('fs').readFileSync('/ms-playwright/.docker-info', 'utf8')).driverVersion")
+          installed=$(pnpm exec playwright --version)
+          if [ "$installed" != "Version $image" ]; then
+            echo "::error::The image has the browsers of Playwright $image, but $installed is installed. Change the tag of the image in .github/workflows/tests.yml to v${installed#Version }-resolute"
+            exit 1
+          fi
 
       - name: Build the bundle
         if: matrix.project == 'dist'
