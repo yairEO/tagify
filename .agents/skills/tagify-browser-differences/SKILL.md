@@ -15,7 +15,7 @@ A mark's condition is as narrow as the evidence. Playwright's WebKit for Windows
 
 ## Firefox
 
-- **Enter in a contenteditable makes Firefox's own line break**, on top of Tagify's `<br>`: mix-mode values hold two line breaks where the other engines hold one. Most Firefox-only marks in `tests/mix-mode.spec.js` are this one defect.
+- **Up to Firefox 161, Enter in a contenteditable made Firefox's own line break** on top of Tagify's `<br>`, and Backspace with `backspace: false` removed a mix-mode tag. Firefox 162 (`@playwright/test` 1.66) does neither, so their marks went: an upgrade of Playwright can change Firefox's behaviour and turn its marks into `Expected to fail, but passed`. The cause may be timing in Tagify rather than in Firefox, so users of older versions may still see these defects (row of 2026-12-13 in "Fixed since" of `decisions.md`).
 - **The caret of a tag entering edit mode can sit at the start**, so typed text lands in front (marks in `tests/edit-tags.spec.js`).
 - **Timers run late**, which widens every window of `tagify-test-timing`.
 - **Trait: Playwright's Firefox can crash the page** (`Error: Page crashed`) when a locator assertion waits on elements of the suggestions list while it is open: `toHaveText`, `toHaveClass`, an aria snapshot. Routes that held: `toHaveCount` first, attribute assertions, or reading through `t.run()`. Comments in `tests/recipes.spec.js` and `tests/templates.spec.js` mark the places.
