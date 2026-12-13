@@ -393,7 +393,16 @@ export default {
             return
 
         setTimeout(() => {
-            this.DOM.input.focus()
+            // in select mode the input is hidden while a value is selected: the text of the value takes the focus (#1322),
+            // unless the focus has moved on meanwhile, as with a Tab pressed at once (#394)
+            var selectedTag = _s.mode == 'select' && this.getTagElms()[0],
+                activeElm = this.DOM.scope.getRootNode().activeElement
+
+            if( selectedTag && activeElm && activeElm != document.body && !this.DOM.scope.contains(activeElm) )
+                return
+
+            // without user input the text of the value is not editable and cannot take the focus: the tag itself does
+            ;(selectedTag ? (_s.userInput ? this.getTagTextNode(selectedTag) : selectedTag) : this.DOM.input).focus()
 
             // text can stay in the input after a choice (a refused value, or "clearOnSelect: false"), and "focus()" puts
             // the caret at its start: put it at the end, so typing goes on after it. Not in mix mode, where the caret

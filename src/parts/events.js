@@ -851,11 +851,12 @@ export default {
                 timeDiffFocus = +new Date() - this.state.hasFocus;
 
             if( e.target.matches(_s.classNames.tagXSelector) ){
-                this.removeTags( e.target.parentNode )
+                var removing = this.removeTags( e.target.parentNode )
 
-                // on the click, not when the × gets the focus: with `a11y.focusableTags` Tab and Shift+Tab stop on it
+                // on the click, not when the × gets the focus: with `a11y.focusableTags` Tab and Shift+Tab stop on it.
+                // In select mode the input is hidden until the value is removed (#1322)
                 if( _s.mode != 'mix' && _s.focusInputOnRemove )
-                    this.DOM.input.focus()
+                    _s.mode == 'select' ? removing?.then(() => this.DOM.input.focus()) : this.DOM.input.focus()
                 return
             }
 
@@ -864,6 +865,10 @@ export default {
 
                 if( _s.editTags === 1 || _s.editTags.clicks === 1 || _s.mode == 'select' )
                     this.events.callbacks.onDoubleClickScope.call(this, e)
+
+                // the text of the value may have the focus already, and then no "focus" event opens the list
+                if( _s.mode == 'select' && _s.dropdown.enabled === 0 && !this.state.dropdown.visible )
+                    this.dropdown.show('')
 
                 return
             }
