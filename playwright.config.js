@@ -11,6 +11,8 @@ module.exports = defineConfig({
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
+    // in CI, 4 tests at a time: the runners have 4 cores, and a test spends most of its time waiting for the page
+    workers: process.env.CI ? 4 : undefined,
     // locally: the HTML report in playwright-report/, which never opens by itself (`pnpm exec playwright show-report`).
     // In CI: failures as annotations, and a "blob" per job that the workflow merges into one HTML report for all jobs
     reporter: process.env.CI ? [['github'], ['blob']] : [['list'], ['html', { open: 'never' }]],
