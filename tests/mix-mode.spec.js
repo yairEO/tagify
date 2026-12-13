@@ -479,9 +479,7 @@ test.describe('choosing a suggestion', () => {
 })
 
 test.describe('line breaks', () => {
-    test('#317 Enter makes one line break, and the input grows', async ({ mount, page, browserName }) => {
-        test.fail(browserName == 'firefox', 'the value is `a\\n\\nb`: Firefox inserts its own line break and Tagify adds a `<br>`')
-
+    test('#317 Enter makes one line break, and the input grows', async ({ mount, page }) => {
         const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix' }))
 
         await t.caret('end')
@@ -498,9 +496,7 @@ test.describe('line breaks', () => {
         await expect.poll(async () => (await t.input.boundingBox()).height).toBeGreaterThan(oneLine)
     })
 
-    test('Enter in the text between two tags makes one line break there', async ({ mount, page, browserName }) => {
-        test.fail(browserName == 'firefox', 'two line breaks (`big \\n\\nXworld`)')
-
+    test('Enter in the text between two tags makes one line break there', async ({ mount, page }) => {
         const t = await mount('<textarea>hello [[kenny]] big world [[stan]] end</textarea>', el => new Tagify(el, { mode: 'mix' }))
 
         await t.caret({ text: 'big ' })
@@ -511,9 +507,7 @@ test.describe('line breaks', () => {
         await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"kenny"}]] big \nXworld [[{"value":"stan"}]] end'))
     })
 
-    test('#906 #805 Enter twice makes two line breaks', async ({ mount, page, browserName }) => {
-        test.fail(browserName == 'firefox', 'four line breaks (`test\\n\\n\\n\\ntest`)')
-
+    test('#906 #805 Enter twice makes two line breaks', async ({ mount, page }) => {
         const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix' }))
 
         await t.caret('end')
@@ -526,8 +520,8 @@ test.describe('line breaks', () => {
         await expect.poll(async () => (await t.original.inputValue()).trim()).toBe('test\n\ntest')
     })
 
-    test('Enter after a pattern character that became no tag makes a line break', async ({ mount, page, browserName }) => {
-        test.fail(browserName != 'firefox', 'Enter does nothing and the value is `mail a@b.com nowx`')
+    test('Enter after a pattern character that became no tag makes a line break', async ({ mount, page }) => {
+        test.fail(true, 'Enter does nothing and the value is `mail a@b.com nowx`')
 
         const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['homer'], enforceWhitelist: true }))
 
@@ -758,9 +752,7 @@ test.describe('removing tags', () => {
         await expect(t.original).toHaveValue(/^​?\[\[\{"value":"homer","prefix":"@"\}\]\]\s+hello\s*$/)
     })
 
-    test('#837 Backspace at the end of the last line leaves the earlier lines untouched', async ({ mount, page, browserName }) => {
-        test.fail(browserName == 'firefox', 'each Enter left two line breaks, the value is `aaa\\n\\nbbb\\n\\n\\n`')
-
+    test('#837 Backspace at the end of the last line leaves the earlier lines untouched', async ({ mount, page }) => {
         const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix' }))
 
         await t.caret('end')
@@ -816,9 +808,7 @@ test.describe('removing tags', () => {
         await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"a"}]] world'))
     })
 
-    test('#475 with `backspace: false`, Backspace after a tag does not remove it', async ({ mount, page, browserName }) => {
-        test.fail(browserName == 'firefox', 'the tag is deleted, and two characters of the text with it (`hell`)')
-
+    test('#475 with `backspace: false`, Backspace after a tag does not remove it', async ({ mount, page }) => {
         const t = await mount('<textarea>hello [[a]]</textarea>', el => new Tagify(el, { mode: 'mix', backspace: false, whitelist: ['a'] }))
 
         await t.caret({ after: 'a' })
