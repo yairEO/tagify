@@ -35,7 +35,7 @@ The agent's work ends at an open pull request into `next` with its CI result rep
 
 1. **Find the run.**
    - `gh pr checks <n> --json name,state,link`; the link of each job is `.../actions/runs/<run id>/job/<job id>`.
-   - A run takes about 11 minutes (Firefox and WebKit are the slowest jobs); `gh pr checks <n> --watch` waits for it.
+   - A run takes about 6 minutes (Firefox and WebKit are the slowest jobs); `gh pr checks <n> --watch` waits for it.
    - `DeepScan` and `security/snyk (yairEO)` are outside services, not this workflow: report their state as it is. `Playwright report` is a status that the `report` job sets, red when any test job failed.
 
    Done when every check has a final state.
@@ -51,7 +51,8 @@ The agent's work ends at an open pull request into `next` with its CI result rep
 
 | What you see | What it is | Action |
 |---|---|---|
-| A step before "Run the tests" failed, e.g. "Install the browser" with apt `E: Failed to fetch` | the runner's network, not a test | `gh run rerun <run id> --failed`, then read the new attempt |
+| A step before "Run the tests" failed, e.g. "Initialize containers" could not pull the image | the runner's network, not a test | `gh run rerun <run id> --failed`, then read the new attempt |
+| The step "Check that the image fits the Playwright version" failed | `@playwright/test` was updated, but the image in `.github/workflows/tests.yml` was not | change the tag of the image to the version that the error names, in the same pull request |
 | `Expected to fail, but passed.` | a marked defect is fixed, or the test no longer reaches it | remove the mark in this pull request; see `tagify-fix-known-defect` |
 | Fails on CI's Linux, passes locally | usually a font-dependent size or a slower timer | `tagify-browser-differences` |
 | The `fuzz` job failed | a random sequence broke the model; not retried, since a retry draws another sequence | report the shrunk sequence with its `seed` and `path` from the log; the header of `tests/fuzz.spec.js` says how to replay it |
@@ -70,4 +71,5 @@ Noise, the only one:
 Findings that recur, undiagnosed: report each time one appears, and say that it recurs.
 
 - **Chromium, `#563 custom classNames replace the default ones everywhere`** (`tests/templates.spec.js`): flaky in 3 of those 11 runs, with the tag `a` missing, and again on #1544.
-- **WebKit and Firefox, `Backspace while the frame of the field has the focus never reaches the original field, in select mode, ...`** (`tests/select-mode.spec.js`): flaky in the push run of `775f9ac` (WebKit), and locally in Firefox under load (2026-12-08; 40 of 40 alone).
+- **WebKit, Firefox and Chromium, `Backspace while the frame of the field has the focus never reaches the original field, in select mode, ...`** (`tests/select-mode.spec.js`): flaky in the push run of `775f9ac` (WebKit), locally in Firefox under load (2026-12-08; 40 of 40 alone), and in Chromium in the first of three runs with 4 workers (#1555, the value `apple` stayed).
+- **Chromium, `#262 #233 in a <textarea>, Enter with no active suggestion adds the typed text and leaves no line break`** (`tests/dropdown.spec.js`): flaky in the first of three runs with 4 workers (#1555), with the suggestions list still open after 5 s.
