@@ -1,0 +1,172 @@
+# Tasks
+
+Groups 0, 3 and 4 belong to the session that orchestrates. Groups 1 and 2 are for an applier. For everyone:
+
+- Tick a task as soon as its Verify holds: change its `- [ ]` to `- [x]`. Task 4.2 commits the ticks.
+- A code block inside a task is indented as far as its list item: by two spaces in a task, and by four in a sub-item of a task (4.1). Remove exactly that indentation from every line before you use the text. An empty first line of a block is part of the text.
+
+## Rules for whoever applies groups 1 and 2
+
+1. Work in the folder the brief names; without a brief, in `c:\projects\tagify`. The branch is `chore/faster-ci`, unless the brief names another. Run every command from the root of that folder, one command per shell call, without pipes. Two additions are allowed, and nothing else: when the shell does not keep its working directory between calls, start the call with `cd <folder> && `; to see the exit code, end it with `; echo exit=$?`. "Exits 0" means the exit code of the command itself.
+2. When `rtk --version` answers, rtk rewrites the output of `git`, `grep` and `pnpm` (it prints `ok` for no output, and adds lines such as `--- Changes ---`). Run every command of a Verify as `rtk proxy <command>`, so that its output is the one the Verify describes.
+3. The files you may change are `package.json`, `pnpm-lock.yaml`, `.github/workflows/tests.yml`, `playwright.config.js`, and this file, only to tick boxes. Nothing under `src/`, `tests/`, `dist/` or `docs/`.
+4. Do not run Playwright tests on this machine: the maintainer's instruction. The tests of this change run in CI, in group 3.
+5. If a command's exit code or output differs from what its Verify says, stop: leave the working tree as it is and report the task number, the command and its complete output. A Verify that expects exit code 1 (a `grep -c` that counts 0) is not a failure.
+6. From the first tick on, `git status --short` lists `openspec/changes/faster-ci-runs/tasks.md` as modified (` M`).
+7. Never commit, push or open a pull request.
+8. Warnings that `pnpm` prints (for example about a deprecated package) do not matter; only its exit code does.
+9. The tools the Verify steps use are all on this machine: `git`, `grep`, `node`, `pnpm`, `python` with the module `yaml`, and `openspec`.
+
+## 0. Before the applier starts (the orchestrating session)
+
+- [ ] 0.1 Commit the folder `openspec/changes/faster-ci-runs/`, and nothing else, on the branch `chore/faster-ci`, in one commit with the subject `docs(openspec): Plan the change faster-ci-runs` and no body. Do not push yet. Do not tick 0.1 now: a modified `tasks.md` would fail the check of 1.1. 4.2 ticks it. Verify: `git diff --name-only origin/next HEAD` prints only files under `openspec/changes/faster-ci-runs/`, and `git status --short` lists nothing under that folder.
+
+## 1. The image and the Playwright version
+
+- [ ] 1.1 Check the starting state. Run `git branch --show-current`, then `git diff --name-only origin/next HEAD`, then `git status --short`. Verify all of:
+  - the first prints `chore/faster-ci`;
+  - the second prints exactly these five lines: `openspec/changes/faster-ci-runs/.openspec.yaml`, `openspec/changes/faster-ci-runs/design.md`, `openspec/changes/faster-ci-runs/proposal.md`, `openspec/changes/faster-ci-runs/specs/continuous-integration/spec.md`, `openspec/changes/faster-ci-runs/tasks.md`;
+  - the third prints nothing, or only the line `?? .github/copilot-instructions.md` (the maintainer's own file, which stays untracked).
+
+- [ ] 1.2 In `package.json`, change the line `    "@playwright/test": "^1.66.0",` to `    "@playwright/test": "1.66.0",` (only the `^` goes). Then run `pnpm install`. Verify all of:
+  - `pnpm install` exits 0;
+  - `git diff --numstat -- package.json pnpm-lock.yaml` prints exactly two lines: `1	1	package.json` and `1	1	pnpm-lock.yaml`;
+  - `git diff -U0 -- pnpm-lock.yaml` shows exactly one removed line `        specifier: ^1.66.0` and one added line `        specifier: 1.66.0`;
+  - `pnpm install --frozen-lockfile` exits 0.
+
+- [ ] 1.3 In `.github/workflows/tests.yml`, the job `test` has the line `    timeout-minutes: 15`, an empty line, and then `    strategy:`. Insert the block below directly after the line `    timeout-minutes: 15`. Because the block starts with an empty line and ends with a line of text, the result is: `timeout-minutes`, an empty line, the block's text, the empty line that was already there, `strategy:`.
+
+  ```yaml
+
+      # the browsers of Playwright with the system libraries they need, ready-made: nothing is installed during the run.
+      # Its tag must name the version of @playwright/test in package.json; the step "Check that the image fits" fails otherwise
+      container:
+        image: mcr.microsoft.com/playwright:v1.66.0-resolute
+        # the user who owns the runner's workspace. As root with the runner's home folder, Firefox does not start
+        options: --user 1001
+  ```
+
+  Verify: `grep -n -E "timeout-minutes: 15|playwright:v1.66.0-resolute|options: --user 1001|^    strategy:" .github/workflows/tests.yml` prints four lines, in this order: `timeout-minutes: 15`, the image, the options, `strategy:`.
+
+- [ ] 1.4 In the same file, in the matrix of the job `test`:
+  - change the comment `        # the projects of playwright.config.js, and the browser each one needs` to `        # the projects of playwright.config.js`;
+  - in each of the five lines that follow `include:`, delete `, browser: <name>`, keeping the indentation. For example, `          - { project: dist, browser: chromium }` becomes `          - { project: dist }`. The five lines become `- { project: chromium }`, `- { project: firefox }`, `- { project: webkit }`, `- { project: dist }` and `- { project: fuzz }`, in that order.
+
+  Verify: `grep -c -E "browser:|matrix\.browser|Install the browser|browser each one" .github/workflows/tests.yml` prints `2`. Those are the two lines of the step "Install the browser", which 1.5 removes.
+
+- [ ] 1.5 In the same file, the job `test` contains these lines, and they occur once in the file:
+
+  ```yaml
+        - run: pnpm install --frozen-lockfile
+
+        - name: Install the browser
+          run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+  ```
+
+  Replace them with these lines:
+
+  ```yaml
+        - run: pnpm install --frozen-lockfile
+
+        # the browsers of the image must be those of the Playwright version in pnpm-lock.yaml.
+        # After an update of @playwright/test, change the tag of the image above to the same version
+        - name: Check that the image fits the Playwright version
+          run: |
+            image=$(node -p "JSON.parse(require('fs').readFileSync('/ms-playwright/.docker-info', 'utf8')).driverVersion")
+            installed=$(pnpm exec playwright --version)
+            if [ "$installed" != "Version $image" ]; then
+              echo "::error::The image has the browsers of Playwright $image, but $installed is installed. Change the tag of the image in .github/workflows/tests.yml to v${installed#Version }-resolute"
+              exit 1
+            fi
+  ```
+
+  Verify all of:
+  - `grep -c -E "browser:|matrix\.browser|Install the browser|browser each one" .github/workflows/tests.yml` prints `0` and exits 1 (rule 5: expected);
+  - `grep -c "pnpm install --frozen-lockfile" .github/workflows/tests.yml` prints `2`;
+  - `python -c "import yaml; w=yaml.safe_load(open('.github/workflows/tests.yml')); t=w['jobs']['test']; print(t['container']['image'], t['container']['options'], [s.get('name') for s in t['steps']], 'container' in w['jobs']['report'])"` prints exactly `mcr.microsoft.com/playwright:v1.66.0-resolute --user 1001 [None, None, None, None, 'Check that the image fits the Playwright version', 'Build the bundle', 'Run the tests', 'Hand the results to the report job'] False`.
+
+## 2. Four tests at a time in CI
+
+- [ ] 2.1 In `playwright.config.js`, directly after the line `    retries: process.env.CI ? 2 : 0,`, insert these two lines:
+
+  ```js
+      // in CI, 4 tests at a time: the runners have 4 cores, and a test spends most of its time waiting for the page
+      workers: process.env.CI ? 4 : undefined,
+  ```
+
+  Verify: `node -p "process.env.CI='1'; require('./playwright.config.js').workers"` prints `4`, and `node -p "delete process.env.CI; require('./playwright.config.js').workers"` prints `undefined`.
+
+- [ ] 2.2 Check the whole change. Verify all of:
+  - `git diff --name-only` prints exactly these five lines: `.github/workflows/tests.yml`, `openspec/changes/faster-ci-runs/tasks.md`, `package.json`, `playwright.config.js`, `pnpm-lock.yaml`;
+  - `openspec validate faster-ci-runs` exits 0.
+
+## 3. The run of the pull request (the orchestrating session)
+
+Run each `gh` command below through `rtk proxy` when rtk is installed (`tagify-ci-and-prs` says why). `<run id>` is the number in the run's URL.
+
+- [ ] 3.1 Make two commits on `chore/faster-ci`, staging by path:
+  - `package.json`, `pnpm-lock.yaml` and `.github/workflows/tests.yml` as `chore(ci): Run the tests in the Playwright image`;
+  - `playwright.config.js` as `chore(ci): Run 4 tests at a time in CI`, so that the maintainer can revert the workers alone.
+
+  `tasks.md` stays uncommitted until 4.2. Push with `git push -u origin chore/faster-ci`. Open the pull request with `gh pr create --base next --title "chore: Run the CI tests in the Playwright image, 4 at a time"`, with the body that `tagify-ci-and-prs` describes; `## Checked before opening` says "nothing runs locally: the maintainer's instruction; see the runs below", and 3.4 fills it in. Verify: `gh pr view --json baseRefName` prints `next`.
+
+- [ ] 3.2 Wait for the run of the pull request: `gh run list -b chore/faster-ci -L 1` gives `<run id>`, and `gh run watch <run id> --exit-status` waits. Read the run as `tagify-ci-and-prs` says ("Reading a finished run"). Verify all of:
+  - the five test jobs and `report` passed;
+  - the log of `chromium`, `firefox`, `webkit` and `dist` contains `tests using 4 workers`. `fuzz` holds exactly 4 tests, so its log says `Running 4 tests using 4 workers` either way;
+  - in each test job, the step "Check that the image fits the Playwright version" passed, and no step "Install the browser" exists (`gh run view <run id> --json jobs`).
+
+  If "Check that the image fits" fails, stop and report its error: the image and the lockfile disagree, or the file `/ms-playwright/.docker-info` is not where Playwright 1.66.0 writes it.
+
+- [ ] 3.3 Run the workflow twice more on the same commit. `gh run rerun <run id>` starts attempt 2 of the same run; wait with `gh run watch <run id> --exit-status`. Then do the same again for attempt 3. Read each attempt with `gh run view <run id> --attempt <n>`. Verify:
+  - attempts 2 and 3 pass;
+  - every flaky result of the three attempts is one of the three tests that `tagify-ci-and-prs` lists under "Known flaky tests", the noise and the two recurring findings, each in the project the skill names.
+
+  Any other flaky test is a stop. Report it to the maintainer by name, project and error, and say whether it is in the skill's list "Findings that recur". The maintainer decides between keeping 4 workers and treating the test (`tagify-test-timing`), or fewer workers.
+
+- [ ] 3.4 Measure. For attempts `<n>` = 1, 2, 3:
+  - the wall time is the difference between `run_started_at` and `updated_at` printed by `gh api repos/yairEO/tagify/actions/runs/<run id>/attempts/<n> --jq "[.run_started_at,.updated_at]|@tsv"`;
+  - the seconds per job and of its step "Run the tests" are printed by `gh api repos/yairEO/tagify/actions/runs/<run id>/attempts/<n>/jobs --jq '.jobs[] | [.name, ((.completed_at|fromdate)-(.started_at|fromdate)), ([.steps[]|select(.name=="Run the tests")|((.completed_at|fromdate)-(.started_at|fromdate))][0])] | @tsv'`.
+
+  Take the median of the three attempts for each number. Put this table into the body of the pull request, under `## Checked before opening`. Its "before" column is run 48867660723 of `81c286e`, measured with the same commands:
+
+  | | Before: job | Before: Run the tests | After: job | After: Run the tests |
+  |---|---|---|---|---|
+  | chromium | 318 s | 262 s | | |
+  | firefox | 488 s | 459 s | | |
+  | webkit | 834 s | 391 s | | |
+  | dist | 322 s | 278 s | | |
+  | fuzz | 166 s | 134 s | | |
+  | whole run | 14 min 40 s | | | |
+
+  Below it, list the flaky results of the three attempts, by project. Verify: `gh pr view --json body` shows the table with every cell filled.
+
+## 4. The skill and the record
+
+- [ ] 4.1 Read `.agents/skills/writing-for-agents/SKILL.md`. Then, in `.agents/skills/tagify-ci-and-prs/SKILL.md`, change three things. `<M>` is the median wall time of 3.4 in minutes, rounded to a whole number.
+  - Replace `A run takes about 11 minutes (Firefox and WebKit are the slowest jobs)` with `A run takes about <M> minutes (Firefox and WebKit are the slowest jobs)`.
+  - Replace the table row that starts with `| A step before "Run the tests" failed` with this row:
+
+    ```
+    | A step before "Run the tests" failed, e.g. "Initialize containers" could not pull the image | the runner's network, not a test | `gh run rerun <run id> --failed`, then read the new attempt |
+    ```
+
+  - Directly below that row, insert this row:
+
+    ```
+    | The step "Check that the image fits the Playwright version" failed | `@playwright/test` was updated, but the image in `.github/workflows/tests.yml` was not | change the tag of the image to the version that the error names, in the same pull request |
+    ```
+
+  Leave everything else in the skill as it is, including the date of "Known flaky tests". Verify: `git diff --numstat -- .agents/skills/tagify-ci-and-prs/SKILL.md` prints `3	2	.agents/skills/tagify-ci-and-prs/SKILL.md`.
+
+- [ ] 4.2 Do this only after 3.3 and 3.4 are done. A push to the pull request starts a new run even when it changes only `.agents/` and `openspec/`, because GitHub compares the whole pull request with `paths-ignore`, and that run would cancel one still running. Tick 4.1, and tick 4.2 now too, before its Verify: `tasks.md` is committed in this task. If the Verify then fails, report it and untick 4.2 in a later commit. Make two commits:
+  - `.agents/skills/tagify-ci-and-prs/SKILL.md` as `docs(skills): Describe the runs in the Playwright image`;
+  - `openspec/changes/faster-ci-runs/tasks.md` as `docs(openspec): Record the applied tasks of faster-ci-runs`.
+
+  Push. Verify all of:
+  - `git status --short` prints nothing, or only `?? .github/copilot-instructions.md`;
+  - `git diff --name-only origin/next HEAD` prints the five files of the plan (1.1), the four files of 3.1 and the skill, ten lines in all;
+  - the run this push starts passes (`gh run watch <run id> --exit-status` with its new `<run id>`).
+
+## Workflow follow-up
+
+- After the maintainer merges the pull request, archive the change as `tagify-openspec` says ("Archiving"), in a pull request of its own.
