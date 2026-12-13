@@ -190,7 +190,7 @@ Defects of this file that were fixed afterwards. Their tests lost the expected-f
 | 2026-12-13 | decision 27 (#1437) | A click in an empty select field no longer throws: it opens the list, also after Escape (the change `fix-select-mode-defects`, patch 01) |
 | 2026-12-13 | deferred 1.14, 1.15, 2.1, 2.2, 2.4 (#1322, #725, #903, #1431, decisions 33 and 53) | Select mode keeps the focus in the field after a value is chosen or removed, and Tab moves to the next field: after typed text, from the edited value, and through several select fields in quick succession. A click on the value opens the list itself, which also opens it with `userInput: false` (patches 02 to 05) |
 | 2026-12-13 | deferred 2.5 (decision 40) | With `userInput: false` the keyboard no longer removes a select-mode value, neither from the focused tag nor from the open list (patch 06) |
-| 2026-12-13 | deferred 1.13, 2.3 (#880) | With `enforceWhitelist`, no key writes into the text of a select-mode value, and Backspace there removes the value (patch 07) |
+| 2026-12-13 | deferred 1.13, 2.3 (#880) | With `enforceWhitelist`, no key writes into the text of a select-mode value, and Backspace there removes the value; after a choice the tag itself has the focus (patch 07, and R.1 of its tasks) |
 | 2026-12-13 | decision 18 | In select mode a choice fires `dropdown:select`, `add` and `change`, and no `edit:*` event; a click on the value fires no `edit:start`. A breaking change (patch 08) |
 
 ## Anything not decided here
