@@ -316,6 +316,8 @@ Tagify.prototype = {
      * revert any changes made by this component
      */
     destroy(){
+        // first, so that nothing that throws below can leave the interval running
+        clearInterval(this.listeners?.originalInputValueObserverInterval)
         this.events.unbindGlobal.call(this)
         this.DOM.scope.parentNode?.removeChild(this.DOM.scope)
         this.DOM.originalInput.tabIndex = this.DOM.originalInput_tabIndex
@@ -323,7 +325,6 @@ Tagify.prototype = {
         this.dropdown.hide(true)
         this.removeAllCustomListeners()
         clearTimeout(this.dropdownHide__bindEventsTimeout)
-        clearInterval(this.listeners?.originalInputValueObserverInterval)
     },
 
     /**

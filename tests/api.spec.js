@@ -293,11 +293,17 @@ test.describe('destroy()', () => {
 
             const devtools = await page.context().newCDPSession(page)
 
-            await expect.poll(async () => {
-                await devtools.send('HeapProfiler.collectGarbage')
+            try {
+                // the field that left the page is noticed on the next 500 ms tick, so a collection has to wait for it
+                await expect.poll(async () => {
+                    await devtools.send('HeapProfiler.collectGarbage')
 
-                return page.evaluate(() => window.instance.deref() === undefined)
-            }).toBe(true)
+                    return page.evaluate(() => window.instance.deref() === undefined)
+                }, { timeout: 15000, intervals: [250, 500, 1000] }).toBe(true)
+            }
+            finally {
+                await devtools.detach()
+            }
         })
 
     test('#5 afterwards, the field can be made a new Tagify, which shows the old tags and takes new ones', async ({ mount, page }) => {
