@@ -75,12 +75,12 @@
     "react-dom": "*"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "@rollup/plugin-terser": "^1.0.2",
-    "@types/node": "^26.6.11",
+    "@playwright/test": "^1.66.0",
+    "@rollup/plugin-terser": "^1.1.0",
+    "@types/node": "^26.6.12",
     "fast-check": "4.11.0",
     "nunjucks": "3.2.4",
-    "rollup": "4.68.9",
+    "rollup": "4.70.2",
     "rollup-plugin-banner2": "^1.3.1"
   }
 }
