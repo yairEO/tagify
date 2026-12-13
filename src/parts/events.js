@@ -1178,6 +1178,8 @@ export default {
                 e.preventDefault()
 
                 if( e.key == 'Backspace' ){
+                    // the list's own Backspace handler, on window, would remove the value a second time
+                    e.stopPropagation()
                     this.state.editing = false
                     this.removeTags(tagElm)?.then(() => this.DOM.input.focus())
                 }
