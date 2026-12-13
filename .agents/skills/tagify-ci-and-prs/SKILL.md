@@ -71,5 +71,4 @@ Noise, the only one:
 Findings that recur, undiagnosed: report each time one appears, and say that it recurs.
 
 - **Chromium, `#563 custom classNames replace the default ones everywhere`** (`tests/templates.spec.js`): flaky in 3 of those 11 runs, with the tag `a` missing, and again on #1544.
-- **WebKit, Firefox and Chromium, `Backspace while the frame of the field has the focus never reaches the original field, in select mode, ...`** (`tests/select-mode.spec.js`): flaky in the push run of `775f9ac` (WebKit), locally in Firefox under load (2026-12-08; 40 of 40 alone), and in Chromium in the first of three runs with 4 workers (#1555, the value `apple` stayed).
 - **Chromium, `#262 #233 in a <textarea>, Enter with no active suggestion adds the typed text and leaves no line break`** (`tests/dropdown.spec.js`): flaky in the first of three runs with 4 workers (#1555), with the suggestions list still open after 5 s.

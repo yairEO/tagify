@@ -782,6 +782,8 @@ test.describe('the frame of the field', () => {
 
             // a click on the edge of <tags> does the same
             await t.scope.focus()
+            // in select mode the focus opens the list, and the list handles the key: it listens only from a timer on
+            if (init == select) await listListens(t)
             await page.keyboard.press('Backspace')
 
             await t.expectTags(...values)
