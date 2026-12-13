@@ -986,6 +986,16 @@ export default {
         },
 
         onEditTagInput( editableElm, e ){
+            var _s = this.settings
+
+            // with `enforceWhitelist` a select-mode value is never typed: text that reached it without a key the keydown handler
+            // stopped (an Android keyboard, a cut, a drop) is undone (#880)
+            if( _s.mode == 'select' && _s.enforceWhitelist ){
+                editableElm.textContent = this.value[0]?.[_s.tagTextProp] || this.value[0]?.value || ''
+                this.setRangeAtStartEnd(false, editableElm)
+                return
+            }
+
             var tagElm = editableElm.closest('.' + this.settings.classNames.tag),
                 tagElmIdx = this.getNodeIndex(tagElm),
                 tagData = getSetTagData(tagElm),
@@ -1028,6 +1038,9 @@ export default {
                 pastedText = clipboardData.getData('Text');
 
             e.preventDefault()
+
+            // nothing is pasted into a select-mode value with `enforceWhitelist` (#880)
+            if( this.settings.mode == 'select' && this.settings.enforceWhitelist ) return
 
             var newNode = injectAtCaret(pastedText),
                 textBefore = newNode.previousSibling?.length ? newNode.previousSibling : null, // the text node before the caret, which keeps the merged text
@@ -1158,6 +1171,19 @@ export default {
                 return
 
             this.trigger("edit:keydown", {event:e})
+
+            // with `enforceWhitelist` a select-mode value is chosen, never typed: no key writes into it, and Backspace removes
+            // it, as in the input (#880)
+            if( this.settings.mode == 'select' && this.settings.enforceWhitelist && ((e.key.length == 1 && !e.ctrlKey && !e.metaKey) || e.key == 'Backspace' || e.key == 'Delete') ){
+                e.preventDefault()
+
+                if( e.key == 'Backspace' ){
+                    this.state.editing = false
+                    this.removeTags(tagElm)?.then(() => this.DOM.input.focus())
+                }
+
+                return
+            }
 
             switch( e.key ){
                 case 'Esc' :

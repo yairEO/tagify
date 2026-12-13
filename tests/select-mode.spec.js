@@ -871,8 +871,6 @@ test.describe('where the focus goes', () => {
 
 test.describe('with `enforceWhitelist`, the text of the value', () => {
     test('typed into and left, keeps the selection', async ({ mount, page }) => {
-        test.fail(true, 'the selection is cleared (`invalid` and `change` fire, no `remove`; the original field is `\'\'`)')
-
         await page.clock.install()
 
         const t = await mount('<input value="Apple">', select, { enforceWhitelist: true, whitelist: ['Apple', 'Banana'] })
@@ -887,8 +885,6 @@ test.describe('with `enforceWhitelist`, the text of the value', () => {
     })
 
     test('#880 cannot be typed into, and Backspace removes the whole value', async ({ mount, page }) => {
-        test.fail(true, '`x` is inserted (`Applex`) and Backspace deletes one character; nothing is removed')
-
         await page.clock.install()
 
         const t = await mount('<input>', select, { enforceWhitelist: true, whitelist: ['Apple', 'Banana'] })
@@ -905,6 +901,38 @@ test.describe('with `enforceWhitelist`, the text of the value', () => {
         await t.expectTags()
         expect(await t.events('remove')).toHaveLength(1)
         await expect(t.original).toHaveValue('')
+    })
+
+    test('#880 text that reaches it without a key press, as from an Android keyboard, is undone, and the selection is kept', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input value="Apple">', select, { enforceWhitelist: true, whitelist: ['Apple', 'Banana'] })
+
+        await valueText(t).click()
+        await caretAtEndOfValue(t)
+        // an "input" event with no "keydown" before it
+        await page.keyboard.insertText('x')
+        await expect(valueText(t)).toHaveText('Apple')
+        await page.mouse.click(700, 500)
+        await page.clock.runFor(1500)
+
+        await t.expectTags('Apple')
+    })
+
+    test('#880 a paste into it inserts nothing', async ({ mount }) => {
+        const t = await mount('<input value="Apple">', select, { enforceWhitelist: true, whitelist: ['Apple', 'Banana'] })
+
+        await valueText(t).click()
+        await caretAtEndOfValue(t)
+        await valueText(t).evaluate(text => {
+            const data = new DataTransfer()
+
+            data.setData('text/plain', 'x')
+            text.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+        })
+
+        await expect(valueText(t)).toHaveText('Apple')
+        await t.expectTags('Apple')
     })
 })
 
