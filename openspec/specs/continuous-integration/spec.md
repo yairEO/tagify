@@ -44,7 +44,7 @@ After the five jobs have finished, whether they passed or failed, the workflow S
 - **THEN** the report lists that test once per job, failed for Firefox and WebKit with the error of each, and passed for the others
 
 #### Scenario: A job that never ran its tests
-- **WHEN** one job fails before its tests start, for example while installing its browser
+- **WHEN** one job fails before its tests start, for example while it gets its browsers
 - **THEN** the report is still built, from the results of the other jobs
 
 #### Scenario: Reading a trace
@@ -89,3 +89,25 @@ The workflow SHALL run only on GitHub's standard hosted runners, which are free 
 #### Scenario: Workflow permissions
 - **WHEN** the workflow file is read
 - **THEN** the permission of the workflow is `contents: read`, the only job that adds to it is `report` with `statuses: write`, every job runs on `ubuntu-latest`, and no secret is referenced
+
+### Requirement: The browsers come with the Playwright version
+Every test job SHALL use the browsers, and their system libraries, that belong to the exact Playwright version recorded in the lockfile, taken ready-made instead of downloaded and installed during the run. When the Playwright version of the lockfile and the version of those ready-made browsers differ, the test jobs SHALL fail.
+
+#### Scenario: No browser is installed during the run
+- **WHEN** a test job runs
+- **THEN** none of its steps downloads a browser or installs system packages
+
+#### Scenario: Playwright is updated alone
+- **WHEN** a commit changes the version of `@playwright/test` in `package.json` and the lockfile, and nothing else
+- **THEN** every test job fails before its tests start, with an error that names both versions
+
+### Requirement: Several tests at a time in each job
+In the workflow, each test job SHALL run 4 tests at a time. A run on a developer's machine SHALL keep Playwright's own choice.
+
+#### Scenario: A job in the workflow
+- **WHEN** the Chromium job runs the suite
+- **THEN** its log reports 4 workers
+
+#### Scenario: A run on a developer's machine
+- **WHEN** a developer runs `pnpm test` without the environment variable `CI`
+- **THEN** Playwright chooses the number of workers from the machine's cores, as before this change
