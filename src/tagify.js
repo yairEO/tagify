@@ -778,8 +778,7 @@ Tagify.prototype = {
      */
     input : {
         set( value = '', updateDOM = true ){
-            var _s = this.settings,
-                hideDropdown = _s.dropdown.closeOnSelect
+            var _s = this.settings
 
             this.state.inputText = value
 
@@ -787,9 +786,6 @@ Tagify.prototype = {
                 this.DOM.input.innerHTML = escapeHTML(""+value);
                 value && this.toggleClass(_s.classNames.empty, !this.DOM.input.innerHTML) // remove the "empty" (is exists) class only if a value was added
             }
-
-            if( !value && hideDropdown )
-                this.dropdown.hide.bind(this)
 
             this.input.autocomplete.suggest.call(this);
             this.input.validate.call(this);
