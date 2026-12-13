@@ -1,0 +1,47 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 2fe8ff6..b878c80 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -335,8 +335,9 @@ export default {
+                         // the focus may then land on another tag, which is not editable: WebKit would go back a page
+                         e.preventDefault()
+ 
+-                        // a read-only tag stays, and so does the focus
+-                        if( tagElm.hasAttribute('readonly') ) break
++                        // a read-only tag stays, and so does the focus. So does a select-mode value without user input: only
++                        // the list changes it (decision 40)
++                        if( tagElm.hasAttribute('readonly') || (_s.mode == 'select' && !_s.userInput) ) break
+ 
+                         nextTag = tagElm.nextElementSibling
+                         this.removeTags(tagElm);
+diff --git a/src/parts/suggestions.js b/src/parts/suggestions.js
+index e7a3684..1e85655 100644
+--- a/src/parts/suggestions.js
++++ b/src/parts/suggestions.js
+@@ -189,7 +189,8 @@ export default {
+                                 break;
+                             }
+                             case 'Backspace' : {
+-                                if( isMixMode || this.state.editing.scope ) return;
++                                // without user input the keyboard does not remove a select-mode value (decision 40)
++                                if( isMixMode || this.state.editing.scope || (isSelectMode && !_s.userInput) ) return;
+ 
+                                 if( text == "" || text.charCodeAt(0) == 8203 ){
+                                     // the tag before the input, which can stand between tags, as in the input's own handler
+diff --git a/tests/select-mode.spec.js b/tests/select-mode.spec.js
+index 1f4d6f6..8a1095d 100644
+--- a/tests/select-mode.spec.js
++++ b/tests/select-mode.spec.js
+@@ -919,11 +919,10 @@ test.describe('with `userInput: false`', () => {
+ 
+     test('Backspace after a click on the text of the value removes nothing', async ({ mount, page, browserName }) => {
+         test.skip(browserName == 'webkit', 'Backspace navigates back')
+-        test.fail(true, 'the tag is removed (`remove` and `change` fire)')
+-
+         const t = await mount('<input value="a">', select, { userInput: false, whitelist: ['a', 'b'] })
+ 
+         await valueText(t).click()
++        await listListens(t)
+         await page.keyboard.press('Backspace')
+ 
+         expect(await t.events('remove')).toEqual([])

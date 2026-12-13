@@ -1,0 +1,104 @@
+# Spec Delta
+
+## Purpose
+
+Defines select mode (`mode: 'select'`) as a `<select>` that the user can also type into: where the focus goes, what Tab, Backspace and a click do, and which events a choice fires. A select field holds at most one value; while it holds one, its input is hidden and the value's text stands in for it.
+
+## ADDED Requirements
+
+### Requirement: The focus stays in the field after a choice or a removal
+In select mode, after a value is chosen from the list (with a click or Enter) or removed with its × button, the focus SHALL be inside the field (decisions 33 and 53, #1322), unless the user moved it elsewhere before Tagify's timers ran: then it SHALL stay where the user put it.
+
+#### Scenario: A value chosen with a click or Enter
+- **WHEN** the input of an empty select field is clicked and a suggestion is chosen with a click, or with Enter
+- **THEN** the value is selected and the active element is inside the field
+
+#### Scenario: A value chosen with a click, with `userInput: false`
+- **WHEN** with `userInput: false`, the input of an empty select field is clicked and a suggestion is chosen with a click
+- **THEN** the value is selected and the active element is inside the field
+
+#### Scenario: The × button removes the value
+- **WHEN** the × button of the value is clicked
+- **THEN** the value is removed and the active element is inside the field
+
+#### Scenario: Tab right after a choice
+- **WHEN** a suggestion is chosen with a click and Tab is pressed at once
+- **THEN** the next field has the focus, and still has it 500 ms later; `add` fired once and the value is `a`
+
+### Requirement: Tab leaves a select field
+In select mode, Tab SHALL move the focus to the next field, as from a `<select>` (decision 33): after typed text, and from the text of the value while the user edits it. The list SHALL close.
+
+#### Scenario: Tab after text that matches no option
+- **WHEN** `xyz`, which matches no option, is typed and Tab is pressed
+- **THEN** `xyz` is selected, `add` fires once, and the next field has the focus (#725)
+
+#### Scenario: Tab with `enforceWhitelist` after text that matches nothing
+- **WHEN** with `enforceWhitelist`, `zz` is typed and Tab is pressed
+- **THEN** nothing is selected, the input is empty, and the next field has the focus (#903)
+
+#### Scenario: Tab from the text of the value
+- **WHEN** with `enforceWhitelist`, the text of the value is clicked (the list opens) and Tab is pressed
+- **THEN** the next field has the focus, the value is kept, and the list is closed
+
+### Requirement: Tab moves the focus once, whatever the timing
+Tab and Shift+Tab SHALL move the focus from one field to the next one, also between select fields and also when they are pressed in quick succession: a select field that does not have the focus SHALL NOT act on Tab.
+
+#### Scenario: Through three select fields, 50 ms apart
+- **WHEN** Tab, Tab, Tab, Shift+Tab and Shift+Tab are pressed 50 ms apart through three select fields that each hold a value
+- **THEN** the focus is in fields 0, 1, 2, 1 and 0, in that order
+
+### Requirement: A click in the field opens the list
+In select mode, a click on the input of an empty field, or on the text of the value, while the list is closed, SHALL open the list, also when the field already had the focus (#775), and SHALL throw nothing (#1437).
+
+#### Scenario: An empty field with an empty whitelist
+- **WHEN** the input of an empty select field whose whitelist is empty is clicked once (the click both focuses the field and lands within 500 ms of that focus), and `a` is typed
+- **THEN** no error reaches the page, and the input has the focus
+
+#### Scenario: A second click after Escape
+- **WHEN** the input of an empty select field is clicked, Escape closes the list, and the input is clicked again within 500 ms of its focus
+- **THEN** no error reaches the page, and the list shows its two options
+
+#### Scenario: A click on the value right after a choice (#775)
+- **WHEN** `apple` is chosen from the list of `apple`, `apricot` and `banana`, and, once the list has closed, the text of the value is clicked
+- **THEN** the list shows all three options
+
+#### Scenario: A click on the value with `userInput: false`
+- **WHEN** with `userInput: false`, the text of the value is clicked
+- **THEN** the list shows every option
+
+### Requirement: Without user input the keyboard does not remove the value
+In select mode with `userInput: false`, Backspace SHALL NOT remove the value, whether the value or the open list handles the key (decision 40). Only a choice from the list, or the × button, changes it.
+
+#### Scenario: Backspace after a click on the value
+- **WHEN** with `userInput: false`, the text of the value is clicked, the list listens, and Backspace is pressed
+- **THEN** the value is kept and no `remove` fires
+
+### Requirement: An enforced value is chosen, never typed
+In select mode with `enforceWhitelist`, nothing SHALL change the text of the value: a key is held back, text that arrives without a key (an Android keyboard, a cut, a drop) is undone, and a paste inserts nothing. Backspace there SHALL remove the whole value (#880).
+
+#### Scenario: A key typed into the value, and the field left
+- **WHEN** with `enforceWhitelist`, the text of the value `Apple` is clicked, `x` is typed at its end, and the field is left with a click outside
+- **THEN** the value `Apple` is kept
+
+#### Scenario: A key typed into the value, then Backspace
+- **WHEN** with `enforceWhitelist`, `Apple` is chosen from the list, the text of the value is clicked, `x` is typed at its end, and Backspace is pressed
+- **THEN** the text read `Apple` after `x`; after Backspace the value is removed, `remove` fires once, and the original field is empty
+
+#### Scenario: Text inserted without a key press
+- **WHEN** with `enforceWhitelist`, the text of the value `Apple` is clicked, `x` arrives at its end as an `input` with no `keydown` (as from an Android keyboard), and the field is left with a click outside
+- **THEN** the text reads `Apple` at once, and the value `Apple` is kept
+
+#### Scenario: A paste into the value
+- **WHEN** with `enforceWhitelist`, the text of the value `Apple` is clicked and `x` is pasted at its end
+- **THEN** the text reads `Apple` and the value `Apple` is kept
+
+### Requirement: A selection is not an edit
+In select mode, choosing an option from the list SHALL fire `dropdown:select` and one `change`, and no `edit:*` event, whether or not the field held a value and whether or not its text was clicked first (decision 18). A click on the value SHALL NOT fire `edit:start`.
+
+#### Scenario: Another option chosen
+- **WHEN** a field with the value `apple` is clicked and `banana` is chosen
+- **THEN** the value is `banana` and no `edit:*` event fires; `change` fires once, with `banana` (#1142)
+
+#### Scenario: Another option chosen after a click on the value
+- **WHEN** the text of the value `a` is clicked and `b` is chosen
+- **THEN** the value is `b`, `dropdown:select`, `add` and `change` each fire once, and no `edit:*` event fires

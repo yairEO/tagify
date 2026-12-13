@@ -1,0 +1,85 @@
+diff --git a/.agents/skills/tagify-internals/SKILL.md b/.agents/skills/tagify-internals/SKILL.md
+index ea75069..e9e6f8f 100644
+--- a/.agents/skills/tagify-internals/SKILL.md
++++ b/.agents/skills/tagify-internals/SKILL.md
+@@ -17,7 +17,7 @@ A **mark** is a `test.fail(...)` in `tests/` that records a known defect; a **gu
+ 
+ Normal and select mode keep tags as siblings of the input span inside `<tags>` (`appendTag` inserts before `DOM.input`). Mix mode keeps them inside the contenteditable `DOM.input`, among text nodes. The paths split in `applySettings`, `addTags`, `loadOriginalValues`, `getInputValue`, `removeTags`, `onKeydown`, `onInput`, `onFocusBlur`; `repositionScopeInput` does nothing in mix mode. Before you change a mix-mode path, read [MIX-MODE.md](MIX-MODE.md).
+ 
+-Select mode: `addTags` empties the field and calls `selectTag`, which `replaceTag`s the last tag and sets `value[0]`, valid or not. The tag's text is contenteditable and a click on it enters edit mode, so choosing another option runs through the edit code (the `edit:*` events of decision 18 are a mark).
++Select mode: `addTags` empties the field and calls `selectTag`, which `replaceTag`s the last tag and sets `value[0]`, valid or not. The tag's text is contenteditable and a click on it enters edit mode (without `edit:start`), so the user can type to filter the list. A choice made then clears `state.editing` and goes through `addTags`, as in an empty field: it fires `add`, not the `edit:*` events (decision 18). While a value is selected the input is `display: none`, so code that moves the focus in select mode targets the value's text (`getTagTextNode`), not `DOM.input`.
+ 
+ ## Three copies of the tags
+ 
+diff --git a/README.md b/README.md
+index 36d9a10..a7055ae 100644
+--- a/README.md
++++ b/README.md
+@@ -1147,7 +1147,7 @@ blur               | The component lost focus
+ edit:input         | Typing inside an edited tag
+ edit:beforeUpdate  | Just before a tag has been updated, while still in "edit" mode
+ edit:updated       | A tag has been updated by editing it (directly calling the `replaceTag()` method does not fire this event)
+-edit:start         | A tag is now in "edit mode"
++edit:start         | A tag is now in "edit mode". Not in select mode, where a click on the value opens the list and choosing an option fires `add` and `change`; a value typed there still fires the other `edit:` events
+ edit:keydown       | keydown event while an edited tag is in focus
+ dropdown:show      | Suggestions dropdown is to be rendered. The dropdown DOM node is `e.detail.tagify.DOM.dropdown`, [see demo](https://yaireo.github.io/tagify/#section-basic).
+ dropdown:hide      | Suggestions dropdown has been removed from the DOM
+diff --git a/src/parts/suggestions.js b/src/parts/suggestions.js
+index 1e85655..b75a00b 100644
+--- a/src/parts/suggestions.js
++++ b/src/parts/suggestions.js
+@@ -371,6 +371,10 @@ export default {
+             return
+         }
+ 
++        // in select mode the value is in edit mode while the list is open: a choice replaces it, as in an empty field (decision 18)
++        if( this.state.editing && _s.mode == 'select' )
++            this.state.editing = false
++
+         if( this.state.editing ) {
+             let normalizedTagData = this.normalizeTags([tagData])[0]
+             tagData = _s.transformTag.call(this, normalizedTagData) || normalizedTagData
+diff --git a/src/tagify.js b/src/tagify.js
+index 451a36e..a8fe284 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -576,7 +576,8 @@ Tagify.prototype = {
+ 
+         editableElm.originalIsValid = isValid
+ 
+-        this.trigger("edit:start", { tag:tagElm, index:tagIdx, data:tagData, isValid })
++        // in select mode a click on the value opens the list: that is not an edit (decision 18)
++        !isSelectMode && this.trigger("edit:start", { tag:tagElm, index:tagIdx, data:tagData, isValid })
+ 
+         editableElm.focus()
+         !isSelectMode && this.setRangeAtStartEnd(false, editableElm) // place the caret at the END of the editable tag text
+diff --git a/tests/select-mode.spec.js b/tests/select-mode.spec.js
+index c5bd813..7fb3d28 100644
+--- a/tests/select-mode.spec.js
++++ b/tests/select-mode.spec.js
+@@ -138,8 +138,6 @@ test.describe('choosing another option', () => {
+     })
+ 
+     test('fires no "edit:…" event: a selection is not an edit', async ({ mount }) => {
+-        test.fail(true, '"edit:start", "edit:beforeUpdate" and "edit:updated" fire, because select mode changes its selection by editing its one tag')
+-
+         const t = await chooseBanana(mount)
+ 
+         await t.expectTags('banana')
+@@ -164,8 +162,6 @@ test.describe('choosing another option', () => {
+     })
+ 
+     test('a click on the text of the value, then on another item, fires no "edit:…" event, and "change" once', async ({ mount }) => {
+-        test.fail(true, '`edit:start`, `edit:beforeUpdate` and `edit:updated` fire')
+-
+         const t = await mount('<input value="a">', select, { whitelist: ['a', 'b'] })
+ 
+         await valueText(t).click()
+@@ -174,6 +170,7 @@ test.describe('choosing another option', () => {
+         await t.expectTags('b')
+         expect(await editEvents(t)).toEqual([])
+         expect(await t.events('dropdown:select')).toHaveLength(1)
++        expect(await t.events('add')).toHaveLength(1)
+         expect(await t.changes()).toEqual(['[{"value":"b"}]'])
+     })
+ })

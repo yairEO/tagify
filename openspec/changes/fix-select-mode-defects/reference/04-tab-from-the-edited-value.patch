@@ -1,0 +1,31 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index c4590c3..774c2b9 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -1176,6 +1176,13 @@ export default {
+                 }
+                 case 'Enter' :
+                 case 'Tab' : {
++                    // in select mode Tab leaves the field, as from any other field, and its blur ends the edit. That blur replaces
++                    // the tag before "focusout" reaches the field, so the list is closed here
++                    if( e.key == 'Tab' && this.settings.mode == 'select' ){
++                        this.dropdown.hide()
++                        break
++                    }
++
+                     e.preventDefault()
+ 
+                     var EDITED_TAG_BLUR_DELAY = 0;
+diff --git a/tests/select-mode.spec.js b/tests/select-mode.spec.js
+index bd1ec54..1f4d6f6 100644
+--- a/tests/select-mode.spec.js
++++ b/tests/select-mode.spec.js
+@@ -854,8 +854,6 @@ test.describe('where the focus goes', () => {
+     })
+ 
+     test('with `enforceWhitelist`, Tab after a click on the text of the value moves to the next field and closes the list', async ({ mount, page }) => {
+-        test.fail(true, 'the focus drops to <body>')
+-
+         await page.clock.install()
+ 
+         const t = await mount('<input value="a"><input id="next">', select, { enforceWhitelist: true, whitelist: ['a', 'b'] })

@@ -1,0 +1,105 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index cdb84c8..fbfa42c 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -851,11 +851,12 @@ export default {
+                 timeDiffFocus = +new Date() - this.state.hasFocus;
+ 
+             if( e.target.matches(_s.classNames.tagXSelector) ){
+-                this.removeTags( e.target.parentNode )
++                var removing = this.removeTags( e.target.parentNode )
+ 
+-                // on the click, not when the × gets the focus: with `a11y.focusableTags` Tab and Shift+Tab stop on it
++                // on the click, not when the × gets the focus: with `a11y.focusableTags` Tab and Shift+Tab stop on it.
++                // In select mode the input is hidden until the value is removed (#1322)
+                 if( _s.mode != 'mix' && _s.focusInputOnRemove )
+-                    this.DOM.input.focus()
++                    _s.mode == 'select' ? removing?.then(() => this.DOM.input.focus()) : this.DOM.input.focus()
+                 return
+             }
+ 
+@@ -865,6 +866,10 @@ export default {
+                 if( _s.editTags === 1 || _s.editTags.clicks === 1 || _s.mode == 'select' )
+                     this.events.callbacks.onDoubleClickScope.call(this, e)
+ 
++                // the text of the value may have the focus already, and then no "focus" event opens the list
++                if( _s.mode == 'select' && _s.dropdown.enabled === 0 && !this.state.dropdown.visible )
++                    this.dropdown.show('')
++
+                 return
+             }
+ 
+diff --git a/src/parts/suggestions.js b/src/parts/suggestions.js
+index 93dba95..e7a3684 100644
+--- a/src/parts/suggestions.js
++++ b/src/parts/suggestions.js
+@@ -393,7 +393,16 @@ export default {
+             return
+ 
+         setTimeout(() => {
+-            this.DOM.input.focus()
++            // in select mode the input is hidden while a value is selected: the text of the value takes the focus (#1322),
++            // unless the focus has moved on meanwhile, as with a Tab pressed at once (#394)
++            var selectedTag = _s.mode == 'select' && this.getTagElms()[0],
++                activeElm = this.DOM.scope.getRootNode().activeElement
++
++            if( selectedTag && activeElm && activeElm != document.body && !this.DOM.scope.contains(activeElm) )
++                return
++
++            // without user input the text of the value is not editable and cannot take the focus: the tag itself does
++            ;(selectedTag ? (_s.userInput ? this.getTagTextNode(selectedTag) : selectedTag) : this.DOM.input).focus()
+ 
+             // text can stay in the input after a choice (a refused value, or "clearOnSelect: false"), and "focus()" puts
+             // the caret at its start: put it at the end, so typing goes on after it. Not in mix mode, where the caret
+diff --git a/tests/select-mode.spec.js b/tests/select-mode.spec.js
+index 92a5c96..822d9f3 100644
+--- a/tests/select-mode.spec.js
++++ b/tests/select-mode.spec.js
+@@ -806,8 +806,6 @@ test.describe('where the focus goes', () => {
+ 
+     for (const [how, choose] of choices)
+         test(`after a value is chosen with ${how}, the focus stays in the field`, async ({ mount }) => {
+-            test.fail(true, 'the focus is on <body> (the input is `display: none` once a tag exists); the class `tagify--focus` stays')
+-
+             const t = await mount('<input>', select, { whitelist: ['a', 'b'] })
+ 
+             await t.input.click()
+@@ -818,9 +816,18 @@ test.describe('where the focus goes', () => {
+             expect(await hasFocus(t)).toBe(true)
+         })
+ 
+-    test('#1322 the X button removes the value, and the focus stays in the field', async ({ mount }) => {
+-        test.fail(true, 'the tag is removed and the focus is on <body>')
++    test('with `userInput: false`, after a value is chosen with a click, the focus stays in the field', async ({ mount }) => {
++        const t = await mount('<input>', select, { userInput: false, whitelist: ['a', 'b'] })
++
++        await t.input.click()
++        await expect(t.suggestion('a')).toHaveClass(active)
++        await t.suggestion('a').click()
++
++        await t.expectTags('a')
++        expect(await hasFocus(t)).toBe(true)
++    })
+ 
++    test('#1322 the X button removes the value, and the focus stays in the field', async ({ mount }) => {
+         const t = await mount('<input value="a">', select, { whitelist: ['a', 'b'] })
+ 
+         await t.tags.locator(sel.tagX).click()
+@@ -909,8 +916,6 @@ test.describe('with `enforceWhitelist`, the text of the value', () => {
+ 
+ test.describe('with `userInput: false`', () => {
+     test('a click on the text of the value opens the list', async ({ mount }) => {
+-        test.fail(true, 'nothing opens; the click only focuses the tag element')
+-
+         const t = await mount('<input value="a">', select, { userInput: false, whitelist: ['a', 'b'] })
+ 
+         await valueText(t).click()
+@@ -960,8 +965,6 @@ test.describe('the findings of the fuzz run', () => {
+ 
+     test('fuzz: Backspace in a field reached with Tab clears a value that was typed in it', async ({ mount, page, browserName }) => {
+         test.skip(browserName == 'webkit', 'the focus drops to <body>, and Backspace then navigates back')
+-        test.fail(true, 'the value `apple` is kept: Tab puts the focus in the text of the value and it is lost at once to <body>, so Backspace does nothing')
+-
+         const t = await mount('<button>before</button><input>', select, { whitelist: fruits })
+ 
+         // "type": `apple` and Enter

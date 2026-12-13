@@ -1,0 +1,60 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index fbfa42c..c4590c3 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -408,7 +408,8 @@ export default {
+             if( _s.mode != 'mix' ){
+                 var listHandlesKey = this.state.dropdown.visible && _s.dropdown.position != 'manual';
+ 
+-                if( !listHandlesKey && (e.key == 'Enter' || (e.key == 'Tab' && _s.addTagOn.includes('tab') && (this.state.autoCompleteData || s))) )
++                // in select mode Tab is not held back: the focus moves on, and the blur selects the typed text (#725)
++                if( !listHandlesKey && (e.key == 'Enter' || (e.key == 'Tab' && _s.mode != 'select' && _s.addTagOn.includes('tab') && (this.state.autoCompleteData || s))) )
+                     e.preventDefault()
+             }
+ 
+@@ -606,7 +607,7 @@ export default {
+                         }
+ 
+                         case 'Tab' : {
+-                            const shouldAddTag = _s.addTagOn.includes(e.key.toLowerCase());
++                            const shouldAddTag = _s.addTagOn.includes(e.key.toLowerCase()) && _s.mode != 'select';
+                             if(!shouldAddTag) {
+                                 break;
+                             }
+diff --git a/src/tagify.js b/src/tagify.js
+index 253ccdf..451a36e 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -2082,7 +2082,9 @@ Tagify.prototype = {
+         this.dropdown.refilter()
+         this.dropdown.position()
+ 
+-        if( this.state.dropdown.visible )
++        // only while the list is shown: "state.dropdown.visible" stays set for a moment after it closed, and select mode
++        // calls this method on every selection, also from the blur of the field (#903)
++        if( this.state.dropdown.visible && this.DOM.dropdown.isConnected )
+             setTimeout(() => {
+                 this.DOM.input.focus()
+             })
+diff --git a/tests/select-mode.spec.js b/tests/select-mode.spec.js
+index 822d9f3..bd1ec54 100644
+--- a/tests/select-mode.spec.js
++++ b/tests/select-mode.spec.js
+@@ -285,8 +285,6 @@ test.describe('typed text', () => {
+ })
+ 
+ test('#903 #390 with `enforceWhitelist`, Tab on text that matches nothing discards it and moves to the next field', async ({ mount, page }) => {
+-    test.fail(true, 'nothing is selected and the text is cleared, but the focus stays in Tagify\'s input')
+-
+     // What Tab does here depends on how much time passed since the typing: in Firefox it does leave the field after a
+     // pause of two seconds. So the test controls the clock of the page: it stands still, and moves only by runFor()
+     await page.clock.install()
+@@ -837,8 +835,6 @@ test.describe('where the focus goes', () => {
+     })
+ 
+     test('#725 Tab after typed text that matches no option selects it and moves to the next field', async ({ mount, page }) => {
+-        test.fail(true, '`xyz` is selected, but the focus drops to <body>')
+-
+         await page.clock.install()
+ 
+         const t = await mount('<input><input id="next">', select, { whitelist: ['apple', 'banana'] })
