@@ -854,8 +854,6 @@ test.describe('where the focus goes', () => {
     })
 
     test('with `enforceWhitelist`, Tab after a click on the text of the value moves to the next field and closes the list', async ({ mount, page }) => {
-        test.fail(true, 'the focus drops to <body>')
-
         await page.clock.install()
 
         const t = await mount('<input value="a"><input id="next">', select, { enforceWhitelist: true, whitelist: ['a', 'b'] })

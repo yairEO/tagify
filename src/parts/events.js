@@ -1176,6 +1176,13 @@ export default {
                 }
                 case 'Enter' :
                 case 'Tab' : {
+                    // in select mode Tab leaves the field, as from any other field, and its blur ends the edit. That blur replaces
+                    // the tag before "focusout" reaches the field, so the list is closed here
+                    if( e.key == 'Tab' && this.settings.mode == 'select' ){
+                        this.dropdown.hide()
+                        break
+                    }
+
                     e.preventDefault()
 
                     var EDITED_TAG_BLUR_DELAY = 0;
