@@ -831,6 +831,18 @@ test.describe('where the focus goes', () => {
         expect(await hasFocus(t)).toBe(true)
     })
 
+    test('after a value is chosen with Enter, the caret is in the element that has the focus', async ({ mount }) => {
+        const t = await mount('<input>', select, { whitelist: ['a', 'b'] })
+
+        await t.input.click()
+        await listListens(t)
+        await t.press('Enter')
+
+        await t.expectTags('a')
+        expect(await hasFocus(t)).toBe(true)
+        expect(await t.run(() => getSelection().rangeCount > 0 && document.activeElement.contains(getSelection().anchorNode))).toBe(true)
+    })
+
     test('#725 Tab after typed text that matches no option selects it and moves to the next field', async ({ mount, page }) => {
         await page.clock.install()
 
@@ -898,6 +910,23 @@ test.describe('with `enforceWhitelist`, the text of the value', () => {
         await t.expectTags()
         expect(await t.events('remove')).toHaveLength(1)
         await expect(t.original).toHaveValue('')
+    })
+
+    test('#880 after a choice with Enter, a key typed changes nothing, and Backspace removes the whole value', async ({ mount, page }) => {
+        const t = await mount('<input>', select, { enforceWhitelist: true, whitelist: ['Apple', 'Banana'] })
+
+        await t.input.click()
+        await listListens(t)
+        await t.press('Enter')
+        await t.expectTags('Apple')
+        // the focus comes back to the field from a timer
+        await expect.poll(() => t.run(tagify => !tagify.state.actions.selectOption)).toBe(true)
+        await page.keyboard.type('x')
+        await expect(valueText(t)).toHaveText('Apple')
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags()
+        expect(await t.events('remove')).toHaveLength(1)
     })
 
     test('#880 text that reaches it without a key press, as from an Android keyboard, is undone, and the selection is kept', async ({ mount, page }) => {

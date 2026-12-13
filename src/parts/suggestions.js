@@ -401,19 +401,21 @@ export default {
             // in select mode the input is hidden while a value is selected: the text of the value takes the focus (#1322),
             // unless the focus has moved on meanwhile, as with a Tab pressed at once (#394)
             var selectedTag = _s.mode == 'select' && this.getTagElms()[0],
-                activeElm = this.DOM.scope.getRootNode().activeElement
+                activeElm = this.DOM.scope.getRootNode().activeElement,
+                // without user input, or with `enforceWhitelist` (#880), the text of the value is not typed into: the tag
+                // itself takes the focus, and handles Backspace
+                focusElm = selectedTag ? (_s.userInput && !_s.enforceWhitelist ? this.getTagTextNode(selectedTag) : selectedTag) : this.DOM.input
 
             if( selectedTag && activeElm && activeElm != document.body && !this.DOM.scope.contains(activeElm) )
                 return
 
-            // without user input the text of the value is not editable and cannot take the focus: the tag itself does
-            ;(selectedTag ? (_s.userInput ? this.getTagTextNode(selectedTag) : selectedTag) : this.DOM.input).focus()
+            focusElm.focus()
 
             // text can stay in the input after a choice (a refused value, or "clearOnSelect: false"), and "focus()" puts
             // the caret at its start: put it at the end, so typing goes on after it. Not in mix mode, where the caret
-            // is already placed after the new tag
-            if( !isMixMode )
-                this.setRangeAtStartEnd(false, this.DOM.input)
+            // is already placed after the new tag, and not into a select-mode element that is not typed into
+            if( !isMixMode && (_s.mode != 'select' || focusElm.isContentEditable) )
+                this.setRangeAtStartEnd(false, focusElm)
 
             this.toggleFocusClass(true)
         })
