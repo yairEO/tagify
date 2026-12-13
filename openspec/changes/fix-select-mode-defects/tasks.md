@@ -720,6 +720,20 @@
    M openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md
   ```
 
+## Review follow-ups (2026-12-13, done by the orchestrating session on the pull request #1559)
+
+A code review of the pull request listed seven findings. Each was checked with a test run against the branch without the fix:
+
+- [x] R.1 With `enforceWhitelist`, a value chosen with Enter could be typed into: the focus went to the text of the value, which is editable but not in edit mode, so no #880 guard listened. The tag itself now takes the focus, as with `userInput: false`, and its own Backspace removes the value. The template was left as it is: without editable text the field could not be reached with Tab. New test `#880 after a choice with Enter, a key typed changes nothing, and Backspace removes the whole value`.
+- [x] R.2 After a choice the caret was put into the hidden input, while the text of the value had the focus. It now goes to the end of the element that has the focus, when that is typed into. New test `after a value is chosen with Enter, the caret is in the element that has the focus`.
+- [x] R.3 In a shadow root the root's active element is `null` while the focus is outside the host, so a field outside that took the focus right after a choice lost it. `document.activeElement` is read then. New test `in a shadow root, a field outside its host that takes the focus right after a choice keeps it`.
+- [x] R.4 With an asynchronous `beforeRemoveTag`, Backspace in an enforced value with the list listening removed the value twice: the list's handler on `window` saw the key too. The key now stops there. New test ``#880 Backspace while the list listens removes the value once, also with a `beforeRemoveTag` hook that waits``.
+- [x] R.5 The README row of `addTagOn` says that in select mode Tab leaves the field, and the blur selects the text.
+- R.6 Dropped (2026-12-13): `removeAllTags()` losing the focus with `dropdown.position: 'manual'`. A list built from the template is connected to the document of the parser until something attaches it, so `isConnected` is `true` there; it is `false` only once `hide()` took the list out, which is the moment #903 is about.
+- R.7 Dropped (2026-12-13): the X button with a `beforeRemoveTag` hook that rejects. The click focuses the X itself, which stays with the value, so the focus never leaves the field.
+
+Seen while testing R.3, not fixed here: in Firefox a click on the input of a Tagify inside a shadow root closes the list it opens, since the click handler on the document sees the host as the target, as a click outside the field.
+
 ## Workflow follow-up (for the orchestrating session, not for the applier)
 
 - Before handing over the tasks, the orchestrating session commits this change folder on the branch as `docs(openspec): Plan the change fix-select-mode-defects`, with the answers of task 0.1.
