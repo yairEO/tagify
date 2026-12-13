@@ -1147,7 +1147,7 @@ blur               | The component lost focus
 edit:input         | Typing inside an edited tag
 edit:beforeUpdate  | Just before a tag has been updated, while still in "edit" mode
 edit:updated       | A tag has been updated by editing it (directly calling the `replaceTag()` method does not fire this event)
-edit:start         | A tag is now in "edit mode"
+edit:start         | A tag is now in "edit mode". Not in select mode, where a click on the value opens the list and choosing an option fires `add` and `change`; a value typed there still fires the other `edit:` events
 edit:keydown       | keydown event while an edited tag is in focus
 dropdown:show      | Suggestions dropdown is to be rendered. The dropdown DOM node is `e.detail.tagify.DOM.dropdown`, [see demo](https://yaireo.github.io/tagify/#section-basic).
 dropdown:hide      | Suggestions dropdown has been removed from the DOM

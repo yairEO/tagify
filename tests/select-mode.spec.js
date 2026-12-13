@@ -138,8 +138,6 @@ test.describe('choosing another option', () => {
     })
 
     test('fires no "edit:…" event: a selection is not an edit', async ({ mount }) => {
-        test.fail(true, '"edit:start", "edit:beforeUpdate" and "edit:updated" fire, because select mode changes its selection by editing its one tag')
-
         const t = await chooseBanana(mount)
 
         await t.expectTags('banana')
@@ -164,8 +162,6 @@ test.describe('choosing another option', () => {
     })
 
     test('a click on the text of the value, then on another item, fires no "edit:…" event, and "change" once', async ({ mount }) => {
-        test.fail(true, '`edit:start`, `edit:beforeUpdate` and `edit:updated` fire')
-
         const t = await mount('<input value="a">', select, { whitelist: ['a', 'b'] })
 
         await valueText(t).click()
@@ -174,6 +170,7 @@ test.describe('choosing another option', () => {
         await t.expectTags('b')
         expect(await editEvents(t)).toEqual([])
         expect(await t.events('dropdown:select')).toHaveLength(1)
+        expect(await t.events('add')).toHaveLength(1)
         expect(await t.changes()).toEqual(['[{"value":"b"}]'])
     })
 })
