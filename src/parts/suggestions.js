@@ -189,7 +189,8 @@ export default {
                                 break;
                             }
                             case 'Backspace' : {
-                                if( isMixMode || this.state.editing.scope ) return;
+                                // without user input the keyboard does not remove a select-mode value (decision 40)
+                                if( isMixMode || this.state.editing.scope || (isSelectMode && !_s.userInput) ) return;
 
                                 if( text == "" || text.charCodeAt(0) == 8203 ){
                                     // the tag before the input, which can stand between tags, as in the input's own handler

@@ -919,11 +919,10 @@ test.describe('with `userInput: false`', () => {
 
     test('Backspace after a click on the text of the value removes nothing', async ({ mount, page, browserName }) => {
         test.skip(browserName == 'webkit', 'Backspace navigates back')
-        test.fail(true, 'the tag is removed (`remove` and `change` fire)')
-
         const t = await mount('<input value="a">', select, { userInput: false, whitelist: ['a', 'b'] })
 
         await valueText(t).click()
+        await listListens(t)
         await page.keyboard.press('Backspace')
 
         expect(await t.events('remove')).toEqual([])
