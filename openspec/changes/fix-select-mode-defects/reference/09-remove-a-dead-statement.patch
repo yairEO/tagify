@@ -1,0 +1,24 @@
+diff --git a/src/tagify.js b/src/tagify.js
+index a8fe284..a0bb61c 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -778,8 +778,7 @@ Tagify.prototype = {
+      */
+     input : {
+         set( value = '', updateDOM = true ){
+-            var _s = this.settings,
+-                hideDropdown = _s.dropdown.closeOnSelect
++            var _s = this.settings
+ 
+             this.state.inputText = value
+ 
+@@ -788,9 +787,6 @@ Tagify.prototype = {
+                 value && this.toggleClass(_s.classNames.empty, !this.DOM.input.innerHTML) // remove the "empty" (is exists) class only if a value was added
+             }
+ 
+-            if( !value && hideDropdown )
+-                this.dropdown.hide.bind(this)
+-
+             this.input.autocomplete.suggest.call(this);
+             this.input.validate.call(this);
+ 

@@ -1,0 +1,112 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index b878c80..e3b9451 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -986,6 +986,16 @@ export default {
+         },
+ 
+         onEditTagInput( editableElm, e ){
++            var _s = this.settings
++
++            // with `enforceWhitelist` a select-mode value is never typed: text that reached it without a key the keydown handler
++            // stopped (an Android keyboard, a cut, a drop) is undone (#880)
++            if( _s.mode == 'select' && _s.enforceWhitelist ){
++                editableElm.textContent = this.value[0]?.[_s.tagTextProp] || this.value[0]?.value || ''
++                this.setRangeAtStartEnd(false, editableElm)
++                return
++            }
++
+             var tagElm = editableElm.closest('.' + this.settings.classNames.tag),
+                 tagElmIdx = this.getNodeIndex(tagElm),
+                 tagData = getSetTagData(tagElm),
+@@ -1029,6 +1039,9 @@ export default {
+ 
+             e.preventDefault()
+ 
++            // nothing is pasted into a select-mode value with `enforceWhitelist` (#880)
++            if( this.settings.mode == 'select' && this.settings.enforceWhitelist ) return
++
+             var newNode = injectAtCaret(pastedText),
+                 textBefore = newNode.previousSibling?.length ? newNode.previousSibling : null, // the text node before the caret, which keeps the merged text
+                 caretOffset = (textBefore?.length || 0) + pastedText.length
+@@ -1159,6 +1172,19 @@ export default {
+ 
+             this.trigger("edit:keydown", {event:e})
+ 
++            // with `enforceWhitelist` a select-mode value is chosen, never typed: no key writes into it, and Backspace removes
++            // it, as in the input (#880)
++            if( this.settings.mode == 'select' && this.settings.enforceWhitelist && ((e.key.length == 1 && !e.ctrlKey && !e.metaKey) || e.key == 'Backspace' || e.key == 'Delete') ){
++                e.preventDefault()
++
++                if( e.key == 'Backspace' ){
++                    this.state.editing = false
++                    this.removeTags(tagElm)?.then(() => this.DOM.input.focus())
++                }
++
++                return
++            }
++
+             switch( e.key ){
+                 case 'Esc' :
+                 case 'Escape' : {
+diff --git a/tests/select-mode.spec.js b/tests/select-mode.spec.js
+index 8a1095d..c5bd813 100644
+--- a/tests/select-mode.spec.js
++++ b/tests/select-mode.spec.js
+@@ -871,8 +871,6 @@ test.describe('where the focus goes', () => {
+ 
+ test.describe('with `enforceWhitelist`, the text of the value', () => {
+     test('typed into and left, keeps the selection', async ({ mount, page }) => {
+-        test.fail(true, 'the selection is cleared (`invalid` and `change` fire, no `remove`; the original field is `\'\'`)')
+-
+         await page.clock.install()
+ 
+         const t = await mount('<input value="Apple">', select, { enforceWhitelist: true, whitelist: ['Apple', 'Banana'] })
+@@ -887,8 +885,6 @@ test.describe('with `enforceWhitelist`, the text of the value', () => {
+     })
+ 
+     test('#880 cannot be typed into, and Backspace removes the whole value', async ({ mount, page }) => {
+-        test.fail(true, '`x` is inserted (`Applex`) and Backspace deletes one character; nothing is removed')
+-
+         await page.clock.install()
+ 
+         const t = await mount('<input>', select, { enforceWhitelist: true, whitelist: ['Apple', 'Banana'] })
+@@ -906,6 +902,38 @@ test.describe('with `enforceWhitelist`, the text of the value', () => {
+         expect(await t.events('remove')).toHaveLength(1)
+         await expect(t.original).toHaveValue('')
+     })
++
++    test('#880 text that reaches it without a key press, as from an Android keyboard, is undone, and the selection is kept', async ({ mount, page }) => {
++        await page.clock.install()
++
++        const t = await mount('<input value="Apple">', select, { enforceWhitelist: true, whitelist: ['Apple', 'Banana'] })
++
++        await valueText(t).click()
++        await caretAtEndOfValue(t)
++        // an "input" event with no "keydown" before it
++        await page.keyboard.insertText('x')
++        await expect(valueText(t)).toHaveText('Apple')
++        await page.mouse.click(700, 500)
++        await page.clock.runFor(1500)
++
++        await t.expectTags('Apple')
++    })
++
++    test('#880 a paste into it inserts nothing', async ({ mount }) => {
++        const t = await mount('<input value="Apple">', select, { enforceWhitelist: true, whitelist: ['Apple', 'Banana'] })
++
++        await valueText(t).click()
++        await caretAtEndOfValue(t)
++        await valueText(t).evaluate(text => {
++            const data = new DataTransfer()
++
++            data.setData('text/plain', 'x')
++            text.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
++        })
++
++        await expect(valueText(t)).toHaveText('Apple')
++        await t.expectTags('Apple')
++    })
+ })
+ 
+ test.describe('with `userInput: false`', () => {

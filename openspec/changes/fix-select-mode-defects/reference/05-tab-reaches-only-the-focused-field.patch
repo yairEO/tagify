@@ -1,0 +1,29 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 774c2b9..2fe8ff6 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -311,10 +311,9 @@ export default {
+                 isInputNode = focusedElm === this.DOM.input,
+                 isReadyOnlyTag = isBelong && focusedElm.hasAttribute('readonly'),
+                 tagText = this.DOM.scope.querySelector(this.settings.classNames.tagTextSelector),
+-                isDropdownVisible = this.state.dropdown.visible,
+                 nextTag;
+ 
+-            if( !(e.key === 'Tab' && isDropdownVisible) && !this.state.hasFocus && (!isBelong || isReadyOnlyTag) || isInputNode ) return;
++            if( !this.state.hasFocus && (!isBelong || isReadyOnlyTag) || isInputNode ) return;
+ 
+             var targetIsRemoveBtn = e.target.matches(_s.classNames.tagXSelector);
+ 
+diff --git a/tests/focus.spec.js b/tests/focus.spec.js
+index c47111f..b00c787 100644
+--- a/tests/focus.spec.js
++++ b/tests/focus.spec.js
+@@ -300,8 +300,6 @@ test.describe('moving the focus with Tab', () => {
+     })
+ 
+     test('Tab and Shift+Tab pressed 50 ms apart through three select fields focus one field after the other', async ({ mount, page }) => {
+-        test.fail(true, 'the last Shift+Tab stays in the middle field (0, 1, 2, 1, 1), in every engine and for any gap up to 60 ms; from 120 ms on it passes')
+-
+         await page.clock.install()
+ 
+         const html = '<button>before</button>' + '<input value="a">'.repeat(3) + '<button>next</button>'
