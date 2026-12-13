@@ -335,8 +335,9 @@ export default {
                         // the focus may then land on another tag, which is not editable: WebKit would go back a page
                         e.preventDefault()
 
-                        // a read-only tag stays, and so does the focus
-                        if( tagElm.hasAttribute('readonly') ) break
+                        // a read-only tag stays, and so does the focus. So does a select-mode value without user input: only
+                        // the list changes it (decision 40)
+                        if( tagElm.hasAttribute('readonly') || (_s.mode == 'select' && !_s.userInput) ) break
 
                         nextTag = tagElm.nextElementSibling
                         this.removeTags(tagElm);
