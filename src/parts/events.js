@@ -311,10 +311,9 @@ export default {
                 isInputNode = focusedElm === this.DOM.input,
                 isReadyOnlyTag = isBelong && focusedElm.hasAttribute('readonly'),
                 tagText = this.DOM.scope.querySelector(this.settings.classNames.tagTextSelector),
-                isDropdownVisible = this.state.dropdown.visible,
                 nextTag;
 
-            if( !(e.key === 'Tab' && isDropdownVisible) && !this.state.hasFocus && (!isBelong || isReadyOnlyTag) || isInputNode ) return;
+            if( !this.state.hasFocus && (!isBelong || isReadyOnlyTag) || isInputNode ) return;
 
             var targetIsRemoveBtn = e.target.matches(_s.classNames.tagXSelector);
 

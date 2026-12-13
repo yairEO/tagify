@@ -300,8 +300,6 @@ test.describe('moving the focus with Tab', () => {
     })
 
     test('Tab and Shift+Tab pressed 50 ms apart through three select fields focus one field after the other', async ({ mount, page }) => {
-        test.fail(true, 'the last Shift+Tab stays in the middle field (0, 1, 2, 1, 1), in every engine and for any gap up to 60 ms; from 120 ms on it passes')
-
         await page.clock.install()
 
         const html = '<button>before</button>' + '<input value="a">'.repeat(3) + '<button>next</button>'
