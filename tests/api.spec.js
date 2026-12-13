@@ -271,6 +271,27 @@ test.describe('destroy()', () => {
         await expect(field).toHaveValue('x,y')
     })
 
+    test('#1068 in integrated mix mode, where destroy() throws for lack of a field, the interval is stopped all the same', async ({ mount, page }) => {
+        // Tagify looks at the field on an interval: with a clock the test can let that time pass at once
+        await page.clock.install()
+
+        // mount() makes Tagify on an <input> only: the integrated one is made here, on an element of its own
+        await mount('<input><div contenteditable>a</div>')
+
+        const outcome = await page.evaluate(() => {
+            const tagify = new Tagify(document.querySelector('div'), { mode: 'mix', mixMode: { integrated: true } })
+
+            // there is no original field: reading it fails, in destroy() and in the interval, which fails on every tick while it runs
+            if (tagify.DOM.originalInput !== null) return 'the instance has an original field'
+
+            try { tagify.destroy() } catch (error) { return 'destroy() threw' }
+        })
+
+        expect(outcome).toBe('destroy() threw')
+        // a tick of the interval that was not stopped makes this call reject
+        await page.clock.runFor(3000)
+    })
+
     // each row: how the instance ends
     const endings = [
         ['destroy()', tagify => { tagify.destroy() }],
