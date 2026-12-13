@@ -2082,7 +2082,9 @@ Tagify.prototype = {
         this.dropdown.refilter()
         this.dropdown.position()
 
-        if( this.state.dropdown.visible )
+        // only while the list is shown: "state.dropdown.visible" stays set for a moment after it closed, and select mode
+        // calls this method on every selection, also from the blur of the field (#903)
+        if( this.state.dropdown.visible && this.DOM.dropdown.isConnected )
             setTimeout(() => {
                 this.DOM.input.focus()
             })

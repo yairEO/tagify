@@ -285,8 +285,6 @@ test.describe('typed text', () => {
 })
 
 test('#903 #390 with `enforceWhitelist`, Tab on text that matches nothing discards it and moves to the next field', async ({ mount, page }) => {
-    test.fail(true, 'nothing is selected and the text is cleared, but the focus stays in Tagify\'s input')
-
     // What Tab does here depends on how much time passed since the typing: in Firefox it does leave the field after a
     // pause of two seconds. So the test controls the clock of the page: it stands still, and moves only by runFor()
     await page.clock.install()
@@ -837,8 +835,6 @@ test.describe('where the focus goes', () => {
     })
 
     test('#725 Tab after typed text that matches no option selects it and moves to the next field', async ({ mount, page }) => {
-        test.fail(true, '`xyz` is selected, but the focus drops to <body>')
-
         await page.clock.install()
 
         const t = await mount('<input><input id="next">', select, { whitelist: ['apple', 'banana'] })

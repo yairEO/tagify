@@ -408,7 +408,8 @@ export default {
             if( _s.mode != 'mix' ){
                 var listHandlesKey = this.state.dropdown.visible && _s.dropdown.position != 'manual';
 
-                if( !listHandlesKey && (e.key == 'Enter' || (e.key == 'Tab' && _s.addTagOn.includes('tab') && (this.state.autoCompleteData || s))) )
+                // in select mode Tab is not held back: the focus moves on, and the blur selects the typed text (#725)
+                if( !listHandlesKey && (e.key == 'Enter' || (e.key == 'Tab' && _s.mode != 'select' && _s.addTagOn.includes('tab') && (this.state.autoCompleteData || s))) )
                     e.preventDefault()
             }
 
@@ -606,7 +607,7 @@ export default {
                         }
 
                         case 'Tab' : {
-                            const shouldAddTag = _s.addTagOn.includes(e.key.toLowerCase());
+                            const shouldAddTag = _s.addTagOn.includes(e.key.toLowerCase()) && _s.mode != 'select';
                             if(!shouldAddTag) {
                                 break;
                             }
