@@ -576,7 +576,8 @@ Tagify.prototype = {
 
         editableElm.originalIsValid = isValid
 
-        this.trigger("edit:start", { tag:tagElm, index:tagIdx, data:tagData, isValid })
+        // in select mode a click on the value opens the list: that is not an edit (decision 18)
+        !isSelectMode && this.trigger("edit:start", { tag:tagElm, index:tagIdx, data:tagData, isValid })
 
         editableElm.focus()
         !isSelectMode && this.setRangeAtStartEnd(false, editableElm) // place the caret at the END of the editable tag text

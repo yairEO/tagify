@@ -371,6 +371,10 @@ export default {
             return
         }
 
+        // in select mode the value is in edit mode while the list is open: a choice replaces it, as in an empty field (decision 18)
+        if( this.state.editing && _s.mode == 'select' )
+            this.state.editing = false
+
         if( this.state.editing ) {
             let normalizedTagData = this.normalizeTags([tagData])[0]
             tagData = _s.transformTag.call(this, normalizedTagData) || normalizedTagData

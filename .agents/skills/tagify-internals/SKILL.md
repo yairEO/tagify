@@ -17,7 +17,7 @@ A **mark** is a `test.fail(...)` in `tests/` that records a known defect; a **gu
 
 Normal and select mode keep tags as siblings of the input span inside `<tags>` (`appendTag` inserts before `DOM.input`). Mix mode keeps them inside the contenteditable `DOM.input`, among text nodes. The paths split in `applySettings`, `addTags`, `loadOriginalValues`, `getInputValue`, `removeTags`, `onKeydown`, `onInput`, `onFocusBlur`; `repositionScopeInput` does nothing in mix mode. Before you change a mix-mode path, read [MIX-MODE.md](MIX-MODE.md).
 
-Select mode: `addTags` empties the field and calls `selectTag`, which `replaceTag`s the last tag and sets `value[0]`, valid or not. The tag's text is contenteditable and a click on it enters edit mode, so choosing another option runs through the edit code (the `edit:*` events of decision 18 are a mark).
+Select mode: `addTags` empties the field and calls `selectTag`, which `replaceTag`s the last tag and sets `value[0]`, valid or not. The tag's text is contenteditable and a click on it enters edit mode (without `edit:start`), so the user can type to filter the list. A choice made then clears `state.editing` and goes through `addTags`, as in an empty field: it fires `add`, not the `edit:*` events (decision 18). While a value is selected the input is `display: none`, so code that moves the focus in select mode targets the value's text (`getTagTextNode`), not `DOM.input`.
 
 ## Three copies of the tags
 
