@@ -187,6 +187,11 @@ Defects of this file that were fixed afterwards. Their tests lost the expected-f
 | 2026-12-11 | remove-tags 1.3 (#910), with the list open | Firefox: Backspace in the open list reads the input's text when the key is pressed, so the Backspace that deletes the last typed character no longer also removes a tag |
 | 2026-12-11 | select mode, `backspace: "edit"` with the list open (review of #1552) | The list's Backspace edits or removes the tag before the input (`getTagElmBeforeInput`), as the input's own handler does: in an empty select field there is none, so it no longer throws `Cannot read properties of undefined (reading 'querySelector')`. With the input between two tags it no longer takes the last tag. |
 | 2026-12-13 | api 1.2 (decision 25, #1068, #1546) | `destroy()` stops the interval that watches the original field: its id is kept on `listeners`, which `binding()` does not clear, instead of `listeners.main`, which it does (since 213853d). A destroyed instance no longer rewrites the field, and is no longer kept in memory, with its field and the elements around it, by that interval |
+| 2026-12-13 | decision 27 (#1437) | A click in an empty select field no longer throws: it opens the list, also after Escape (the change `fix-select-mode-defects`, patch 01) |
+| 2026-12-13 | deferred 1.14, 1.15, 2.1, 2.2, 2.4 (#1322, #725, #903, #1431, decisions 33 and 53) | Select mode keeps the focus in the field after a value is chosen or removed, and Tab moves to the next field: after typed text, from the edited value, and through several select fields in quick succession. A click on the value opens the list itself, which also opens it with `userInput: false` (patches 02 to 05) |
+| 2026-12-13 | deferred 2.5 (decision 40) | With `userInput: false` the keyboard no longer removes a select-mode value, neither from the focused tag nor from the open list (patch 06) |
+| 2026-12-13 | deferred 1.13, 2.3 (#880) | With `enforceWhitelist`, no key writes into the text of a select-mode value, and Backspace there removes the value (patch 07) |
+| 2026-12-13 | decision 18 | In select mode a choice fires `dropdown:select`, `add` and `change`, and no `edit:*` event; a click on the value fires no `edit:start`. A breaking change (patch 08) |
 
 ## Anything not decided here
 

@@ -61,32 +61,32 @@
 ## 0. Before anything is applied
 
 - [x] 0.1 **(maintainer)** (Answered on 2026-12-13: every recommendation accepted, no patch changed.) Answer the open questions of `design.md` and record the answers there. The orchestrating session ticks this task and commits the answers before handing the tasks over. The applier does not start while this task is unticked.
-- [ ] 0.2 Run:
+- [x] 0.2 Run:
   ```
   git status --short; echo "exit $?"
   ```
   Verify: it prints only `exit 0`. (Nothing is ticked yet.)
-- [ ] 0.3 Run:
+- [x] 0.3 Run:
   ```
   git rev-parse --show-toplevel; echo "exit $?"
   ```
   Verify: it prints the path ROOT (compare ignoring the case of the drive letter) and `exit 0`.
-- [ ] 0.4 Run:
+- [x] 0.4 Run:
   ```
   git branch --show-current; echo "exit $?"
   ```
   Verify: it prints `fix/select-mode-defects` and `exit 0`.
-- [ ] 0.5 Run:
+- [x] 0.5 Run:
   ```
   git merge-base --is-ancestor origin/next HEAD; echo "exit $?"
   ```
   Verify: it prints only `exit 0`.
-- [ ] 0.6 Run:
+- [x] 0.6 Run:
   ```
   git diff --name-only origin/next HEAD; echo "exit $?"
   ```
   Verify: it prints 16 lines that each start with `openspec/changes/fix-select-mode-defects/`, and `exit 0`.
-- [ ] 0.7 Run:
+- [x] 0.7 Run:
   ```
   test -d node_modules; echo "exit $?"
   ```
@@ -95,17 +95,17 @@
   pnpm install --frozen-lockfile --prefer-offline > ../fsm-0.7.txt; echo "exit $?"
   ```
   Verify: its last line is `exit 0`. Run no other install command, here or later: a test run that reports `Executable doesn't exist` is a stop.
-- [ ] 0.8 Run:
+- [x] 0.8 Run:
   ```
   pnpm exec playwright --version; echo "exit $?"
   ```
   Verify: it prints `Version 1.66.0` (the version `package.json` pins; every count of this file was measured with it) and `exit 0`.
-- [ ] 0.9 Run (it checks only patch 01; each other patch is checked when it is applied):
+- [x] 0.9 Run (it checks only patch 01; each other patch is checked when it is applied):
   ```
   git apply --check openspec/changes/fix-select-mode-defects/reference/01-empty-field-click.patch; echo "exit $?"
   ```
   Verify: it prints only `exit 0`.
-- [ ] 0.10 Run:
+- [x] 0.10 Run:
   ```
   git grep -c "test.fail(" -- "tests/*.spec.js"; echo "exit $?"
   ```
@@ -121,7 +121,7 @@
   tests/select-mode.spec.js:14
   tests/templates.spec.js:2
   ```
-- [ ] 0.11 Run, in this order:
+- [x] 0.11 Run, in this order:
   ```
   git apply openspec/changes/fix-select-mode-defects/reference/00-frame-test-waits-for-the-list.patch; echo "exit $?"
   ```
@@ -129,7 +129,7 @@
   git diff --shortstat -- src tests README.md .agents; echo "exit $?"
   ```
   The first adds a wait to the test "Backspace while the frame of the field has the focus never reaches the original field, in select mode, where it removes the value" of `tests/select-mode.spec.js`, and removes that test from the known flaky tests of `.agents/skills/tagify-ci-and-prs/SKILL.md`. Verify: the first prints only `exit 0`; the second prints ` 2 files changed, 2 insertions(+), 1 deletion(-)` and `exit 0`.
-- [ ] 0.12 Run **(background)**:
+- [x] 0.12 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js -g "Backspace while the frame of the field has the focus never reaches the original field, in select mode" --project=chromium --project=firefox --project=webkit --repeat-each=40 --reporter=line --retries=0 > ../fsm-0.12.txt; echo "exit $?"
   ```
@@ -141,7 +141,7 @@
 
 ## 1. A click in an empty field (#1437)
 
-- [ ] 1.1 Run, in this order:
+- [x] 1.1 Run, in this order:
   ```
   git apply --include='src/*' openspec/changes/fix-select-mode-defects/reference/01-empty-field-click.patch; echo "exit $?"
   ```
@@ -149,7 +149,7 @@
   git diff --shortstat -- src; echo "exit $?"
   ```
   Verify, after both commands: the first prints only `exit 0`; the second prints ` 1 file changed, 5 insertions(+), 2 deletions(-)` and `exit 0`.
-- [ ] 1.2 Run **(background)**:
+- [x] 1.2 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-1.2.txt; echo "exit $?"
   ```
@@ -175,7 +175,7 @@
       [webkit] › tests\select-mode.spec.js:83:1 › #1437 clicking a field with an empty whitelist throws nothing 
       [webkit] › tests\select-mode.spec.js:99:1 › a second click on the empty input, within 500 ms of the focus and after Escape, throws nothing and opens the list again 
   ```
-- [ ] 1.3 Run, in this order:
+- [x] 1.3 Run, in this order:
   ```
   git apply --exclude='src/*' openspec/changes/fix-select-mode-defects/reference/01-empty-field-click.patch; echo "exit $?"
   ```
@@ -183,7 +183,7 @@
   git diff --shortstat -- src tests README.md .agents; echo "exit $?"
   ```
   The first removes the marks of the tests of task 1.2. Verify: the first prints only `exit 0`; the second prints ` 3 files changed, 7 insertions(+), 7 deletions(-)` and `exit 0`.
-- [ ] 1.4 Run **(background)**:
+- [x] 1.4 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-1.4.txt; echo "exit $?"
   ```
@@ -195,7 +195,7 @@
 
 ## 2. The focus after a choice or a removal (#1322)
 
-- [ ] 2.1 Run, in this order:
+- [x] 2.1 Run, in this order:
   ```
   git apply --include='src/*' openspec/changes/fix-select-mode-defects/reference/02-focus-after-a-choice.patch; echo "exit $?"
   ```
@@ -203,7 +203,7 @@
   git diff --shortstat -- src; echo "exit $?"
   ```
   Verify, after both commands: the first prints only `exit 0`; the second prints ` 2 files changed, 23 insertions(+), 6 deletions(-)` and `exit 0`.
-- [ ] 2.2 Run **(background)**:
+- [x] 2.2 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-2.2.txt; echo "exit $?"
   ```
@@ -237,7 +237,7 @@
       [webkit] › tests\select-mode.spec.js:821:5 › where the focus goes › #1322 the X button removes the value, and the focus stays in the field 
       [webkit] › tests\select-mode.spec.js:911:5 › with `userInput: false` › a click on the text of the value opens the list 
   ```
-- [ ] 2.3 Run, in this order:
+- [x] 2.3 Run, in this order:
   ```
   git apply --exclude='src/*' openspec/changes/fix-select-mode-defects/reference/02-focus-after-a-choice.patch; echo "exit $?"
   ```
@@ -245,7 +245,7 @@
   git diff --shortstat -- src tests README.md .agents; echo "exit $?"
   ```
   The first removes the marks of the tests of task 2.2. It also adds a test to `where the focus goes`, titled: with `userInput: false`, after a value is chosen with a click, the focus stays in the field. Verify: the first prints only `exit 0`; the second prints ` 4 files changed, 36 insertions(+), 19 deletions(-)` and `exit 0`.
-- [ ] 2.4 Run **(background)**:
+- [x] 2.4 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-2.4.txt; echo "exit $?"
   ```
@@ -257,7 +257,7 @@
 
 ## 3. Tab after typed text (#725, #903)
 
-- [ ] 3.1 Run, in this order:
+- [x] 3.1 Run, in this order:
   ```
   git apply --include='src/*' openspec/changes/fix-select-mode-defects/reference/03-tab-after-typed-text.patch; echo "exit $?"
   ```
@@ -265,7 +265,7 @@
   git diff --shortstat -- src; echo "exit $?"
   ```
   Verify, after both commands: the first prints only `exit 0`; the second prints ` 3 files changed, 29 insertions(+), 9 deletions(-)` and `exit 0`.
-- [ ] 3.2 Run **(background)**:
+- [x] 3.2 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-3.2.txt; echo "exit $?"
   ```
@@ -291,7 +291,7 @@
       [webkit] › tests\select-mode.spec.js:287:1 › #903 #390 with `enforceWhitelist`, Tab on text that matches nothing discards it and moves to the next field 
       [webkit] › tests\select-mode.spec.js:839:5 › where the focus goes › #725 Tab after typed text that matches no option selects it and moves to the next field 
   ```
-- [ ] 3.3 Run, in this order:
+- [x] 3.3 Run, in this order:
   ```
   git apply --exclude='src/*' openspec/changes/fix-select-mode-defects/reference/03-tab-after-typed-text.patch; echo "exit $?"
   ```
@@ -299,7 +299,7 @@
   git diff --shortstat -- src tests README.md .agents; echo "exit $?"
   ```
   The first removes the marks of the tests of task 3.2. Verify: the first prints only `exit 0`; the second prints ` 5 files changed, 42 insertions(+), 26 deletions(-)` and `exit 0`.
-- [ ] 3.4 Run **(background)**:
+- [x] 3.4 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-3.4.txt; echo "exit $?"
   ```
@@ -311,7 +311,7 @@
 
 ## 4. Tab in the edited value
 
-- [ ] 4.1 Run, in this order:
+- [x] 4.1 Run, in this order:
   ```
   git apply --include='src/*' openspec/changes/fix-select-mode-defects/reference/04-tab-from-the-edited-value.patch; echo "exit $?"
   ```
@@ -319,7 +319,7 @@
   git diff --shortstat -- src; echo "exit $?"
   ```
   Verify, after both commands: the first prints only `exit 0`; the second prints ` 3 files changed, 36 insertions(+), 9 deletions(-)` and `exit 0`.
-- [ ] 4.2 Run **(background)**:
+- [x] 4.2 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-4.2.txt; echo "exit $?"
   ```
@@ -342,7 +342,7 @@
       [firefox] › tests\select-mode.spec.js:856:5 › where the focus goes › with `enforceWhitelist`, Tab after a click on the text of the value moves to the next field and closes the list 
       [webkit] › tests\select-mode.spec.js:856:5 › where the focus goes › with `enforceWhitelist`, Tab after a click on the text of the value moves to the next field and closes the list 
   ```
-- [ ] 4.3 Run, in this order:
+- [x] 4.3 Run, in this order:
   ```
   git apply --exclude='src/*' openspec/changes/fix-select-mode-defects/reference/04-tab-from-the-edited-value.patch; echo "exit $?"
   ```
@@ -350,7 +350,7 @@
   git diff --shortstat -- src tests README.md .agents; echo "exit $?"
   ```
   The first removes the marks of the tests of task 4.2. Verify: the first prints only `exit 0`; the second prints ` 5 files changed, 49 insertions(+), 28 deletions(-)` and `exit 0`.
-- [ ] 4.4 Run **(background)**:
+- [x] 4.4 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-4.4.txt; echo "exit $?"
   ```
@@ -362,7 +362,7 @@
 
 ## 5. Tab reaches only the focused field (#1431)
 
-- [ ] 5.1 Run, in this order:
+- [x] 5.1 Run, in this order:
   ```
   git apply --include='src/*' openspec/changes/fix-select-mode-defects/reference/05-tab-reaches-only-the-focused-field.patch; echo "exit $?"
   ```
@@ -370,7 +370,7 @@
   git diff --shortstat -- src; echo "exit $?"
   ```
   Verify, after both commands: the first prints only `exit 0`; the second prints ` 3 files changed, 37 insertions(+), 11 deletions(-)` and `exit 0`.
-- [ ] 5.2 Run **(background)**:
+- [x] 5.2 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-5.2.txt; echo "exit $?"
   ```
@@ -393,7 +393,7 @@
       [firefox] › tests\focus.spec.js:302:5 › moving the focus with Tab › Tab and Shift+Tab pressed 50 ms apart through three select fields focus one field after the other 
       [webkit] › tests\focus.spec.js:302:5 › moving the focus with Tab › Tab and Shift+Tab pressed 50 ms apart through three select fields focus one field after the other 
   ```
-- [ ] 5.3 Run, in this order:
+- [x] 5.3 Run, in this order:
   ```
   git apply --exclude='src/*' openspec/changes/fix-select-mode-defects/reference/05-tab-reaches-only-the-focused-field.patch; echo "exit $?"
   ```
@@ -401,7 +401,7 @@
   git diff --shortstat -- src tests README.md .agents; echo "exit $?"
   ```
   The first removes the marks of the tests of task 5.2. Verify: the first prints only `exit 0`; the second prints ` 6 files changed, 50 insertions(+), 32 deletions(-)` and `exit 0`.
-- [ ] 5.4 Run **(background)**:
+- [x] 5.4 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-5.4.txt; echo "exit $?"
   ```
@@ -413,7 +413,7 @@
 
 ## 6. No removal without user input (decision 40)
 
-- [ ] 6.1 Run, in this order:
+- [x] 6.1 Run, in this order:
   ```
   git apply --include='src/*' openspec/changes/fix-select-mode-defects/reference/06-no-removal-without-user-input.patch; echo "exit $?"
   ```
@@ -421,7 +421,7 @@
   git diff --shortstat -- src; echo "exit $?"
   ```
   Verify, after both commands: the first prints only `exit 0`; the second prints ` 3 files changed, 42 insertions(+), 14 deletions(-)` and `exit 0`.
-- [ ] 6.2 Run **(background)**:
+- [x] 6.2 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-6.2.txt; echo "exit $?"
   ```
@@ -443,7 +443,7 @@
       [chromium] › tests\select-mode.spec.js:920:5 › with `userInput: false` › Backspace after a click on the text of the value removes nothing 
       [firefox] › tests\select-mode.spec.js:920:5 › with `userInput: false` › Backspace after a click on the text of the value removes nothing 
   ```
-- [ ] 6.3 Run, in this order:
+- [x] 6.3 Run, in this order:
   ```
   git apply --exclude='src/*' openspec/changes/fix-select-mode-defects/reference/06-no-removal-without-user-input.patch; echo "exit $?"
   ```
@@ -451,7 +451,7 @@
   git diff --shortstat -- src tests README.md .agents; echo "exit $?"
   ```
   The first removes the marks of the tests of task 6.2. It also adds one line to that test, a wait for the list (`await listListens(t)`) before Backspace. Verify: the first prints only `exit 0`; the second prints ` 6 files changed, 56 insertions(+), 37 deletions(-)` and `exit 0`.
-- [ ] 6.4 Run **(background)**:
+- [x] 6.4 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-6.4.txt; echo "exit $?"
   ```
@@ -463,7 +463,7 @@
 
 ## 7. An enforced value is not typed into (#880)
 
-- [ ] 7.1 Run, in this order:
+- [x] 7.1 Run, in this order:
   ```
   git apply --include='src/*' openspec/changes/fix-select-mode-defects/reference/07-enforced-value-is-not-typed.patch; echo "exit $?"
   ```
@@ -471,7 +471,7 @@
   git diff --shortstat -- src; echo "exit $?"
   ```
   Verify, after both commands: the first prints only `exit 0`; the second prints ` 3 files changed, 68 insertions(+), 14 deletions(-)` and `exit 0`.
-- [ ] 7.2 Run **(background)**:
+- [x] 7.2 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-7.2.txt; echo "exit $?"
   ```
@@ -497,7 +497,7 @@
       [webkit] › tests\select-mode.spec.js:873:5 › with `enforceWhitelist`, the text of the value › typed into and left, keeps the selection 
       [webkit] › tests\select-mode.spec.js:889:5 › with `enforceWhitelist`, the text of the value › #880 cannot be typed into, and Backspace removes the whole value 
   ```
-- [ ] 7.3 Run, in this order:
+- [x] 7.3 Run, in this order:
   ```
   git apply --exclude='src/*' openspec/changes/fix-select-mode-defects/reference/07-enforced-value-is-not-typed.patch; echo "exit $?"
   ```
@@ -505,7 +505,7 @@
   git diff --shortstat -- src tests README.md .agents; echo "exit $?"
   ```
   The first removes the marks of the tests of task 7.2. It also adds two tests: `#880 text that reaches it without a key press, as from an Android keyboard, is undone, and the selection is kept` and `#880 a paste into it inserts nothing`. Verify: the first prints only `exit 0`; the second prints ` 6 files changed, 114 insertions(+), 41 deletions(-)` and `exit 0`.
-- [ ] 7.4 Run **(background)**:
+- [x] 7.4 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-7.4.txt; echo "exit $?"
   ```
@@ -517,7 +517,7 @@
 
 ## 8. A selection is not an edit (decision 18)
 
-- [ ] 8.1 Run, in this order:
+- [x] 8.1 Run, in this order:
   ```
   git apply --include='src/*' openspec/changes/fix-select-mode-defects/reference/08-a-selection-is-not-an-edit.patch; echo "exit $?"
   ```
@@ -525,7 +525,7 @@
   git diff --shortstat -- src; echo "exit $?"
   ```
   Verify, after both commands: the first prints only `exit 0`; the second prints ` 3 files changed, 74 insertions(+), 15 deletions(-)` and `exit 0`.
-- [ ] 8.2 Run **(background)**:
+- [x] 8.2 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-8.2.txt; echo "exit $?"
   ```
@@ -551,7 +551,7 @@
       [webkit] › tests\select-mode.spec.js:140:5 › choosing another option › fires no "edit:…" event: a selection is not an edit 
       [webkit] › tests\select-mode.spec.js:166:5 › choosing another option › a click on the text of the value, then on another item, fires no "edit:…" event, and "change" once 
   ```
-- [ ] 8.3 Run, in this order:
+- [x] 8.3 Run, in this order:
   ```
   git apply --exclude='src/*' openspec/changes/fix-select-mode-defects/reference/08-a-selection-is-not-an-edit.patch; echo "exit $?"
   ```
@@ -559,7 +559,7 @@
   git diff --shortstat -- src tests README.md .agents; echo "exit $?"
   ```
   The first removes the marks of the tests of task 8.2. It also changes the row `edit:start` of the events table in `README.md` and the select-mode paragraph of `.agents/skills/tagify-internals/SKILL.md`, and adds one line to a test: `add` fires once when a value is replaced. Verify: the first prints only `exit 0`; the second prints ` 8 files changed, 123 insertions(+), 48 deletions(-)` and `exit 0`.
-- [ ] 8.4 Run **(background)**:
+- [x] 8.4 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-8.4.txt; echo "exit $?"
   ```
@@ -571,7 +571,7 @@
 
 ## 9. A dead statement
 
-- [ ] 9.1 Run, in this order:
+- [x] 9.1 Run, in this order:
   ```
   git apply openspec/changes/fix-select-mode-defects/reference/09-remove-a-dead-statement.patch; echo "exit $?"
   ```
@@ -579,7 +579,7 @@
   git diff --shortstat -- src tests README.md .agents; echo "exit $?"
   ```
   The first deletes the statement `this.dropdown.hide.bind(this)` and its variable from `input.set()` in `src/tagify.js`. Verify: the first prints only `exit 0`; the second prints ` 8 files changed, 124 insertions(+), 53 deletions(-)` and `exit 0`.
-- [ ] 9.2 Run **(background)**:
+- [x] 9.2 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../fsm-9.2.txt; echo "exit $?"
   ```
@@ -591,7 +591,7 @@
 
 ## 10. Prove it and record it
 
-- [ ] 10.1 Run:
+- [x] 10.1 Run:
   ```
   git status --short; echo "exit $?"
   ```
@@ -607,7 +607,7 @@
    M tests/focus.spec.js
    M tests/select-mode.spec.js
   ```
-- [ ] 10.2 Run **(background)**:
+- [x] 10.2 Run **(background)**:
   ```
   pnpm exec playwright test --project=chromium --reporter=line --retries=0 > ../fsm-10.2.txt; echo "exit $?"
   ```
@@ -616,7 +616,7 @@
   grep -c -E " 1052 passed| 18 skipped" ../fsm-10.2.txt; echo "exit $?"
   ```
   Verify: it prints `2` and `exit 0`.
-- [ ] 10.3 Run **(background)**:
+- [x] 10.3 Run **(background)**:
   ```
   pnpm exec playwright test --project=firefox --reporter=line --retries=0 > ../fsm-10.3.txt; echo "exit $?"
   ```
@@ -625,7 +625,7 @@
   grep -c -E " 1049 passed| 21 skipped" ../fsm-10.3.txt; echo "exit $?"
   ```
   Verify: it prints `2` and `exit 0`.
-- [ ] 10.4 Run **(background)**:
+- [x] 10.4 Run **(background)**:
   ```
   pnpm exec playwright test --project=webkit --reporter=line --retries=0 > ../fsm-10.4.txt; echo "exit $?"
   ```
@@ -634,7 +634,7 @@
   grep -c -E " 1041 passed| 29 skipped" ../fsm-10.4.txt; echo "exit $?"
   ```
   Verify: it prints `2` and `exit 0`.
-- [ ] 10.5 Run **(background)**:
+- [x] 10.5 Run **(background)**:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js -g "#1437 clicking|a second click on the empty input|after a value is chosen with|#1322 the X button|#725 Tab after typed|#903 #390 with|Tab after a click on the text of the value moves|pressed 50 ms apart|Backspace after a click on the text of the value removes nothing|typed into and left|#880 cannot be typed|a selection is not an edit|then on another item|a click on the text of the value opens the list|fuzz: Backspace in a field reached" --project=chromium --project=firefox --project=webkit --repeat-each=20 --reporter=line --retries=0 > ../fsm-10.5.txt; echo "exit $?"
   ```
@@ -643,7 +643,7 @@
   grep -c -E " 980 passed| 40 skipped" ../fsm-10.5.txt; echo "exit $?"
   ```
   Verify: it prints `2` and `exit 0`.
-- [ ] 10.6 Run **(background)**:
+- [x] 10.6 Run **(background)**:
   ```
   pnpm run test:dist > ../fsm-10.6.txt; echo "exit $?"
   ```
@@ -652,7 +652,7 @@
   grep -c -E " 1053 passed| 17 skipped" ../fsm-10.6.txt; echo "exit $?"
   ```
   Verify: it prints `2` and `exit 0`.
-- [ ] 10.7 Run **(background)**, on the `dist/` that task 10.6 built:
+- [x] 10.7 Run **(background)**, on the `dist/` that task 10.6 built:
   ```
   pnpm exec playwright test tests/select-mode.spec.js tests/focus.spec.js -g "#1437 clicking|a second click on the empty input|after a value is chosen with|#1322 the X button|#725 Tab after typed|#903 #390 with|Tab after a click on the text of the value moves|pressed 50 ms apart|Backspace after a click on the text of the value removes nothing|typed into and left|#880 cannot be typed|a selection is not an edit|then on another item|a click on the text of the value opens the list|fuzz: Backspace in a field reached" --project=dist --repeat-each=20 --reporter=line --retries=0 > ../fsm-10.7.txt; echo "exit $?"
   ```
@@ -661,7 +661,7 @@
   grep -c " 340 passed" ../fsm-10.7.txt; echo "exit $?"
   ```
   Verify: it prints `1` and `exit 0` (17 tests, 20 times; the `dist` project skips none, so its summary has no `skipped` line).
-- [ ] 10.8 Run, in this order:
+- [x] 10.8 Run, in this order:
   ```
   git restore dist index.html docs/examples/dist; echo "exit $?"
   ```
@@ -669,7 +669,7 @@
   git status --short -- dist docs index.html; echo "exit $?"
   ```
   Verify: each prints only `exit 0`.
-- [ ] 10.9 Run, in this order:
+- [x] 10.9 Run, in this order:
   ```
   node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs; echo "exit $?"
   ```
@@ -677,7 +677,7 @@
   node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs deferred; echo "exit $?"
   ```
   Verify: the last line of each is `exit 0`. Ignore every other line, whatever it says.
-- [ ] 10.10 Run:
+- [x] 10.10 Run:
   ```
   git grep -c "test.fail(" -- "tests/*.spec.js"; echo "exit $?"
   ```
@@ -692,7 +692,7 @@
   tests/recipes.spec.js:3
   tests/templates.spec.js:2
   ```
-- [ ] 10.11 This task adds five rows to the table "Fixed since" of `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, after its last row, `| 2026-12-13 | api 1.2 (decision 25, #1068, #1546) | …`. First run this one command (seven lines; copy all of them; it writes the rows, with today's date in place of `YYYY-MM-DD`, into `../fsm-rows.txt`; copy `$(date +%F)` as it is, with no `rtk proxy` and no date typed by hand):
+- [x] 10.11 This task adds five rows to the table "Fixed since" of `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, after its last row, `| 2026-12-13 | api 1.2 (decision 25, #1068, #1546) | …`. First run this one command (seven lines; copy all of them; it writes the rows, with today's date in place of `YYYY-MM-DD`, into `../fsm-rows.txt`; copy `$(date +%F)` as it is, with no `rtk proxy` and no date typed by hand):
   ```
   sed "s/YYYY-MM-DD/$(date +%F)/" > ../fsm-rows.txt <<'EOF'; echo "exit $?"
   | YYYY-MM-DD | decision 27 (#1437) | A click in an empty select field no longer throws: it opens the list, also after Escape (the change `fix-select-mode-defects`, patch 01) |
@@ -711,7 +711,7 @@
   git diff --numstat -- openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md; echo "exit $?"
   ```
   Verify: it prints one line, `5`, a tab, `0`, a tab and the path, then `exit 0`.
-- [ ] 10.12 Run:
+- [x] 10.12 Run:
   ```
   git status --short; echo "exit $?"
   ```
