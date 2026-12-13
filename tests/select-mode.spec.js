@@ -806,8 +806,6 @@ test.describe('where the focus goes', () => {
 
     for (const [how, choose] of choices)
         test(`after a value is chosen with ${how}, the focus stays in the field`, async ({ mount }) => {
-            test.fail(true, 'the focus is on <body> (the input is `display: none` once a tag exists); the class `tagify--focus` stays')
-
             const t = await mount('<input>', select, { whitelist: ['a', 'b'] })
 
             await t.input.click()
@@ -818,9 +816,18 @@ test.describe('where the focus goes', () => {
             expect(await hasFocus(t)).toBe(true)
         })
 
-    test('#1322 the X button removes the value, and the focus stays in the field', async ({ mount }) => {
-        test.fail(true, 'the tag is removed and the focus is on <body>')
+    test('with `userInput: false`, after a value is chosen with a click, the focus stays in the field', async ({ mount }) => {
+        const t = await mount('<input>', select, { userInput: false, whitelist: ['a', 'b'] })
 
+        await t.input.click()
+        await expect(t.suggestion('a')).toHaveClass(active)
+        await t.suggestion('a').click()
+
+        await t.expectTags('a')
+        expect(await hasFocus(t)).toBe(true)
+    })
+
+    test('#1322 the X button removes the value, and the focus stays in the field', async ({ mount }) => {
         const t = await mount('<input value="a">', select, { whitelist: ['a', 'b'] })
 
         await t.tags.locator(sel.tagX).click()
@@ -909,8 +916,6 @@ test.describe('with `enforceWhitelist`, the text of the value', () => {
 
 test.describe('with `userInput: false`', () => {
     test('a click on the text of the value opens the list', async ({ mount }) => {
-        test.fail(true, 'nothing opens; the click only focuses the tag element')
-
         const t = await mount('<input value="a">', select, { userInput: false, whitelist: ['a', 'b'] })
 
         await valueText(t).click()
@@ -960,8 +965,6 @@ test.describe('the findings of the fuzz run', () => {
 
     test('fuzz: Backspace in a field reached with Tab clears a value that was typed in it', async ({ mount, page, browserName }) => {
         test.skip(browserName == 'webkit', 'the focus drops to <body>, and Backspace then navigates back')
-        test.fail(true, 'the value `apple` is kept: Tab puts the focus in the text of the value and it is lost at once to <body>, so Backspace does nothing')
-
         const t = await mount('<button>before</button><input>', select, { whitelist: fruits })
 
         // "type": `apple` and Enter
