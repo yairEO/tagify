@@ -75,7 +75,7 @@
     "react-dom": "*"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "1.66.0",
     "@rollup/plugin-terser": "^1.1.0",
     "@types/node": "^26.6.12",
     "fast-check": "4.11.0",
