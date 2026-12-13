@@ -81,8 +81,6 @@ test('reaching the field with Tab focuses its input and opens the list', async (
 })
 
 test('#1437 clicking a field with an empty whitelist throws nothing', async ({ mount, page }) => {
-    test.fail(true, 'throws `Cannot read properties of undefined (reading \'closest\')`')
-
     // it throws only when the click comes within 500 ms of the focus, so the clock of the page stands still
     await page.clock.install()
 
@@ -97,8 +95,6 @@ test('#1437 clicking a field with an empty whitelist throws nothing', async ({ m
 })
 
 test('a second click on the empty input, within 500 ms of the focus and after Escape, throws nothing and opens the list again', async ({ mount, page }) => {
-    test.fail(true, 'throws the error of #1437 and the list stays closed')
-
     await page.clock.install()
 
     const t = await mount('<input>', select, { whitelist: ['a', 'b'] })

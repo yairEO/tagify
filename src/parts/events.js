@@ -886,9 +886,12 @@ export default {
             }
 
             if( _s.mode == 'select' && _s.dropdown.enabled === 0 && !this.state.dropdown.visible) {
-                this.events.callbacks.onDoubleClickScope.call(this, {...e, target: this.getTagElms()[0]})
+                var selectedTag = this.getTagElms()[0]
 
-                !_s.userInput && this.dropdown.show()
+                // an empty field has no value to edit: the click opens the list (#1437)
+                selectedTag && this.events.callbacks.onDoubleClickScope.call(this, {...e, target: selectedTag})
+
+                ;(!selectedTag || !_s.userInput) && this.dropdown.show()
             }
         },
 
