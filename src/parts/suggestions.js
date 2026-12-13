@@ -399,14 +399,15 @@ export default {
 
         setTimeout(() => {
             // in select mode the input is hidden while a value is selected: the text of the value takes the focus (#1322),
-            // unless the focus has moved on meanwhile, as with a Tab pressed at once (#394)
+            // unless the focus has moved on meanwhile, as with a Tab pressed at once (#394). A shadow root has no active
+            // element while the focus is outside its host
             var selectedTag = _s.mode == 'select' && this.getTagElms()[0],
-                activeElm = this.DOM.scope.getRootNode().activeElement,
+                activeElm = this.DOM.scope.getRootNode().activeElement || document.activeElement,
                 // without user input, or with `enforceWhitelist` (#880), the text of the value is not typed into: the tag
                 // itself takes the focus, and handles Backspace
                 focusElm = selectedTag ? (_s.userInput && !_s.enforceWhitelist ? this.getTagTextNode(selectedTag) : selectedTag) : this.DOM.input
 
-            if( selectedTag && activeElm && activeElm != document.body && !this.DOM.scope.contains(activeElm) )
+            if( selectedTag && activeElm != document.body && !this.DOM.scope.contains(activeElm) )
                 return
 
             focusElm.focus()

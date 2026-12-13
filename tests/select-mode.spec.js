@@ -843,6 +843,34 @@ test.describe('where the focus goes', () => {
         expect(await t.run(() => getSelection().rangeCount > 0 && document.activeElement.contains(getSelection().anchorNode))).toBe(true)
     })
 
+    test('in a shadow root, a field outside its host that takes the focus right after a choice keeps it', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input id="outside"><div id="host"></div>', () => {
+            const root = document.querySelector('#host').attachShadow({ mode: 'open' })
+
+            // the styles of the page do not reach into a shadow root
+            root.append(document.querySelector('link[rel=stylesheet]').cloneNode(), document.createElement('input'))
+
+            return new Tagify(root.querySelector('input'), { mode: 'select', whitelist: ['a', 'b'] })
+        })
+
+        // the focus opens the list. Not a click: in Firefox the click is seen from the document, where its target is the host,
+        // and it closes the list as a click outside the field
+        await t.input.focus()
+        await expect(t.suggestion('a')).toBeVisible()
+        await t.listReady()
+        await t.pauseClock()
+        await t.suggestion('a').click()
+        // before the timer that focuses the field after a choice
+        await page.locator('#outside').focus()
+        await page.clock.runFor(500)
+
+        await expect(page.locator('#outside')).toBeFocused()
+        await t.resumeClock()
+        await t.expectTags('a')
+    })
+
     test('#725 Tab after typed text that matches no option selects it and moves to the next field', async ({ mount, page }) => {
         await page.clock.install()
 
