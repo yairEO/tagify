@@ -1569,8 +1569,6 @@ test.describe('Chrome on Android', () => {
 
 test.describe('a refused tag', () => {
     test('with `duplicates: false`, a second tag with the same value is refused and stays out of the field', async ({ mount, page }) => {
-        test.fail(true, 'the refused tag disappears after a second, but the field value keeps `[[{"value":"a","prefix":"@"}]]`, and the typed `@a` is gone')
-
         // the refused tag is shown for a second: the clock lets that time pass at once
         await page.clock.install()
 
@@ -1634,9 +1632,29 @@ test.describe('a refused tag', () => {
         expect(await t.events('remove')).toHaveLength(1)
     })
 
-    test('with `enforceWhitelist`, addTags() with a value outside the whitelist adds nothing, and leaves the field without it', async ({ mount, page }) => {
-        test.fail(true, 'the field value keeps `[[{"value":"zzz"}]]` after the tag has disappeared, also after the blur')
+    test('with `keepInvalidTags`, the remove button of the kept tag takes it out of the field, and fires "change"', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]] and </textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['a', 'b'], keepInvalidTags: true, dropdown: { enabled: 1 } }))
 
+        await t.caret('end')
+        await page.keyboard.type('@a')
+        await listShown(t)
+        await expect(t.suggestions.first()).toHaveText('a')
+        await page.keyboard.press('Enter')
+        await expect(t.invalidTags).toHaveCount(1)
+        await t.forgetEvents()
+        await t.invalidTags.locator(sel.tagX).click()
+
+        await expect(t.invalidTags).toHaveCount(0)
+        await t.expectTags('a')
+
+        const field = await t.original.inputValue()
+
+        expect(field.split('[[')).toHaveLength(2)
+        expect(await t.changes()).toEqual([field])
+    })
+
+    test('with `enforceWhitelist`, addTags() with a value outside the whitelist adds nothing, and leaves the field without it', async ({ mount, page }) => {
         const t = await mount('<textarea>hi </textarea><button>outside</button>',
             el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['a', 'b'], enforceWhitelist: true }))
 

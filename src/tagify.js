@@ -1998,6 +1998,10 @@ Tagify.prototype = {
 
                     tag.node.parentNode.removeChild(tag.node)
 
+                    // in mix mode the field is written from the DOM, which held the refused tag until now
+                    if( silent && _s.mode == 'mix' )
+                        this.update()
+
                     if( !silent ){
                         // this.removeValueById(tagData.__uid)
                         this.dropdown.refilter()
