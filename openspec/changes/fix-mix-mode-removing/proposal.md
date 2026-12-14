@@ -55,7 +55,7 @@ None.
 ## Impact
 
 - **Source**: `src/parts/events.js` (patches 01 and 02) and `src/tagify.js` (patch 03). 20 lines added, none removed. `dist/` is rebuilt at the next release as usual.
-- **Tests**: `tests/mix-mode.spec.js` only: 7 marks removed; in the #1482 test, the number of Backspace presses and the way the highlighted suggestion is read change (open question 2). No assertion changes and no test is added.
+- **Tests**: `tests/mix-mode.spec.js` only: 7 marks removed; in the #1482 test, the number of Backspace presses and the way the highlighted suggestion is read change (open question 2). Its final assertions are unchanged, the two waits on the highlighted suggestion are replaced, and no test is added.
 - **README**: unchanged. It says that `remove` fires when "A tag has been removed", which is now true in mix mode too, and it does not list the properties of `detail`.
 - **Records**: rows in "Fixed since" of `decisions.md`; `.agents/skills/tagify-internals/MIX-MODE.md` (two sentences that describe the defects as present), `.agents/skills/tagify-ci-and-prs/SKILL.md` (the flaky-test entry).
-- **Depends on** nothing open. The open changes `fix-keyboard-follow-ups` and `fix-select-mode-delimited-option` are merged and wait only for their archive; neither touches the mix-mode paths of these patches.
+- **Depends on** nothing open. The open changes `fix-keyboard-follow-ups`, `fix-select-mode-defects` and `fix-select-mode-delimited-option` are merged and wait only for their archive; none touches the mix-mode paths of these patches, and the three patches apply on `origin/next`.
