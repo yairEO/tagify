@@ -14,9 +14,9 @@ This is the first of three changes that fix the known defects of mix mode. The o
 
 Three patches in `reference/`, one commit each:
 
-1. **`01-remove-event.patch`**, `src/parts/events.js`, `onMixTagsInput`: where it notices that the browser removed tag elements (their count differs from `tagify.value`) and rebuilds the value from the DOM, it now fires `remove` for each entry of the old value that is gone, with its `index` and `data`, after saving the caret with `setStateSelection()` so that a listener can call `injectAtCaret()`. Four marks go.
-2. **`02-backspace-tag-at-line-start.patch`**, `src/parts/events.js`, the Backspace case of the mix-mode branch of `onKeydown`: when the caret is in the input itself and the node before it is a tag, Tagify removes that tag with `removeTags()` and prevents the browser's own action. One mark goes. The test presses Backspace 3 times instead of 6, and reads the highlighted suggestion through `t.run()` instead of a locator assertion (the Firefox page crash, below).
-3. **`03-refused-tag-leaves-field.patch`**, `src/tagify.js`, `removeTags`: in mix mode a silent removal (the only one is the refused tag's, 1000 ms after it was shown) calls `update()`, which writes the field from the DOM. Two marks go.
+1. **`01-remove-event.patch`**, `src/parts/events.js`, `onMixTagsInput`: where it notices that the browser removed tag elements (their count differs from `tagify.value`) and rebuilds the value from the DOM, it now fires `remove` for each entry of the old value that is gone, with its `index` and `data`, after saving the caret with `setStateSelection()` so that a listener can call `injectAtCaret()`. The count and the rebuilt value leave out a refused tag and a hiding one, as `updateValueByDOMTags()` does, so that neither gets a `remove` of its own. Four marks go; two tests are added.
+2. **`02-backspace-tag-at-line-start.patch`**, `src/parts/events.js`, the Backspace case of the mix-mode branch of `onKeydown`: when the node before the caret is a tag, Tagify removes that tag with `removeTags()` and prevents the browser's own action; a tag that is already hiding is left to its removal. That node is read when the key is pressed, before the `beforeKeyDown` hook answers, and the readonly check above uses it too (it looked at the last tag of the field). One mark goes; three tests are added. The #1482 test presses Backspace 3 times instead of 6, and reads the highlighted suggestion through `t.run()` instead of a locator assertion (the Firefox page crash, below).
+3. **`03-refused-tag-leaves-field.patch`**, `src/tagify.js`, `removeTags`: in mix mode a silent removal calls `update()`, which writes the field from the DOM. A silent removal is that of a refused tag, 1000 ms after it was shown, and with `keepInvalidTags` that of a kept invalid tag removed with its ×. Two marks go; one test is added.
 
 The 7 marks removed, all in `tests/mix-mode.spec.js`:
 
@@ -32,15 +32,27 @@ The 7 marks removed, all in `tests/mix-mode.spec.js`:
 
 The `test.fail(` lines in `tests/*.spec.js` go from 39 to 32.
 
+The six tests added, all in `tests/mix-mode.spec.js`, come from a review of the plan (`design.md`, "The review of the plan"); each failed in the three engines with the first version of the patches:
+
+| Patch | Test |
+|---|---|
+| 01 | `removing tags › typing while a removed tag is still hiding fires "remove" once` |
+| 01 | `a refused tag › typing while the refused tag is shown fires no "remove" for it` |
+| 02 | `removing tags › #1482 Backspace right after a tag removes it when the last tag is readonly` |
+| 02 | `removing tags › Backspace right after a tag that is still hiding does not remove it a second time` |
+| 02 | `removing tags › with a \`beforeKeyDown\` hook that answers later, Backspace after the space that follows a tag removes only the space` |
+| 03 | `a refused tag › with \`keepInvalidTags\`, the remove button of the kept tag takes it out of the field, and fires "change"` |
+
 **The Firefox page crash of the #1482 test.** On GitHub's runner the first attempt of this test crashed Firefox's page in 6 jobs that started between 2026-12-04 14:24 and 2026-12-05 13:22 (UTC), each time at the same line: the second `expect(t.suggestion('stan')).toHaveClass(active)`, a locator assertion on the open list, which `tagify-browser-differences` names as a known crash of Playwright's Firefox. None of the 50 Firefox jobs that ran the whole suite since then (to 2026-12-14) crashed. Patch 02 reads the highlighted suggestion in the page with `t.run()`, the route that skill gives. Since the crash no longer happens, this cannot be proven by its absence; the skill entry in `tagify-ci-and-prs` is updated to say so (task 5.3).
 
 **Can a correct program observe the difference?** Yes:
 
 - `remove` now fires when the keyboard removes a tag in mix mode. Its `detail` has `index` and `data`, but no `tag`: the browser removed the element before Tagify saw it (open question 1).
-- In Chromium and WebKit, Backspace after a tag that starts a line removes it, and `remove` fires with `tag`, `index` and `data`, as for the × button.
+- In Chromium and WebKit, Backspace after a tag that starts a line removes it, and `remove` fires with `tag`, `index` and `data`, as for the × button. With a readonly tag last in the field, the caret no longer jumps after it.
 - The original field drops a refused tag when the tag disappears, and a `change` event fires for that.
+- With `keepInvalidTags`, an invalid tag removed with its × leaves the original field, and a `change` event fires for that.
 
-None of these takes away something a correct program relied on: each is what the README and decision 13 promise. Proposed: a fix, not a breaking change, with the line of `design.md` ("Release notes") (open question 3).
+None of these takes away something a correct program relied on: each is what the README and decision 13 promise. The maintainer chose a fix, not a breaking change (open question 3); the line of `design.md` ("Release notes") grew after the review and is confirmed in task 6.1.
 
 ## Capabilities
 
@@ -54,8 +66,8 @@ None.
 
 ## Impact
 
-- **Source**: `src/parts/events.js` (patches 01 and 02) and `src/tagify.js` (patch 03). 20 lines added, none removed. `dist/` is rebuilt at the next release as usual.
-- **Tests**: `tests/mix-mode.spec.js` only: 7 marks removed; in the #1482 test, the number of Backspace presses and the way the highlighted suggestion is read change (open question 2). Its final assertions are unchanged, the two waits on the highlighted suggestion are replaced, and no test is added.
+- **Source**: `src/parts/events.js` (patches 01 and 02) and `src/tagify.js` (patch 03). 33 lines added and 4 removed (`git diff --stat`). `dist/` is rebuilt at the next release as usual.
+- **Tests**: `tests/mix-mode.spec.js` only: 7 marks removed; in the #1482 test, the number of Backspace presses and the way the highlighted suggestion is read change (open question 2). Its final assertions are unchanged, and the two waits on the highlighted suggestion are replaced. Six tests are added (above).
 - **README**: unchanged. It says that `remove` fires when "A tag has been removed", which is now true in mix mode too, and it does not list the properties of `detail`.
 - **Records**: rows in "Fixed since" of `decisions.md`; `.agents/skills/tagify-internals/MIX-MODE.md` (two sentences that describe the defects as present), `.agents/skills/tagify-ci-and-prs/SKILL.md` (the flaky-test entry).
 - **Depends on** nothing open. The open changes `fix-keyboard-follow-ups`, `fix-select-mode-defects` and `fix-select-mode-delimited-option` are merged and wait only for their archive; none touches the mix-mode paths of these patches, and the three patches apply on `origin/next`.
