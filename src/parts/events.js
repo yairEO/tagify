@@ -1182,7 +1182,7 @@ export default {
             if( isEnforcedSelect && changesText ){
                 e.preventDefault()
 
-                if( e.key == 'Backspace' ){
+                if( e.key == 'Backspace' || e.key == 'Delete' ){
                     // the list's own Backspace handler, on window, would remove the value a second time
                     e.stopPropagation()
                     this.state.editing = false
