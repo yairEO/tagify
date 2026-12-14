@@ -1,8 +1,28 @@
 diff --git a/src/parts/events.js b/src/parts/events.js
-index d906b02..634fc8e 100644
+index d906b02..ffb6ba2 100644
 --- a/src/parts/events.js
 +++ b/src/parts/events.js
-@@ -688,7 +688,9 @@ export default {
+@@ -62,6 +62,7 @@ export default {
+             keydown          : ['input', _CB.onKeydown.bind(this)],
+             click            : ['scope', _CB.onClickScope.bind(this)],
+             dblclick         : _s.mode != 'select' && ['scope', _CB.onDoubleClickScope.bind(this)],
++            beforeinput      : _s.mode == 'mix' && ['input', _CB.onMixTagsBeforeInput.bind(this)],
+             paste            : ['input', _CB.onPaste.bind(this)],
+             drop             : ['input', _CB.onDrop.bind(this)],
+             compositionstart : ['input', _CB.onCompositionStart.bind(this)],
+@@ -682,18 +683,33 @@ export default {
+             this.trigger('input', eventData) // "input" event must be triggered at this point, before the dropdown is shown
+         },
+ 
++        // notes the tags kept by `keepInvalidTags` before the browser edits the input: they are not in the value, so
++        // onMixTagsInput can tell which of them the edit removed only from this list
++        onMixTagsBeforeInput(){
++            this.state.mixInvalidTags = this.settings.keepInvalidTags ? this.getTagElms(this.settings.classNames.tagNotAllowed) : []
++        },
++
+         onMixTagsInput( e ){
+             var rangeText, match, matchedPatternCount, tag, showSuggestions, selection,
+                 _s = this.settings,
                  lastTagsCount = this.value.length,
                  matchFlaggedTag,
                  matchDelimiters,
@@ -13,7 +33,19 @@ index d906b02..634fc8e 100644
                  fragment = document.createDocumentFragment(),
                  selection = window.getSelection(),
                  range = selection.rangeCount ? selection.getRangeAt(0) : null,
-@@ -720,8 +722,17 @@ export default {
+                 remainingTagsValues = [].map.call(tagsElems, node => getSetTagData(node).value);
+ 
++            // a kept invalid tag that the browser removed fires "remove" as its × does; one Tagify removes itself is `__removed`
++            this.state.mixInvalidTags?.forEach(tagElm => {
++                if( !tagElm.isConnected && !getSetTagData(tagElm).__removed )
++                    this.trigger('remove', { tag:tagElm, index:this.getTagIdx(getSetTagData(tagElm)) })
++            })
++            this.state.mixInvalidTags = []
++
+             // Android Chrome "keydown" event argument does not report the correct "key".
+             // this workaround is needed to manually call "onKeydown" method with a synthesized event object
+             if( e.inputType == "deleteContentBackward" && isChromeAndroidBrowser() ){
+@@ -720,8 +736,17 @@ export default {
  
              // check if tags were "magically" added/removed (browser redo/undo or CTRL-A -> delete)
              if( tagsElems.length != lastTagsCount ){
@@ -33,7 +65,7 @@ index d906b02..634fc8e 100644
              }
  
 diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
-index 56e9dfd..854123c 100644
+index 56e9dfd..f5869ee 100644
 --- a/tests/mix-mode.spec.js
 +++ b/tests/mix-mode.spec.js
 @@ -106,8 +106,6 @@ test('the remove button of a tag removes it from the text and fires "remove" onc
@@ -97,7 +129,7 @@ index 56e9dfd..854123c 100644
      test('#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag', async ({ mount, page, browserName }) => {
          test.fail(browserName != 'firefox', 'the first two presses remove the line break and the nbsp, then nothing happens and the tag stays')
  
-@@ -1518,6 +1528,28 @@ test.describe('a refused tag', () => {
+@@ -1518,6 +1528,50 @@ test.describe('a refused tag', () => {
          expect((await t.original.inputValue()).split('[[')).toHaveLength(2)
      })
  
@@ -121,6 +153,28 @@ index 56e9dfd..854123c 100644
 +
 +        await t.expectTags('a')
 +        expect(await t.events('remove')).toEqual([])
++    })
++
++    test('with `keepInvalidTags`, Backspace directly after the kept tag removes it and fires "remove" once', async ({ mount, page }) => {
++        const t = await mount('<textarea>[[a]] and </textarea>',
++            el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['a', 'b'], keepInvalidTags: true, dropdown: { enabled: 1 } }))
++
++        await t.caret('end')
++        await page.keyboard.type('@a')
++        await listShown(t)
++        await expect(t.suggestions.first()).toHaveText('a')
++        await page.keyboard.press('Enter')
++        await listClosed(t)
++        await caretAfterTag(t, 'a')
++        await expect(t.invalidTags).toHaveCount(1)
++        await t.forgetEvents()
++        // at the start of the no-break space after the kept tag, so that the browser removes the tag itself
++        await t.caret({ text: '\u00a0', offset: 0 })
++        await page.keyboard.press('Backspace')
++
++        await expect(t.invalidTags).toHaveCount(0)
++        await t.expectTags('a')
++        expect(await t.events('remove')).toHaveLength(1)
 +    })
 +
      test('with `enforceWhitelist`, addTags() with a value outside the whitelist adds nothing, and leaves the field without it', async ({ mount, page }) => {

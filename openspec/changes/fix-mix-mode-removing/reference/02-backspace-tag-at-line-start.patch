@@ -1,8 +1,8 @@
 diff --git a/src/parts/events.js b/src/parts/events.js
-index 634fc8e..917bd11 100644
+index ffb6ba2..5a4b52c 100644
 --- a/src/parts/events.js
 +++ b/src/parts/events.js
-@@ -401,7 +401,10 @@ export default {
+@@ -402,7 +402,10 @@ export default {
  
              // read the text now: Firefox runs the promise callback below after the key's own action, a deleted character included
              var text = e.target.textContent,
@@ -14,16 +14,19 @@ index 634fc8e..917bd11 100644
  
              // What the key must not do by itself is prevented here, at once. Further down it is prevented again, but only
              // after the "beforeKeyDown" hook has resolved, and a browser may have done the key's own action by then
-@@ -480,7 +483,7 @@ export default {
+@@ -481,7 +484,10 @@ export default {
                                              ? lastTagElems[0]
                                              : null;
                                      else
 -                                        tagElmToBeDeleted = lastTagElems[Math.min(lastTagElems.length, sel.anchorOffset) - 1]
-+                                        tagElmToBeDeleted = isNodeTag.call(this, nodeBeforeCaret) ? nodeBeforeCaret : null
++                                        // Delete keeps its old pick: the node before the caret is what Backspace acts on
++                                        tagElmToBeDeleted = e.key == 'Delete'
++                                            ? lastTagElems[Math.min(lastTagElems.length, sel.anchorOffset) - 1]
++                                            : isNodeTag.call(this, nodeBeforeCaret) ? nodeBeforeCaret : null
  
                                  // find out if a tag *might* be a candidate for deletion, and if so, which
                                  else if( deleteKeyTagDetected )
-@@ -515,6 +518,17 @@ export default {
+@@ -516,6 +522,17 @@ export default {
                                      return
                                  }
  
@@ -42,7 +45,7 @@ index 634fc8e..917bd11 100644
                                      this.removeTags(sel.anchorNode.nextSibling)
                                  }
 diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
-index 854123c..92a6099 100644
+index f5869ee..48e9e1a 100644
 --- a/tests/mix-mode.spec.js
 +++ b/tests/mix-mode.spec.js
 @@ -40,6 +40,10 @@ const caretAfterTag = (t, text) => expect.poll(() => t.page.evaluate(text => {
@@ -56,7 +59,7 @@ index 854123c..92a6099 100644
  // waits until the suggestions are closed, e.g. before the pattern character is typed again
  const listClosed = t => expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
  
-@@ -656,34 +660,82 @@ test.describe('removing tags', () => {
+@@ -656,34 +660,92 @@ test.describe('removing tags', () => {
          expect(await t.events('remove')).toHaveLength(1)
      })
  
@@ -102,6 +105,16 @@ index 854123c..92a6099 100644
 +        await page.keyboard.press('Backspace')
 +
 +        await t.expectTags('sig')
++    })
++
++    test('Delete right after a readonly tag deletes what follows the caret', async ({ mount, page }) => {
++        const t = await mount('<textarea>[[{"value":"ro","readonly":true}]] and [[x]]</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/ }))
++
++        await t.caret({ after: 'ro' })
++        await page.keyboard.press('Delete')
++
++        await t.expectTags('ro', 'x')
++        await expect(t.original).toHaveValue(containing(']]and [['))
 +    })
 +
 +    test('Backspace right after a tag that is still hiding does not remove it a second time', async ({ mount, page }) => {
