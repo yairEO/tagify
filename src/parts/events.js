@@ -340,8 +340,10 @@ export default {
                         if( tagElm.hasAttribute('readonly') || (_s.mode == 'select' && !_s.userInput) ) break
 
                         nextTag = tagElm.nextElementSibling
-                        this.removeTags(tagElm);
-                        (nextTag ? nextTag : this.DOM.input).focus()
+                        var removing = this.removeTags(tagElm);
+
+                        // in select mode the next element is the input, which is hidden until the value is removed (#1322)
+                        _s.mode == 'select' ? removing?.then(() => this.DOM.input.focus()) : (nextTag ? nextTag : this.DOM.input).focus()
                     }
 
                     break;
