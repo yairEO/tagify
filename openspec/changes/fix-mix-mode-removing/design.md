@@ -194,9 +194,9 @@ Three fix commits, one per patch, each with its marks; then one commit with the 
 
 Proposed (open question 3), as a fix:
 
-> Mix mode: removing a tag with Backspace, Delete or a deleted selection fires `remove` for each tag, with `index` and `data` (#422, #335, #1366). Backspace removes a tag that starts a line in Chrome and Safari (#1482), also when the last tag is readonly. A refused tag no longer stays in the original field after it disappears, and with `keepInvalidTags` an invalid tag removed with its × leaves the field too, with a `change` event.
+> Mix mode: removing a tag with Backspace, Delete or a deleted selection fires `remove` for each tag, with `index` and `data` (#422, #335, #1366). Backspace removes a tag that starts a line in Chrome and Safari (#1482), also when the last tag is readonly. A refused tag no longer stays in the original field after it disappears, and with `keepInvalidTags` an invalid tag removed with its × leaves the field too, with a `change` event. With `keepInvalidTags`, an invalid tag removed with Backspace, Delete or a deleted selection fires `remove` as its × does, with `tag` and `index`.
 
-Confirmed by the maintainer on 2026-12-14, with the two additions after the review (the readonly tag, `keepInvalidTags`).
+Confirmed by the maintainer on 2026-12-14, with the two additions after the first review (the readonly tag, `keepInvalidTags`) and the last sentence, added after the second review.
 
 ## Open Questions
 

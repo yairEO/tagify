@@ -213,7 +213,7 @@ In the tasks of this group, each text to find or to write is given in a fenced b
 
 ## 6. For the maintainer
 
-- [x] 6.1 **(maintainer)** Confirm the release-notes line of `design.md` ("Release notes"), or give your own (open question 3). Confirmed on 2026-12-14, with the two clauses added after the review. The pull request carries it.
+- [x] 6.1 **(maintainer)** Confirm the release-notes line of `design.md` ("Release notes"), or give your own (open question 3). Confirmed on 2026-12-14, with the two clauses added after the first review and the sentence added after the second. The pull request carries it.
 
 ## Workflow follow-up
 
