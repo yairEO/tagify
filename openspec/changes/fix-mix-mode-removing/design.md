@@ -13,6 +13,18 @@ The request named 22 marks: 19 in `tests/mix-mode.spec.js`, one in `tests/events
 - The two FAQ recipes are that one and "FAQ: Writing to tagify textarea, parseMixTags() of a saved text on a textarea that already holds the saved text…" (a row of a table, marked by `test.fail(!!defect, defect)`). The third mark of `recipes.spec.js`, "README: Persisted data…", is not mix mode.
 - The `add` detail mark of `events.spec.js` is "in mix mode, "add" gives the tag element and the data of the tag, for a tag chosen from the list and for one added with addMixTags()".
 
+### The review of the plan
+
+A review of the plan (2026-12-14, `/code-review` of `0263a38`) found five defects in the first version of the patches. Each was reproduced by a new test before it was fixed, in the three engines, and the maintainer chose the scope of findings 4 and 5 and the new tests the same day:
+
+| # | Finding | Where it is handled |
+|---|---|---|
+| 1 | Patch 01 counted a refused tag (shown for 1000 ms) and a hiding tag (300 ms) as tags: a key pressed meanwhile put them into `tagify.value`, and the next key reported them as removed: a `remove` for a tag that was never accepted, or a second one for a tag `removeTags()` had already reported | Cause 1, the count |
+| 2 | Patch 02 removed a hiding tag again: the second `remove` had `index` -1, and the first never fired | Cause 2 |
+| 3 | Patch 02 read the caret inside the promise of `beforeKeyDown`, after the key's own action when the hook answers later (any engine) or in a Firefox that runs the callback late: one press could remove the space after a tag and the tag | Cause 2 |
+| 4 | Pre-existing: the readonly check before patch 02 looked at the wrong tag, so with a readonly tag last in the field Backspace moved the caret to the end and patch 02 never ran | Cause 2 (the maintainer chose to fix it here) |
+| 5 | Patch 03 also rewrites the field when a kept invalid tag (`keepInvalidTags`) is removed, a case the plan did not name | Cause 3 (the maintainer chose to keep it, document it and test it) |
+
 ### The three changes
 
 By root cause, the 17 marks fall into three changes of 7, 5 and 5 marks. This change is the first; the other two are described under "The other two changes" and will be planned and proven each in its own change.
@@ -33,7 +45,9 @@ The fix keeps the old value, rebuilds as before, and fires `remove` for each old
 
 Before the events, the handler calls `setStateSelection()`. The #1366 test calls `tagify.injectAtCaret(e.detail.data.value)` in its listener; `injectAtCaret` inserts at `state.selection.range`, which is otherwise stale or empty here (it is saved on `dropdown.show()` and on blur). With an empty one it falls back to `appendMixTags`, which throws `IndexSizeError` (the defect of the next change).
 
-What the measurements showed (patch 01 alone, Chromium): the four marked tests pass; the other 101 tests of `mix-mode.spec.js` still pass, among them `#713 #658 Backspace at the start…`, `#778 #678 typing and deleting fast…` and `#762 Delete at the end…`, which assert that no `remove` fires.
+The count and the rebuilt value leave out a refused tag (class `tagNotAllowed`, in the DOM for 1000 ms, or for good with `keepInvalidTags`) and a hiding one (class `tagHide`, in the DOM for the 300 ms of its transition), as `updateValueByDOMTags()` does, and as `postProcessNewTagNode` and `removeTags` keep them out of `this.value`. Counted, a key pressed while such a tag is in the DOM put it into the value, and once its element was gone the next key reported it as removed (finding 1 of the review). On `origin/next` that miscount fires nothing, so the two tests that cover it (`removing tags › typing while a removed tag is still hiding fires "remove" once`, `a refused tag › typing while the refused tag is shown fires no "remove" for it`) pass before and after patch 01: they failed only with the first version of the patch, in the three engines (two `remove` for the hiding tag; one for the refused tag).
+
+What the measurements showed (patch 01 alone, task 1.4, three engines): the four marked tests pass, and so do the other tests of `mix-mode.spec.js` (319 passed, 2 skipped), among them `#713 #658 Backspace at the start…`, `#778 #678 typing and deleting fast…` and `#762 Delete at the end…`, which assert that no `remove` fires.
 
 *Alternative rejected: handle Backspace and Delete next to a tag in `onKeydown` and remove the tag with `removeTags()`.* The decision of which node a key deletes is the browser's (a tag, a zero-width space, a selection across lines); copying it is the code the comment of #762 in that branch says was disabled once for being worse than the defect. The browser's result, read after the fact, is right by construction.
 
@@ -52,7 +66,13 @@ BS 3   (nothing changes, and so on for every further press)
 
 After the second press the caret is in the input itself, between its children, right after `<stan>`. The handler of `onKeydown` finds the tag there (`isCaretAfterTag` is true because the anchor is an element) but leaves the key to the browser, and Chromium and WebKit delete nothing at such a position before a non-editable element. Firefox builds the line differently (`"\n​" <stan>`, from `onInputDOMChange`) and deletes the tag on the third press.
 
-The fix: in that branch, when the key is Backspace, the selection is collapsed, its anchor is `DOM.input` and the child before the caret offset is a tag, Tagify prevents the key, saves the caret (`setStateSelection()`, for the same reason as in cause 1) and removes that tag with `removeTags(tag, false, 0)`. It reads the child at the caret offset, not `lastTagElems[Math.min(lastTagElems.length, sel.anchorOffset) - 1]` as the code above it does: that expression counts tags with an offset that counts all children. The duration 0 removes the element at once, as the browser's own Backspace does; with the hide transition (300 ms) a press during the transition would find the hiding tag again. `removeTags` fires `remove` with `tag`, `index` and `data`, updates the value and the field, and fires `change`.
+The fix, in three parts:
+
+- **The node before the caret is read when the key is pressed**, next to the text that `onKeydown` already reads there (commit `8508ae9`, #910): when the selection is collapsed and its anchor is an element, `nodeBeforeCaret` is the child before the caret offset. The mix-mode branch runs inside the promise of `hooks.beforeKeyDown`, which comes after the key's own action when the hook answers later, in any engine (commit `a3071bd`), and in a Firefox that runs the callback late (`8508ae9`). Read there, the caret may already be past what the key deleted: Backspace after the no-break space that follows a tag deleted the space, left the caret right after the tag, and patch 02 then removed the tag in the same press (finding 3; the test `removing tags › with a \`beforeKeyDown\` hook that answers later, Backspace after the space that follows a tag removes only the space` failed that way in the three engines, Firefox 162 included).
+- **The readonly check uses that node.** Before patch 02, the branch picks the tag to check for `readonly` with `lastTagElems[Math.min(lastTagElems.length, sel.anchorOffset) - 1]`, which counts tags with an offset that counts every child: with a readonly tag last in the field it picks that one, moves the caret after it and returns, and the tag before the caret stays (finding 4, on `origin/next` too; the test `removing tags › #1482 Backspace right after a tag removes it when the last tag is readonly` failed that way in the three engines). It now picks `nodeBeforeCaret` when that is a tag, and nothing otherwise.
+- **Backspace with a tag as `nodeBeforeCaret` removes that tag**: Tagify prevents the key, saves the caret (`setStateSelection()`, for the same reason as in cause 1) and calls `removeTags(tag, false, 0)`. A tag that is hiding (class `tagHide`) is already being removed: the key is prevented and nothing else happens. Removed again, it fired `remove` with `index` -1 at once, and its first removal then found no element and fired nothing (finding 2; the test `removing tags › Backspace right after a tag that is still hiding does not remove it a second time` got `[-1]` for `[0]` in the three engines). The key is prevented also for the hiding tag: left to the browser, it deletes the hiding element itself, in the three engines, and the removal under way then finds no element and fires nothing (in task 2.2, before patch 02, the test gets `[]` in the three engines; nothing on `origin/next` fires `remove` on that path either).
+
+The duration 0 removes the element at once, as the browser's own Backspace does. `removeTags` fires `remove` with `tag`, `index` and `data`, updates the value and the field, and fires `change`.
 
 With the fix the third press removes `stan` in the three engines (Firefox now through the same code). Further presses remove what precedes, one thing each: in Chromium and WebKit the `<BR>`, the no-break space, then `kenny`; in Firefox the zero-width space, the `\n`, the no-break space. The test pressed 6 times, a count that was written down while the tag never went; with 6 presses `kenny` is gone too in Chromium and WebKit, and the test, which expects `tagify.value` to be `['kenny']`, fails there. The test now presses 3 times (the line break, the no-break space, the tag), which is what its title says. Its final assertions are unchanged; the two waits on the highlighted suggestion are replaced (below). Open question 2.
 
@@ -62,7 +82,9 @@ With the fix the third press removes `stan` in the three engines (Firefox now th
 
 A refused tag is added to the DOM, so the field (written from the DOM in mix mode, `getMixedTagsAsString`) gets it. `postProcessNewTagNode` removes it after 1000 ms with `removeTags(tagElm, true)`. `silent` skips `removeTagsFromValue` and `update()`, which is right in normal mode, where the field is written from `this.value` and the refused tag was never in it. In mix mode nothing rewrites the field, so it keeps the tag, also after a blur.
 
-The fix: in `removeNode` of `removeTags`, after the element is removed, `silent` in mix mode calls `update()`. `postProcessNewTagNode` is the only caller that passes `silent` (`removeTags` also sets it itself for a single refused tag, the same case). `update()` without `withoutChangeEvent` fires `change`: the field changed back, after a `change` that reported the refused tag when it was added.
+The fix: in `removeNode` of `removeTags`, after the element is removed, `silent` in mix mode calls `update()`. `update()` without `withoutChangeEvent` fires `change`: the field changed back, after a `change` that reported the refused tag when it was added.
+
+`silent` comes from two places. `postProcessNewTagNode` passes it for the refused tag it removes after 1000 ms. And `removeTags` sets it itself when it removes a single tag with the class `tagNotAllowed`, whoever asked: with `keepInvalidTags`, the invalid tag stays, and the user removes it with its × (finding 5). In mix mode the field held that tag too, and kept it after the × until now; with patch 03 the field drops it and `change` fires, after the `remove` that `keepInvalidTags` fires on that path (with `tag` and `index`, no `data`, as on `origin/next`). The maintainer chose to keep this, as the same defect, and the test `a refused tag › with \`keepInvalidTags\`, the remove button of the kept tag takes it out of the field, and fires "change"` covers it: without patch 03 the field still holds two `[[`.
 
 *Alternative rejected: `update()` for every silent removal, in every mode.* In normal and select mode the refused tag was never in the field, so `update()` would rewrite the field, the persisted data and the state classes for nothing (`triggerChangeEvent` fires no `change` when the field is unchanged).
 
@@ -78,18 +100,18 @@ The helper reads the item only while `DOM.dropdown.isConnected`. A first version
 
 ### The prototype
 
-The three patches together, in the scratch worktree:
+The three patches, after the review, in the scratch worktree:
 
-- `tests/mix-mode.spec.js` in the three engines: Chromium 105 passed; Firefox 104 passed, 1 skipped; WebKit 104 passed, 1 skipped.
-- Without the source half of the patches (the tests half applied), the 7 tests fail in Chromium, each for the reason of its mark (the #1482 test: `tag('stan')` count 1 where 0 is expected).
-- The suite in three engines (`pnpm run test:browsers`): 3,157 passed, 68 skipped, exit 0. It ran with the first version of the helper of patch 02 (without `isConnected`); after that change, `tests/mix-mode.spec.js` in three engines passed again (313 passed, 2 skipped), and nothing else changed.
-- `pnpm run test:dist`: 1,058 passed, 17 skipped, exit 0.
-- The 7 tests whose marks go, 20 times each in Chromium, Firefox, WebKit and `dist`: 560 passed.
-- `git apply --check` accepts each of the three patches on `origin/next` (`12c7782`), and the tasks of groups 1 to 3 were run as written: every count and `--shortstat` they quote is what the run printed (task 2.2 was run with the first version of the helper, which waits less; the two failures it expects come later, at the removal of the tag).
+- The tasks of groups 1 to 4 were run as written, on `origin/next` (`12c7782`) with this change folder: every count and `--shortstat` they quote is what the run printed. `tests/mix-mode.spec.js` in three engines ends at 331 passed, 2 skipped.
+- The suite in three engines (task 4.1): 3,175 passed, 68 skipped, exit 0. `pnpm run test:dist` (task 4.2): 1,064 passed, 17 skipped, exit 0.
+- The 7 tests whose marks go and the 6 added, 20 times each in Chromium, Firefox, WebKit and `dist` (task 4.3): 1,040 passed.
+- Without the source half of the patches (the tests half applied), the 7 marked tests fail in Chromium, each for the reason of its mark (the #1482 test: `tag('stan')` count 1 where 0 is expected). The six added tests failed with the first version of the patches in the three engines (`design.md`, "The review of the plan"); before the patches, three of them fail too (task 2.2: the readonly and the hiding tag; task 3.2: `keepInvalidTags`), and three pass, as they guard against what only the first version of the patches did.
+- Before the review, the first version of the patches passed the same suite (3,157 passed), `test:dist` (1,058) and 560 repeats of the 7 tests: the suite had no test for the five findings.
 
 ### Not verified
 
-- Firefox before 162. The mix-mode branch of `onKeydown` runs inside the promise of `hooks.beforeKeyDown`; a comment in that handler (`src/parts/events.js`, before `this.trigger("keydown")`) says that Firefox runs such a callback after the key's own action. Firefox 162 does not, at least for Enter: the mix-mode branch prevents Enter inside that callback too, and since Firefox 162 Enter makes one line break there, not two (row of 2026-12-13 in "Fixed since"). In which versions the callback came late is not known. There, patch 02 would read the caret after the browser's own Backspace; it acts only if a tag is then the node before the caret, which after a deletion is rare (a zero-width space separates adjacent tags) but possible. Not testable here: Playwright 1.66 ships Firefox 162 only.
+- Firefox before 162. Patch 02 reads the node before the caret when the key is pressed, so a late callback (finding 3) does not change what it removes; that is shown with a hook that answers later, in the three engines of Playwright 1.66 (Firefox 162 only), not in an older Firefox. In a late callback the browser's own Backspace may already have removed the tag: `removeTags()` then finds no element and fires nothing, and the `remove` comes from patch 01.
+- Undo of a Backspace that patch 02 handled: Tagify, not the browser, removed the tag, so the browser's undo history may not hold it, as for the × button.
 - Desktop browsers; Android Chrome, whose Backspace takes its own branch (`isChromeAndroidBrowser()`) before patch 02's.
 - Undo and redo (Control+Z, Control+Y) that bring tags back or remove them again: they go through the same `onMixTagsInput` path and fire `remove` for what they remove. Decision 52 records that Control+Z can bring a tag back without its data in WebKit; not tried.
 - Whether the Firefox page crash is gone for good, or whether the `t.run()` route prevents it: it has not happened since 2026-12-05, with or without the route.
@@ -115,8 +137,11 @@ The three patches together, in the scratch worktree:
 
 1. **Read the browser's result for cause 1, act on the caret for cause 2.** Cause 1 compares the value before and after the browser's own action; cause 2 replaces the browser's action only where it does nothing. Where the browser deletes, Tagify still lets it.
 2. **Save the caret before each `remove` of the keyboard paths**, so that a listener can insert at the caret (#1366).
-3. **Rewrite the field after a silent removal in mix mode only.**
+3. **Rewrite the field after a silent removal in mix mode only**, also for a kept invalid tag (finding 5).
 4. **The #1482 test presses Backspace 3 times and reads the open list through `t.run()`** (open question 2).
+5. **What a key acts on is read when the key is pressed**, not in the promise of `beforeKeyDown` (finding 3); the readonly check and patch 02 read the same node (finding 4).
+6. **A refused or hiding tag is not a tag of the value**, for the count of patch 01 as in `updateValueByDOMTags()` (finding 1), and patch 02 leaves a hiding tag to the removal under way (finding 2).
+7. **Six tests are added** (one per finding, two for finding 1), each shown failing with the first version of the patches.
 
 ## The other two changes
 
@@ -144,6 +169,8 @@ Not marked, seen on the way, for `fix-mix-mode-typing`: the mix-mode branch prev
 - **`remove` now fires on paths where listeners never saw it** → what the README and decision 13 promise; the release notes say so. A listener that reads `e.detail.tag` gets `undefined` on the browser's path (open question 1).
 - **A `change` event when a refused tag leaves a mix field** → the field really changes back.
 - **Patch 02 replaces the browser's Backspace in one caret position**, also in Firefox, which handled it → the result is the same as Firefox's (the tag goes), and `remove` and `change` fire as for the × button.
+- **`onKeydown` reads the selection at every key, in every mode** (`nodeBeforeCaret`) → one `getSelection()` per key, used only by the mix-mode branch; it is read there for the same reason as the text above it.
+- **With `keepInvalidTags` in mix mode, removing a kept invalid tag now rewrites the field and fires `change`** → the field held a tag that was gone (finding 5).
 
 ## Migration Plan
 
@@ -153,7 +180,9 @@ Three fix commits, one per patch, each with its marks; then one commit with the 
 
 Proposed (open question 3), as a fix:
 
-> Mix mode: removing a tag with Backspace, Delete or a deleted selection fires `remove` for each tag, with `index` and `data` (#422, #335, #1366). Backspace removes a tag that starts a line in Chrome and Safari (#1482). A refused tag no longer stays in the original field after it disappears.
+> Mix mode: removing a tag with Backspace, Delete or a deleted selection fires `remove` for each tag, with `index` and `data` (#422, #335, #1366). Backspace removes a tag that starts a line in Chrome and Safari (#1482), also when the last tag is readonly. A refused tag no longer stays in the original field after it disappears, and with `keepInvalidTags` an invalid tag removed with its × leaves the field too, with a `change` event.
+
+The maintainer confirmed the first version of this line; the two additions after the review (the readonly tag, `keepInvalidTags`) wait for task 6.1.
 
 ## Open Questions
 
@@ -161,4 +190,4 @@ Proposed (open question 3), as a fix:
 2. **The #1482 test presses Backspace 3 times instead of 6.** With the fix, 6 presses also remove the line break, the space and `kenny` in Chromium and WebKit, one thing per press; the test expects `kenny` to stay. 3 presses are the line break, the space and the tag, as the title says. The final assertions are unchanged. Recommended: 3.
 3. **Release notes**: a fix, not a breaking change, with the line above. Recommended: as written.
 
-Answered by the maintainer on 2026-12-14: 1, accepted (no `tag` on the browser's path); 2, 3 presses; 3, a fix, with the line above.
+Answered by the maintainer on 2026-12-14: 1, accepted (no `tag` on the browser's path); 2, 3 presses; 3, a fix, with the line above. After the review the same day: finding 4 is fixed in patch 02, finding 5 is kept, documented and tested, and the six tests are added; the release-notes line grew by two clauses, to be confirmed in task 6.1.

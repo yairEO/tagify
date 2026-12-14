@@ -1,14 +1,26 @@
 diff --git a/src/parts/events.js b/src/parts/events.js
-index d906b02..f960ddf 100644
+index d906b02..634fc8e 100644
 --- a/src/parts/events.js
 +++ b/src/parts/events.js
-@@ -720,8 +720,17 @@ export default {
+@@ -688,7 +688,9 @@ export default {
+                 lastTagsCount = this.value.length,
+                 matchFlaggedTag,
+                 matchDelimiters,
+-                tagsElems = this.getTagElms(),
++                // as in updateValueByDOMTags(), a refused tag and a hiding one are not in the value
++                isValueTag = node => !node.classList.contains(_s.classNames.tagNotAllowed.split(' ')[0]) && !node.classList.contains(_s.classNames.tagHide),
++                tagsElems = this.getTagElms().filter(isValueTag),
+                 fragment = document.createDocumentFragment(),
+                 selection = window.getSelection(),
+                 range = selection.rangeCount ? selection.getRangeAt(0) : null,
+@@ -720,8 +722,17 @@ export default {
  
              // check if tags were "magically" added/removed (browser redo/undo or CTRL-A -> delete)
              if( tagsElems.length != lastTagsCount ){
+-                this.value = [].map.call(this.getTagElms(), node => getSetTagData(node))
 +                var lastValue = this.value
 +
-                 this.value = [].map.call(this.getTagElms(), node => getSetTagData(node))
++                this.value = this.getTagElms().filter(isValueTag).map(node => getSetTagData(node))
                  this.update({ withoutChangeEvent:true })
 +
 +                // the browser removed them (Backspace, Delete, a cut selection): their elements are gone, so the event has no `tag`
@@ -21,7 +33,7 @@ index d906b02..f960ddf 100644
              }
  
 diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
-index 56e9dfd..6761066 100644
+index 56e9dfd..854123c 100644
 --- a/tests/mix-mode.spec.js
 +++ b/tests/mix-mode.spec.js
 @@ -106,8 +106,6 @@ test('the remove button of a tag removes it from the text and fires "remove" onc
@@ -60,3 +72,57 @@ index 56e9dfd..6761066 100644
          const t = await mount('<textarea>one [[a]] two [[b]] three [[c]] four</textarea>', el => new Tagify(el, { mode: 'mix' }))
  
          // from offset 2 of the text "one " to offset 3 of the text " three "
+@@ -646,6 +638,24 @@ test.describe('removing tags', () => {
+         expect((await t.events('remove')).map(event => event.data.value)).toEqual(['a', 'b'])
+     })
+ 
++    test('typing while a removed tag is still hiding fires "remove" once', async ({ mount, page }) => {
++        // the tag is hidden for 300 ms before it leaves the input: the clock keeps the key inside that time
++        await page.clock.install()
++
++        const t = await mount('<textarea>ABC [[DEF]] end</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/ }))
++
++        await t.pauseClock()
++        await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[0]) })
++        await t.caret('end')
++        await page.keyboard.type('x')
++        await page.clock.runFor(1000)
++        await page.keyboard.type('y')
++        await t.resumeClock()
++
++        await t.expectTags()
++        expect(await t.events('remove')).toHaveLength(1)
++    })
++
+     test('#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag', async ({ mount, page, browserName }) => {
+         test.fail(browserName != 'firefox', 'the first two presses remove the line break and the nbsp, then nothing happens and the tag stays')
+ 
+@@ -1518,6 +1528,28 @@ test.describe('a refused tag', () => {
+         expect((await t.original.inputValue()).split('[[')).toHaveLength(2)
+     })
+ 
++    test('typing while the refused tag is shown fires no "remove" for it', async ({ mount, page }) => {
++        // the refused tag is shown for a second: the clock keeps the first key inside it and the second after it
++        await page.clock.install()
++
++        const t = await mount('<textarea>[[a]] and </textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['a', 'b'], dropdown: { enabled: 1 } }))
++
++        await t.caret('end')
++        await page.keyboard.type('@a')
++        await listShown(t)
++        await expect(t.suggestions.first()).toHaveText('a')
++        await t.pauseClock()
++        await page.keyboard.press('Enter')
++        await page.clock.runFor(100)
++        await page.keyboard.type('x')
++        await page.clock.runFor(1500)
++        await page.keyboard.type('y')
++        await t.resumeClock()
++
++        await t.expectTags('a')
++        expect(await t.events('remove')).toEqual([])
++    })
++
+     test('with `enforceWhitelist`, addTags() with a value outside the whitelist adds nothing, and leaves the field without it', async ({ mount, page }) => {
+         test.fail(true, 'the field value keeps `[[{"value":"zzz"}]]` after the tag has disappeared, also after the blur')
+ 

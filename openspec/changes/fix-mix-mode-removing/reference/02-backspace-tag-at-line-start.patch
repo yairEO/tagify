@@ -1,23 +1,48 @@
 diff --git a/src/parts/events.js b/src/parts/events.js
-index f960ddf..5e80499 100644
+index 634fc8e..917bd11 100644
 --- a/src/parts/events.js
 +++ b/src/parts/events.js
-@@ -515,6 +515,13 @@ export default {
+@@ -401,7 +401,10 @@ export default {
+ 
+             // read the text now: Firefox runs the promise callback below after the key's own action, a deleted character included
+             var text = e.target.textContent,
+-                s = this.trim(text);
++                s = this.trim(text),
++                // and the node before the caret, when the caret is between two children of an element (#1482)
++                selection = window.getSelection(),
++                nodeBeforeCaret = selection.isCollapsed && selection.anchorNode?.nodeType == 1 ? selection.anchorNode.childNodes[selection.anchorOffset - 1] : null;
+ 
+             // What the key must not do by itself is prevented here, at once. Further down it is prevented again, but only
+             // after the "beforeKeyDown" hook has resolved, and a browser may have done the key's own action by then
+@@ -480,7 +483,7 @@ export default {
+                                             ? lastTagElems[0]
+                                             : null;
+                                     else
+-                                        tagElmToBeDeleted = lastTagElems[Math.min(lastTagElems.length, sel.anchorOffset) - 1]
++                                        tagElmToBeDeleted = isNodeTag.call(this, nodeBeforeCaret) ? nodeBeforeCaret : null
+ 
+                                 // find out if a tag *might* be a candidate for deletion, and if so, which
+                                 else if( deleteKeyTagDetected )
+@@ -515,6 +518,17 @@ export default {
                                      return
                                  }
  
-+                                // with the caret between the input's own children, right after a tag, Chromium and WebKit delete nothing (#1482)
-+                                if( e.key == 'Backspace' && sel.type != 'Range' && sel.anchorNode == this.DOM.input && isNodeTag.call(this, sel.anchorNode.childNodes[sel.anchorOffset - 1]) ){
++                                // with the caret between two children of the input, right after a tag, Chromium and WebKit delete nothing (#1482)
++                                if( e.key == 'Backspace' && isNodeTag.call(this, nodeBeforeCaret) ){
 +                                    e.preventDefault()
-+                                    this.setStateSelection() // a "remove" listener may inject at the caret (#1366)
-+                                    this.removeTags(sel.anchorNode.childNodes[sel.anchorOffset - 1], false, 0)
++
++                                    // a hiding tag is already being removed
++                                    if( !nodeBeforeCaret.classList.contains(_s.classNames.tagHide) ){
++                                        this.setStateSelection() // a "remove" listener may inject at the caret (#1366)
++                                        this.removeTags(nodeBeforeCaret, false, 0)
++                                    }
 +                                }
 +
                                  if ( e.key == 'Delete' && isZWS && getSetTagData(sel.anchorNode.nextSibling) ) {
                                      this.removeTags(sel.anchorNode.nextSibling)
                                  }
 diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
-index 6761066..969a510 100644
+index 854123c..d2202a8 100644
 --- a/tests/mix-mode.spec.js
 +++ b/tests/mix-mode.spec.js
 @@ -40,6 +40,10 @@ const caretAfterTag = (t, text) => expect.poll(() => t.page.evaluate(text => {
@@ -31,8 +56,8 @@ index 6761066..969a510 100644
  // waits until the suggestions are closed, e.g. before the pattern character is typed again
  const listClosed = t => expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
  
-@@ -638,28 +642,29 @@ test.describe('removing tags', () => {
-         expect((await t.events('remove')).map(event => event.data.value)).toEqual(['a', 'b'])
+@@ -656,34 +660,82 @@ test.describe('removing tags', () => {
+         expect(await t.events('remove')).toHaveLength(1)
      })
  
 -    test('#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag', async ({ mount, page, browserName }) => {
@@ -67,3 +92,56 @@ index 6761066..969a510 100644
  
          await expect(t.tag('stan')).toHaveCount(0)
          await expect.poll(() => t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['kenny'])
+         await expect(t.original).not.toHaveValue(containing('stan'))
+     })
+ 
++    test('#1482 Backspace right after a tag removes it when the last tag is readonly', async ({ mount, page }) => {
++        const t = await mount('<textarea>[[b]] and [[{"value":"sig","readonly":true}]]</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/ }))
++
++        await t.caret({ after: 'b' })
++        await page.keyboard.press('Backspace')
++
++        await t.expectTags('sig')
++    })
++
++    test('Backspace right after a tag that is still hiding does not remove it a second time', async ({ mount, page }) => {
++        // the tag is hidden for 300 ms before it leaves the input: the clock keeps the key inside that time
++        await page.clock.install()
++
++        const t = await mount('<textarea>ABC [[DEF]] end</textarea>', el => {
++            const tagify = new Tagify(el, { mode: 'mix', pattern: /@/ })
++
++            // the recorded events do not keep the index
++            tagify.removedIndexes = []
++            tagify.on('remove', e => tagify.removedIndexes.push(e.detail.index))
++
++            return tagify
++        })
++
++        await t.pauseClock()
++        await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[0]) })
++        await t.caret({ after: 'DEF' })
++        await page.keyboard.press('Backspace')
++        await t.resumeClock()
++
++        await t.expectTags()
++        expect(await t.run(tagify => tagify.removedIndexes)).toEqual([0])
++    })
++
++    test('with a `beforeKeyDown` hook that answers later, Backspace after the space that follows a tag removes only the space', async ({ mount, page }) => {
++        const t = await mount('<textarea>ABC [[DEF]]&nbsp;</textarea>', el => new Tagify(el, {
++            mode: 'mix', pattern: /@/,
++            // the key's own action is over before Tagify handles the key
++            hooks: { beforeKeyDown: () => new Promise(resolve => setTimeout(resolve, 50)) },
++        }))
++
++        await t.caret({ text: ' ' })
++        await page.keyboard.press('Backspace')
++        await page.waitForTimeout(200)
++
++        await t.expectTags('DEF')
++    })
++
+     test('#470 #362 #330 Backspace deletes a tag just made of a suggestion, and the caret stays in the input', async ({ mount, page }) => {
+         const t = await mount('<textarea></textarea>',
+             el => new Tagify(el, { mode: 'mix', pattern: /@|#/, whitelist: ['a', 'b'], dropdown: { enabled: 1, highlightFirst: true } }))
