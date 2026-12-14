@@ -62,13 +62,11 @@ The agent's work ends at an open pull request into `next` with its CI result rep
 | `DeepScan` reports new issues | a static finding in the diff: a repeated `var` (#1537), a `case` that falls through (#1543) | fix it; where the code is meant that way, say so in the code with the comment the rule knows (`// falls through` before the next `case`), so that nothing has to be dismissed on DeepScan |
 | A cancelled run on `next` | superseded by a later push (`concurrency` in `tests.yml`) | read the later run |
 
-## Known flaky tests (as of 2026-12-05)
+## Known flaky tests (as of 2026-12-14)
 
-Noise, the only one:
-
-- **Firefox, `#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag`** (`tests/mix-mode.spec.js`): the first attempt fails with `Error: Page crashed` in about a third of the runs (4 of the 11 runs of 4 and 5 December) and the retry passes. It has not reproduced on Windows or in Playwright's Linux Docker image; the cause is unknown. This one test, failing with `Page crashed`, is a normal run. The same test failing with any other error is a finding.
+No noise is known. The Firefox test `#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag` (`tests/mix-mode.spec.js`) crashed Firefox's page (`Error: Page crashed`) in its first attempt in 6 runs of 4 and 5 December, every time at a locator assertion on the open list; it has not crashed since 5 December 13:22 UTC, and since the change `fix-mix-mode-removing` it reads the list through `t.run()`. A `Page crashed` in it or in any other test is a finding: name the line it crashed at.
 
 Findings that recur, undiagnosed: report each time one appears, and say that it recurs.
 
-- **Chromium, `#563 custom classNames replace the default ones everywhere`** (`tests/templates.spec.js`): flaky in 3 of those 11 runs, with the tag `a` missing, and again on #1544.
+- **Chromium, `#563 custom classNames replace the default ones everywhere`** (`tests/templates.spec.js`): flaky in 3 of the 11 runs of 4 and 5 December, with the tag `a` missing, and again on #1544.
 - **Chromium, `#262 #233 in a <textarea>, Enter with no active suggestion adds the typed text and leaves no line break`** (`tests/dropdown.spec.js`): flaky in the first of three runs with 4 workers (#1555), with the suggestions list still open after 5 s.

@@ -4,7 +4,7 @@ Read before changing a `mode == 'mix'` branch, `parseMixTags`, `getMixedTagsAsSt
 
 ## The DOM is the source
 
-Tags are elements inside the contenteditable `DOM.input`, between text nodes. The field's value is not built from `tagify.value`: `getMixedTagsAsString()` walks the DOM, writing text as text, a `<br>` or a `<div>`/`<p>` as `\r\n`, `<b>`/`<i>`/`<u>` and styled elements as their text, and a tag as `mixTagsInterpolator[0] + JSON + mixTagsInterpolator[1]` (internal `__` properties dropped, tags with `__removed` skipped). So after a DOM change the field is right only once `update()` runs. A silent `removeTags(elm, true)` does not call it: a refused tag leaves the DOM but stays in the field (marks in `mix-mode.spec.js`, "a refused tag").
+Tags are elements inside the contenteditable `DOM.input`, between text nodes. The field's value is not built from `tagify.value`: `getMixedTagsAsString()` walks the DOM, writing text as text, a `<br>` or a `<div>`/`<p>` as `\r\n`, `<b>`/`<i>`/`<u>` and styled elements as their text, and a tag as `mixTagsInterpolator[0] + JSON + mixTagsInterpolator[1]` (internal `__` properties dropped, tags with `__removed` skipped). So after a DOM change the field is right only once `update()` runs. A silent `removeTags(elm, true)` (a refused tag going away, or with `keepInvalidTags` a kept one removed with its ×) calls it in mix mode only, since in the other modes the refused tag was never in the field.
 
 Kept around the tags on purpose:
 
@@ -31,11 +31,11 @@ Other mix-mode settings set in `applySettings`: `delimiters` is `null` unless gi
 
 ## Removing
 
-Backspace, Delete, undo, and select-all-then-delete remove tag elements natively. `onMixTagsInput` notices that the count of tag elements differs from `value.length` and rebuilds `value` from the DOM with `update({withoutChangeEvent: true})`. No `remove` event fires on that path (decision 13: one per tag is the target; marks). Readonly tags removed that way are put back.
+Backspace, Delete, undo, and select-all-then-delete remove tag elements natively. `onMixTagsInput` notices that the count of tag elements differs from `value.length` and rebuilds `value` from the DOM with `update({withoutChangeEvent: true})`. It then fires `remove` for each entry of the old value whose `__tagId` is gone, with `index` and `data` but no `tag` (decision 13), after `setStateSelection()` so that a listener can insert at the caret (#1366); like `updateValueByDOMTags()`, it counts neither a refused tag nor a hiding one. A tag kept by `keepInvalidTags` is not in the value: `onMixTagsBeforeInput` (a `beforeinput` listener) notes those tags before each edit of the browser, and `onMixTagsInput` fires `remove` with `tag` and `index`, as the × does, for each one the edit removed. Readonly tags removed that way are put back.
 
 ## Keys
 
-The mix branch of `onKeydown` sets `state.actions.ArrowLeft` (the list then lets ArrowRight move the caret), handles Backspace and Delete next to a tag (`backspace: 'edit'`, readonly tags, Android Chrome), and inserts a `<br>` on Enter itself unless `state.tag` is set (Enter then belongs to the suggestion). Line breaks differ between engines: `tagify-browser-differences`.
+The mix branch of `onKeydown` sets `state.actions.ArrowLeft` (the list then lets ArrowRight move the caret), handles Backspace and Delete next to a tag (`backspace: 'edit'`, readonly tags, Android Chrome, and Backspace with a tag right before the caret between two children of the input, where Chromium and WebKit delete nothing: it removes that tag with `removeTags()` unless the tag is already hiding, #1482; the node before the caret is read when the key is pressed), and inserts a `<br>` on Enter itself unless `state.tag` is set (Enter then belongs to the suggestion). Line breaks differ between engines: `tagify-browser-differences`.
 
 ## `mixMode.integrated`
 
