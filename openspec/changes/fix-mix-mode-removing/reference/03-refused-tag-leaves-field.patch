@@ -14,7 +14,7 @@ index a0bb61c..a67fbb4 100644
                          // this.removeValueById(tagData.__uid)
                          this.dropdown.refilter()
 diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
-index d2202a8..b6d15f5 100644
+index 92a6099..a4d1eb5 100644
 --- a/tests/mix-mode.spec.js
 +++ b/tests/mix-mode.spec.js
 @@ -1559,8 +1559,6 @@ test.describe('Chrome on Android', () => {

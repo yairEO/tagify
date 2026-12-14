@@ -42,7 +42,7 @@ index 634fc8e..917bd11 100644
                                      this.removeTags(sel.anchorNode.nextSibling)
                                  }
 diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
-index 854123c..d2202a8 100644
+index 854123c..92a6099 100644
 --- a/tests/mix-mode.spec.js
 +++ b/tests/mix-mode.spec.js
 @@ -40,6 +40,10 @@ const caretAfterTag = (t, text) => expect.poll(() => t.page.evaluate(text => {
@@ -131,13 +131,13 @@ index 854123c..d2202a8 100644
 +    test('with a `beforeKeyDown` hook that answers later, Backspace after the space that follows a tag removes only the space', async ({ mount, page }) => {
 +        const t = await mount('<textarea>ABC [[DEF]]&nbsp;</textarea>', el => new Tagify(el, {
 +            mode: 'mix', pattern: /@/,
-+            // the key's own action is over before Tagify handles the key
-+            hooks: { beforeKeyDown: () => new Promise(resolve => setTimeout(resolve, 50)) },
++            // the key's own action is over before Tagify handles the key; `answered` counts the keys handed on to Tagify
++            hooks: { beforeKeyDown: () => new Promise(resolve => setTimeout(() => { window.answered = (window.answered || 0) + 1; resolve() }, 50)) },
 +        }))
 +
 +        await t.caret({ text: ' ' })
 +        await page.keyboard.press('Backspace')
-+        await page.waitForTimeout(200)
++        await expect.poll(() => page.evaluate(() => window.answered)).toBe(1)
 +
 +        await t.expectTags('DEF')
 +    })
