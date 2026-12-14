@@ -4,7 +4,7 @@
 
 1. **Where.** Work in the worktree and on the branch `fix/mix-mode-removing` that the orchestrating session gives you (if it names another branch, task 0.3 expects that name) (`.agents/skills/tagify-openspec/APPLYING.md`). It is made from `origin/next` and already holds this change folder in its own commit. Run every command from the root folder of that worktree.
 2. **How commands are run.** The commands are written for a POSIX shell (Git Bash on Windows). Run them one at a time, in the order given, without pipes. "Exits 0" means the exit code of that command. Copy each command exactly as written, quotes included: `'src/*'` must reach `git` with its `*`.
-3. **RTK.** Run `rtk --version` once before task 0.2. If it prints a version, a hook of your shell rewrites commands and shortens their output, so the outputs that the tasks quote do not appear. Then put `rtk proxy ` in front of every command of this file, `git`, `grep` and `node` included (`rtk proxy git status --short`). A redirect such as `> ../mmr-1.2.txt` stays at the end of the command. If `rtk --version` fails, run the commands as written.
+3. **RTK.** Run `rtk --version` once before task 0.2. If it prints a version, a hook of your shell rewrites commands and shortens their output, so the outputs that the tasks quote do not appear. Then put `rtk proxy ` in front of every command of this file, `git`, `grep` and `node` included (`rtk proxy git status --short`). A redirect such as `> ../mmr-1.2.txt` stays at the end of the command. `echo` and `date` are shell builtins or plain tools whose output you need whole: run them without `rtk proxy`, also where they follow a `;` (`…; echo "exit=$?" >> ../mmr-4.1.txt`). `rtk proxy` passes on the exit code of the command it runs. If `rtk --version` fails, run the commands as written.
 4. **Playwright.** Every Playwright command in this file already has `--reporter=line --retries=0` and writes its output to a file in the parent folder of the worktree (`> ../mmr-<task>.txt`), so that the file never shows in `git status`. You then check that file with `grep -c`, which prints the number of matching lines (and exits 1 when that number is 0: that exit code is not a failure). The closing summary has one line per outcome, such as `  12 failed`, `  2 skipped` and `  301 passed (1.7m)`. A run with no failure has no `failed` line.
 5. **Time.** Each run of `tests/mix-mode.spec.js` in three engines (tasks 1.2, 1.4, 2.2, 2.4, 3.2, 3.4) takes about 2 minutes. Task 4.1 (the suite in three engines) takes 10 to 25 minutes, task 4.2 about 3, task 4.3 about 4. Run tasks 4.1, 4.2 and 4.3 in the background and wait until each has ended: their commands end with `; echo "exit=$?" >> ../mmr-<task>.txt`, which writes the exit code of Playwright into the last line of the file, and their `Verify:` reads it from there. Never start the next command before the previous one has ended, and never run two Playwright commands at once, also not from another worktree.
 6. **The files you change, and only these:**
@@ -49,6 +49,7 @@
   - the Playwright command exits 1;
   - `grep -c " 2 failed" ../mmr-2.2.txt` prints `1`;
   - `grep -c " 311 passed" ../mmr-2.2.txt` prints `1`;
+  - `grep -c " 2 skipped" ../mmr-2.2.txt` prints `1`;
   - `grep -c -E "^ +[0-9]+\) \[(chromium|webkit)\].*#1482 Backspace on a new line after a tag" ../mmr-2.2.txt` prints `2`.
 - [ ] 2.3 Run `git apply --include='src/*' openspec/changes/fix-mix-mode-removing/reference/02-backspace-tag-at-line-start.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints ` 2 files changed, 27 insertions(+), 14 deletions(-)`.
 - [ ] 2.4 Run `pnpm exec playwright test tests/mix-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../mmr-2.4.txt`. Verify: it exits 0, `grep -c " 313 passed" ../mmr-2.4.txt` prints `1`, and `grep -c " failed" ../mmr-2.4.txt` prints `0`.
@@ -60,6 +61,7 @@
   - the Playwright command exits 1;
   - `grep -c " 6 failed" ../mmr-3.2.txt` prints `1`;
   - `grep -c " 307 passed" ../mmr-3.2.txt` prints `1`;
+  - `grep -c " 2 skipped" ../mmr-3.2.txt` prints `1`;
   - `grep -c -E "^ +[0-9]+\) \[.*a refused tag ›" ../mmr-3.2.txt` prints `6`.
 - [ ] 3.3 Run `git apply --include='src/*' openspec/changes/fix-mix-mode-removing/reference/03-refused-tag-leaves-field.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints ` 3 files changed, 31 insertions(+), 18 deletions(-)`.
 - [ ] 3.4 Run `pnpm exec playwright test tests/mix-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../mmr-3.4.txt`. Verify: it exits 0, `grep -c " 313 passed" ../mmr-3.4.txt` prints `1`, and `grep -c " failed" ../mmr-3.4.txt` prints `0`.
@@ -74,7 +76,7 @@
 
 ## 5. Records
 
-- [ ] 5.1 Open `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`. In the table of the section "Fixed since", find the last row (it starts with `| 2026-12-13 | decision 18 |`); below it come a blank line and the heading `## Anything not decided here`. Insert these three rows directly below that last row, above the blank line. Replace each `YYYY-MM-DD` with today's date, as `date +%F` prints it:
+- [ ] 5.1 Open `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`. In the table of the section "Fixed since", find the last row (it starts with `| 2026-12-13 | decision 18 |`); below it come a blank line and the heading `## Anything not decided here`. Insert these three rows directly below that last row, above the blank line. Run `date +%F` once and replace each `YYYY-MM-DD` with what it prints; use that same date in task 5.3:
 
   ```
   | YYYY-MM-DD | mix-mode 1.11, 1.12, 1.13, deferred 2.8 (decision 13, #422, #335, #1366) | In mix mode, a tag that the browser removes (Backspace, Delete, a deleted selection) fires `remove`, one per tag, with its `index` and `data` but no `tag`, the element being gone: `onMixTagsInput` compares the value before and after it rebuilds it from the DOM. The caret is saved first, so that a listener can insert at it (the change `fix-mix-mode-removing`, as are the rows below) |
@@ -87,14 +89,19 @@
   - `A silent \`removeTags(elm, true)\` does not call it: a refused tag leaves the DOM but stays in the field (marks in \`mix-mode.spec.js\`, "a refused tag").` becomes `A silent \`removeTags(elm, true)\` (a refused tag going away) calls it in mix mode only, since in the other modes the refused tag was never in the field.`
   - `No \`remove\` event fires on that path (decision 13: one per tag is the target; marks).` becomes `It then fires \`remove\` for each entry of the old value whose \`__tagId\` is gone, with \`index\` and \`data\` but no \`tag\` (decision 13), after \`setStateSelection()\` so that a listener can insert at the caret (#1366). Where the browser deletes nothing, Backspace with the caret in the input itself right after a tag, the mix branch of \`onKeydown\` removes the tag with \`removeTags()\` (#1482).`
 
+  Change nothing else in that file: the section "Keys", which lists the cases the handler of Backspace and Delete handles itself, stays as it is.
+
   Verify: `git diff --numstat -- .agents/skills/tagify-internals/MIX-MODE.md` prints a line that starts with `2	2	`, and `grep -c "No \`remove\` event fires" .agents/skills/tagify-internals/MIX-MODE.md` prints `0`.
-- [ ] 5.3 In `.agents/skills/tagify-ci-and-prs/SKILL.md`, section "Known flaky tests", replace the heading line `## Known flaky tests (as of 2026-12-05)` with `## Known flaky tests (as of YYYY-MM-DD)` (today's date, as in task 5.1), and replace the paragraph that starts with `Noise, the only one:` and the list item below it (the one that starts with `- **Firefox, \`#1482 Backspace on a new line`) by this one paragraph:
+- [ ] 5.3 In `.agents/skills/tagify-ci-and-prs/SKILL.md`, section "Known flaky tests", make three replacements:
+  - The heading line `## Known flaky tests (as of 2026-12-05)` becomes `## Known flaky tests (as of YYYY-MM-DD)`, with the date you used in task 5.1.
+  - The line `Noise, the only one:`, the blank line below it, and the list item below that (one line, which starts with `- **Firefox, \`#1482 Backspace on a new line`) become this one line; the blank line that follows the list item stays, so one blank line separates the new line from `Findings that recur, undiagnosed: …`:
 
-  ```
-  No noise is known. The Firefox test `#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag` (`tests/mix-mode.spec.js`) crashed Firefox's page (`Error: Page crashed`) in its first attempt in 6 jobs of 4 and 5 December, every time at a locator assertion on the open list; it has not crashed since 5 December 13:22 UTC, and since the change `fix-mix-mode-removing` it reads the list through `t.run()`. A `Page crashed` in it or in any other test is a finding: name the line it crashed at.
-  ```
+    ```
+    No noise is known. The Firefox test `#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag` (`tests/mix-mode.spec.js`) crashed Firefox's page (`Error: Page crashed`) in its first attempt in 6 runs of 4 and 5 December, every time at a locator assertion on the open list; it has not crashed since 5 December 13:22 UTC, and since the change `fix-mix-mode-removing` it reads the list through `t.run()`. A `Page crashed` in it or in any other test is a finding: name the line it crashed at.
+    ```
+  - In the list item that starts with `- **Chromium, \`#563 custom classNames`, the words `flaky in 3 of those 11 runs` become `flaky in 3 of the 11 runs of 4 and 5 December`.
 
-  Verify: `grep -c "Noise, the only one" .agents/skills/tagify-ci-and-prs/SKILL.md` prints `0`, and `grep -c "No noise is known" .agents/skills/tagify-ci-and-prs/SKILL.md` prints `1`.
+  Verify: `grep -c "Noise, the only one" .agents/skills/tagify-ci-and-prs/SKILL.md` prints `0`, `grep -c "No noise is known" .agents/skills/tagify-ci-and-prs/SKILL.md` prints `1`, `grep -c "those 11 runs" .agents/skills/tagify-ci-and-prs/SKILL.md` prints `0`, `grep -c "as of 2026-12-05" .agents/skills/tagify-ci-and-prs/SKILL.md` prints `0`, and `git diff --numstat -- .agents/skills/tagify-ci-and-prs/SKILL.md` prints a line that starts with `3	5	`.
 - [ ] 5.4 Run `git status --short`. Verify: it prints exactly these seven lines, and nothing else. `tasks.md` is among them because you ticked tasks; this check does not depend on whether 5.4 itself is ticked yet.
 
   ```
