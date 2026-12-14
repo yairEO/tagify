@@ -14,10 +14,10 @@ index a0bb61c..a67fbb4 100644
                          // this.removeValueById(tagData.__uid)
                          this.dropdown.refilter()
 diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
-index 92a6099..a4d1eb5 100644
+index 48e9e1a..c94a0c1 100644
 --- a/tests/mix-mode.spec.js
 +++ b/tests/mix-mode.spec.js
-@@ -1559,8 +1559,6 @@ test.describe('Chrome on Android', () => {
+@@ -1569,8 +1569,6 @@ test.describe('Chrome on Android', () => {
  
  test.describe('a refused tag', () => {
      test('with `duplicates: false`, a second tag with the same value is refused and stays out of the field', async ({ mount, page }) => {
@@ -26,8 +26,8 @@ index 92a6099..a4d1eb5 100644
          // the refused tag is shown for a second: the clock lets that time pass at once
          await page.clock.install()
  
-@@ -1602,9 +1600,29 @@ test.describe('a refused tag', () => {
-         expect(await t.events('remove')).toEqual([])
+@@ -1634,9 +1632,29 @@ test.describe('a refused tag', () => {
+         expect(await t.events('remove')).toHaveLength(1)
      })
  
 -    test('with `enforceWhitelist`, addTags() with a value outside the whitelist adds nothing, and leaves the field without it', async ({ mount, page }) => {
@@ -35,7 +35,7 @@ index 92a6099..a4d1eb5 100644
 +    test('with `keepInvalidTags`, the remove button of the kept tag takes it out of the field, and fires "change"', async ({ mount, page }) => {
 +        const t = await mount('<textarea>[[a]] and </textarea>',
 +            el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['a', 'b'], keepInvalidTags: true, dropdown: { enabled: 1 } }))
-+
+ 
 +        await t.caret('end')
 +        await page.keyboard.type('@a')
 +        await listShown(t)
@@ -44,7 +44,7 @@ index 92a6099..a4d1eb5 100644
 +        await expect(t.invalidTags).toHaveCount(1)
 +        await t.forgetEvents()
 +        await t.invalidTags.locator(sel.tagX).click()
- 
++
 +        await expect(t.invalidTags).toHaveCount(0)
 +        await t.expectTags('a')
 +

@@ -7,7 +7,7 @@ Defines how tags are removed from a mix-mode field: by the keyboard, by the × b
 ## ADDED Requirements
 
 ### Requirement: Every removed tag fires one remove event
-In mix mode, each tag that leaves the field SHALL fire exactly one `remove` event, whether the × button, a method, or the browser's own editing (Backspace, Delete, a deleted selection) removed it (decision 13 of `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`). When the browser removed the element, `e.detail` SHALL hold the tag's `index` in the value before the removal and its `data`.
+In mix mode, each tag that leaves the field SHALL fire exactly one `remove` event, whether the × button, a method, or the browser's own editing (Backspace, Delete, a deleted selection) removed it (decision 13 of `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`). When the browser removed the element of a tag of `tagify.value`, `e.detail` SHALL hold the tag's `index` in the value before the removal and its `data`.
 
 #### Scenario: Backspace directly after a tag
 - **WHEN** the field holds `hello [[kenny]] and [[stan]] end`, the caret is directly after `kenny`, and Backspace is pressed
@@ -33,6 +33,13 @@ In mix mode, each tag that leaves the field SHALL fire exactly one `remove` even
 - **WHEN** a duplicate is refused in a field with `duplicates: false`, a key is typed while the refused tag is shown, and another after it is gone
 - **THEN** no `remove` has fired
 
+### Requirement: A kept invalid tag removed by the browser fires remove
+In mix mode with `keepInvalidTags`, a kept invalid tag is not in `tagify.value`. When the browser removes it, one `remove` SHALL fire, and `e.detail` SHALL be what its × gives: the `tag` element and its `index`.
+
+#### Scenario: Backspace directly after a tag kept by keepInvalidTags
+- **WHEN** `keepInvalidTags` is set, a duplicate `a` is kept as an invalid tag, the caret is at the start of the text after it, and Backspace is pressed
+- **THEN** the kept tag is gone, and one `remove` has fired
+
 ### Requirement: Backspace removes a tag that starts a line
 In mix mode, Backspace with the caret directly after a tag SHALL remove that tag in every engine, also when the tag is the first thing on its line (#1482).
 
@@ -43,6 +50,10 @@ In mix mode, Backspace with the caret directly after a tag SHALL remove that tag
 #### Scenario: A readonly tag at the end
 - **WHEN** the field holds `[[b]] and ` and then a readonly tag `sig`, the caret is directly after `b`, and Backspace is pressed
 - **THEN** `b` is gone and `sig` stays
+
+#### Scenario: Delete right after a readonly tag
+- **WHEN** the field holds a readonly tag `ro`, then ` and `, then the tag `x`, the caret is directly after `ro`, and Delete is pressed
+- **THEN** the space after `ro` is gone, and both tags stay
 
 #### Scenario: A tag that is still hiding
 - **WHEN** `removeTags()` removes the tag `DEF` of `ABC [[DEF]] end`, and Backspace is pressed with the caret directly after it during its 300 ms transition

@@ -31,55 +31,60 @@
 
 ## 1. Patch 01: `remove` when the browser removes a tag
 
-- [ ] 1.1 Run `git apply --include='tests/*' openspec/changes/fix-mix-mode-removing/reference/01-remove-event.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints `1 file changed, 40 insertions(+), 8 deletions(-)`.
-- [ ] 1.2 Run `pnpm exec playwright test tests/mix-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../mmr-1.2.txt; echo "exit=$?" >> ../mmr-1.2.txt`. This run is expected to fail: the four tests whose marks this patch removed now assert the fix, which is not applied yet. The two tests this patch adds pass already: they guard against a `remove` too many, which only the source half of the patch could bring. Verify all of:
+- [ ] 1.1 Run `git apply --include='tests/*' openspec/changes/fix-mix-mode-removing/reference/01-remove-event.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints `1 file changed, 62 insertions(+), 8 deletions(-)`.
+- [ ] 1.2 Run `pnpm exec playwright test tests/mix-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../mmr-1.2.txt; echo "exit=$?" >> ../mmr-1.2.txt`. This run is expected to fail, because the source half of the patch is not applied yet:
+  - the four tests whose marks this patch removed now assert the fix;
+  - the added test with `keepInvalidTags` (Backspace directly after the kept tag) asserts the fix too;
+  - the two other tests this patch adds pass already: they guard against a `remove` too many, which only the source half of the patch could bring.
+
+  Verify all of:
   - `grep -c "^exit=1$" ../mmr-1.2.txt` prints `1`;
-  - `grep -c " 12 failed" ../mmr-1.2.txt` prints `1`;
+  - `grep -c " 15 failed" ../mmr-1.2.txt` prints `1`;
   - `grep -c " 307 passed" ../mmr-1.2.txt` prints `1`;
   - `grep -c " 2 skipped" ../mmr-1.2.txt` prints `1`;
-  - `grep -c -E "^ +[0-9]+\) \[" ../mmr-1.2.txt` prints `12` (the numbered headings of the failed tests, such as `  1) [chromium] › tests\mix-mode.spec.js:112:1 › …`);
-  - `grep -c -E "^ +[0-9]+\) \[.*(#422 #335 Backspace directly after a tag|Delete directly before a tag|#1366 a \"remove\" listener|fires \"remove\" for each of them)" ../mmr-1.2.txt` prints `12` (the four tests in each of the three engines, and no other test).
-- [ ] 1.3 Run `git apply --include='src/*' openspec/changes/fix-mix-mode-removing/reference/01-remove-event.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints `2 files changed, 53 insertions(+), 10 deletions(-)`.
-- [ ] 1.4 Run `pnpm exec playwright test tests/mix-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../mmr-1.4.txt; echo "exit=$?" >> ../mmr-1.4.txt`. Verify: `grep -c "^exit=0$" ../mmr-1.4.txt` prints `1`, `grep -c " 319 passed" ../mmr-1.4.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../mmr-1.4.txt` prints `0`.
+  - `grep -c -E "^ +[0-9]+\) \[" ../mmr-1.2.txt` prints `15` (the numbered headings of the failed tests, such as `  1) [chromium] › tests\mix-mode.spec.js:112:1 › …`);
+  - `grep -c -E "^ +[0-9]+\) \[.*(#422 #335 Backspace directly after a tag|Delete directly before a tag|#1366 a \"remove\" listener|fires \"remove\" for each of them|Backspace directly after the kept tag)" ../mmr-1.2.txt` prints `15` (the five tests in each of the three engines, and no other test).
+- [ ] 1.3 Run `git apply --include='src/*' openspec/changes/fix-mix-mode-removing/reference/01-remove-event.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints `2 files changed, 89 insertions(+), 10 deletions(-)`.
+- [ ] 1.4 Run `pnpm exec playwright test tests/mix-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../mmr-1.4.txt; echo "exit=$?" >> ../mmr-1.4.txt`. Verify: `grep -c "^exit=0$" ../mmr-1.4.txt` prints `1`, `grep -c " 322 passed" ../mmr-1.4.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../mmr-1.4.txt` prints `0`.
 
 ## 2. Patch 02: Backspace removes a tag that starts a line
 
-- [ ] 2.1 Run `git apply --include='tests/*' openspec/changes/fix-mix-mode-removing/reference/02-backspace-tag-at-line-start.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints `2 files changed, 110 insertions(+), 15 deletions(-)`.
+- [ ] 2.1 Run `git apply --include='tests/*' openspec/changes/fix-mix-mode-removing/reference/02-backspace-tag-at-line-start.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints `2 files changed, 156 insertions(+), 15 deletions(-)`.
 - [ ] 2.2 Run `pnpm exec playwright test tests/mix-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../mmr-2.2.txt; echo "exit=$?" >> ../mmr-2.2.txt`. This run is expected to fail, because the source half of the patch is not applied yet:
   - the #1482 test lost its mark and fails in Chromium and WebKit (Firefox removes the tag by itself);
   - the added tests with a readonly tag and with a hiding tag fail in the three engines;
-  - the added test with a `beforeKeyDown` hook passes already: it guards against a defect of an earlier version of the patch.
+  - the added test with a `beforeKeyDown` hook and the added test of Delete after a readonly tag pass already: they guard against defects of earlier versions of the patch.
 
   Verify all of:
   - `grep -c "^exit=1$" ../mmr-2.2.txt` prints `1`;
   - `grep -c " 8 failed" ../mmr-2.2.txt` prints `1`;
-  - `grep -c " 320 passed" ../mmr-2.2.txt` prints `1`;
+  - `grep -c " 326 passed" ../mmr-2.2.txt` prints `1`;
   - `grep -c " 2 skipped" ../mmr-2.2.txt` prints `1`;
   - `grep -c -E "^ +[0-9]+\) \[" ../mmr-2.2.txt` prints `8`;
   - `grep -c -E "^ +[0-9]+\) \[(chromium|webkit)\].*#1482 Backspace on a new line after a tag" ../mmr-2.2.txt` prints `2`;
   - `grep -c -E "^ +[0-9]+\) \[.*#1482 Backspace right after a tag removes it when the last tag is readonly" ../mmr-2.2.txt` prints `3`;
   - `grep -c -E "^ +[0-9]+\) \[.*Backspace right after a tag that is still hiding" ../mmr-2.2.txt` prints `3`.
-- [ ] 2.3 Run `git apply --include='src/*' openspec/changes/fix-mix-mode-removing/reference/02-backspace-tag-at-line-start.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints `2 files changed, 126 insertions(+), 17 deletions(-)`.
-- [ ] 2.4 Run `pnpm exec playwright test tests/mix-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../mmr-2.4.txt; echo "exit=$?" >> ../mmr-2.4.txt`. Verify: `grep -c "^exit=0$" ../mmr-2.4.txt` prints `1`, `grep -c " 328 passed" ../mmr-2.4.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../mmr-2.4.txt` prints `0`.
+- [ ] 2.3 Run `git apply --include='src/*' openspec/changes/fix-mix-mode-removing/reference/02-backspace-tag-at-line-start.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints `2 files changed, 175 insertions(+), 17 deletions(-)`.
+- [ ] 2.4 Run `pnpm exec playwright test tests/mix-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../mmr-2.4.txt; echo "exit=$?" >> ../mmr-2.4.txt`. Verify: `grep -c "^exit=0$" ../mmr-2.4.txt` prints `1`, `grep -c " 334 passed" ../mmr-2.4.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../mmr-2.4.txt` prints `0`.
 
 ## 3. Patch 03: a refused tag leaves the original field
 
-- [ ] 3.1 Run `git apply --include='tests/*' openspec/changes/fix-mix-mode-removing/reference/03-refused-tag-leaves-field.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints `2 files changed, 148 insertions(+), 21 deletions(-)`.
+- [ ] 3.1 Run `git apply --include='tests/*' openspec/changes/fix-mix-mode-removing/reference/03-refused-tag-leaves-field.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints `2 files changed, 197 insertions(+), 21 deletions(-)`.
 - [ ] 3.2 Run `pnpm exec playwright test tests/mix-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../mmr-3.2.txt; echo "exit=$?" >> ../mmr-3.2.txt`. This run is expected to fail: the two refused-tag tests lost their marks, and the added `keepInvalidTags` test asserts the fix too. Verify all of:
   - `grep -c "^exit=1$" ../mmr-3.2.txt` prints `1`;
   - `grep -c " 9 failed" ../mmr-3.2.txt` prints `1`;
-  - `grep -c " 322 passed" ../mmr-3.2.txt` prints `1`;
+  - `grep -c " 328 passed" ../mmr-3.2.txt` prints `1`;
   - `grep -c " 2 skipped" ../mmr-3.2.txt` prints `1`;
   - `grep -c -E "^ +[0-9]+\) \[" ../mmr-3.2.txt` prints `9`;
   - `grep -c -E "^ +[0-9]+\) \[.*a refused tag › with .(duplicates: false|keepInvalidTags|enforceWhitelist)" ../mmr-3.2.txt` prints `9`.
-- [ ] 3.3 Run `git apply --include='src/*' openspec/changes/fix-mix-mode-removing/reference/03-refused-tag-leaves-field.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints `3 files changed, 152 insertions(+), 21 deletions(-)`.
-- [ ] 3.4 Run `pnpm exec playwright test tests/mix-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../mmr-3.4.txt; echo "exit=$?" >> ../mmr-3.4.txt`. Verify: `grep -c "^exit=0$" ../mmr-3.4.txt` prints `1`, `grep -c " 331 passed" ../mmr-3.4.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../mmr-3.4.txt` prints `0`.
+- [ ] 3.3 Run `git apply --include='src/*' openspec/changes/fix-mix-mode-removing/reference/03-refused-tag-leaves-field.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests` prints `3 files changed, 201 insertions(+), 21 deletions(-)`.
+- [ ] 3.4 Run `pnpm exec playwright test tests/mix-mode.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../mmr-3.4.txt; echo "exit=$?" >> ../mmr-3.4.txt`. Verify: `grep -c "^exit=0$" ../mmr-3.4.txt` prints `1`, `grep -c " 337 passed" ../mmr-3.4.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../mmr-3.4.txt` prints `0`.
 
 ## 4. Against everything
 
 - [ ] 4.1 Run `pnpm exec playwright test --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../mmr-4.1.txt; echo "exit=$?" >> ../mmr-4.1.txt` (the suite of `pnpm run test:browsers`). Verify: `grep -c "^exit=0$" ../mmr-4.1.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../mmr-4.1.txt` prints `0`. Write the `passed` and `skipped` lines of its summary into your report.
 - [ ] 4.2 Run `pnpm run test:dist --reporter=line --retries=0 > ../mmr-4.2.txt; echo "exit=$?" >> ../mmr-4.2.txt` (pnpm passes the two options on to `playwright test`). It rebuilds `dist/`, `index.html` and `docs/examples/dist/` with `rollup -c` (whose messages may show in the terminal rather than in the file), then runs the suite against the build. Verify: `grep -c "^exit=0$" ../mmr-4.2.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../mmr-4.2.txt` prints `0`. Write the `passed` and `skipped` lines of its summary into your report. **If this Verify does not hold, do task 4.4 (the restore) and then stop**: an exception to rule 8, so that the build does not stay in the tree; skip task 4.3.
-- [ ] 4.3 Run `pnpm exec playwright test tests/mix-mode.spec.js -g "#422 #335|Delete directly before a tag|#1366|fires \"remove\" for each|#1482|a refused tag|still hiding|answers later" --project=chromium --project=firefox --project=webkit --project=dist --repeat-each=20 --reporter=line --retries=0 > ../mmr-4.3.txt; echo "exit=$?" >> ../mmr-4.3.txt` (the 7 tests whose marks went and the 6 added, 20 times in each project; `dist` uses the build of task 4.2). Verify: `grep -c "^exit=0$" ../mmr-4.3.txt` prints `1`, and `grep -c " 1040 passed" ../mmr-4.3.txt` prints `1`. If this Verify does not hold, do task 4.4 and then stop.
+- [ ] 4.3 Run `pnpm exec playwright test tests/mix-mode.spec.js -g "#422 #335|Delete directly before a tag|#1366|fires \"remove\" for each|#1482|Delete right after a readonly|a refused tag|still hiding|answers later" --project=chromium --project=firefox --project=webkit --project=dist --repeat-each=20 --reporter=line --retries=0 > ../mmr-4.3.txt; echo "exit=$?" >> ../mmr-4.3.txt` (the 7 tests whose marks went and the 8 added, 20 times in each project; `dist` uses the build of task 4.2). Verify: `grep -c "^exit=0$" ../mmr-4.3.txt` prints `1`, and `grep -c " 1200 passed" ../mmr-4.3.txt` prints `1`. If this Verify does not hold, do task 4.4 and then stop.
 - [ ] 4.4 Run `git restore dist index.html docs/examples/dist`. Verify: it exits 0, and then `git status --short -- dist docs index.html` prints nothing.
 - [ ] 4.5 Run `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs`, then `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs deferred`. Verify: both exit 0.
 - [ ] 4.6 Run `git grep -n -E "waitForTimeout|\.only\(|\.fill\(|test\.fixme" -- "tests/*.spec.js"` (the check of `tagify-testing`, "Prove it"). Verify: it prints nothing (and exits 1, which for `git grep` means "no match": not a failure).
@@ -93,8 +98,8 @@ In the tasks of this group, each text to find or to write is given in a fenced b
   Open `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`. In the table of the section "Fixed since", the last row starts with `| 2026-12-13 | decision 18 |`; below it come a blank line and the heading `## Anything not decided here`. Insert these three rows directly below that last row, above the blank line. Each row starts with `|` in the first column of the file, with no space before it:
 
   ```
-  | YYYY-MM-DD | mix-mode 1.11, 1.12, 1.13, deferred 2.8 (decision 13, #422, #335, #1366) | In mix mode, a tag that the browser removes (Backspace, Delete, a deleted selection) fires `remove`, one per tag, with its `index` and `data` but no `tag`, the element being gone: `onMixTagsInput` compares the value before and after it rebuilds it from the DOM, and like `updateValueByDOMTags()` it counts neither a refused tag nor a hiding one, which would otherwise get a `remove` of their own. The caret is saved first, so that a listener can insert at it (the change `fix-mix-mode-removing`, as are the rows below) |
-  | YYYY-MM-DD | deferred 2.9 (#1482) | Backspace with the caret between two children of the input, right after a tag, removes the tag with `removeTags()`, unless the tag is already hiding: Chromium and WebKit deleted nothing there, so a tag that starts a line could not be removed. The node before the caret is read when the key is pressed, before the `beforeKeyDown` hook answers, and the readonly check reads the same node (it picked a tag by counting the caret's offset among all children as an index of tags, so a readonly tag at the end blocked the removal). The test presses Backspace 3 times, not 6 (the line break, the space, the tag), and reads the highlighted suggestion through `t.run()`, where a locator assertion crashed Firefox's page on CI |
+  | YYYY-MM-DD | mix-mode 1.11, 1.12, 1.13, deferred 2.8 (decision 13, #422, #335, #1366) | In mix mode, a tag that the browser removes (Backspace, Delete, a deleted selection) fires `remove`, one per tag, with its `index` and `data` but no `tag`, the element being gone: `onMixTagsInput` compares the value before and after it rebuilds it from the DOM, and like `updateValueByDOMTags()` it counts neither a refused tag nor a hiding one, which would otherwise get a `remove` of their own; a tag kept by `keepInvalidTags`, which is not in the value, is noted on `beforeinput` and fires `remove` with `tag` and `index`, as its × does. The caret is saved first, so that a listener can insert at it (the change `fix-mix-mode-removing`, as are the rows below) |
+  | YYYY-MM-DD | deferred 2.9 (#1482) | Backspace with the caret between two children of the input, right after a tag, removes the tag with `removeTags()`, unless the tag is already hiding: Chromium and WebKit deleted nothing there, so a tag that starts a line could not be removed. The node before the caret is read when the key is pressed, before the `beforeKeyDown` hook answers, and the readonly check of Backspace reads the same node (it picked a tag by counting the caret's offset among all children as an index of tags, so a readonly tag at the end blocked the removal); Delete keeps the old check. The test presses Backspace 3 times, not 6 (the line break, the space, the tag), and reads the highlighted suggestion through `t.run()`, where a locator assertion crashed Firefox's page on CI |
   | YYYY-MM-DD | deferred 2.12, 2.13 (decision 55) | A refused tag that disappears from a mix field also leaves the original field: the silent `removeTags()` of a refused tag calls `update()` in mix mode, and `change` fires. The same holds for a tag kept by `keepInvalidTags` and removed with its × |
   ```
 
@@ -125,7 +130,7 @@ In the tasks of this group, each text to find or to write is given in a fenced b
   with
 
   ```
-  It then fires `remove` for each entry of the old value whose `__tagId` is gone, with `index` and `data` but no `tag` (decision 13), after `setStateSelection()` so that a listener can insert at the caret (#1366); like `updateValueByDOMTags()`, it counts neither a refused tag nor a hiding one.
+  It then fires `remove` for each entry of the old value whose `__tagId` is gone, with `index` and `data` but no `tag` (decision 13), after `setStateSelection()` so that a listener can insert at the caret (#1366); like `updateValueByDOMTags()`, it counts neither a refused tag nor a hiding one. A tag kept by `keepInvalidTags` is not in the value: `onMixTagsBeforeInput` (a `beforeinput` listener) notes those tags before each edit of the browser, and `onMixTagsInput` fires `remove` with `tag` and `index`, as the × does, for each one the edit removed.
   ```
 
   The sentence after it, `Readonly tags removed that way are put back.`, stays.
