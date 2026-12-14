@@ -52,7 +52,7 @@ The six tests added, all in `tests/mix-mode.spec.js`, come from a review of the 
 - The original field drops a refused tag when the tag disappears, and a `change` event fires for that.
 - With `keepInvalidTags`, an invalid tag removed with its × leaves the original field, and a `change` event fires for that.
 
-None of these takes away something a correct program relied on: each is what the README and decision 13 promise. The maintainer chose a fix, not a breaking change (open question 3); the line of `design.md` ("Release notes") grew after the review and is confirmed in task 6.1.
+None of these takes away something a correct program relied on: each is what the README and decision 13 promise. The maintainer chose a fix, not a breaking change (open question 3); the line of `design.md` ("Release notes") grew after the review, and the maintainer confirmed it.
 
 ## Capabilities
 

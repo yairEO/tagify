@@ -182,7 +182,7 @@ Proposed (open question 3), as a fix:
 
 > Mix mode: removing a tag with Backspace, Delete or a deleted selection fires `remove` for each tag, with `index` and `data` (#422, #335, #1366). Backspace removes a tag that starts a line in Chrome and Safari (#1482), also when the last tag is readonly. A refused tag no longer stays in the original field after it disappears, and with `keepInvalidTags` an invalid tag removed with its × leaves the field too, with a `change` event.
 
-The maintainer confirmed the first version of this line; the two additions after the review (the readonly tag, `keepInvalidTags`) wait for task 6.1.
+Confirmed by the maintainer on 2026-12-14, with the two additions after the review (the readonly tag, `keepInvalidTags`).
 
 ## Open Questions
 
@@ -190,4 +190,4 @@ The maintainer confirmed the first version of this line; the two additions after
 2. **The #1482 test presses Backspace 3 times instead of 6.** With the fix, 6 presses also remove the line break, the space and `kenny` in Chromium and WebKit, one thing per press; the test expects `kenny` to stay. 3 presses are the line break, the space and the tag, as the title says. The final assertions are unchanged. Recommended: 3.
 3. **Release notes**: a fix, not a breaking change, with the line above. Recommended: as written.
 
-Answered by the maintainer on 2026-12-14: 1, accepted (no `tag` on the browser's path); 2, 3 presses; 3, a fix, with the line above. After the review the same day: finding 4 is fixed in patch 02, finding 5 is kept, documented and tested, and the six tests are added; the release-notes line grew by two clauses, to be confirmed in task 6.1.
+Answered by the maintainer on 2026-12-14: 1, accepted (no `tag` on the browser's path); 2, 3 presses; 3, a fix, with the line above. After the review the same day: finding 4 is fixed in patch 02, finding 5 is kept, documented and tested, and the six tests are added; the release-notes line grew by two clauses, which the maintainer confirmed the same day.
