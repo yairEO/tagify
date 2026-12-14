@@ -960,7 +960,7 @@ test.describe('with `enforceWhitelist`, the text of the value', () => {
         await expect(t.original).toHaveValue('')
     })
 
-    test('#880 after a choice with Enter, a key typed changes nothing, and Backspace removes the whole value', async ({ mount, page }) => {
+    test('#880 after a choice with Enter, a key typed changes nothing, and Backspace removes the whole value and leaves the focus in the field', async ({ mount, page }) => {
         const t = await mount('<input>', select, { enforceWhitelist: true, whitelist: ['Apple', 'Banana'] })
 
         await t.input.click()
@@ -975,6 +975,30 @@ test.describe('with `enforceWhitelist`, the text of the value', () => {
 
         await t.expectTags()
         expect(await t.events('remove')).toHaveLength(1)
+        // the input is shown again, and takes the focus
+        expect(await t.settled(tagify => tagify.DOM.scope.contains(document.activeElement))).toBe(true)
+    })
+
+    test('#880 with `dropdown.closeOnSelect: false`, Backspace after a choice with Enter removes the value once', async ({ mount, page }) => {
+        const t = await mount('<input>', el => new Tagify(el, {
+            mode: 'select',
+            enforceWhitelist: true,
+            whitelist: ['Apple', 'Banana'],
+            dropdown: { closeOnSelect: false },
+            hooks: { beforeRemoveTag: () => { window.asked = (window.asked || 0) + 1; return new Promise(resolve => setTimeout(resolve, 50)) } },
+        }))
+
+        await t.input.click()
+        await listListens(t)
+        await t.press('Enter')
+        await t.expectTags('Apple')
+        // the focus comes back to the field from a timer, and the list, still open, listens too
+        await expect.poll(() => t.run(tagify => !tagify.state.actions.selectOption)).toBe(true)
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags()
+        expect(await t.events('remove')).toHaveLength(1)
+        expect(await page.evaluate(() => window.asked)).toBe(1)
     })
 
     test('#880 Backspace while the list listens removes the value once, also with a `beforeRemoveTag` hook that waits', async ({ mount, page }) => {
