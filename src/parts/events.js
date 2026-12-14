@@ -1174,7 +1174,10 @@ export default {
 
             // with `enforceWhitelist` a select-mode value is chosen, never typed: no key writes into it, and Backspace removes
             // it, as in the input (#880)
-            if( this.settings.mode == 'select' && this.settings.enforceWhitelist && ((e.key.length == 1 && !e.ctrlKey && !e.metaKey) || e.key == 'Backspace' || e.key == 'Delete') ){
+            var isEnforcedSelect = this.settings.mode == 'select' && this.settings.enforceWhitelist,
+                changesText = (e.key.length == 1 && !e.ctrlKey && !e.metaKey) || e.key == 'Backspace' || e.key == 'Delete'
+
+            if( isEnforcedSelect && changesText ){
                 e.preventDefault()
 
                 if( e.key == 'Backspace' ){
