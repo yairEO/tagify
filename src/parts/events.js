@@ -62,6 +62,7 @@ export default {
             keydown          : ['input', _CB.onKeydown.bind(this)],
             click            : ['scope', _CB.onClickScope.bind(this)],
             dblclick         : _s.mode != 'select' && ['scope', _CB.onDoubleClickScope.bind(this)],
+            beforeinput      : _s.mode == 'mix' && ['input', _CB.onMixTagsBeforeInput.bind(this)],
             paste            : ['input', _CB.onPaste.bind(this)],
             drop             : ['input', _CB.onDrop.bind(this)],
             compositionstart : ['input', _CB.onCompositionStart.bind(this)],
@@ -682,17 +683,32 @@ export default {
             this.trigger('input', eventData) // "input" event must be triggered at this point, before the dropdown is shown
         },
 
+        // notes the tags kept by `keepInvalidTags` before the browser edits the input: they are not in the value, so
+        // onMixTagsInput can tell which of them the edit removed only from this list
+        onMixTagsBeforeInput(){
+            this.state.mixInvalidTags = this.settings.keepInvalidTags ? this.getTagElms(this.settings.classNames.tagNotAllowed) : []
+        },
+
         onMixTagsInput( e ){
             var rangeText, match, matchedPatternCount, tag, showSuggestions, selection,
                 _s = this.settings,
                 lastTagsCount = this.value.length,
                 matchFlaggedTag,
                 matchDelimiters,
-                tagsElems = this.getTagElms(),
+                // as in updateValueByDOMTags(), a refused tag and a hiding one are not in the value
+                isValueTag = node => !node.classList.contains(_s.classNames.tagNotAllowed.split(' ')[0]) && !node.classList.contains(_s.classNames.tagHide),
+                tagsElems = this.getTagElms().filter(isValueTag),
                 fragment = document.createDocumentFragment(),
                 selection = window.getSelection(),
                 range = selection.rangeCount ? selection.getRangeAt(0) : null,
                 remainingTagsValues = [].map.call(tagsElems, node => getSetTagData(node).value);
+
+            // a kept invalid tag that the browser removed fires "remove" as its × does; one Tagify removes itself is `__removed`
+            this.state.mixInvalidTags?.forEach(tagElm => {
+                if( !tagElm.isConnected && !getSetTagData(tagElm).__removed )
+                    this.trigger('remove', { tag:tagElm, index:this.getTagIdx(getSetTagData(tagElm)) })
+            })
+            this.state.mixInvalidTags = []
 
             // Android Chrome "keydown" event argument does not report the correct "key".
             // this workaround is needed to manually call "onKeydown" method with a synthesized event object
@@ -720,8 +736,17 @@ export default {
 
             // check if tags were "magically" added/removed (browser redo/undo or CTRL-A -> delete)
             if( tagsElems.length != lastTagsCount ){
-                this.value = [].map.call(this.getTagElms(), node => getSetTagData(node))
+                var lastValue = this.value
+
+                this.value = this.getTagElms().filter(isValueTag).map(node => getSetTagData(node))
                 this.update({ withoutChangeEvent:true })
+
+                // the browser removed them (Backspace, Delete, a cut selection): their elements are gone, so the event has no `tag`
+                this.setStateSelection() // a "remove" listener may inject at the caret (#1366)
+                lastValue.forEach((data, index) => {
+                    if( !this.value.some(item => item.__tagId == data.__tagId) )
+                        this.trigger('remove', { index, data })
+                })
                 return
             }
 

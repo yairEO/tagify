@@ -106,8 +106,6 @@ test('the remove button of a tag removes it from the text and fires "remove" onc
 })
 
 test('#422 #335 Backspace directly after a tag removes it and fires "remove" once', async ({ mount, page }) => {
-    test.fail(true, 'the tag is removed and the field updated, but no `remove` fires')
-
     const t = await mount('<textarea>hello [[kenny]] and [[stan]] end</textarea>', mix)
 
     await t.caret({ after: 'kenny' })
@@ -571,8 +569,6 @@ test.describe('removing tags', () => {
     })
 
     test('Delete directly before a tag removes it and fires "remove" once', async ({ mount, page }) => {
-        test.fail(true, 'the tag is removed and the field updated, but no `remove` fires')
-
         const t = await mount('<textarea>hello [[kenny]] and [[stan]] end</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/ }))
 
         await t.caret({ before: 'stan' })
@@ -584,8 +580,6 @@ test.describe('removing tags', () => {
     })
 
     test('#1366 a "remove" listener can put the value of a tag removed with Backspace in its place', async ({ mount, page }) => {
-        test.fail(true, 'the tag is removed, but no `remove` fires, so nothing is inserted (`some text  and more`)')
-
         const t = await mount('<textarea>some text [[{"value":"Dave"}]] and more</textarea>', el => {
             const tagify = new Tagify(el, { mode: 'mix' })
 
@@ -624,8 +618,6 @@ test.describe('removing tags', () => {
     })
 
     test('Backspace on a selection across two tags fires "remove" for each of them', async ({ mount, page }) => {
-        test.fail(true, 'no `remove` fires')
-
         const t = await mount('<textarea>one [[a]] two [[b]] three [[c]] four</textarea>', el => new Tagify(el, { mode: 'mix' }))
 
         // from offset 2 of the text "one " to offset 3 of the text " three "
@@ -644,6 +636,24 @@ test.describe('removing tags', () => {
 
         await t.expectTags('c')
         expect((await t.events('remove')).map(event => event.data.value)).toEqual(['a', 'b'])
+    })
+
+    test('typing while a removed tag is still hiding fires "remove" once', async ({ mount, page }) => {
+        // the tag is hidden for 300 ms before it leaves the input: the clock keeps the key inside that time
+        await page.clock.install()
+
+        const t = await mount('<textarea>ABC [[DEF]] end</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/ }))
+
+        await t.pauseClock()
+        await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[0]) })
+        await t.caret('end')
+        await page.keyboard.type('x')
+        await page.clock.runFor(1000)
+        await page.keyboard.type('y')
+        await t.resumeClock()
+
+        await t.expectTags()
+        expect(await t.events('remove')).toHaveLength(1)
     })
 
     test('#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag', async ({ mount, page, browserName }) => {
@@ -1516,6 +1526,50 @@ test.describe('a refused tag', () => {
         // the refused tag is shown for a moment, so "add" fires for it too (decision 55). In mix mode "invalid" comes first
         expect((await t.events('add', 'invalid')).map(event => event.type)).toEqual(['invalid', 'add'])
         expect((await t.original.inputValue()).split('[[')).toHaveLength(2)
+    })
+
+    test('typing while the refused tag is shown fires no "remove" for it', async ({ mount, page }) => {
+        // the refused tag is shown for a second: the clock keeps the first key inside it and the second after it
+        await page.clock.install()
+
+        const t = await mount('<textarea>[[a]] and </textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['a', 'b'], dropdown: { enabled: 1 } }))
+
+        await t.caret('end')
+        await page.keyboard.type('@a')
+        await listShown(t)
+        await expect(t.suggestions.first()).toHaveText('a')
+        await t.pauseClock()
+        await page.keyboard.press('Enter')
+        await page.clock.runFor(100)
+        await page.keyboard.type('x')
+        await page.clock.runFor(1500)
+        await page.keyboard.type('y')
+        await t.resumeClock()
+
+        await t.expectTags('a')
+        expect(await t.events('remove')).toEqual([])
+    })
+
+    test('with `keepInvalidTags`, Backspace directly after the kept tag removes it and fires "remove" once', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]] and </textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['a', 'b'], keepInvalidTags: true, dropdown: { enabled: 1 } }))
+
+        await t.caret('end')
+        await page.keyboard.type('@a')
+        await listShown(t)
+        await expect(t.suggestions.first()).toHaveText('a')
+        await page.keyboard.press('Enter')
+        await listClosed(t)
+        await caretAfterTag(t, 'a')
+        await expect(t.invalidTags).toHaveCount(1)
+        await t.forgetEvents()
+        // at the start of the no-break space after the kept tag, so that the browser removes the tag itself
+        await t.caret({ text: '\u00a0', offset: 0 })
+        await page.keyboard.press('Backspace')
+
+        await expect(t.invalidTags).toHaveCount(0)
+        await t.expectTags('a')
+        expect(await t.events('remove')).toHaveLength(1)
     })
 
     test('with `enforceWhitelist`, addTags() with a value outside the whitelist adds nothing, and leaves the field without it', async ({ mount, page }) => {
