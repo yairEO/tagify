@@ -404,7 +404,10 @@ export default {
 
             // read the text now: Firefox runs the promise callback below after the key's own action, a deleted character included
             var text = e.target.textContent,
-                s = this.trim(text);
+                s = this.trim(text),
+                // and the node before the caret, when the caret is between two children of an element (#1482)
+                selection = window.getSelection(),
+                nodeBeforeCaret = selection.isCollapsed && selection.anchorNode?.nodeType == 1 ? selection.anchorNode.childNodes[selection.anchorOffset - 1] : null;
 
             // What the key must not do by itself is prevented here, at once. Further down it is prevented again, but only
             // after the "beforeKeyDown" hook has resolved, and a browser may have done the key's own action by then
@@ -483,7 +486,10 @@ export default {
                                             ? lastTagElems[0]
                                             : null;
                                     else
-                                        tagElmToBeDeleted = lastTagElems[Math.min(lastTagElems.length, sel.anchorOffset) - 1]
+                                        // Delete keeps its old pick: the node before the caret is what Backspace acts on
+                                        tagElmToBeDeleted = e.key == 'Delete'
+                                            ? lastTagElems[Math.min(lastTagElems.length, sel.anchorOffset) - 1]
+                                            : isNodeTag.call(this, nodeBeforeCaret) ? nodeBeforeCaret : null
 
                                 // find out if a tag *might* be a candidate for deletion, and if so, which
                                 else if( deleteKeyTagDetected )
@@ -516,6 +522,17 @@ export default {
 
                                     placeCaretAfterNode( getfirstTextNode(tagElmToBeDeleted) )
                                     return
+                                }
+
+                                // with the caret between two children of the input, right after a tag, Chromium and WebKit delete nothing (#1482)
+                                if( e.key == 'Backspace' && isNodeTag.call(this, nodeBeforeCaret) ){
+                                    e.preventDefault()
+
+                                    // a hiding tag is already being removed
+                                    if( !nodeBeforeCaret.classList.contains(_s.classNames.tagHide) ){
+                                        this.setStateSelection() // a "remove" listener may inject at the caret (#1366)
+                                        this.removeTags(nodeBeforeCaret, false, 0)
+                                    }
                                 }
 
                                 if ( e.key == 'Delete' && isZWS && getSetTagData(sel.anchorNode.nextSibling) ) {

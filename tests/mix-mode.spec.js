@@ -40,6 +40,10 @@ const caretAfterTag = (t, text) => expect.poll(() => t.page.evaluate(text => {
 // "dropdown:show" fires after the binding, so after this the list can be used
 const listShown = (t, count = 1) => expect.poll(() => t.run(tagify => tagify.testEvents.filter(event => event.type == 'dropdown:show').length)).toBeGreaterThanOrEqual(count)
 
+// the text of the highlighted suggestion, read in the page (a locator assertion on the open list can crash Firefox's page).
+// Only once the list is in the page: it is filled before it is put there, and its keys are bound before that
+const activeSuggestion = t => t.run((tagify, active) => tagify.DOM.dropdown.isConnected ? tagify.DOM.dropdown.querySelector(active)?.textContent.trim() : null, sel.dropdownItemActive)
+
 // waits until the suggestions are closed, e.g. before the pattern character is typed again
 const listClosed = t => expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
 
@@ -656,32 +660,90 @@ test.describe('removing tags', () => {
         expect(await t.events('remove')).toHaveLength(1)
     })
 
-    test('#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag', async ({ mount, page, browserName }) => {
-        test.fail(browserName != 'firefox', 'the first two presses remove the line break and the nbsp, then nothing happens and the tag stays')
-
+    test('#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag', async ({ mount, page }) => {
         const t = await mount('<textarea></textarea>',
             el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['kenny', 'stan'], dropdown: { enabled: 1, position: 'text', highlightFirst: true } }))
 
         await t.caret('end')
         await page.keyboard.type('@kenny')
         await listShown(t)
-        await expect(t.suggestion('kenny')).toHaveClass(active)
+        // read in the page: on GitHub's runner a locator assertion on this open list crashed Firefox's page
+        await expect.poll(() => activeSuggestion(t)).toBe('kenny')
         await page.keyboard.press('Enter')
         await listClosed(t)
         await caretAfterTag(t, 'kenny')
         await page.keyboard.press('Enter')
         await page.keyboard.type('@stan')
         await listShown(t, 2)
-        await expect(t.suggestion('stan')).toHaveClass(active)
+        // read in the page: on GitHub's runner a locator assertion on this open list crashed Firefox's page
+        await expect.poll(() => activeSuggestion(t)).toBe('stan')
         await page.keyboard.press('Enter')
         await listClosed(t)
         await caretAfterTag(t, 'stan')
         await page.keyboard.press('Enter')
-        for (let i = 0; i < 6; i++) await page.keyboard.press('Backspace')
+        // the line break, the no-break space after the tag, the tag
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
 
         await expect(t.tag('stan')).toHaveCount(0)
         await expect.poll(() => t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['kenny'])
         await expect(t.original).not.toHaveValue(containing('stan'))
+    })
+
+    test('#1482 Backspace right after a tag removes it when the last tag is readonly', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[b]] and [[{"value":"sig","readonly":true}]]</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/ }))
+
+        await t.caret({ after: 'b' })
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags('sig')
+    })
+
+    test('Delete right after a readonly tag deletes what follows the caret', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[{"value":"ro","readonly":true}]] and [[x]]</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/ }))
+
+        await t.caret({ after: 'ro' })
+        await page.keyboard.press('Delete')
+
+        await t.expectTags('ro', 'x')
+        await expect(t.original).toHaveValue(containing(']]and [['))
+    })
+
+    test('Backspace right after a tag that is still hiding does not remove it a second time', async ({ mount, page }) => {
+        // the tag is hidden for 300 ms before it leaves the input: the clock keeps the key inside that time
+        await page.clock.install()
+
+        const t = await mount('<textarea>ABC [[DEF]] end</textarea>', el => {
+            const tagify = new Tagify(el, { mode: 'mix', pattern: /@/ })
+
+            // the recorded events do not keep the index
+            tagify.removedIndexes = []
+            tagify.on('remove', e => tagify.removedIndexes.push(e.detail.index))
+
+            return tagify
+        })
+
+        await t.pauseClock()
+        await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[0]) })
+        await t.caret({ after: 'DEF' })
+        await page.keyboard.press('Backspace')
+        await t.resumeClock()
+
+        await t.expectTags()
+        expect(await t.run(tagify => tagify.removedIndexes)).toEqual([0])
+    })
+
+    test('with a `beforeKeyDown` hook that answers later, Backspace after the space that follows a tag removes only the space', async ({ mount, page }) => {
+        const t = await mount('<textarea>ABC [[DEF]]&nbsp;</textarea>', el => new Tagify(el, {
+            mode: 'mix', pattern: /@/,
+            // the key's own action is over before Tagify handles the key; `answered` counts the keys handed on to Tagify
+            hooks: { beforeKeyDown: () => new Promise(resolve => setTimeout(() => { window.answered = (window.answered || 0) + 1; resolve() }, 50)) },
+        }))
+
+        await t.caret({ text: ' ' })
+        await page.keyboard.press('Backspace')
+        await expect.poll(() => page.evaluate(() => window.answered)).toBe(1)
+
+        await t.expectTags('DEF')
     })
 
     test('#470 #362 #330 Backspace deletes a tag just made of a suggestion, and the caret stays in the input', async ({ mount, page }) => {
