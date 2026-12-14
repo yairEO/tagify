@@ -1,0 +1,69 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index f960ddf..5e80499 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -515,6 +515,13 @@ export default {
+                                     return
+                                 }
+ 
++                                // with the caret between the input's own children, right after a tag, Chromium and WebKit delete nothing (#1482)
++                                if( e.key == 'Backspace' && sel.type != 'Range' && sel.anchorNode == this.DOM.input && isNodeTag.call(this, sel.anchorNode.childNodes[sel.anchorOffset - 1]) ){
++                                    e.preventDefault()
++                                    this.setStateSelection() // a "remove" listener may inject at the caret (#1366)
++                                    this.removeTags(sel.anchorNode.childNodes[sel.anchorOffset - 1], false, 0)
++                                }
++
+                                 if ( e.key == 'Delete' && isZWS && getSetTagData(sel.anchorNode.nextSibling) ) {
+                                     this.removeTags(sel.anchorNode.nextSibling)
+                                 }
+diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
+index 6761066..969a510 100644
+--- a/tests/mix-mode.spec.js
++++ b/tests/mix-mode.spec.js
+@@ -40,6 +40,10 @@ const caretAfterTag = (t, text) => expect.poll(() => t.page.evaluate(text => {
+ // "dropdown:show" fires after the binding, so after this the list can be used
+ const listShown = (t, count = 1) => expect.poll(() => t.run(tagify => tagify.testEvents.filter(event => event.type == 'dropdown:show').length)).toBeGreaterThanOrEqual(count)
+ 
++// the text of the highlighted suggestion, read in the page (a locator assertion on the open list can crash Firefox's page).
++// Only once the list is in the page: it is filled before it is put there, and its keys are bound before that
++const activeSuggestion = t => t.run((tagify, active) => tagify.DOM.dropdown.isConnected ? tagify.DOM.dropdown.querySelector(active)?.textContent.trim() : null, sel.dropdownItemActive)
++
+ // waits until the suggestions are closed, e.g. before the pattern character is typed again
+ const listClosed = t => expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
+ 
+@@ -638,28 +642,29 @@ test.describe('removing tags', () => {
+         expect((await t.events('remove')).map(event => event.data.value)).toEqual(['a', 'b'])
+     })
+ 
+-    test('#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag', async ({ mount, page, browserName }) => {
+-        test.fail(browserName != 'firefox', 'the first two presses remove the line break and the nbsp, then nothing happens and the tag stays')
+-
++    test('#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag', async ({ mount, page }) => {
+         const t = await mount('<textarea></textarea>',
+             el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['kenny', 'stan'], dropdown: { enabled: 1, position: 'text', highlightFirst: true } }))
+ 
+         await t.caret('end')
+         await page.keyboard.type('@kenny')
+         await listShown(t)
+-        await expect(t.suggestion('kenny')).toHaveClass(active)
++        // read in the page: on GitHub's runner a locator assertion on this open list crashed Firefox's page
++        await expect.poll(() => activeSuggestion(t)).toBe('kenny')
+         await page.keyboard.press('Enter')
+         await listClosed(t)
+         await caretAfterTag(t, 'kenny')
+         await page.keyboard.press('Enter')
+         await page.keyboard.type('@stan')
+         await listShown(t, 2)
+-        await expect(t.suggestion('stan')).toHaveClass(active)
++        // read in the page: on GitHub's runner a locator assertion on this open list crashed Firefox's page
++        await expect.poll(() => activeSuggestion(t)).toBe('stan')
+         await page.keyboard.press('Enter')
+         await listClosed(t)
+         await caretAfterTag(t, 'stan')
+         await page.keyboard.press('Enter')
+-        for (let i = 0; i < 6; i++) await page.keyboard.press('Backspace')
++        // the line break, the no-break space after the tag, the tag
++        for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+ 
+         await expect(t.tag('stan')).toHaveCount(0)
+         await expect.poll(() => t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['kenny'])

@@ -1,0 +1,61 @@
+# Proposal
+
+## Why
+
+In mix mode, tags removed with the keyboard leave no trace in the events, and a tag Tagify refuses leaves a trace in the field:
+
+- Backspace after a tag, Delete before it, or Backspace on a selection that holds tags removes them, and the field is updated, but no `remove` event fires (#422, #335). A `remove` listener that puts the tag's text in its place therefore never runs (#1366). The maintainer decided on 2026-11-29 that every removed tag fires one `remove` (decision 13 of `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`).
+- In Chromium and WebKit, a tag that starts a line cannot be removed with Backspace (#1482): after the line break below it and the no-break space after it are gone, the caret sits in the input itself, right after the tag, and the browser deletes nothing there. Firefox removes it.
+- A tag refused as a duplicate, or as a value outside the whitelist with `enforceWhitelist`, is shown for a second and removed, but the original field keeps it (rows 2.12 and 2.13 of "Deferred: open questions" in `scenarios.md`; decision 55 settles only their events).
+
+This is the first of three changes that fix the known defects of mix mode. The other two are proposed in `design.md` ("The other two changes"); each will be planned and proven on its own.
+
+## What Changes
+
+Three patches in `reference/`, one commit each:
+
+1. **`01-remove-event.patch`**, `src/parts/events.js`, `onMixTagsInput`: where it notices that the browser removed tag elements (their count differs from `tagify.value`) and rebuilds the value from the DOM, it now fires `remove` for each entry of the old value that is gone, with its `index` and `data`, after saving the caret with `setStateSelection()` so that a listener can call `injectAtCaret()`. Four marks go.
+2. **`02-backspace-tag-at-line-start.patch`**, `src/parts/events.js`, the Backspace case of the mix-mode branch of `onKeydown`: when the caret is in the input itself and the node before it is a tag, Tagify removes that tag with `removeTags()` and prevents the browser's own action. One mark goes. The test presses Backspace 3 times instead of 6, and reads the highlighted suggestion through `t.run()` instead of a locator assertion (the Firefox page crash, below).
+3. **`03-refused-tag-leaves-field.patch`**, `src/tagify.js`, `removeTags`: in mix mode a silent removal (the only one is the refused tag's, 1000 ms after it was shown) calls `update()`, which writes the field from the DOM. Two marks go.
+
+The 7 marks removed, all in `tests/mix-mode.spec.js`:
+
+| Patch | Test |
+|---|---|
+| 01 | `#422 #335 Backspace directly after a tag removes it and fires "remove" once` |
+| 01 | `removing tags › Delete directly before a tag removes it and fires "remove" once` |
+| 01 | `removing tags › #1366 a "remove" listener can put the value of a tag removed with Backspace in its place` |
+| 01 | `removing tags › Backspace on a selection across two tags fires "remove" for each of them` |
+| 02 | `removing tags › #1482 Backspace on a new line after a tag on its own line removes the line break and then the tag` (marked for Chromium and WebKit) |
+| 03 | `a refused tag › with \`duplicates: false\`, a second tag with the same value is refused and stays out of the field` |
+| 03 | `a refused tag › with \`enforceWhitelist\`, addTags() with a value outside the whitelist adds nothing, and leaves the field without it` |
+
+The `test.fail(` lines in `tests/*.spec.js` go from 39 to 32.
+
+**The Firefox page crash of the #1482 test.** On GitHub's runner the first attempt of this test crashed Firefox's page in 6 jobs that started between 2026-12-04 14:24 and 2026-12-05 13:22 (UTC), each time at the same line: the second `expect(t.suggestion('stan')).toHaveClass(active)`, a locator assertion on the open list, which `tagify-browser-differences` names as a known crash of Playwright's Firefox. None of the 50 Firefox jobs that ran the whole suite since then (to 2026-12-14) crashed. Patch 02 reads the highlighted suggestion in the page with `t.run()`, the route that skill gives. Since the crash no longer happens, this cannot be proven by its absence; the skill entry in `tagify-ci-and-prs` is updated to say so (task 5.3).
+
+**Can a correct program observe the difference?** Yes:
+
+- `remove` now fires when the keyboard removes a tag in mix mode. Its `detail` has `index` and `data`, but no `tag`: the browser removed the element before Tagify saw it (open question 1).
+- In Chromium and WebKit, Backspace after a tag that starts a line removes it, and `remove` fires with `tag`, `index` and `data`, as for the × button.
+- The original field drops a refused tag when the tag disappears, and a `change` event fires for that.
+
+None of these takes away something a correct program relied on: each is what the README and decision 13 promise. Proposed: a fix, not a breaking change, with the line of `design.md` ("Release notes") (open question 3).
+
+## Capabilities
+
+### New Capabilities
+
+- `mix-mode`: removing tags in mix mode: one `remove` per removed tag, Backspace removes a tag that starts a line, and a refused tag leaves the original field when it disappears.
+
+### Modified Capabilities
+
+None.
+
+## Impact
+
+- **Source**: `src/parts/events.js` (patches 01 and 02) and `src/tagify.js` (patch 03). 20 lines added, none removed. `dist/` is rebuilt at the next release as usual.
+- **Tests**: `tests/mix-mode.spec.js` only: 7 marks removed; in the #1482 test, the number of Backspace presses and the way the highlighted suggestion is read change (open question 2). No assertion changes and no test is added.
+- **README**: unchanged. It says that `remove` fires when "A tag has been removed", which is now true in mix mode too, and it does not list the properties of `detail`.
+- **Records**: rows in "Fixed since" of `decisions.md`; `.agents/skills/tagify-internals/MIX-MODE.md` (two sentences that describe the defects as present), `.agents/skills/tagify-ci-and-prs/SKILL.md` (the flaky-test entry).
+- **Depends on** nothing open. The open changes `fix-keyboard-follow-ups` and `fix-select-mode-delimited-option` are merged and wait only for their archive; neither touches the mix-mode paths of these patches.

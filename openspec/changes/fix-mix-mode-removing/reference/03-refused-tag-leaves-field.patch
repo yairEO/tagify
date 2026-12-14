@@ -1,0 +1,37 @@
+diff --git a/src/tagify.js b/src/tagify.js
+index a0bb61c..a67fbb4 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -1998,6 +1998,10 @@ Tagify.prototype = {
+ 
+                     tag.node.parentNode.removeChild(tag.node)
+ 
++                    // in mix mode the field is written from the DOM, which held the refused tag until now
++                    if( silent && _s.mode == 'mix' )
++                        this.update()
++
+                     if( !silent ){
+                         // this.removeValueById(tagData.__uid)
+                         this.dropdown.refilter()
+diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
+index 969a510..5fdf39f 100644
+--- a/tests/mix-mode.spec.js
++++ b/tests/mix-mode.spec.js
+@@ -1494,8 +1494,6 @@ test.describe('Chrome on Android', () => {
+ 
+ test.describe('a refused tag', () => {
+     test('with `duplicates: false`, a second tag with the same value is refused and stays out of the field', async ({ mount, page }) => {
+-        test.fail(true, 'the refused tag disappears after a second, but the field value keeps `[[{"value":"a","prefix":"@"}]]`, and the typed `@a` is gone')
+-
+         // the refused tag is shown for a second: the clock lets that time pass at once
+         await page.clock.install()
+ 
+@@ -1516,8 +1514,6 @@ test.describe('a refused tag', () => {
+     })
+ 
+     test('with `enforceWhitelist`, addTags() with a value outside the whitelist adds nothing, and leaves the field without it', async ({ mount, page }) => {
+-        test.fail(true, 'the field value keeps `[[{"value":"zzz"}]]` after the tag has disappeared, also after the blur')
+-
+         const t = await mount('<textarea>hi </textarea><button>outside</button>',
+             el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['a', 'b'], enforceWhitelist: true }))
+ 

@@ -1,0 +1,62 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index d906b02..f960ddf 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -720,8 +720,17 @@ export default {
+ 
+             // check if tags were "magically" added/removed (browser redo/undo or CTRL-A -> delete)
+             if( tagsElems.length != lastTagsCount ){
++                var lastValue = this.value
++
+                 this.value = [].map.call(this.getTagElms(), node => getSetTagData(node))
+                 this.update({ withoutChangeEvent:true })
++
++                // the browser removed them (Backspace, Delete, a cut selection): their elements are gone, so the event has no `tag`
++                this.setStateSelection() // a "remove" listener may inject at the caret (#1366)
++                lastValue.forEach((data, index) => {
++                    if( !this.value.some(item => item.__tagId == data.__tagId) )
++                        this.trigger('remove', { index, data })
++                })
+                 return
+             }
+ 
+diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
+index 56e9dfd..6761066 100644
+--- a/tests/mix-mode.spec.js
++++ b/tests/mix-mode.spec.js
+@@ -106,8 +106,6 @@ test('the remove button of a tag removes it from the text and fires "remove" onc
+ })
+ 
+ test('#422 #335 Backspace directly after a tag removes it and fires "remove" once', async ({ mount, page }) => {
+-    test.fail(true, 'the tag is removed and the field updated, but no `remove` fires')
+-
+     const t = await mount('<textarea>hello [[kenny]] and [[stan]] end</textarea>', mix)
+ 
+     await t.caret({ after: 'kenny' })
+@@ -571,8 +569,6 @@ test.describe('removing tags', () => {
+     })
+ 
+     test('Delete directly before a tag removes it and fires "remove" once', async ({ mount, page }) => {
+-        test.fail(true, 'the tag is removed and the field updated, but no `remove` fires')
+-
+         const t = await mount('<textarea>hello [[kenny]] and [[stan]] end</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/ }))
+ 
+         await t.caret({ before: 'stan' })
+@@ -584,8 +580,6 @@ test.describe('removing tags', () => {
+     })
+ 
+     test('#1366 a "remove" listener can put the value of a tag removed with Backspace in its place', async ({ mount, page }) => {
+-        test.fail(true, 'the tag is removed, but no `remove` fires, so nothing is inserted (`some text  and more`)')
+-
+         const t = await mount('<textarea>some text [[{"value":"Dave"}]] and more</textarea>', el => {
+             const tagify = new Tagify(el, { mode: 'mix' })
+ 
+@@ -624,8 +618,6 @@ test.describe('removing tags', () => {
+     })
+ 
+     test('Backspace on a selection across two tags fires "remove" for each of them', async ({ mount, page }) => {
+-        test.fail(true, 'no `remove` fires')
+-
+         const t = await mount('<textarea>one [[a]] two [[b]] three [[c]] four</textarea>', el => new Tagify(el, { mode: 'mix' }))
+ 
+         // from offset 2 of the text "one " to offset 3 of the text " three "
