@@ -160,3 +160,5 @@ Proposed (open question 3), as a fix:
 1. **`remove` without `tag` on the browser's path.** When the browser removes the tag (Backspace or Delete next to it, a deleted selection), the element is gone before Tagify sees it, so `e.detail` has `index` and `data` but no `tag`. Recommended: accept it, and say so in the release notes. The other way keeps a reference to each tag element by `__tagId`, which is more code.
 2. **The #1482 test presses Backspace 3 times instead of 6.** With the fix, 6 presses also remove the line break, the space and `kenny` in Chromium and WebKit, one thing per press; the test expects `kenny` to stay. 3 presses are the line break, the space and the tag, as the title says. The final assertions are unchanged. Recommended: 3.
 3. **Release notes**: a fix, not a breaking change, with the line above. Recommended: as written.
+
+Answered by the maintainer on 2026-12-14: 1, accepted (no `tag` on the browser's path); 2, 3 presses; 3, a fix, with the line above.
