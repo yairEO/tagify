@@ -1,0 +1,162 @@
+# Design
+
+## Context
+
+See `proposal.md` for the motivation. Everything below was run on 2026-12-14 in a scratch worktree of `origin/next` at `12c7782`, with `@playwright/test` 1.66.0 and its builds of Chromium, Firefox (162) and WebKit, on Windows.
+
+### The scope, counted again
+
+The request named 22 marks: 19 in `tests/mix-mode.spec.js`, one in `tests/events.spec.js`, two in `tests/recipes.spec.js`. On `origin/next` there are 17:
+
+- `tests/mix-mode.spec.js` holds 14 `test.fail(` lines, not 19. Commit `6025342` (2026-12-13, "Update the Firefox marks for Firefox 162") removed the five Firefox-only marks of the line-break family: Firefox 162 no longer makes its own line break on Enter, and no longer removes a tag on Backspace with `backspace: false`. That family has no mark left; one of its tests, "Enter after a pattern character that became no tag makes a line break", now carries a mark for every engine (the defect was hidden in Firefox by the browser's own line break).
+- `addTags()` on a field that never had the focus (decision 47, #709) was fixed by `e118717` (2026-12-05); its test in `mix-mode.spec.js` has no mark. Its twin in `tests/recipes.spec.js` ("FAQ: Add a tag at *caret* position in *mixed mode*, in a field never focused the tag and a space go right after the text") still has one: the tag is appended after the trailing `<br>`, so a line break precedes it.
+- The two FAQ recipes are that one and "FAQ: Writing to tagify textarea, parseMixTags() of a saved text on a textarea that already holds the saved text…" (a row of a table, marked by `test.fail(!!defect, defect)`). The third mark of `recipes.spec.js`, "README: Persisted data…", is not mix mode.
+- The `add` detail mark of `events.spec.js` is "in mix mode, "add" gives the tag element and the data of the tag, for a tag chosen from the list and for one added with addMixTags()".
+
+### The three changes
+
+By root cause, the 17 marks fall into three changes of 7, 5 and 5 marks. This change is the first; the other two are described under "The other two changes" and will be planned and proven each in its own change.
+
+| Change | Marks | Root cause |
+|---|---|---|
+| `fix-mix-mode-removing` (this one) | 7 | Removing tags: the path where the browser removes tag elements fires no event; Backspace cannot remove a tag that starts a line in Chromium and WebKit; a silent removal does not rewrite the field |
+| `fix-mix-mode-adding` | 5 | Adding tags: `appendMixTags`, `prefixedTextToTag` and `parseMixTags` |
+| `fix-mix-mode-typing` | 5 | Typing after the pattern character, and the list |
+
+Removing goes first: it holds the oldest issues (#422, #335, #1366, #1482) and the Firefox page crash that the request put in scope, and it touches neither the adding nor the typing paths.
+
+### Cause 1: no `remove` when the browser removes a tag (patch 01)
+
+Backspace after a tag, Delete before it, and Backspace or Delete on a selection are left to the browser: the mix-mode branch of `onKeydown` (`src/parts/events.js`) handles a few cases itself (readonly tags, `backspace: 'edit'`, Android Chrome, a zero-width space before a tag on Delete) and lets the key do its own action in the others. The browser removes the tag element, the `input` event follows, and `onMixTagsInput` notices that the number of tag elements differs from `this.value.length`. It then rebuilds `this.value` from the DOM and calls `update({withoutChangeEvent:true})`, and that is all: nothing compares the old value with the new one, so nothing fires `remove`.
+
+The fix keeps the old value, rebuilds as before, and fires `remove` for each old entry whose `__tagId` is no longer among the new entries (`__tagId` is how `getTagIdx` matches entries; object identity does not hold, `tagify-internals`). `index` is the entry's position in the old value, as `removeTags` gives the position before the removal. Readonly tags that the same handler puts back get a new `__tagId` on the entry itself (`createTagElem` writes it on the object it gets), so they are not reported.
+
+Before the events, the handler calls `setStateSelection()`. The #1366 test calls `tagify.injectAtCaret(e.detail.data.value)` in its listener; `injectAtCaret` inserts at `state.selection.range`, which is otherwise stale or empty here (it is saved on `dropdown.show()` and on blur). With an empty one it falls back to `appendMixTags`, which throws `IndexSizeError` (the defect of the next change).
+
+What the measurements showed (patch 01 alone, Chromium): the four marked tests pass; the other 101 tests of `mix-mode.spec.js` still pass, among them `#713 #658 Backspace at the start…`, `#778 #678 typing and deleting fast…` and `#762 Delete at the end…`, which assert that no `remove` fires.
+
+*Alternative rejected: handle Backspace and Delete next to a tag in `onKeydown` and remove the tag with `removeTags()`.* The decision of which node a key deletes is the browser's (a tag, a zero-width space, a selection across lines); copying it is the code the comment of #762 in that branch says was disabled once for being worse than the defect. The browser's result, read after the fact, is right by construction.
+
+*Alternative rejected: give the event the removed element as `tag`.* The element is gone from the DOM when `onMixTagsInput` runs, and nothing keeps a reference to it: `this.value` holds data, not elements. Keeping one (a map from `__tagId` to element, or reading `removedNodes` in the `MutationObserver`, whose records arrive in no fixed order with the `input` event) is more code for a property the README does not list. Open question 1.
+
+### Cause 2: Backspace cannot remove a tag that starts a line (patch 02)
+
+The scenario of #1482: `@kenny`, Enter on the suggestion, Enter (line break), `@stan`, Enter on the suggestion, Enter. The input's children, then each Backspace (Chromium; WebKit the same):
+
+```
+start  "​" <kenny> " " <BR> "" <stan> " " <BR> "" <BR>   caret: input, offset 8
+BS 1   "​" <kenny> " " <BR> "" <stan> " " <BR>           caret: " ", offset 1
+BS 2   "​" <kenny> " " <BR> "" <stan> <BR>               caret: input, offset 6
+BS 3   (nothing changes, and so on for every further press)
+```
+
+After the second press the caret is in the input itself, between its children, right after `<stan>`. The handler of `onKeydown` finds the tag there (`isCaretAfterTag` is true because the anchor is an element) but leaves the key to the browser, and Chromium and WebKit delete nothing at such a position before a non-editable element. Firefox builds the line differently (`"\n​" <stan>`, from `onInputDOMChange`) and deletes the tag on the third press.
+
+The fix: in that branch, when the key is Backspace, the selection is collapsed, its anchor is `DOM.input` and the child before the caret offset is a tag, Tagify prevents the key, saves the caret (`setStateSelection()`, for the same reason as in cause 1) and removes that tag with `removeTags(tag, false, 0)`. It reads the child at the caret offset, not `lastTagElems[Math.min(lastTagElems.length, sel.anchorOffset) - 1]` as the code above it does: that expression counts tags with an offset that counts all children. The duration 0 removes the element at once, as the browser's own Backspace does; with the hide transition (300 ms) a press during the transition would find the hiding tag again. `removeTags` fires `remove` with `tag`, `index` and `data`, updates the value and the field, and fires `change`.
+
+With the fix the third press removes `stan` in the three engines (Firefox now through the same code). Further presses remove what precedes, one thing each: in Chromium and WebKit the `<BR>`, the no-break space, then `kenny`; in Firefox the zero-width space, the `\n`, the no-break space. The test pressed 6 times, a count that was written down while the tag never went; with 6 presses `kenny` is gone too in Chromium and WebKit, and the test, which expects `tagify.value` to be `['kenny']`, fails there. The test now presses 3 times (the line break, the no-break space, the tag), which is what its title says, and keeps every assertion. Open question 2.
+
+*Alternative rejected: change `onInputDOMChange` so that Chromium's line has Firefox's shape.* Commit `679cec1` ("fixes #1482") went that way: it removes a tag when a removed `<br>` leaves it the last node. Here an empty text node sits between the `<br>` and the tag, the case it misses (row 9 of "Deferred: open questions" in `scenarios.md`). Reacting to every shape of DOM a browser can produce is the slope that commit started on; acting on the caret position covers all shapes where the caret ends next to the tag.
+
+### Cause 3: a refused tag stays in the field (patch 03)
+
+A refused tag is added to the DOM, so the field (written from the DOM in mix mode, `getMixedTagsAsString`) gets it. `postProcessNewTagNode` removes it after 1000 ms with `removeTags(tagElm, true)`. `silent` skips `removeTagsFromValue` and `update()`, which is right in normal mode, where the field is written from `this.value` and the refused tag was never in it. In mix mode nothing rewrites the field, so it keeps the tag, also after a blur.
+
+The fix: in `removeNode` of `removeTags`, after the element is removed, `silent` in mix mode calls `update()`. `postProcessNewTagNode` is the only caller that passes `silent` (`removeTags` also sets it itself for a single refused tag, the same case). `update()` without `withoutChangeEvent` fires `change`: the field changed back, after a `change` that reported the refused tag when it was added.
+
+*Alternative rejected: `update()` for every silent removal, in every mode.* In normal and select mode the field does not change, and a `change` event without a change would be new.
+
+*Not part of the fix:* the typed `@a` of the duplicate test is gone with the refused tag (the mark said so); the test does not assert it, decision 55 does not decide it, and keeping the typed text is the `createInvalidTags: false` setting's job.
+
+### The Firefox page crash
+
+From the logs of the Firefox jobs of the workflow "Tests" (77 jobs, 2026-11-30 to 2026-12-14, read with `gh api`): 6 contain `Page crashed`, all in this test, all in its first attempt, all at line `await expect(t.suggestion('stan')).toHaveClass(active)` (the second list), with the call log `waiting for locator('.tagify__dropdown').locator('.tagify__dropdown__item').filter({ hasText: /^\s*stan\s*$/ })` then `Page crashed`. They started between 2026-12-04 14:24 and 2026-12-05 13:22 UTC. The 50 jobs that ran the whole suite after that did not crash. Which commit made it stop is not known. None of the commits that followed changed this test or `tests/support/` before 2026-12-13 (`6025342` changed only marks of other tests, `e47e239` the number of workers); the source changed in many places that day and after, the stylesheet (`026bffa`) and the list (`9f02267`) among them.
+
+This matches the trait in `tagify-browser-differences` ("Playwright's Firefox can crash the page when a locator assertion waits on elements of the suggestions list while it is open… Routes that held: … reading through `t.run()`"). Patch 02 adds a helper `activeSuggestion(t)` at the top of `tests/mix-mode.spec.js` that reads the text of the highlighted item through `t.run()`, and the test polls it with `expect.poll()` in place of both `toHaveClass(active)` assertions. Other tests of the file keep their `toHaveClass(active)`: none of them crashed.
+
+The helper reads the item only while `DOM.dropdown.isConnected`. A first version read it whether or not the list was in the page, and the test then failed in WebKit in 2 of 20 runs, and in 2 of 60 runs of a copy that logged every key: Enter on `stan` came before the second list was in the page, so nothing chose it. Two facts let it through. `listShown(t, 2)` waits for the second `dropdown:show` since the start, and the first list had fired five (one per character typed after `@k`, and one more as it was chosen), so it did not wait for the second list at all. And `dropdown.show()` fills the list element (and highlights its first item) at once, but puts it in the page from a timer; the timer that binds the list's keys runs before that one. A locator assertion matches only elements in the page, which is why `toHaveClass(active)` never showed this. With `isConnected`, the logging copy passed 100 of 100 runs in WebKit. Other tests that call `listShown(t, 2)` follow it with a locator assertion and are covered the same way.
+
+### The prototype
+
+The three patches together, in the scratch worktree:
+
+- `tests/mix-mode.spec.js` in the three engines: Chromium 105 passed; Firefox 104 passed, 1 skipped; WebKit 104 passed, 1 skipped.
+- Without the source half of the patches (the tests half applied), the 7 tests fail in Chromium, each for the reason of its mark (the #1482 test: `tag('stan')` count 1 where 0 is expected).
+- The suite in three engines (`pnpm run test:browsers`): 3,157 passed, 68 skipped, exit 0. It ran with the first version of the helper of patch 02 (without `isConnected`); after that change, `tests/mix-mode.spec.js` in three engines passed again (313 passed, 2 skipped), and nothing else changed.
+- `pnpm run test:dist`: 1,058 passed, 17 skipped, exit 0.
+- The 7 tests whose marks go, 20 times each in Chromium, Firefox, WebKit and `dist`: 560 passed.
+- `git apply --check` accepts each of the three patches on `origin/next` (`12c7782`), and the tasks of groups 1 to 3 were run as written: every count and `--shortstat` they quote is what the run printed (task 2.2 was run with the first version of the helper, which waits less; the two failures it expects come later, at the removal of the tag).
+
+### Not verified
+
+- Firefox before 162. The mix-mode branch of `onKeydown` runs inside the promise of `hooks.beforeKeyDown`; Firefox up to 161 did the key's own action before such a callback (`tagify-internals`, "Keys"). There, patch 02 would read the caret after the browser's own Backspace; it acts only if a tag is then the node before the caret, which after a deletion is rare (a zero-width space separates adjacent tags) but possible. Not testable here: Playwright 1.66 ships Firefox 162 only.
+- Desktop browsers; Android Chrome, whose Backspace takes its own branch (`isChromeAndroidBrowser()`) before patch 02's.
+- Undo and redo (Control+Z, Control+Y) that bring tags back or remove them again: they go through the same `onMixTagsInput` path and fire `remove` for what they remove. Decision 52 records that Control+Z can bring a tag back without its data in WebKit; not tried.
+- Whether the Firefox page crash is gone for good, or whether the `t.run()` route prevents it: it has not happened since 2026-12-05, with or without the route.
+- `mixMode.integrated`: the paths changed here do not read `DOM.originalInput`, so it should behave the same; no test covers removing there.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- One `remove` per tag removed in mix mode, by any means (`specs/mix-mode/spec.md`).
+- Backspace removes a tag that starts a line, in the three engines.
+- A refused tag leaves the original field when it disappears.
+- The 7 marks go; the #1482 test reads the open list in the page.
+
+**Non-Goals:**
+
+- The adding and typing defects of mix mode (the other two changes).
+- The `tag` property of `remove` on the browser's path (open question 1).
+- Undo of a removed tag (decision 52).
+- Rebuilding or committing `dist/`.
+
+## Decisions
+
+1. **Read the browser's result for cause 1, act on the caret for cause 2.** Cause 1 compares the value before and after the browser's own action; cause 2 replaces the browser's action only where it does nothing. Where the browser deletes, Tagify still lets it.
+2. **Save the caret before each `remove` of the keyboard paths**, so that a listener can insert at the caret (#1366).
+3. **Rewrite the field after a silent removal in mix mode only.**
+4. **The #1482 test presses Backspace 3 times and reads the open list through `t.run()`** (open question 2).
+
+## The other two changes
+
+Each will be its own OpenSpec change, planned and proven like this one. Causes read in the code, not yet proven by a patch.
+
+**`fix-mix-mode-adding`** (5 marks):
+
+- `tests/mix-mode.spec.js`, `addTags() › adds the tag at the caret of the focused field, and fires "add" once`: `appendMixTags` (`src/tagify.js`), when no caret was saved, calls `setStateSelection()` and then `range.setStart(this.DOM.input, range.endOffset)`: the offset belongs to the text node that holds the caret, not to the input, so it throws `IndexSizeError`.
+- `tests/recipes.spec.js`, `FAQ: Add a tag at *caret* position in *mixed mode*, in a field never focused…`: the same branch appends the tag with `appendChild`, after the trailing `<br>` that Tagify keeps at the end, so a line break precedes the tag.
+- `tests/mix-mode.spec.js`, `settings › \`mixMode.insertAfterTag\` given as a Node…` (decision 42): `applySettings` merges the settings with `extend()`, which copies every object that `isObject()` accepts into a plain object; a Text node is such an object, so `settings.mixMode.insertAfterTag` is `{}` and `insertBefore` throws in `prefixedTextToTag` before the value is updated and `add` fires.
+- `tests/events.spec.js`, `in mix mode, "add" gives the tag element and the data of the tag…`: `prefixedTextToTag` fires `add` with `tag: newTag`, the object `{tagElm, tagData, aggregatedInvalidInput}` of `prepareNewTagNode`, and no `index`; `appendMixTags` fires one `add` with `{tags}` for all tags.
+- `tests/recipes.spec.js`, `FAQ: Writing to tagify textarea, parseMixTags() of a saved text on a textarea that already holds the saved text…`: `parseMixTags` checks each tag against `this.value` for duplicates but does not empty it first, so with `duplicates: false` every tag of the loaded value counts as a duplicate of itself and is written as text, while `this.value` keeps the old entries.
+
+**`fix-mix-mode-typing`** (5 marks):
+
+- `the pattern character opens the suggestions only after a character of \`mixTagsAllowedAfter\`` (decision 12) and `pasting › with \`pasteAsTags\`, a pattern character that directly follows a letter makes no tag`: `onMixTagsInput` matches the pattern anywhere in the text before the caret, and `convertPastedTextToMixTags` tests `mixTagsAllowedAfter` on the character after the matched value; neither tests the character before the pattern character.
+- `line breaks › Enter after a pattern character that became no tag makes a line break`: the Enter case of the mix-mode branch of `onKeydown` returns while `state.tag` is set, and `state.tag` stays set for text such as `a@b.com now` that no list is shown for.
+- `typing after the pattern character › #366 with \`duplicates: true\`, a whitelisted value that is a tag already is still offered`: `applySettings` sets `dropdown.includeSelectedTags` from `duplicates` only when it is `undefined`, but its default in `defaults.js` is `false`, so it never is.
+- `a list shown within 100 ms after the previous one closed can still choose a suggestion`: the list's state after `dropdown.hide()` (`state.dropdown.visible` stays truthy for 100 ms); to be diagnosed.
+
+Not marked, seen on the way, for `fix-mix-mode-typing`: the mix-mode branch prevents Enter only inside the promise of `beforeKeyDown` (the other modes prevent it synchronously, `tagify-internals`). That is a probable cause of the Firefox line breaks that Firefox 162 no longer shows (the row of 2026-12-13 in "Fixed since" leaves the cause open).
+
+## Risks / Trade-offs
+
+- **`remove` now fires on paths where listeners never saw it** → what the README and decision 13 promise; the release notes say so. A listener that reads `e.detail.tag` gets `undefined` on the browser's path (open question 1).
+- **A `change` event when a refused tag leaves a mix field** → the field really changes back.
+- **Patch 02 replaces the browser's Backspace in one caret position**, also in Firefox, which handled it → the result is the same as Firefox's (the tag goes), and `remove` and `change` fire as for the × button.
+
+## Migration Plan
+
+Three fix commits, one per patch, each with its marks; then one commit with the records. Rollback: revert the commits.
+
+## Release notes
+
+Proposed (open question 3), as a fix:
+
+> Mix mode: removing a tag with Backspace, Delete or a deleted selection fires `remove` for each tag, with `index` and `data` (#422, #335, #1366). Backspace removes a tag that starts a line in Chrome and Safari (#1482). A refused tag no longer stays in the original field after it disappears.
+
+## Open Questions
+
+1. **`remove` without `tag` on the browser's path.** When the browser removes the tag (Backspace or Delete next to it, a deleted selection), the element is gone before Tagify sees it, so `e.detail` has `index` and `data` but no `tag`. Recommended: accept it, and say so in the release notes. The other way keeps a reference to each tag element by `__tagId`, which is more code.
+2. **The #1482 test presses Backspace 3 times instead of 6.** With the fix, 6 presses also remove the line break, the space and `kenny` in Chromium and WebKit, one thing per press; the test expects `kenny` to stay. 3 presses are the line break, the space and the tag, as the title says. No assertion changes. Recommended: 3.
+3. **Release notes**: a fix, not a breaking change, with the line above. Recommended: as written.
