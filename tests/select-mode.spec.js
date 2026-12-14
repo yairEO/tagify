@@ -1001,6 +1001,17 @@ test.describe('with `enforceWhitelist`, the text of the value', () => {
         expect(await page.evaluate(() => window.asked)).toBe(1)
     })
 
+    test('#880 Delete in the text of the value removes the whole value, as Backspace does', async ({ mount, page }) => {
+        const t = await mount('<input value="Apple">', select, { enforceWhitelist: true, whitelist: ['Apple', 'Banana'] })
+
+        await valueText(t).click()
+        await listListens(t)
+        await page.keyboard.press('Delete')
+
+        await t.expectTags()
+        expect(await t.events('remove')).toHaveLength(1)
+    })
+
     test('#880 Backspace while the list listens removes the value once, also with a `beforeRemoveTag` hook that waits', async ({ mount, page }) => {
         const t = await mount('<input value="Apple">', el => new Tagify(el, {
             mode: 'select',
