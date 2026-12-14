@@ -904,6 +904,26 @@ test.describe('where the focus goes', () => {
         await t.expectTags('a')
         await expect(t.dropdown).toHaveCount(0)
     })
+
+    test('fuzz: Tab right after the text of the value was deleted moves to the next field and leaves no list', async ({ mount, page }) => {
+        // deleting the text asks for the list again, and the list is drawn from a timer: the Tab comes before that timer
+        // runs, so a list closed by the key itself would be drawn again, with the focus gone
+        await page.clock.install()
+
+        const t = await mount('<input value="apple"><input id="next">', select)
+
+        await t.pauseClock()
+        await valueText(t).click()
+        await page.clock.runFor(300)
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press('Tab')
+        await t.resumeClock()
+
+        await expect(page.locator('#next')).toBeFocused()
+        await t.expectTags()
+        await expect(t.dropdown).toHaveCount(0)
+    })
 })
 
 test.describe('with `enforceWhitelist`, the text of the value', () => {
