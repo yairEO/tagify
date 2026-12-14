@@ -422,6 +422,24 @@ test.describe('removeAllTags()', () => {
         expect(await t.events('remove')).toEqual([{ type: 'remove' }])
     })
 
+    test('called in the same moment as `dropdown.show()`, puts the focus back in the input', async ({ mount }) => {
+        const t = await mount('<input value="a"><button>elsewhere</button>', el => new Tagify(el, { whitelist: ['ab', 'ac'], dropdown: { enabled: 0 } }))
+
+        // a list that was shown and closed is out of the page until it is drawn again, from a timer
+        await t.input.click()
+        await t.listReady()
+        await t.run(tagify => { tagify.dropdown.hide() })
+        await expect.poll(() => t.run(tagify => !tagify.state.dropdown.visible)).toBe(true)
+        await t.run(tagify => {
+            document.querySelector('button').focus()
+            tagify.dropdown.show()
+            tagify.removeAllTags()
+        })
+
+        await t.expectTags()
+        await expect(t.input).toBeFocused()
+    })
+
     test('#769 with `withoutChangeEvent: true`, removes the tags and fires no "change"', async ({ mount }) => {
         const t = await mount('<input value="a,b">')
 
