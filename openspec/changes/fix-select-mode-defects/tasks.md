@@ -732,6 +732,8 @@ A code review of the pull request listed seven findings. Each was checked with a
 - R.6 Dropped (2026-12-13): `removeAllTags()` losing the focus with `dropdown.position: 'manual'`. A list built from the template is connected to the document of the parser until something attaches it, so `isConnected` is `true` there; it is `false` only once `hide()` took the list out, which is the moment #903 is about.
 - R.7 Dropped (2026-12-13): the X button with a `beforeRemoveTag` hook that rejects. The click focuses the X itself, which stays with the value, so the focus never leaves the field.
 
+- [x] R.8 (2026-12-14, from the `fuzz` job of CI, seeds `1643043080` and `1314826775`) After the text of a select value was deleted, Tab could leave the list open with the focus on `<body>`. Deleting asks for the list again from a timer; since patch 04 the Tab closed the list in the key's own task, before that timer, which then drew the list again. The Tab now closes the list from a timer, which runs after the one of the deleting, as the blur that patch 04 took away did. New test `fuzz: Tab right after the text of the value was deleted moves to the next field and leaves no list`, with a paused clock. Not fixed here: the cause under it, a `hide()` before the timer of a `show()` is undone by it, which decision 54 and the two marks of `a list closed before it was drawn` (`dropdown.spec.js`) already record.
+
 Seen while testing R.3, not fixed here: in Firefox a click on the input of a Tagify inside a shadow root closes the list it opens, since the click handler on the document sees the host as the target, as a click outside the field.
 
 ## Workflow follow-up (for the orchestrating session, not for the applier)
