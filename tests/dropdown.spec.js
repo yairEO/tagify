@@ -2071,6 +2071,20 @@ test.describe('a list closed before it was drawn', () => {
         await t.expectTags('Homer')
     })
 
+    // each row: what a button outside the field does on `mouseup`. The `click` follows before the list is drawn
+    for (const [what, focuses] of [['calls `dropdown.show()`', false], ['focuses the field', true]])
+        test(`a button outside the field that ${what} on mouseup opens the list, and its click does not close it`, async ({ mount, page }) => {
+            const t = await mount('<input><button id="outside">open</button>', fruit, { dropdown: { enabled: 0 } })
+
+            await t.run((tagify, focuses) => {
+                document.querySelector('#outside').addEventListener('mouseup', () => focuses ? tagify.DOM.input.focus() : tagify.dropdown.show())
+            }, focuses)
+            await page.locator('#outside').click()
+
+            await t.listReady()
+            await expect(t.suggestions).toHaveText(['apple', 'banana'])
+        })
+
     test('`dropdown.show(null)` shows the whole list', async ({ mount }) => {
         const t = await mount('<input>', fruit, { whitelist: ['ab', 'cd'] })
 
