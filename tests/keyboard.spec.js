@@ -274,6 +274,23 @@ test.describe('Tab and Enter with suggestions', () => {
             await t.expectTags(...tags)
         })
 
+    test('#1512 with `enforceWhitelist`, a completed suggestion edited to a text outside the whitelist is refused, and the suggestion is not added', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { whitelist: ['apple', 'banana'], enforceWhitelist: true }))
+
+        await t.type('ap')
+        await expect(t.suggestion('apple')).toHaveClass(active)
+        await t.listReady()
+        await t.press('Tab')
+        await expect(t.input).toHaveText('apple')
+        await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
+
+        await t.type('pie')
+        await t.press('Enter')
+
+        expect((await t.events('invalid')).map(event => event.data.value)).toEqual(['applepie'])
+        await t.expectTags()
+    })
+
     // each row: an edit that leaves the completed text as it was
     for (const [how, keys] of [['a space', ['Space']], ['a letter typed and deleted', ['x', 'Backspace']]])
         test(`#1512 after Tab completed a suggestion to its \`mapValueTo\` text, ${how} and Enter add the suggestion`, async ({ mount }) => {
