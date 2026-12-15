@@ -197,6 +197,7 @@ export function unaccent( s ){
 export function getNodeHeight( node ){
     var height, clone = node.cloneNode(true)
     clone.style.cssText = "position:fixed; top:-9999px; opacity:0"
+    clone.removeAttribute('popover') // a closed popover is not displayed, so it has no height
     document.body.appendChild(clone)
     height = clone.clientHeight
     clone.parentNode.removeChild(clone)
