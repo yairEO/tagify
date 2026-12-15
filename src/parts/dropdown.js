@@ -19,6 +19,7 @@ export default {
 
     refs(){
         this.DOM.dropdown = this.parseTemplate('dropdown', [this.settings])
+        this.DOM.dropdown.remove() // out of the document it was parsed in, so that it has a parent only once it is shown
         this.DOM.dropdown.content = this.DOM.dropdown.querySelector("[data-selector='tagify-suggestions-wrapper']")
     },
 
@@ -152,7 +153,7 @@ export default {
             isManual = this.settings.dropdown.position == 'manual' && !overrideManual;
 
         // if there's no dropdown, this means the dropdown events aren't binded
-        if( !dropdown || !document.body.contains(dropdown) || isManual ) return;
+        if( !dropdown?.parentNode || isManual ) return;
 
         window.removeEventListener('resize', this.dropdown.position)
         this.dropdown.events.binding.call(this, false) // unbind all events
@@ -218,7 +219,7 @@ export default {
 
         // if the dropdown has yet to be appended to the DOM,
         // append the dropdown to the body element & handle events
-        if( !document.body.contains(this.DOM.dropdown) ){
+        if( !this.DOM.dropdown.isConnected ){
             this.DOM.dropdown.classList.add( _s.classNames.dropdownInital )
             this.dropdown.position(ddHeight)
             appendTarget.appendChild(this.DOM.dropdown)
@@ -226,7 +227,8 @@ export default {
             // in the top layer the list is painted above everything: a modal dialog, a fullscreen element, and any
             // z-index or overflow of its ancestors. Its position is then against the document, wherever it is appended
             this.DOM.dropdown.popover = 'manual'
-            this.DOM.dropdown.showPopover()
+            // the dialog around the field may have left the page since "show" was called
+            appendTarget.isConnected && this.DOM.dropdown.showPopover()
 
             setTimeout(() =>
                 this.DOM.dropdown.classList.remove( _s.classNames.dropdownInital )
@@ -272,10 +274,9 @@ export default {
      * (shown above/below or next to typed text for mix-mode)
      */
     position( ddHeight ){
-        var _sd = this.settings.dropdown,
-            appendTarget = this.dropdown.getAppendTarget();
+        var _sd = this.settings.dropdown;
 
-        if( _sd.position == 'manual' || !appendTarget) return
+        if( _sd.position == 'manual' ) return
 
         var rect, top, bottom, left, width,
             isPlacedAbove, hasSpaceOnRight,

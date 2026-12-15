@@ -1921,6 +1921,95 @@ test.describe('the list in special places', () => {
 
         expect(await t.run(tagify => tagify.DOM.dropdown.parentElement == document.body)).toBe(true)
     })
+
+    test('#1222 with the whole page shown fullscreen, the list closes when the field loses the focus', async ({ mount, page }) => {
+        const t = await mount('<button id="go">fs</button><input><p id="outside" style="margin-top:300px">outside</p>', el => {
+            document.querySelector('#go').addEventListener('click', () => document.documentElement.requestFullscreen())
+
+            return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } })
+        })
+
+        await page.locator('#go').click()
+        await expect.poll(() => page.evaluate(() => document.fullscreenElement == document.documentElement)).toBe(true)
+        await t.input.click()
+        await t.listReady()
+        await expect(t.suggestions).toHaveCount(2)
+
+        await page.locator('#outside').click()
+
+        await expect(t.dropdown).toHaveCount(0)
+    })
+
+    test('#1222 in a modal dialog inside a shadow root, `dropdown.hide()` removes the list', async ({ mount }) => {
+        const t = await mount('<div id="root"></div><input>', el => {
+            const dialog = document.createElement('dialog')
+
+            document.querySelector('#root').attachShadow({ mode: 'open' }).append(dialog)
+            dialog.append(el)
+            dialog.showModal()
+
+            return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } })
+        })
+
+        await t.run(tagify => { tagify.dropdown.show() })
+        await t.listReady()
+        expect(await t.run(tagify => tagify.DOM.dropdown.parentNode.nodeName)).toBe('DIALOG')
+
+        await t.run(tagify => { tagify.dropdown.hide() })
+
+        expect(await t.run(tagify => tagify.DOM.dropdown.isConnected)).toBe(false)
+    })
+
+    // each row: when the dialog leaves the page
+    for (const [when, whileOpen] of [['while the list is open', true], ['before the list is drawn', false]])
+        test(`#1222 a dialog removed from the page ${when}: no error, and \`destroy()\` leaves no listener on the page`, async ({ mount }) => {
+            const t = await mount('<dialog id="host"><input></dialog>', el => {
+                // the listeners now on the window and the document, by event name
+                window.listening = { keydown: new Set(), scroll: new Set(), resize: new Set() }
+
+                for (const target of [window, document]) {
+                    const { addEventListener, removeEventListener } = target
+
+                    target.addEventListener = function (name, fn, ...rest) { window.listening[name]?.add(fn); return addEventListener.call(this, name, fn, ...rest) }
+                    target.removeEventListener = function (name, fn, ...rest) { window.listening[name]?.delete(fn); return removeEventListener.call(this, name, fn, ...rest) }
+                }
+
+                document.querySelector('#host').showModal()
+
+                return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } })
+            })
+
+            await t.run((tagify, whileOpen) => {
+                tagify.dropdown.show()
+                if (!whileOpen) document.querySelector('#host').remove()
+            }, whileOpen)
+            await t.listReady()
+
+            // the list's own listeners are there, so that their absence below means something
+            expect(await t.run(() => window.listening.scroll.size)).toBe(1)
+
+            await t.run(tagify => {
+                document.querySelector('#host')?.remove()
+                tagify.destroy()
+            })
+
+            expect(await t.run(() => Object.values(window.listening).map(listeners => listeners.size))).toEqual([0, 0, 0])
+        })
+
+    test('#1222 the styles a page gives the list through `dropdown.classname` apply', async ({ mount }) => {
+        const t = await mount('<style>.mine { background:rgb(1, 2, 3); color:rgb(4, 5, 6); padding:4px; margin-left:7px; border:2px solid }</style><input>', el => {
+            // after tagify.css, as a page that customizes it loads its styles
+            document.head.append(document.querySelector('style'))
+
+            return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, classname: 'mine' } })
+        })
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(2)
+
+        for (const [property, value] of [['background-color', 'rgb(1, 2, 3)'], ['color', 'rgb(4, 5, 6)'], ['padding-left', '4px'], ['margin-left', '7px'], ['border-left-width', '2px']])
+            await expect(t.dropdown).toHaveCSS(property, value)
+    })
 })
 
 test.describe('a list closed before it was drawn', () => {
