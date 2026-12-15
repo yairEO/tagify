@@ -1,0 +1,100 @@
+diff --git a/README.md b/README.md
+index a13da58..e3c19c5 100644
+--- a/README.md
++++ b/README.md
+@@ -1255,5 +1255,5 @@ dropdown.*closeOnSelect*       | <sub>Boolean</sub>           | true
+ dropdown.*clearOnSelect*       | <sub>Boolean</sub>           | true                                        | Clear the typed text after selecting a suggestion. `false` keeps it
+ dropdown.*mapValueTo*          | <sub>Function/String</sub>   |                                             | If whitelist is an Array of Objects:<br>Ex. `[{value:'foo', email:'foo@a.com'},...]`)<br> this setting controlls which data <em>key</em> will be printed in the dropdown.<br> Ex.1: `mapValueTo: data => "To:" + data.email`<br>Ex.2: `mapValueTo: "email"`
+ dropdown.*searchKeys*          | <sub>Array</sub>             | <sub>`["value", "searchBy"]`</sub>          | When a user types something and trying to match the whitelist items for suggestions, this setting allows matching other keys of a whitelist objects
+-dropdown.*appendTarget*        | <sub>HTMLNode/Function</sub> | `document.body`                             | Target-Node which the *suggestions dropdown* is appended to (*only when rendered*). If used as a function, should return a DOM node. The dropdown is shown as a popover, above everything else on the page and placed below the field wherever it is appended (not with `position: 'manual'`)
++dropdown.*appendTarget*        | <sub>HTMLNode/Function</sub> | the closest `dialog`, popover or fullscreen element around the field, else `document.body` | Target-Node which the *suggestions dropdown* is appended to (*only when rendered*). If used as a function, should return a DOM node. In a modal `dialog` or a fullscreen element, the target must be inside it too: what is outside cannot be clicked. The dropdown is shown as a popover, above everything else on the page and placed below the field wherever it is appended (not with `position: 'manual'`)
+ dropdown.*placeAbove*          | <sub>Boolean</sub>           |                                             | If defined, will force the placement of the dropdown in respect to the Boolean value: `true` will always show the suggestions dropdown above the input field and `false` will always show it below. By default this setting it not defined and the placement of the dropdown is automatically decided according to the space availble, where opening it *below* the input is preferred.
+diff --git a/src/parts/defaults.js b/src/parts/defaults.js
+index feba1fc..413482a 100644
+--- a/src/parts/defaults.js
++++ b/src/parts/defaults.js
+@@ -90,7 +90,7 @@ export default {
+         closeOnSelect      : true,   // closes the dropdown after selecting an item
+         clearOnSelect      : true,   // after selecting a suggetion, should the typed text input remain or be cleared
+         position           : 'all',  // 'manual' / 'text' / 'all'
+-        appendTarget       : null    // defaults to document.body once DOM has been loaded
++        appendTarget       : null    // defaults to the dialog, popover or fullscreen element around the field, or else document.body
+     },
+ 
+     hooks: {
+diff --git a/src/parts/dropdown.js b/src/parts/dropdown.js
+index 0ceb6da..6f07583 100644
+--- a/src/parts/dropdown.js
++++ b/src/parts/dropdown.js
+@@ -199,7 +199,10 @@ export default {
+ 
+     getAppendTarget() {
+         var _sd = this.settings.dropdown;
+-        return typeof _sd.appendTarget === 'function' ? _sd.appendTarget() : _sd.appendTarget;
++        return (typeof _sd.appendTarget === 'function' ? _sd.appendTarget() : _sd.appendTarget)
++            // by default the dialog, popover or fullscreen element around the field, if any: what is outside a modal
++            // dialog or a fullscreen element cannot be clicked
++            || this.DOM.scope.closest('dialog, [popover], :fullscreen') || document.body;
+     },
+ 
+     render(){
+diff --git a/src/tagify.js b/src/tagify.js
+index 48a5ef4..975bdf4 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -204,7 +204,8 @@ Tagify.prototype = {
+             _s.dropdown.enabled = false;
+         }
+ 
+-        _s.dropdown.appendTarget = settings.dropdown?.appendTarget || document.body;
++        // the merge of the settings copies objects, and a DOM node does not survive the copy
++        _s.dropdown.appendTarget = settings.dropdown?.appendTarget;
+ 
+         if ( _s.dropdown.includeSelectedTags === undefined )
+             _s.dropdown.includeSelectedTags = _s.duplicates;
+diff --git a/tests/dropdown.spec.js b/tests/dropdown.spec.js
+index 1aeb189..92c8711 100644
+--- a/tests/dropdown.spec.js
++++ b/tests/dropdown.spec.js
+@@ -1861,6 +1861,21 @@ test.describe('the list in special places', () => {
+ 
+             return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } })
+         }],
++        ['#1222 in a modal dialog, a field without `appendTarget`', '<dialog id="host" style="width:300px"><input></dialog>', el => {
++            document.querySelector('#host').showModal()
++
++            return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } })
++        }],
++        ['#1108 in an element shown fullscreen, a field without `appendTarget`',
++            '<div id="host" style="margin:100px 0 0 200px; background:#fff"><button id="go">fs</button><input></div>', el => {
++                document.querySelector('#go').addEventListener('click', () => document.querySelector('#host').requestFullscreen())
++
++                return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } })
++            },
++            async page => {
++                await page.locator('#go').click()
++                await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('host')
++            }],
+     ]
+ 
+     for (const [where, html, init, before] of placements)
+@@ -1893,6 +1908,19 @@ test.describe('the list in special places', () => {
+ 
+             expect(await page.evaluate(() => document.querySelector('#host')?.matches(':modal, :popover-open, :fullscreen') ?? true)).toBe(true)
+         })
++
++    test('#1222 in a modal dialog, `appendTarget: document.body` puts the list in the body, as set', async ({ mount }) => {
++        const t = await mount('<dialog id="host"><input></dialog>', el => {
++            document.querySelector('#host').showModal()
++
++            return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: document.body } })
++        })
++
++        await t.input.click()
++        await expect(t.suggestions).toHaveCount(2)
++
++        expect(await t.run(tagify => tagify.DOM.dropdown.parentElement == document.body)).toBe(true)
++    })
+ })
+ 
+ test.describe('a list closed before it was drawn', () => {

@@ -1,0 +1,248 @@
+diff --git a/README.md b/README.md
+index 22b081f..a13da58 100644
+--- a/README.md
++++ b/README.md
+@@ -172,7 +172,7 @@ var tagify = new Tagify(...)
+ * Has built-in CSS loader, if needed (Ex. <em>AJAX</em> whitelist pulling)
+ * Tags can be trimmed via `hellip` by giving `max-width` to the `tag` element in your `CSS`
+ * RTL alignment ([See demo](https://yaireo.github.io/tagify/#section-rtl))
+-* Modern evergreen browsers only — see `browserslist` in [`package.json`](package.json) (Internet Explorer is not supported)
++* Modern evergreen browsers only — see `browserslist` in [`package.json`](package.json) (Internet Explorer is not supported). The suggestions list needs the [Popover API](https://developer.mozilla.org/en-US/docs/Web/API/Popover_API)
+ * Many useful custom [events](#events)
+ * Original input/textarea element values kept in sync with Tagify
+ 
+@@ -1255,5 +1255,5 @@ dropdown.*closeOnSelect*       | <sub>Boolean</sub>           | true
+ dropdown.*clearOnSelect*       | <sub>Boolean</sub>           | true                                        | Clear the typed text after selecting a suggestion. `false` keeps it
+ dropdown.*mapValueTo*          | <sub>Function/String</sub>   |                                             | If whitelist is an Array of Objects:<br>Ex. `[{value:'foo', email:'foo@a.com'},...]`)<br> this setting controlls which data <em>key</em> will be printed in the dropdown.<br> Ex.1: `mapValueTo: data => "To:" + data.email`<br>Ex.2: `mapValueTo: "email"`
+ dropdown.*searchKeys*          | <sub>Array</sub>             | <sub>`["value", "searchBy"]`</sub>          | When a user types something and trying to match the whitelist items for suggestions, this setting allows matching other keys of a whitelist objects
+-dropdown.*appendTarget*        | <sub>HTMLNode/Function</sub> | `document.body`                             | Target-Node which the *suggestions dropdown* is appended to (*only when rendered*). If used as a function, should return a DOM node.
++dropdown.*appendTarget*        | <sub>HTMLNode/Function</sub> | `document.body`                             | Target-Node which the *suggestions dropdown* is appended to (*only when rendered*). If used as a function, should return a DOM node. The dropdown is shown as a popover, above everything else on the page and placed below the field wherever it is appended (not with `position: 'manual'`)
+ dropdown.*placeAbove*          | <sub>Boolean</sub>           |                                             | If defined, will force the placement of the dropdown in respect to the Boolean value: `true` will always show the suggestions dropdown above the input field and `false` will always show it below. By default this setting it not defined and the placement of the dropdown is automatically decided according to the space availble, where opening it *below* the input is preferred.
+diff --git a/src/parts/dropdown.js b/src/parts/dropdown.js
+index 32c5046..0ceb6da 100644
+--- a/src/parts/dropdown.js
++++ b/src/parts/dropdown.js
+@@ -220,6 +220,11 @@ export default {
+             this.dropdown.position(ddHeight)
+             appendTarget.appendChild(this.DOM.dropdown)
+ 
++            // in the top layer the list is painted above everything: a modal dialog, a fullscreen element, and any
++            // z-index or overflow of its ancestors. Its position is then against the document, wherever it is appended
++            this.DOM.dropdown.popover = 'manual'
++            this.DOM.dropdown.showPopover()
++
+             setTimeout(() =>
+                 this.DOM.dropdown.classList.remove( _s.classNames.dropdownInital )
+             )
+@@ -269,14 +274,11 @@ export default {
+ 
+         if( _sd.position == 'manual' || !appendTarget) return
+ 
+-        var rect, top, bottom, left, width, ancestorsOffsets,
++        var rect, top, bottom, left, width,
+             isPlacedAbove, hasSpaceOnRight,
+             cssTop, cssLeft,
+             ddElm = this.DOM.dropdown,
+             isRTL = _sd.RTL,
+-            isDefaultAppendTarget = appendTarget === document.body,
+-            isSelfAppended = appendTarget === this.DOM.scope,
+-            appendTargetScrollTop = isDefaultAppendTarget ? window.pageYOffset : appendTarget.scrollTop,
+             root = document.fullscreenElement || document.webkitFullscreenElement || document.documentElement,
+             viewportHeight = root.clientHeight,
+             viewportWidth = Math.max(root.clientWidth || 0, window.innerWidth || 0),
+@@ -286,33 +288,6 @@ export default {
+ 
+         ddHeight = ddHeight || ddElm.clientHeight
+ 
+-        function getAncestorsOffsets(p){
+-            var top = 0, left = 0;
+-
+-            p = p.parentNode;
+-
+-            // when in element-fullscreen mode, do not go above the fullscreened-element
+-            while(p && p != root){
+-                top += p.offsetTop || 0
+-                left += p.offsetLeft || 0
+-                p = p.parentNode
+-            }
+-
+-            return {top, left};
+-        }
+-
+-        function getAccumulatedAncestorsScrollTop() {
+-            var scrollTop = 0,
+-                p = _sd.appendTarget.parentNode;
+-
+-            while(p){
+-                scrollTop += p.scrollTop || 0;
+-                p = p.parentNode
+-            }
+-
+-            return scrollTop;
+-        }
+-
+         if( !this.state.dropdown.visible ) return
+ 
+         if( positionTo == 'text' ){
+@@ -324,21 +299,13 @@ export default {
+         }
+ 
+         else{
+-            ancestorsOffsets = getAncestorsOffsets(appendTarget)
+             rect   = ddTarget.getBoundingClientRect()
+-            top    = isSelfAppended ? -1 : rect.top - ancestorsOffsets.top
+-            bottom = (isSelfAppended ? rect.height : rect.bottom - ancestorsOffsets.top) - 1
+-            left   = isSelfAppended ? -1 : rect.left - ancestorsOffsets.left
++            top    = rect.top
++            bottom = rect.bottom - 1
++            left   = rect.left
+             width  = rect.width + 'px'
+         }
+ 
+-        // if the "append target" isn't the default, correct the `top` variable by ignoring any scrollTop of the target's Ancestors
+-        if( !isDefaultAppendTarget ) {
+-            let accumulatedAncestorsScrollTop = getAccumulatedAncestorsScrollTop()
+-            top += accumulatedAncestorsScrollTop
+-            bottom += accumulatedAncestorsScrollTop
+-        }
+-
+         top = Math.floor(top)
+         bottom = Math.ceil(bottom)
+ 
+@@ -346,7 +313,7 @@ export default {
+         hasSpaceOnRight = viewportWidth - left < MIN_DISTANCE_FROM_VIEWPORT_H_EDGE;
+ 
+         // flip vertically if there is no space for the dropdown below the input
+-        cssTop = (isPlacedAbove ? top : bottom) + appendTargetScrollTop;
++        cssTop = (isPlacedAbove ? top : bottom) + window.pageYOffset;
+ 
+         // "pageXOffset" property is an alias for "scrollX"
+         cssLeft = (left + (isRTL ? (rect.width || 0) : 0) + window.pageXOffset);
+diff --git a/src/parts/helpers.js b/src/parts/helpers.js
+index aded03c..80802e3 100644
+--- a/src/parts/helpers.js
++++ b/src/parts/helpers.js
+@@ -197,6 +197,7 @@ export function unaccent( s ){
+ export function getNodeHeight( node ){
+     var height, clone = node.cloneNode(true)
+     clone.style.cssText = "position:fixed; top:-9999px; opacity:0"
++    clone.removeAttribute('popover') // a closed popover is not displayed, so it has no height
+     document.body.appendChild(clone)
+     height = clone.clientHeight
+     clone.parentNode.removeChild(clone)
+diff --git a/src/tagify.css b/src/tagify.css
+index acb0b9e..4a35f94 100644
+--- a/src/tagify.css
++++ b/src/tagify.css
+@@ -605,11 +605,23 @@
+    ========================================================================== */
+ .tagify__dropdown {
+     position: absolute;
+-    z-index: 9999;
+     transform: translateY(-1px);
+     border-top: 1px solid var(--tagify-dd-color-primary);
+     overflow: hidden;
+ 
++    /* shown as a popover: undo the browser's own popover styles */
++    &[popover] {
++        inset: auto;
++        width: auto;
++        height: auto;
++        margin: 0;
++        padding: 0;
++        border-inline: 0;
++        border-bottom: 0;
++        background: none;
++        color: inherit;
++    }
++
+     &[dir='rtl'] {
+         transform: translate(-100%, -1px);
+     }
+diff --git a/tests/dropdown.spec.js b/tests/dropdown.spec.js
+index 0aec455..1aeb189 100644
+--- a/tests/dropdown.spec.js
++++ b/tests/dropdown.spec.js
+@@ -1817,6 +1817,82 @@ test.describe('the list in special places', () => {
+             return window.tagify.DOM.dropdown.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+         })).toBe(true)
+     })
++
++    // each row: what is around the field and where the list goes; the page; `init`, which opens what the field is in and
++    // creates Tagify; and what the test does before it opens the list. The element with the id "host", where a row has
++    // one, is a dialog, popover or fullscreen element that must stay open
++    const placements = [
++        ['#1222 in a modal dialog, a list appended to the dialog', '<dialog id="host" style="width:300px"><input></dialog>', el => {
++            const host = document.querySelector('#host')
++
++            host.showModal()
++
++            return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: host } })
++        }],
++        ['#1222 in a modal dialog, a list appended to an element inside it',
++            '<dialog id="host" style="width:300px"><div style="margin:20px 0 0 10px"><input></div><div id="target" style="position:relative; margin-top:30px"></div></dialog>', el => {
++                document.querySelector('#host').showModal()
++
++                return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: document.querySelector('#target') } })
++            }],
++        ['#1222 in a modal dialog, with `position: \'text\'`, a list appended to the dialog', '<dialog id="host" style="width:300px"><input></dialog>', el => {
++            const host = document.querySelector('#host')
++
++            host.showModal()
++
++            return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: host, position: 'text' } })
++        }],
++        ['#893 #1185 a list appended to a positioned element, in a page with margins',
++            '<div style="margin:100px 0 0 50px"><div style="margin:20px 0 0 10px"><input></div><div id="target" style="position:relative; margin-top:30px"></div></div>', el =>
++                new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: document.querySelector('#target') } })],
++        ['#1185 a list appended to an element inside a transformed one',
++            '<div style="margin:80px 0 0 60px; transform:translateX(0); border:5px solid"><div style="padding:20px"><input></div><div id="target"></div></div>', el =>
++                new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: document.querySelector('#target') } })],
++        ['#963 a list of a field in a panel with a higher z-index', '<div style="position:fixed; inset:0; z-index:1000000; background:#fff; padding:100px"><input></div>', el =>
++            new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } })],
++        ['a list appended to a small element with `overflow: hidden`', '<div id="target" style="position:relative; overflow:hidden; height:60px; margin:50px"><input></div>', el =>
++            new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: document.querySelector('#target') } })],
++        ['a list appended to a positioned element, in a page scrolled down',
++            '<div style="height:600px"></div><input><div id="target" style="position:relative; margin:40px"></div><div style="height:2000px"></div>', el =>
++                new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: document.querySelector('#target') } }),
++            page => page.evaluate(() => window.scrollTo(0, 300))],
++        ['in an open popover, a field without `appendTarget`', '<div id="host" popover style="margin:0; top:100px; left:100px; padding:20px"><input></div>', el => {
++            document.querySelector('#host').showPopover()
++
++            return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } })
++        }],
++    ]
++
++    for (const [where, html, init, before] of placements)
++        test(`${where}: the list is placed below the field, shown whole, and a click on an item adds it`, async ({ mount, page }) => {
++            const t = await mount(html, init)
++
++            if (before) await before(page)
++            await t.input.click()
++            await expect(t.suggestions).toHaveCount(2)
++
++            // with `position: 'text'` the list is placed below the caret, which in an empty field is Tagify's input
++            const byText = await t.run(tagify => tagify.settings.dropdown.position == 'text')
++
++            await expect.poll(async () => {
++                const { scope, input, dropdown } = await boxes(page)
++                const below = byText ? input : scope
++
++                return Math.max(Math.abs(dropdown.left - below.left), Math.abs(dropdown.top - below.bottom))
++            }).toBeLessThanOrEqual(2)
++
++            // nothing covers the first and the last item, and nothing cuts them off
++            await expect.poll(() => page.evaluate(() => [...window.tagify.DOM.dropdown.querySelectorAll('.tagify__dropdown__item')].every(item => {
++                const box = item.getBoundingClientRect()
++
++                return item.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
++            }))).toBe(true)
++
++            await t.suggestion('aaa').click()
++            await t.expectTags('aaa')
++
++            expect(await page.evaluate(() => document.querySelector('#host')?.matches(':modal, :popover-open, :fullscreen') ?? true)).toBe(true)
++        })
+ })
+ 
+ test.describe('a list closed before it was drawn', () => {
