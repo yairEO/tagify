@@ -199,11 +199,12 @@ export default {
     },
 
     getAppendTarget() {
-        var _sd = this.settings.dropdown;
-        return (typeof _sd.appendTarget === 'function' ? _sd.appendTarget() : _sd.appendTarget)
-            // by default the dialog, popover or fullscreen element around the field, if any: what is outside a modal
-            // dialog or a fullscreen element cannot be clicked
-            || this.DOM.scope.closest('dialog, [popover], :fullscreen') || document.body;
+        var _sd = this.settings.dropdown,
+            customTarget = typeof _sd.appendTarget === 'function' ? _sd.appendTarget() : _sd.appendTarget,
+            // what is outside a modal dialog or a fullscreen element cannot be clicked
+            topLayerAncestor = this.DOM.scope.closest('dialog, [popover], :fullscreen');
+
+        return customTarget || topLayerAncestor || document.body;
     },
 
     render(){
