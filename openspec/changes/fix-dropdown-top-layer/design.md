@@ -82,7 +82,7 @@ The fix was written in the main working tree, measured with the throwaway spec, 
 All by the maintainer on 2026-12-14, in the order they were asked.
 
 1. **The root fix, not the patch of PR #1510.** Rejected: taking PR #1510 with the border correction (fixes one of the eleven cases, and leaves #1222 as reported broken); both, the patch now and the fix later (the dialog code written, tested and reviewed twice, and then deleted).
-2. **PR #1510 stays open until the new pull request exists**, then is closed with a comment that links it and thanks `@ThomasSarlin` and `@esnunes`, who are credited in the commit. Rejected: closing it now; asking its authors to retarget it to `next`.
+2. **PR #1510 stays open until the new pull request exists**, then is closed with a comment that links it and thanks `@ThomasSarlin` and `@esnunes`, who are credited in the commit. Rejected: closing it now; asking its authors to retarget it to `next`. Changed by the maintainer on 2026-12-15: it was closed that day, before the new pull request, with a comment that thanks `@ThomasSarlin` and announces v5.
 3. **Without `appendTarget`, the list goes into the closest `dialog`, popover or fullscreen element around the field, else `document.body`.** Rejected: keeping `document.body` and documenting the setting (the reported case stays broken by default); always next to the field (every page's list may change its font and colour, not only those in dialogs).
 4. **The Popover API is required, and the old coordinate code goes, with no fallback.** Every browser of `browserslist` has it. The README says that the list needs it. `z-index: 9999` goes from `.tagify__dropdown` too (the maintainer's answer of 2026-12-15 to the first open question), also for a list that `position: 'manual'` leaves to the page.
 5. **Fields in a shadow root (#1390) are not in this change.**
@@ -91,7 +91,7 @@ All by the maintainer on 2026-12-14, in the order they were asked.
 8. **The tests are one loop over the situations measured**, each row asserting the place, that nothing covers or cuts the items, that a click adds the item, and that the dialog or popover stays open; titles carry the issue numbers.
 9. **Two fix commits in one pull request into `next`**, each with its tests and README lines, after the commit of this plan.
 10. **`position: 'manual'` is left as it is**, except for the `z-index: 9999` that decision 4 removes from `.tagify__dropdown`.
-11. **The pull request says "Fixes #1222, fixes #963"** and names #893, #1185 and #1390. When it is open, the orchestrating session drafts the comments for #1222 and for closing #1510, and the maintainer approves them before they are posted.
+11. **The pull request says "Fixes #1222, fixes #963"** and names #893, #1185 and #1390. When it is open, the orchestrating session drafts the comment for #1222, and the maintainer approves it before it is posted (#1510 is closed already, decision 2).
 12. **The README changes in two cells of the row `dropdown.appendTarget` and in the browser-support line**, with no new recipe section (a recipe would need a `README:` test of its own).
 
 ## Risks / Trade-offs
