@@ -250,7 +250,7 @@ Tagify.prototype = {
             if( /^$|[\s"'<>\/=]|^on/i.test(propName) )
                 continue
 
-            if( propName.slice(0,2) != '__' && propName != 'class' && data.hasOwnProperty(propName) && data[propName] !== undefined )
+            if( propName.slice(0,2) != '__' && propName != 'class' && Object.hasOwn(data, propName) && data[propName] !== undefined )
                 output[propName] = data[ESCAPED]?.[propName] === data[propName] ? data[propName] : escapeHTML(data[propName] + "")
         }
         return output

@@ -126,7 +126,7 @@ export function extend( o, o1, o2) {
         // copy o2 to o
         for( var key in b )
             // an own "__proto__" key (JSON.parse makes one) would change the prototype of every object
-            if( key != '__proto__' && b.hasOwnProperty(key) ){
+            if( key != '__proto__' && Object.hasOwn(b, key) ){
                 if( isObject(b[key]) ){
                     if( !isObject(a[key]) )
                         a[key] = Object.assign({}, b[key])
