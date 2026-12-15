@@ -41,8 +41,10 @@ Record what happened in `tasks.md` as it happened. A task done another way is ti
 
 ## Archiving
 
-1. **Check that it is complete.** Done when `openspec list` shows the change as complete and every `(maintainer)` task is ticked or recorded as dropped.
+The archive is the last commit of the change's own pull request, made once CI is green: a step left for after the merge gets forgotten. A later commit that changes the behaviour, in that pull request or another, corrects the requirement in `openspec/specs/`.
+
+1. **Check that it is complete.** Done when `openspec list` shows the change as complete and every `(maintainer)` task is ticked or recorded as dropped. Ask the maintainer about an open one before the merge.
 2. **Look for what the repository still uses.** A change folder can hold living things: a script, a record that later work updates. Search for the change's path outside its folder. A script inside it finds the repository root from the nearest `package.json`, never from a count of parent folders: archiving moves the folder one level down. Done when each such file would still work from `openspec/changes/archive/<date>-<name>/`.
 3. **Archive.** `openspec archive <name> -y` moves the folder and merges its spec deltas into `openspec/specs/`.
 4. **Repair the pointers.** Replace the old path in the open changes, in `AGENTS.md` and in `.agents/skills/`. Done when a search for the old path finds it only inside archived folders, and `openspec validate --all` exits 0.
-5. **Give the archive its own pull request**: it is all moves, and a reviewer reads moves differently from changes.
+5. **Commit the archive by itself**, with nothing but the moves, the specs and the pointers: a reviewer reads moves differently from changes.

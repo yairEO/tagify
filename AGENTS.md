@@ -7,7 +7,7 @@
 - **A behaviour that looks wrong is probably known.** About a hundred tests carry a **mark**, `test.fail(condition, 'what goes wrong today')`, for a defect the maintainer has confirmed; other oddities are decided as intended. Look for the mark in `tests/` and for the decision in `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md` before changing it.
 - **The README is the API reference.** A change of behaviour or of a default changes `README.md` in the same pull request.
 - **Change the least that does the job.** Every change of behaviour is reviewed by one person; a fix that also tidies is read twice. When the intended behaviour is not written down, ask the maintainer.
-- **Plans are OpenSpec changes** in `openspec/changes/`, written before the work and archived after it.
+- **Plans are OpenSpec changes** in `openspec/changes/`, written before the work and archived in the same pull request.
 
 ## Skills
 
