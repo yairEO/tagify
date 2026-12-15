@@ -1253,10 +1253,9 @@ export default {
                 case 'Enter' :
                 case 'Tab' : {
                     // in select mode Tab leaves the field, as from any other field, and its blur ends the edit. That blur replaces
-                    // the tag before "focusout" reaches the field, so the list is closed here, from a timer: the list that the last
-                    // key asked for is drawn from a timer too, and a list closed before that would be drawn again, with the focus gone
+                    // the tag before "focusout" reaches the field, so the list is closed here
                     if( e.key == 'Tab' && this.settings.mode == 'select' ){
-                        setTimeout(() => this.dropdown.hide())
+                        this.dropdown.hide()
                         break
                     }
 
