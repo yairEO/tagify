@@ -97,7 +97,7 @@ Unless `dropdown.position` is `'manual'`, the list SHALL be shown in the top lay
 - **THEN** the list is right below the field, both items are visible, a click on `aaa` adds it, and the popover is still open
 
 ### Requirement: Without appendTarget, the list is appended inside the dialog, popover or fullscreen element around the field
-When `dropdown.appendTarget` is not set, the list SHALL be appended to the closest `dialog`, popover or fullscreen element that holds the field, and to `document.body` when there is none: what is outside a modal dialog or a fullscreen element cannot be clicked.
+When `dropdown.appendTarget` is not set, the list SHALL be appended to the closest `dialog`, popover or fullscreen element that holds the field, and to `document.body` when there is none: what is outside a modal dialog or a fullscreen element cannot be clicked. When the whole page is fullscreen (the fullscreen element is `<html>`), the list SHALL be appended to `document.body`, where it keeps the styles of the page.
 
 #### Scenario: In a modal dialog (#1222)
 - **WHEN** the field is in a modal dialog, `appendTarget` is not set, and the list opens
@@ -106,6 +106,10 @@ When `dropdown.appendTarget` is not set, the list SHALL be appended to the close
 #### Scenario: In an element shown fullscreen (#1108)
 - **WHEN** the element that holds the field is shown fullscreen, `appendTarget` is not set, and the list opens
 - **THEN** the list is right below the field, both items are visible, a click on `aaa` adds it, and the element is still fullscreen
+
+#### Scenario: With the whole page fullscreen (#1222)
+- **WHEN** `document.documentElement` is shown fullscreen, `appendTarget` is not set, and the list opens
+- **THEN** the list element is a child of `document.body`, and the list closes when the field loses the focus
 
 ### Requirement: An appendTarget that is set is kept
 When `dropdown.appendTarget` is set, the list SHALL be appended to that element, also when the field is in a modal dialog and the element is outside it.
