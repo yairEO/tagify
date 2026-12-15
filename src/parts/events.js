@@ -883,8 +883,9 @@ export default {
 
                 let closestTagifyDropdownElem = e.target.closest(this.settings.classNames.dropdownSelector);
 
-                // do not hide the dropdown if a click was initiated within it and that dropdown belongs to this Tagify instance
-                if( closestTagifyDropdownElem?.__tagify != this )
+                // do not hide the dropdown if a click was initiated within it and that dropdown belongs to this Tagify instance,
+                // or if it is yet to be drawn: the "mouseup" of this same click may have opened it
+                if( closestTagifyDropdownElem?.__tagify != this && this.DOM.dropdown?.parentNode )
                     this.dropdown.hide()
             }
         },
