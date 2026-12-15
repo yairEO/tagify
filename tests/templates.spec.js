@@ -74,6 +74,8 @@ test.describe('#1567 markup in the other properties of a tag does not run', () =
         { value: 'd', 'x onclick=window.__xss=1 y': '1' },
         { value: 'e', onmouseover: 'window.__xss=1', ONCLICK: 'window.__xss=1' },
         { value: 'f', extra: [`">${img}`] },
+        // an empty name: the browser reads the "=" after it as the start of a name, so the quotes end nothing
+        { value: 'g', '': 'x onmouseover=window.__xss=1 y' },
     ]
     const values = items.map(item => item.value)
     const mixed = 'hi ' + items.map(item => `[[${JSON.stringify(item)}]]`).join(' ')
@@ -123,7 +125,7 @@ test.describe('#1567 markup in the other properties of a tag does not run', () =
 
         test(`in a refused tag, and in the reason \`validate\` gives, with ${templates}`, async ({ mount }) => {
             const t = await field(mount, { custom, refuse: true, keepInvalidTags: true })
-            const value = `g">${img}`
+            const value = `h">${img}`
 
             await t.run((tagify, items) => { tagify.addTags(items) }, [...items, { value }])
 
@@ -175,7 +177,6 @@ test.describe('#1567 markup in the other properties of a tag does not run', () =
     for (const [special, value, mapValueTo] of texts)
         test(`in the text of a suggestion, with ${special}`, async ({ mount }) => {
             const t = await mount('<input>', (el, [value, mapValueTo]) => new Tagify(el, {
-                autoComplete: { enabled: false }, // it expects the text of an item to be a string
                 whitelist: [{ value }],
                 dropdown: { enabled: 0, mapValueTo: new Function(`return (${mapValueTo})`)() },
             }), [value, mapValueTo.toString()])
@@ -185,7 +186,51 @@ test.describe('#1567 markup in the other properties of a tag does not run', () =
 
             await expect(t.suggestions).toHaveText([img])
             await expectNoMarkup(t, t.dropdown)
+
+            // highlights it, which looks for a text to complete
+            await t.suggestions.hover()
+            await expect(t.suggestions).toHaveClass(/tagify__dropdown__item--active/)
         })
+
+    test('a saved value with a `__proto__` key changes no other object of the page', async ({ mount, page }) => {
+        const t = await field(mount, { value: '[{"value":"a","__proto__":{"polluted":1},"b":{"__proto__":{"polluted":1}}}]' })
+
+        await t.expectTags('a')
+        expect(await page.evaluate(() => ({}).polluted)).toBeUndefined()
+    })
+})
+
+test('the reason of a refused tag is right in a `tag` template that leaves the title to `getAttributes()`', async ({ mount }) => {
+    const t = await mount('<input>', el => new Tagify(el, {
+        keepInvalidTags: true,
+        validate: () => "can't be used",
+        templates: {
+            tag(tagData) {
+                return `<tag class="${this.settings.classNames.tag} ${tagData.class}" ${this.getAttributes(tagData)}><div><span class="${this.settings.classNames.tagText}">${tagData.value}</span></div></tag>`
+            },
+        },
+    }))
+
+    await t.run(tagify => { tagify.addTags('a') })
+
+    await expect(t.invalidTags).toHaveAttribute('title', "can't be used")
+})
+
+test('a `dropdownItem` template can tell that `mapValueTo` gave nothing', async ({ mount }) => {
+    const t = await mount('<input>', el => new Tagify(el, {
+        whitelist: [{ value: 17, name: 'Ann' }, { value: 18, name: 'Bob', nickname: 'B' }],
+        dropdown: { enabled: 0, mapValueTo: item => item.nickname },
+        templates: {
+            dropdownItem(item) {
+                return `<div ${this.getAttributes(item)} class="${this.settings.classNames.dropdownItem}" tabindex="0" role="option">${item.mappedValue || item.name}</div>`
+            },
+        },
+    }))
+
+    await t.input.click()
+    await t.listReady()
+
+    await expect(t.suggestions).toHaveText(['Ann', 'B'])
 })
 
 test.describe('the attributes of a tag', () => {
@@ -229,8 +274,6 @@ test.describe('the attributes of a tag', () => {
     })
 
     test('the `value` attribute of a tag is its value, also with "&" and an apostrophe', async ({ mount }) => {
-        test.fail(true, 'the attribute is escaped twice: it reads `a&amp;b`, and the apostrophe of `it\'s` reads as its numeric HTML entity (the `title` and the text are right)')
-
         const t = await mount('<input>')
 
         await t.run(tagify => { tagify.addTags(['a&b', "it's"]) })

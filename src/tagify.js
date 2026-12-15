@@ -8,6 +8,9 @@ import EventDispatcher from './parts/EventDispatcher'
 import events, { triggerChangeEvent } from './parts/events'
 import { UPDATE_DELAY } from './parts/constants'
 
+// the key of the template data that holds what is already escaped. A symbol, so that no tag data from JSON can have it
+const ESCAPED = Symbol()
+
 /**
  * @constructor
  * @param {Object} input    DOM element
@@ -243,11 +246,11 @@ Tagify.prototype = {
 
         for( propName in data ){
             // the data may come from a user: a name must not end the attribute it is written as, nor be an event handler
-            if( /[\s"'<>\/=]|^on/i.test(propName) )
+            if( /^$|[\s"'<>\/=]|^on/i.test(propName) )
                 continue
 
             if( propName.slice(0,2) != '__' && propName != 'class' && data.hasOwnProperty(propName) && data[propName] !== undefined )
-                output[propName] = escapeHTML(data[propName] + "")
+                output[propName] = data[ESCAPED]?.[propName] === data[propName] ? data[propName] : escapeHTML(data[propName] + "")
         }
         return output
     },
@@ -843,9 +846,9 @@ Tagify.prototype = {
                 data = data || {value:''}
                 if (typeof data !== 'object') data = { value: data };
 
-                var suggestedText = this.dropdown.getMappedValue(data);
+                var suggestedText = this.dropdown.getMappedValue(data) || '';
 
-                if( typeof suggestedText === 'number' ) return
+                if( typeof suggestedText != 'string' ) return
 
                 var inputText = this.state.inputText.toLowerCase(),
                     suggestionStart = suggestedText.substr(0, this.state.inputText.length).toLowerCase(),
@@ -1885,12 +1888,15 @@ Tagify.prototype = {
 
         var tagElm,
             data = {...tagData, ...extraData},
-            templateData = extend({}, data, {
+            escaped = {
                 [this.settings.tagTextProp]: escapeHTML((data[this.settings.tagTextProp] || data.value) + ""),
                 title: escapeHTML((data.title || data.value) + ""),
                 value: escapeHTML(data.value + ""),
                 class: data.class && escapeHTML(data.class + "")
-            });
+            },
+            templateData = extend({}, data, escaped);
+
+        templateData[ESCAPED] = escaped
 
         // if( this.settings.readonly )
         //     tagData.readonly = true
