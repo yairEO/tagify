@@ -605,10 +605,22 @@
    ========================================================================== */
 .tagify__dropdown {
     position: absolute;
-    z-index: 9999;
     transform: translateY(-1px);
     border-top: 1px solid var(--tagify-dd-color-primary);
     overflow: hidden;
+
+    /* shown as a popover: undo the browser's own popover styles */
+    &[popover] {
+        inset: auto;
+        width: auto;
+        height: auto;
+        margin: 0;
+        padding: 0;
+        border-inline: 0;
+        border-bottom: 0;
+        background: none;
+        color: inherit;
+    }
 
     &[dir='rtl'] {
         transform: translate(-100%, -1px);

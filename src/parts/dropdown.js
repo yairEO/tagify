@@ -220,6 +220,11 @@ export default {
             this.dropdown.position(ddHeight)
             appendTarget.appendChild(this.DOM.dropdown)
 
+            // in the top layer the list is painted above everything: a modal dialog, a fullscreen element, and any
+            // z-index or overflow of its ancestors. Its position is then against the document, wherever it is appended
+            this.DOM.dropdown.popover = 'manual'
+            this.DOM.dropdown.showPopover()
+
             setTimeout(() =>
                 this.DOM.dropdown.classList.remove( _s.classNames.dropdownInital )
             )
@@ -269,14 +274,11 @@ export default {
 
         if( _sd.position == 'manual' || !appendTarget) return
 
-        var rect, top, bottom, left, width, ancestorsOffsets,
+        var rect, top, bottom, left, width,
             isPlacedAbove, hasSpaceOnRight,
             cssTop, cssLeft,
             ddElm = this.DOM.dropdown,
             isRTL = _sd.RTL,
-            isDefaultAppendTarget = appendTarget === document.body,
-            isSelfAppended = appendTarget === this.DOM.scope,
-            appendTargetScrollTop = isDefaultAppendTarget ? window.pageYOffset : appendTarget.scrollTop,
             root = document.fullscreenElement || document.webkitFullscreenElement || document.documentElement,
             viewportHeight = root.clientHeight,
             viewportWidth = Math.max(root.clientWidth || 0, window.innerWidth || 0),
@@ -285,33 +287,6 @@ export default {
             MIN_DISTANCE_FROM_VIEWPORT_H_EDGE = 120;
 
         ddHeight = ddHeight || ddElm.clientHeight
-
-        function getAncestorsOffsets(p){
-            var top = 0, left = 0;
-
-            p = p.parentNode;
-
-            // when in element-fullscreen mode, do not go above the fullscreened-element
-            while(p && p != root){
-                top += p.offsetTop || 0
-                left += p.offsetLeft || 0
-                p = p.parentNode
-            }
-
-            return {top, left};
-        }
-
-        function getAccumulatedAncestorsScrollTop() {
-            var scrollTop = 0,
-                p = _sd.appendTarget.parentNode;
-
-            while(p){
-                scrollTop += p.scrollTop || 0;
-                p = p.parentNode
-            }
-
-            return scrollTop;
-        }
 
         if( !this.state.dropdown.visible ) return
 
@@ -324,19 +299,11 @@ export default {
         }
 
         else{
-            ancestorsOffsets = getAncestorsOffsets(appendTarget)
             rect   = ddTarget.getBoundingClientRect()
-            top    = isSelfAppended ? -1 : rect.top - ancestorsOffsets.top
-            bottom = (isSelfAppended ? rect.height : rect.bottom - ancestorsOffsets.top) - 1
-            left   = isSelfAppended ? -1 : rect.left - ancestorsOffsets.left
+            top    = rect.top
+            bottom = rect.bottom - 1
+            left   = rect.left
             width  = rect.width + 'px'
-        }
-
-        // if the "append target" isn't the default, correct the `top` variable by ignoring any scrollTop of the target's Ancestors
-        if( !isDefaultAppendTarget ) {
-            let accumulatedAncestorsScrollTop = getAccumulatedAncestorsScrollTop()
-            top += accumulatedAncestorsScrollTop
-            bottom += accumulatedAncestorsScrollTop
         }
 
         top = Math.floor(top)
@@ -346,7 +313,7 @@ export default {
         hasSpaceOnRight = viewportWidth - left < MIN_DISTANCE_FROM_VIEWPORT_H_EDGE;
 
         // flip vertically if there is no space for the dropdown below the input
-        cssTop = (isPlacedAbove ? top : bottom) + appendTargetScrollTop;
+        cssTop = (isPlacedAbove ? top : bottom) + window.pageYOffset;
 
         // "pageXOffset" property is an alias for "scrollX"
         cssLeft = (left + (isRTL ? (rect.width || 0) : 0) + window.pageXOffset);

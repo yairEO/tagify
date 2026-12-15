@@ -172,7 +172,7 @@ var tagify = new Tagify(...)
 * Has built-in CSS loader, if needed (Ex. <em>AJAX</em> whitelist pulling)
 * Tags can be trimmed via `hellip` by giving `max-width` to the `tag` element in your `CSS`
 * RTL alignment ([See demo](https://yaireo.github.io/tagify/#section-rtl))
-* Modern evergreen browsers only — see `browserslist` in [`package.json`](package.json) (Internet Explorer is not supported)
+* Modern evergreen browsers only — see `browserslist` in [`package.json`](package.json) (Internet Explorer is not supported). The suggestions list needs the [Popover API](https://developer.mozilla.org/en-US/docs/Web/API/Popover_API)
 * Many useful custom [events](#events)
 * Original input/textarea element values kept in sync with Tagify
 
@@ -1255,5 +1255,5 @@ dropdown.*closeOnSelect*       | <sub>Boolean</sub>           | true            
 dropdown.*clearOnSelect*       | <sub>Boolean</sub>           | true                                        | Clear the typed text after selecting a suggestion. `false` keeps it
 dropdown.*mapValueTo*          | <sub>Function/String</sub>   |                                             | If whitelist is an Array of Objects:<br>Ex. `[{value:'foo', email:'foo@a.com'},...]`)<br> this setting controlls which data <em>key</em> will be printed in the dropdown.<br> Ex.1: `mapValueTo: data => "To:" + data.email`<br>Ex.2: `mapValueTo: "email"`
 dropdown.*searchKeys*          | <sub>Array</sub>             | <sub>`["value", "searchBy"]`</sub>          | When a user types something and trying to match the whitelist items for suggestions, this setting allows matching other keys of a whitelist objects
-dropdown.*appendTarget*        | <sub>HTMLNode/Function</sub> | `document.body`                             | Target-Node which the *suggestions dropdown* is appended to (*only when rendered*). If used as a function, should return a DOM node.
+dropdown.*appendTarget*        | <sub>HTMLNode/Function</sub> | `document.body`                             | Target-Node which the *suggestions dropdown* is appended to (*only when rendered*). If used as a function, should return a DOM node. The dropdown is shown as a popover, above everything else on the page and placed below the field wherever it is appended (not with `position: 'manual'`)
 dropdown.*placeAbove*          | <sub>Boolean</sub>           |                                             | If defined, will force the placement of the dropdown in respect to the Boolean value: `true` will always show the suggestions dropdown above the input field and `false` will always show it below. By default this setting it not defined and the placement of the dropdown is automatically decided according to the space availble, where opening it *below* the input is preferred.

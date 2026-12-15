@@ -1817,6 +1817,82 @@ test.describe('the list in special places', () => {
             return window.tagify.DOM.dropdown.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
         })).toBe(true)
     })
+
+    // each row: what is around the field and where the list goes; the page; `init`, which opens what the field is in and
+    // creates Tagify; and what the test does before it opens the list. The element with the id "host", where a row has
+    // one, is a dialog, popover or fullscreen element that must stay open
+    const placements = [
+        ['#1222 in a modal dialog, a list appended to the dialog', '<dialog id="host" style="width:300px"><input></dialog>', el => {
+            const host = document.querySelector('#host')
+
+            host.showModal()
+
+            return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: host } })
+        }],
+        ['#1222 in a modal dialog, a list appended to an element inside it',
+            '<dialog id="host" style="width:300px"><div style="margin:20px 0 0 10px"><input></div><div id="target" style="position:relative; margin-top:30px"></div></dialog>', el => {
+                document.querySelector('#host').showModal()
+
+                return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: document.querySelector('#target') } })
+            }],
+        ['#1222 in a modal dialog, with `position: \'text\'`, a list appended to the dialog', '<dialog id="host" style="width:300px"><input></dialog>', el => {
+            const host = document.querySelector('#host')
+
+            host.showModal()
+
+            return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: host, position: 'text' } })
+        }],
+        ['#893 #1185 a list appended to a positioned element, in a page with margins',
+            '<div style="margin:100px 0 0 50px"><div style="margin:20px 0 0 10px"><input></div><div id="target" style="position:relative; margin-top:30px"></div></div>', el =>
+                new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: document.querySelector('#target') } })],
+        ['#1185 a list appended to an element inside a transformed one',
+            '<div style="margin:80px 0 0 60px; transform:translateX(0); border:5px solid"><div style="padding:20px"><input></div><div id="target"></div></div>', el =>
+                new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: document.querySelector('#target') } })],
+        ['#963 a list of a field in a panel with a higher z-index', '<div style="position:fixed; inset:0; z-index:1000000; background:#fff; padding:100px"><input></div>', el =>
+            new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } })],
+        ['a list appended to a small element with `overflow: hidden`', '<div id="target" style="position:relative; overflow:hidden; height:60px; margin:50px"><input></div>', el =>
+            new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: document.querySelector('#target') } })],
+        ['a list appended to a positioned element, in a page scrolled down',
+            '<div style="height:600px"></div><input><div id="target" style="position:relative; margin:40px"></div><div style="height:2000px"></div>', el =>
+                new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: document.querySelector('#target') } }),
+            page => page.evaluate(() => window.scrollTo(0, 300))],
+        ['in an open popover, a field without `appendTarget`', '<div id="host" popover style="margin:0; top:100px; left:100px; padding:20px"><input></div>', el => {
+            document.querySelector('#host').showPopover()
+
+            return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } })
+        }],
+    ]
+
+    for (const [where, html, init, before] of placements)
+        test(`${where}: the list is placed below the field, shown whole, and a click on an item adds it`, async ({ mount, page }) => {
+            const t = await mount(html, init)
+
+            if (before) await before(page)
+            await t.input.click()
+            await expect(t.suggestions).toHaveCount(2)
+
+            // with `position: 'text'` the list is placed below the caret, which in an empty field is Tagify's input
+            const byText = await t.run(tagify => tagify.settings.dropdown.position == 'text')
+
+            await expect.poll(async () => {
+                const { scope, input, dropdown } = await boxes(page)
+                const below = byText ? input : scope
+
+                return Math.max(Math.abs(dropdown.left - below.left), Math.abs(dropdown.top - below.bottom))
+            }).toBeLessThanOrEqual(2)
+
+            // nothing covers the first and the last item, and nothing cuts them off
+            await expect.poll(() => page.evaluate(() => [...window.tagify.DOM.dropdown.querySelectorAll('.tagify__dropdown__item')].every(item => {
+                const box = item.getBoundingClientRect()
+
+                return item.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+            }))).toBe(true)
+
+            await t.suggestion('aaa').click()
+            await t.expectTags('aaa')
+
+            expect(await page.evaluate(() => document.querySelector('#host')?.matches(':modal, :popover-open, :fullscreen') ?? true)).toBe(true)
+        })
 })
 
 test.describe('a list closed before it was drawn', () => {
