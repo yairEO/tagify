@@ -2055,6 +2055,42 @@ test.describe('a list closed before it was drawn', () => {
             await t.expectTags(start + last)
         })
 
+    // each row: what Enter does, whether the first suggestion is highlighted, the settings, and the tag
+    for (const [what, highlightFirst, settings, tag] of [
+        ['adds the typed text', false, {}, 'J'],
+        ['chooses the highlighted suggestion', true, {}, 'Java'],
+        ['chooses the highlighted suggestion in select mode', true, { mode: 'select' }, 'Java'],
+    ])
+        test(`Enter right after the first typed character, before its list was drawn, ${what}`, async ({ mount, page }) => {
+            await page.clock.install()
+
+            const t = await mount('<input>', fruit, { whitelist: ['Java', 'JavaScript'], dropdown: { enabled: 1, highlightFirst }, ...settings })
+
+            await t.pauseClock()
+            await t.type('J')
+            await t.press('Enter')
+            await page.clock.runFor(500)
+
+            await expect(t.dropdown).toHaveCount(0)
+            await t.resumeClock()
+            await t.expectTags(tag)
+        })
+
+    test('Escape right after the first typed character, before its list was drawn, closes the list and keeps the text and the focus', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input>', fruit, { whitelist: ['Java'], dropdown: { enabled: 1 } })
+
+        await t.pauseClock()
+        await t.type('J')
+        await t.press('Escape')
+        await page.clock.runFor(500)
+
+        await expect(t.dropdown).toHaveCount(0)
+        await expect(t.input).toBeFocused()
+        expect(await t.run(tagify => tagify.state.inputText)).toBe('J')
+    })
+
     test('a list shown again right after that listens to the keys', async ({ mount, page }) => {
         await page.clock.install()
 
