@@ -67,10 +67,12 @@ export default {
     },
 
     dropdownItem(item){
+        var _s = this.settings;
+
         return `<div ${this.getAttributes(item)}
-                    class='${this.settings.classNames.dropdownItem} ${this.isTagDuplicate(item.value) ? this.settings.classNames.dropdownItemSelected: ""} ${item.class || ""}'
+                    class='${_s.classNames.dropdownItem} ${this.isTagDuplicate(item.value) ? _s.classNames.dropdownItemSelected: ""} ${item.class || ""}'
                     tabindex="0"
-                    role="option">${item.mappedValue || (this.settings.dropdown.escapeHTML ? escapeHTML(item.value + "") : item.value)}</div>`
+                    role="option">${item.mappedValue || (_s.dropdown.escapeHTML ? escapeHTML(item.value + "") : item.value)}</div>`
     },
 
     /**
