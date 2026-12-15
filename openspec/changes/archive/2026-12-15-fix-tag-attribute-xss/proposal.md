@@ -11,15 +11,18 @@ Tagify builds tags and suggestions as HTML strings. The text of a tag is escaped
 
 The data reaches Tagify from a saved value (JSON in normal mode, `[[{…}]]` in mix mode), from `addTags()`, from a paste into a mix-mode field with `pasteAsTags`, and from a whitelist made of what other users saved. An app that shows one user's saved tags to another has a stored XSS, with the default settings.
 
-No test carried a mark for it.
+No test carried a mark for it. The mark of `the `value` attribute of a tag is its value, also with "&" and an apostrophe` goes: the fix of the double escaping (`design.md`, decision 6) repairs it.
 
 ## What Changes
 
 | # | Source | What it does |
 |---|---|---|
-| 1 | `getCustomAttributes`, `src/tagify.js` | Leaves out a property whose name holds white space, a quote or one of `<` `>` `/` `=`, or starts with `on`. Escapes every value as a string |
+| 1 | `getCustomAttributes`, `src/tagify.js` | Leaves out a property whose name is empty, holds white space, a quote or one of `<` `>` `/` `=`, or starts with `on`. Escapes every value as a string |
 | 2 | `createTagElem`, `src/tagify.js` | Escapes `class`, and escapes the data of a refused tag (`class`, the reason) like that of any tag |
-| 3 | `createListHTML`, `src/parts/suggestions.js` | Escapes the `class` of a suggestion, and its text also when it is not a string or when `mapValueTo` gives nothing |
+| 3 | `createListHTML`, `src/parts/suggestions.js` | Escapes the `class` of a suggestion, and its text also when it is not a string |
+| 4 | `dropdownItem`, `src/parts/templates.js` | Escapes `value` when it shows it because `mapValueTo` gives nothing |
+| 5 | `extend`, `src/parts/helpers.js` | Skips a `__proto__` key, which changed `Object.prototype` for the whole page |
+| 6 | `autocomplete.suggest`, `src/tagify.js` | Completes nothing when the text of a suggestion is not a string, where it threw an error |
 
 Tests in `tests/templates.spec.js`: six attacks through each of six ways in, with the default templates and with an app's own; the text of a suggestion; and the names that stay attributes.
 

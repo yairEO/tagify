@@ -20,3 +20,9 @@ Applied on 2026-12-15 by the session that planned it, together with the plan.
 ## 3. Records
 
 - [x] 3.1 Add the row to "Fixed since" of `decisions.md`.
+
+## 4. After the review of the pull request (2026-12-15)
+
+- [x] 4.1 Fix its seven findings (`design.md`, decisions 2, 6 and 7; `proposal.md`, rows 4 to 6; `README.md`), each behaviour with a test that failed before.
+- [x] 4.2 The whole suite in the three engines (3,244 passed, 68 skipped), `dist` (1,087 passed, 17 skipped), and the tests of this change 10 times in each (760 passed).
+- [x] 4.3 A fuzz test of the escaping in `tests/fuzz.spec.js`, with the browser's parser as the judge. With each of eight bugs put back, it failed for 10 of 10 seeds, after 397 rounds at most; it runs 1,000.
