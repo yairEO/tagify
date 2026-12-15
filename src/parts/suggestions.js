@@ -610,11 +610,11 @@ export default {
 
             var mappedValue = this.dropdown.getMappedValue(suggestion);
 
-            mappedValue = (typeof mappedValue == 'string' && this.settings.dropdown.escapeHTML)
-                ? escapeHTML(mappedValue)
-                : mappedValue;
+            // the template shows "value" when there is no mapped value
+            if( this.settings.dropdown.escapeHTML )
+                mappedValue = escapeHTML((mappedValue || suggestion.value) + "")
 
-            return this.settings.templates.dropdownItem.apply(this, [{...suggestion, mappedValue}, this])
+            return this.settings.templates.dropdownItem.apply(this, [{...suggestion, mappedValue, class: suggestion.class && escapeHTML(suggestion.class + "")}, this])
         }).join("")
     }
 }
