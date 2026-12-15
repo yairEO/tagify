@@ -42,7 +42,7 @@ Invariant: the original field never has the focus and no key event reaches it. O
 ## `this`, settings and templates
 
 - `this.events.callbacks`, `this.input` and `this.dropdown.events.callbacks` are shared prototype objects: call their functions with `.call(this, …)`, and keep each bound listener in `this.listeners` so the remove gets the same reference. The top-level `this.dropdown.*` methods are bound per instance by `initDropdown`.
-- Templates run with `this` bound to the instance; `tag` and `dropdownItem` also get the instance as their second argument (the built-in `tag` destructures `{settings}` from it). `createTagElem` escapes the text property, `title` and `value` before the template sees them, and `getAttributes()` escapes them again (the double escape is a mark in `templates.spec.js`).
+- Templates run with `this` bound to the instance; `tag` and `dropdownItem` also get the instance as their second argument (the built-in `tag` destructures `{settings}` from it). What is escaped before a template gets it: "Text into HTML", below.
 - `this.settings` holds derived values: `delimiters` becomes a RegExp (the string is in `_delimiters`); `disabled` and `required` are read from the field's attributes only, and its `pattern` attribute replaces the setting; `userInput: false`, and select mode without a `dropdown.enabled`, force `dropdown.enabled = 0`. `origSettings` is what was passed (`setReadonly(false)` reads `origSettings.dropdown.enabled`, a mark when it was not given). Change settings on `this.settings`: the objects in `defaults.js` are shared by every instance, and the branch for a boolean `autoComplete` assigns `DEFAULTS.autoComplete` itself.
 - `editTags: false` turns editing off; `null` throws on a click (decision 11: not supported).
 
@@ -91,6 +91,15 @@ Known gaps, not marked: typing a delimiter after a refused value clears it (`onI
 
 ## Text into HTML
 
-A string that reaches `innerHTML` goes through `escapeHTML` first, as in `input.set`, `setTagTextNode`, `createTagElem`'s template data, and the text between tags in `parseMixTags` (#1411: markup in a mix-mode value ran). Suggestions escape their text only while `dropdown.escapeHTML` is `true`.
+A string that reaches `innerHTML` goes through `escapeHTML` first, as in `input.set`, `setTagTextNode`, and the text between tags in `parseMixTags` (#1411: markup in a mix-mode value ran).
+
+Tag data and whitelist items are **untrusted**: they come from saved values, so another user may have written them, property names included (#1567).
+
+- Escape in the data a template gets, not in `templates.js`: apps replace the templates with their own. `createTagElem` escapes the text property, `title`, `value` and `class`, after merging in the `class` and the reason of a refused tag; `createListHTML` escapes `class`, and `mappedValue` while `dropdown.escapeHTML` is `true`.
+- What a template gets is public API, described in the README: a custom `dropdownItem` relies on an empty `mappedValue` to see that `mapValueTo` gave nothing. So only the default template falls back to `value`, and it escapes it there.
+- `getCustomAttributes` escapes every other value, and leaves out a property whose name is empty, starts with `on`, or holds a character that ends an attribute name. The symbol `ESCAPED` on the template data tells it what `createTagElem` already escaped, so that nothing is escaped twice.
+- A property can be named `__proto__` (`extend()` skips it) or `hasOwnProperty` (use `Object.hasOwn(data, key)`).
+
+After a change here, run `pnpm exec playwright test --project=fuzz -g "#1567"` (seconds): it gives random data to the default templates and reads what the browser's parser made of it. The `#1567` tests of `templates.spec.js` cover custom templates.
 
 Behaviour that differs per engine or OS: `tagify-browser-differences`. Writing and running tests: `tagify-testing`.
