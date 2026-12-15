@@ -200,6 +200,23 @@ test.describe('#1567 markup in the other properties of a tag does not run', () =
     })
 })
 
+test('a tag and a suggestion can have a property named "hasOwnProperty"', async ({ mount }) => {
+    const t = await mount('<input>', el => {
+        el.value = '[{"value":"a","hasOwnProperty":1}]'
+
+        return new Tagify(el, { whitelist: [{ value: 'b', hasOwnProperty: 1, nested: { hasOwnProperty: 1 } }], dropdown: { enabled: 0 } })
+    })
+
+    await t.expectTags('a')
+    await expect(t.tags).toHaveAttribute('hasownproperty', '1')
+
+    await t.input.click()
+    await t.listReady()
+    await t.suggestion('b').click()
+
+    await t.expectTags('a', 'b')
+})
+
 test('the reason of a refused tag is right in a `tag` template that leaves the title to `getAttributes()`', async ({ mount }) => {
     const t = await mount('<input>', el => new Tagify(el, {
         keepInvalidTags: true,
