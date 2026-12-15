@@ -29,6 +29,7 @@ A fix changes `src/` until the test passes. The assertions of the test change on
 6. **Record it.**
    - Add a row to the table "Fixed since" of `decisions.md`: the date, the rows or issue numbers, and what changed.
    - Where the README describes the behaviour, make it say what the code now does.
+   - Search `.agents/skills/` for the functions you changed and for the defect, and correct each sentence that describes the code before the fix.
    - A fix that changes what a correct program observes (an event that no longer fires, another default, another order) is a breaking change: give the pull request a line for the release notes.
 
 7. **Commit the fix together with the removal of its marks**, one defect per commit, and open the pull request as `tagify-ci-and-prs` says.
