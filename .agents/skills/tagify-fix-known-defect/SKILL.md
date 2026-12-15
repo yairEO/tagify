@@ -15,7 +15,7 @@ A fix changes `src/` until the test passes. The assertions of the test change on
 
 3. **See it red for the stated reason.** Delete the mark and run the test in the engines of its condition. Done when the error matches the mark's reason. Another error means the test now fails for a second cause: report both before fixing either.
 
-4. **Fix the cause, minimally.** Find where the wrong state is produced (`tagify-internals`), and change that place alone. The maintainer reviews every change of behaviour in a library that many projects depend on: a fix that also tidies, renames or refactors is a fix they have to read twice. Done when the listed tests pass in Chromium.
+4. **Fix the cause, minimally.** Find where the wrong state is produced (`tagify-internals`), and change that place alone. The maintainer reviews every change of behaviour in a library that many projects depend on: a fix that also tidies, renames or refactors is a fix they have to read twice. Then search `src/` for every line that relies on what you changed (a value, a place in the DOM, what a function does), and check each one: moving the list out of the body (#1569) left `hide()` still looking for it there. Done when the listed tests pass in Chromium and each of those lines is adapted or needs no change.
 
 5. **Prove it in the three engines, then against everything.**
    - `pnpm exec playwright test <files> --project=chromium --project=firefox --project=webkit`: the tests of step 1 pass in each. Where an engine still fails, keep the mark with its condition narrowed to that engine (`tagify-browser-differences`).
