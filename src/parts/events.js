@@ -416,7 +416,7 @@ export default {
                 var listHandlesKey = this.state.dropdown.visible && _s.dropdown.position != 'manual';
 
                 // in select mode Tab is not held back: the focus moves on, and the blur selects the typed text (#725)
-                if( !listHandlesKey && (e.key == 'Enter' || (e.key == 'Tab' && _s.mode != 'select' && _s.addTagOn.includes('tab') && (this.state.autoCompleteData || s))) )
+                if( !listHandlesKey && (e.key == 'Enter' || (e.key == 'Tab' && _s.mode != 'select' && _s.addTagOn.includes('tab') && s)) )
                     e.preventDefault()
             }
 
@@ -638,7 +638,9 @@ export default {
                             // manual suggestion boxes are assumed to always be visible
                             if( this.state.dropdown.visible && !isManualDropdown ) return
 
-                            var thingToAdd = this.state.autoCompleteData || s;
+                            // the suggestion Tab completed, only while the input still holds its text (#1512)
+                            var completed = this.state.autoCompleteData,
+                                thingToAdd = s && completed && this.trim(this.dropdown.getMappedValue(completed) + '') == s ? completed : s;
 
                             // if nothing to add and tab key was pressed, return true (must be before preventDefault)
                             if(!thingToAdd && e.key === "Tab") return true

@@ -218,6 +218,97 @@ test.describe('Tab and Enter with suggestions', () => {
         await t.expectTags('apple')
     })
 
+    // each row: what the user does after Tab completed `ap` to `apple`, and the tags it gives
+    const afterCompletion = [
+        ['typing more and pressing Enter', ['applepie'], async t => {
+            await t.type('pie')
+            await t.press('Enter')
+        }],
+        ['typing more and pressing Tab', ['applepie'], async t => {
+            await t.type('pie')
+            await t.press('Tab')
+        }],
+        ['typing more, a delimiter, and another tag', ['applepie', 'foo'], async t => {
+            await t.type('pie,foo')
+            await t.press('Enter')
+        }],
+        ['deleting the text and typing another', ['foo'], async t => {
+            await t.press('ControlOrMeta+a')
+            await t.press('Backspace')
+            await t.type('foo')
+            await t.press('Enter')
+        }],
+        ['deleting the text and pressing Enter', [], async t => {
+            await t.press('ControlOrMeta+a')
+            await t.press('Backspace')
+            await t.press('Enter')
+        }],
+        ['deleting the text and pressing Tab, which leaves the field,', [], async t => {
+            await t.press('ControlOrMeta+a')
+            await t.press('Backspace')
+            await t.press('Tab')
+            await expect(t.page.locator('#next')).toBeFocused()
+        }],
+        ['leaving the field, returning and pressing Enter', ['apple'], async t => {
+            await t.input.blur()
+            await t.expectTags('apple')
+            await t.press('Enter')
+        }],
+    ]
+
+    for (const [how, tags, act] of afterCompletion)
+        test(`#1512 after Tab completed a suggestion, ${how} adds ${tags.join(' and ') || 'nothing'}`, async ({ mount }) => {
+            const t = await mount('<input><input id="next">', el => new Tagify(el, { whitelist: ['apple', 'banana'] }))
+
+            await t.type('ap')
+            await expect(t.suggestion('apple')).toHaveClass(active)
+            await t.listReady()
+            await t.press('Tab')
+            await expect(t.input).toHaveText('apple')
+            await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
+
+            await act(t)
+
+            // a refused tag fires "add" too, so this also sees a duplicate that is shown only for a moment
+            expect((await t.events('add')).map(event => event.data.value)).toEqual(tags)
+            await t.expectTags(...tags)
+        })
+
+    // each row: an edit that leaves the completed text as it was
+    for (const [how, keys] of [['a space', ['Space']], ['a letter typed and deleted', ['x', 'Backspace']]])
+        test(`#1512 after Tab completed a suggestion to its \`mapValueTo\` text, ${how} and Enter add the suggestion`, async ({ mount }) => {
+            const t = await mount('<input>', el => new Tagify(el, {
+                whitelist: [{ value: 'foo', email: 'foo@a.com' }],
+                dropdown: { mapValueTo: item => 'To:' + item.email },
+            }))
+
+            await t.type('fo')
+            await expect(t.suggestions.first()).toHaveClass(active)
+            await t.listReady()
+            await t.press('Tab')
+            await expect(t.input).toHaveText('To:foo@a.com')
+            await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
+
+            for (const key of keys) await t.press(key)
+            await t.press('Enter')
+
+            await t.expectTags('foo')
+        })
+
+    test('#1512 Tab on a suggestion with no `mapValueTo` text completes nothing, and Enter adds the typed text', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { whitelist: ['apple'], dropdown: { mapValueTo: item => item.nickname } }))
+
+        await t.type('ap')
+        await expect(t.suggestions.first()).toHaveClass(active)
+        await t.listReady()
+        await t.press('Tab')
+        await t.press('Escape')
+        await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
+        await t.press('Enter')
+
+        await t.expectTags('ap')
+    })
+
     test('#1348 Tab in a field whose list opened on the click throws nothing', async ({ mount }) => {
         const t = await mount('<input><button>next</button>', el => new Tagify(el, { whitelist: ['a', 'b'], dropdown: { enabled: 0 } }))
 
