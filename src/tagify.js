@@ -242,8 +242,12 @@ Tagify.prototype = {
         var output = {}, propName;
 
         for( propName in data ){
+            // the data may come from a user: a name must not end the attribute it is written as, nor be an event handler
+            if( /[\s"'<>\/=]|^on/i.test(propName) )
+                continue
+
             if( propName.slice(0,2) != '__' && propName != 'class' && data.hasOwnProperty(propName) && data[propName] !== undefined )
-                output[propName] = escapeHTML(data[propName])
+                output[propName] = escapeHTML(data[propName] + "")
         }
         return output
     },
@@ -1880,11 +1884,12 @@ Tagify.prototype = {
         tagData.__tagId = getUID()
 
         var tagElm,
-            templateData = extend({}, tagData, {
-                [this.settings.tagTextProp]: escapeHTML((tagData[this.settings.tagTextProp] || tagData.value) + ""),
-                title: escapeHTML((tagData.title || tagData.value) + ""),
-                value: escapeHTML(tagData.value + ""),
-                ...extraData
+            data = {...tagData, ...extraData},
+            templateData = extend({}, data, {
+                [this.settings.tagTextProp]: escapeHTML((data[this.settings.tagTextProp] || data.value) + ""),
+                title: escapeHTML((data.title || data.value) + ""),
+                value: escapeHTML(data.value + ""),
+                class: data.class && escapeHTML(data.class + "")
             });
 
         // if( this.settings.readonly )

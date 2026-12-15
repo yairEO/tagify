@@ -63,6 +63,131 @@ test.describe('a value with HTML in it is shown as text', () => {
     })
 })
 
+test.describe('#1567 markup in the other properties of a tag does not run', () => {
+    const img = '<img src=x onerror="window.__xss=1">'
+
+    // each item breaks out, or runs script, in another way
+    const items = [
+        { value: 'a', class: `x">${img}` },
+        { value: 'b', class: [`x">${img}`] },
+        { value: 'c', 'x><img src=x onerror=window.__xss=1>': '1' },
+        { value: 'd', 'x onclick=window.__xss=1 y': '1' },
+        { value: 'e', onmouseover: 'window.__xss=1', ONCLICK: 'window.__xss=1' },
+        { value: 'f', extra: [`">${img}`] },
+    ]
+    const values = items.map(item => item.value)
+    const mixed = 'hi ' + items.map(item => `[[${JSON.stringify(item)}]]`).join(' ')
+
+    const expectNoMarkup = async (t, container) => {
+        expect(await container.evaluate(element => ({
+            images: element.querySelectorAll('img').length,
+            handlers: [...element.querySelectorAll('*')].flatMap(node => node.getAttributeNames()).filter(name => name.startsWith('on')),
+        }))).toEqual({ images: 0, handlers: [] })
+        // an image that fails to load reports it from a task: by the time the field was written back, it has
+        expect(await t.settled(() => window.__xss)).toBeUndefined()
+    }
+
+    // mounts a field that holds `value`. With `custom`, the templates are an app's own, written as the README shows
+    const field = (mount, { custom, ...options }) => mount(options.mode == 'mix' ? '<textarea></textarea>' : '<input>', (el, { value = '', custom, refuse, ...settings }) => {
+        el.value = value
+
+        return new Tagify(el, {
+            ...settings,
+            // a reason that repeats what the user gave
+            validate: refuse && (tagData => `${tagData.value} is refused`),
+            templates: custom ? {
+                tag(tagData) {
+                    return `<tag title="${tagData.title || tagData.value}" contenteditable="false" class="${this.settings.classNames.tag} ${tagData.class ? tagData.class : ''}" ${this.getAttributes(tagData)}>
+                        <x class="${this.settings.classNames.tagX}"></x><div><span class="${this.settings.classNames.tagText}">${tagData.value}</span></div></tag>`
+                },
+                dropdownItem(item) {
+                    return `<div ${this.getAttributes(item)} class="${this.settings.classNames.dropdownItem} ${item.class ? item.class : ''}" tabindex="0" role="option">${item.mappedValue || item.value}</div>`
+                },
+            } : {},
+        })
+    }, { custom, ...options })
+
+    for (const custom of [false, true]) {
+        const templates = custom ? 'custom templates' : 'the default templates'
+
+        test(`in addTags(), with ${templates}`, async ({ mount }) => {
+            const t = await field(mount, { custom })
+
+            await t.run((tagify, items) => { tagify.addTags(items) }, items)
+
+            await t.expectTags(...values)
+            await expectNoMarkup(t, t.scope)
+            // only the attributes are left out, the data is kept
+            expect(await t.run(tagify => tagify.getCleanValue())).toEqual(items)
+        })
+
+        test(`in a refused tag, and in the reason \`validate\` gives, with ${templates}`, async ({ mount }) => {
+            const t = await field(mount, { custom, refuse: true, keepInvalidTags: true })
+            const value = `g">${img}`
+
+            await t.run((tagify, items) => { tagify.addTags(items) }, [...items, { value }])
+
+            await expect(t.invalidTags).toHaveText([...values, value])
+            await expectNoMarkup(t, t.scope)
+            await expect(t.invalidTags.last()).toHaveAttribute('title', `${value} is refused`)
+        })
+
+        test(`in the saved value of the field, with ${templates}`, async ({ mount }) => {
+            const t = await field(mount, { custom, value: JSON.stringify(items) })
+
+            await t.expectTags(...values)
+            await expectNoMarkup(t, t.scope)
+        })
+
+        test(`in the saved value of a mix-mode field, with ${templates}`, async ({ mount }) => {
+            const t = await field(mount, { custom, mode: 'mix', pattern: '@', value: mixed })
+
+            await t.expectTags(...values)
+            await expectNoMarkup(t, t.scope)
+        })
+
+        test(`in a paste into a mix-mode field with \`pasteAsTags\`, with ${templates}`, async ({ mount }) => {
+            const t = await field(mount, { custom, mode: 'mix', pattern: '@', pasteAsTags: true })
+
+            await t.paste(mixed)
+
+            await t.expectTags(...values)
+            await expectNoMarkup(t, t.scope)
+        })
+
+        test(`in the suggestions, with ${templates}`, async ({ mount }) => {
+            const t = await field(mount, { custom, whitelist: items, dropdown: { enabled: 0 } })
+
+            await t.input.click()
+            await t.listReady()
+
+            await expect(t.suggestions).toHaveText(values)
+            await expectNoMarkup(t, t.dropdown)
+        })
+    }
+
+    // each row: what is special about the item, its value, and what `mapValueTo` gives
+    const texts = [
+        ['a value that is an array', [img], item => item.value],
+        ['a `mapValueTo` function that gives nothing', img, () => undefined],
+    ]
+
+    for (const [special, value, mapValueTo] of texts)
+        test(`in the text of a suggestion, with ${special}`, async ({ mount }) => {
+            const t = await mount('<input>', (el, [value, mapValueTo]) => new Tagify(el, {
+                autoComplete: { enabled: false }, // it expects the text of an item to be a string
+                whitelist: [{ value }],
+                dropdown: { enabled: 0, mapValueTo: new Function(`return (${mapValueTo})`)() },
+            }), [value, mapValueTo.toString()])
+
+            await t.input.click()
+            await t.listReady()
+
+            await expect(t.suggestions).toHaveText([img])
+            await expectNoMarkup(t, t.dropdown)
+        })
+})
+
 test.describe('the attributes of a tag', () => {
     test('#228 the properties of the tag data become attributes of the tag', async ({ mount }) => {
         const t = await mount('<input>')
@@ -76,6 +201,19 @@ test.describe('the attributes of a tag', () => {
         await expect(t.tags).toHaveAttribute('type', 'words')
         await expect(t.tags).toHaveClass(/^\s*tagify__tag\s*$/)
         expect(await attributeNames(t.tags)).toEqual(['class', 'code', 'contenteditable', 'tabindex', 'title', 'type', 'value'])
+    })
+
+    test('#1567 a property becomes an attribute when its name can be one and does not start with "on"', async ({ mount }) => {
+        const t = await mount('<input>')
+
+        await t.run(tagify => { tagify.addTags([{ value: 'a', _id: 7, 'data-x': ['b', 'c'], 'aria-label': 'd', 'data.x': null, 'xml:lang': false, 'a b': 1, 'a=b': 1, 'a/b': 1, 'a>b': 1, online: true }]) })
+
+        await t.expectTags('a')
+        expect(await attributeNames(t.tags)).toEqual(['_id', 'aria-label', 'class', 'contenteditable', 'data-x', 'data.x', 'tabindex', 'title', 'value', 'xml:lang'])
+        await expect(t.tags).toHaveAttribute('_id', '7')
+        await expect(t.tags).toHaveAttribute('data-x', 'b,c')
+        await expect(t.tags).toHaveAttribute('data.x', 'null')
+        await expect(t.tags).toHaveAttribute('xml:lang', 'false')
     })
 
     test('#391 an apostrophe in the value is kept in the text and the title', async ({ mount }) => {

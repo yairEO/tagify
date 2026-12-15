@@ -442,6 +442,12 @@ templates: {
 Each template function is automatically bound with `this` pointing to the current *Tagify* instance.
 It is imperative to preserve the class names and also the `this.getAttributes(tagData)` for proper functionality.
 
+`this.getAttributes(tagData)` writes the properties of the tag's data as attributes, with their values escaped. It leaves out a property whose name
+cannot be an attribute name (it has a space, a quote or one of `<` `>` `/` `=`) or starts with `on` (`onclick`, but also `online`), because tag data may come from users.
+Such a property stays in the tag's data.
+
+In the `tagData` a `tag` template gets, `value`, `title`, `class` and the `tagTextProp` property are already escaped. Escape any other property you print yourself.
+
 ```js
 new Tagify(inputElem, {
   templates: {
