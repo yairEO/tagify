@@ -204,7 +204,8 @@ Tagify.prototype = {
             _s.dropdown.enabled = false;
         }
 
-        _s.dropdown.appendTarget = settings.dropdown?.appendTarget || document.body;
+        // the merge of the settings copies objects, and a DOM node does not survive the copy
+        _s.dropdown.appendTarget = settings.dropdown?.appendTarget;
 
         if ( _s.dropdown.includeSelectedTags === undefined )
             _s.dropdown.includeSelectedTags = _s.duplicates;

@@ -1861,6 +1861,21 @@ test.describe('the list in special places', () => {
 
             return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } })
         }],
+        ['#1222 in a modal dialog, a field without `appendTarget`', '<dialog id="host" style="width:300px"><input></dialog>', el => {
+            document.querySelector('#host').showModal()
+
+            return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } })
+        }],
+        ['#1108 in an element shown fullscreen, a field without `appendTarget`',
+            '<div id="host" style="margin:100px 0 0 200px; background:#fff"><button id="go">fs</button><input></div>', el => {
+                document.querySelector('#go').addEventListener('click', () => document.querySelector('#host').requestFullscreen())
+
+                return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } })
+            },
+            async page => {
+                await page.locator('#go').click()
+                await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('host')
+            }],
     ]
 
     for (const [where, html, init, before] of placements)
@@ -1893,6 +1908,19 @@ test.describe('the list in special places', () => {
 
             expect(await page.evaluate(() => document.querySelector('#host')?.matches(':modal, :popover-open, :fullscreen') ?? true)).toBe(true)
         })
+
+    test('#1222 in a modal dialog, `appendTarget: document.body` puts the list in the body, as set', async ({ mount }) => {
+        const t = await mount('<dialog id="host"><input></dialog>', el => {
+            document.querySelector('#host').showModal()
+
+            return new Tagify(el, { whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0, appendTarget: document.body } })
+        })
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(2)
+
+        expect(await t.run(tagify => tagify.DOM.dropdown.parentElement == document.body)).toBe(true)
+    })
 })
 
 test.describe('a list closed before it was drawn', () => {

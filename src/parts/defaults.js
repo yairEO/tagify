@@ -90,7 +90,7 @@ export default {
         closeOnSelect      : true,   // closes the dropdown after selecting an item
         clearOnSelect      : true,   // after selecting a suggetion, should the typed text input remain or be cleared
         position           : 'all',  // 'manual' / 'text' / 'all'
-        appendTarget       : null    // defaults to document.body once DOM has been loaded
+        appendTarget       : null    // defaults to the dialog, popover or fullscreen element around the field, or else document.body
     },
 
     hooks: {
