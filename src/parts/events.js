@@ -60,6 +60,7 @@ export default {
         // setup callback references so events could be removed later
         _CBR = (this.listeners.main = this.listeners.main || {
             keydown          : ['input', _CB.onKeydown.bind(this)],
+            mousedown        : ['scope', _CB.onMouseDownScope.bind(this)],
             click            : ['scope', _CB.onClickScope.bind(this)],
             dblclick         : _s.mode != 'select' && ['scope', _CB.onDoubleClickScope.bind(this)],
             beforeinput      : _s.mode == 'mix' && ['input', _CB.onMixTagsBeforeInput.bind(this)],
@@ -897,11 +898,18 @@ export default {
             }
         },
 
+        onMouseDownScope(){
+            this.state.pressedAt = +new Date()
+        },
+
         onClickScope(e){
             var _s = this.settings,
                 tagElm = e.target.closest('.' + _s.classNames.tag),
                 isScope = e.target === this.DOM.scope,
-                timeDiffFocus = +new Date() - this.state.hasFocus;
+                // from the press, not from its release: a press that gave the focus has opened the list, however long it is held
+                timeDiffFocus = (this.state.pressedAt || +new Date()) - this.state.hasFocus;
+
+            this.state.pressedAt = undefined // a click made by a script has no press
 
             if( e.target.matches(_s.classNames.tagXSelector) ){
                 var removing = this.removeTags( e.target.parentNode )
