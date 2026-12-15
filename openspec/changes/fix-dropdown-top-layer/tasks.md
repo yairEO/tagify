@@ -20,51 +20,51 @@
 ## 0. Before anything is applied
 
 - [x] 0.1 **(maintainer)** Answer the two open questions of `design.md` ("Open Questions"). Answered on 2026-12-15 (z-index removed, in patch 01; the note of row 8.5 left as it is), and recorded there. An answer other than the recommendation changes the plan (question 1: patch 01; question 2: group 4): then the orchestrating session changes the plan first. The orchestrating session records the answers in `design.md`, ticks this task and commits both before handing the tasks over. The applier does not start while this task is unticked.
-- [ ] 0.2 Run `git status --short`. Verify: it prints nothing. (You have not ticked anything yet; this file is unmodified.)
-- [ ] 0.3 Run `git branch --show-current`. Verify: it prints `fix/dropdown-top-layer`, or the branch name the orchestrating session gave you.
-- [ ] 0.4 Run `git merge-base --is-ancestor origin/next HEAD`. Verify: it exits 0 and prints nothing.
-- [ ] 0.5 Run `git diff --name-only origin/next HEAD`. Verify: every line it prints starts with `openspec/changes/fix-dropdown-top-layer/`.
-- [ ] 0.6 Run `ls -d node_modules`. If it exits 0, run nothing more for this step; if it fails, run `pnpm install --frozen-lockfile --prefer-offline`. Then run `pnpm exec playwright --version`. Verify: the last command prints `Version 1.66.0`.
-- [ ] 0.7 Run `git apply --check openspec/changes/fix-dropdown-top-layer/reference/01-top-layer.patch`. Verify: it exits 0 and prints nothing. Do not check patch 02 now: it applies only on top of patch 01. Task 2.1 applies it; a `git apply` that fails has changed nothing, and rule 8 applies.
+- [x] 0.2 Run `git status --short`. Verify: it prints nothing. (You have not ticked anything yet; this file is unmodified.)
+- [x] 0.3 Run `git branch --show-current`. Verify: it prints `fix/dropdown-top-layer`, or the branch name the orchestrating session gave you.
+- [x] 0.4 Run `git merge-base --is-ancestor origin/next HEAD`. Verify: it exits 0 and prints nothing.
+- [x] 0.5 Run `git diff --name-only origin/next HEAD`. Verify: every line it prints starts with `openspec/changes/fix-dropdown-top-layer/`.
+- [x] 0.6 Run `ls -d node_modules`. If it exits 0, run nothing more for this step; if it fails, run `pnpm install --frozen-lockfile --prefer-offline`. Then run `pnpm exec playwright --version`. Verify: the last command prints `Version 1.66.0`.
+- [x] 0.7 Run `git apply --check openspec/changes/fix-dropdown-top-layer/reference/01-top-layer.patch`. Verify: it exits 0 and prints nothing. Do not check patch 02 now: it applies only on top of patch 01. Task 2.1 applies it; a `git apply` that fails has changed nothing, and rule 8 applies.
 
 ## 1. Patch 01: the list in the top layer, placed against the document
 
-- [ ] 1.1 Run `git apply --include='tests/*' openspec/changes/fix-dropdown-top-layer/reference/01-top-layer.patch`. Verify: it exits 0, and then `git diff --numstat -- src tests README.md` prints one line: `76`, `0` and `tests/dropdown.spec.js`.
-- [ ] 1.2 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../dtl-1.2.txt; echo "exit=$?" >> ../dtl-1.2.txt`. This run is expected to fail, because the source half of the patch is not applied yet: the nine rows that the patch adds to the loop of "the list in special places" fail in each of the three engines. Verify all of:
+- [x] 1.1 Run `git apply --include='tests/*' openspec/changes/fix-dropdown-top-layer/reference/01-top-layer.patch`. Verify: it exits 0, and then `git diff --numstat -- src tests README.md` prints one line: `76`, `0` and `tests/dropdown.spec.js`.
+- [x] 1.2 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../dtl-1.2.txt; echo "exit=$?" >> ../dtl-1.2.txt`. This run is expected to fail, because the source half of the patch is not applied yet: the nine rows that the patch adds to the loop of "the list in special places" fail in each of the three engines. Verify all of:
   - `grep -c "^exit=1$" ../dtl-1.2.txt` prints `1`;
   - `grep -c " 27 failed" ../dtl-1.2.txt` prints `1`;
   - `grep -c " 429 passed" ../dtl-1.2.txt` prints `1`;
   - `grep -c -E "^ +[0-9]+\) \[" ../dtl-1.2.txt` prints `27` (the numbered headings of the failed tests, such as `  1) [chromium] › tests\dropdown.spec.js:1867:9 › the list in special places › …`);
   - `grep -c -E "^ +[0-9]+\) \[.*: the list is placed below the field, shown whole, and a click on an item adds it" ../dtl-1.2.txt` prints `27` (only rows of the loop, and no other test).
-- [ ] 1.3 Run `git apply --exclude='tests/*' openspec/changes/fix-dropdown-top-layer/reference/01-top-layer.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints `5 files changed, 102 insertions(+), 46 deletions(-)`.
-- [ ] 1.4 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../dtl-1.4.txt; echo "exit=$?" >> ../dtl-1.4.txt`. Verify: `grep -c "^exit=0$" ../dtl-1.4.txt` prints `1`, `grep -c " 456 passed" ../dtl-1.4.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../dtl-1.4.txt` prints `0`.
+- [x] 1.3 Run `git apply --exclude='tests/*' openspec/changes/fix-dropdown-top-layer/reference/01-top-layer.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints `5 files changed, 102 insertions(+), 46 deletions(-)`.
+- [x] 1.4 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../dtl-1.4.txt; echo "exit=$?" >> ../dtl-1.4.txt`. Verify: `grep -c "^exit=0$" ../dtl-1.4.txt` prints `1`, `grep -c " 456 passed" ../dtl-1.4.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../dtl-1.4.txt` prints `0`.
 
 ## 2. Patch 02: by default, the list inside the dialog, popover or fullscreen element around the field
 
-- [ ] 2.1 Run `git apply --include='tests/*' openspec/changes/fix-dropdown-top-layer/reference/02-default-container.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints `5 files changed, 130 insertions(+), 46 deletions(-)`.
-- [ ] 2.2 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../dtl-2.2.txt; echo "exit=$?" >> ../dtl-2.2.txt`. This run is expected to fail, because the source half of the patch is not applied yet: the two rows this patch adds to the loop (a modal dialog and a fullscreen element, each without `appendTarget`) fail in the three engines. The test this patch adds, ``#1222 in a modal dialog, `appendTarget: document.body` puts the list in the body, as set``, passes already: it guards that the new default does not replace a target that is set. Verify all of:
+- [x] 2.1 Run `git apply --include='tests/*' openspec/changes/fix-dropdown-top-layer/reference/02-default-container.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints `5 files changed, 130 insertions(+), 46 deletions(-)`.
+- [x] 2.2 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../dtl-2.2.txt; echo "exit=$?" >> ../dtl-2.2.txt`. This run is expected to fail, because the source half of the patch is not applied yet: the two rows this patch adds to the loop (a modal dialog and a fullscreen element, each without `appendTarget`) fail in the three engines. The test this patch adds, ``#1222 in a modal dialog, `appendTarget: document.body` puts the list in the body, as set``, passes already: it guards that the new default does not replace a target that is set. Verify all of:
   - `grep -c "^exit=1$" ../dtl-2.2.txt` prints `1`;
   - `grep -c " 6 failed" ../dtl-2.2.txt` prints `1`;
   - `grep -c " 459 passed" ../dtl-2.2.txt` prints `1`;
   - `grep -c -E "^ +[0-9]+\) \[" ../dtl-2.2.txt` prints `6`;
   - `grep -c -E "^ +[0-9]+\) \[.*(#1222 in a modal dialog|#1108 in an element shown fullscreen), a field without .appendTarget." ../dtl-2.2.txt` prints `6`.
-- [ ] 2.3 Run `git apply --exclude='tests/*' openspec/changes/fix-dropdown-top-layer/reference/02-default-container.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints `7 files changed, 137 insertions(+), 49 deletions(-)`.
-- [ ] 2.4 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../dtl-2.4.txt; echo "exit=$?" >> ../dtl-2.4.txt`. Verify: `grep -c "^exit=0$" ../dtl-2.4.txt` prints `1`, `grep -c " 465 passed" ../dtl-2.4.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../dtl-2.4.txt` prints `0`.
+- [x] 2.3 Run `git apply --exclude='tests/*' openspec/changes/fix-dropdown-top-layer/reference/02-default-container.patch`. Verify: it exits 0, and then `git diff --shortstat -- src tests README.md` prints `7 files changed, 137 insertions(+), 49 deletions(-)`.
+- [x] 2.4 Run `pnpm exec playwright test tests/dropdown.spec.js --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../dtl-2.4.txt; echo "exit=$?" >> ../dtl-2.4.txt`. Verify: `grep -c "^exit=0$" ../dtl-2.4.txt` prints `1`, `grep -c " 465 passed" ../dtl-2.4.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../dtl-2.4.txt` prints `0`.
 
 ## 3. Against everything
 
-- [ ] 3.1 Run `pnpm exec playwright test --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../dtl-3.1.txt; echo "exit=$?" >> ../dtl-3.1.txt` (the suite of `pnpm run test:browsers`). Verify: `grep -c "^exit=0$" ../dtl-3.1.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../dtl-3.1.txt` prints `0`. Write the `passed` and `skipped` lines of its summary into your report.
-- [ ] 3.2 Run `pnpm run test:dist --reporter=line --retries=0 > ../dtl-3.2.txt; echo "exit=$?" >> ../dtl-3.2.txt` (pnpm passes the two options on to `playwright test`). It rebuilds `dist/`, `index.html` and `docs/examples/dist/` with `rollup -c` (whose messages may show in the terminal rather than in the file), then runs the suite against the build. Verify: `grep -c "^exit=0$" ../dtl-3.2.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../dtl-3.2.txt` prints `0`. Write the `passed` and `skipped` lines of its summary into your report. **If this Verify does not hold, do task 3.4 (the restore) and then stop**: an exception to rule 8, so that the build does not stay in the tree; skip task 3.3.
-- [ ] 3.3 Run `pnpm exec playwright test tests/dropdown.spec.js -g "the list is placed below the field|as set" --project=chromium --project=firefox --project=webkit --project=dist --repeat-each=20 --reporter=line --retries=0 > ../dtl-3.3.txt; echo "exit=$?" >> ../dtl-3.3.txt` (the 12 tests this change adds, 20 times in each project; `dist` uses the build of task 3.2). The `|` inside the quotes is part of the pattern of `-g`, not a pipe. Verify: `grep -c "^exit=0$" ../dtl-3.3.txt` prints `1`, and `grep -c " 960 passed" ../dtl-3.3.txt` prints `1`. If this Verify does not hold, do task 3.4 and then stop.
-- [ ] 3.4 Run `git restore dist index.html docs/examples/dist`. Verify: it exits 0, and then `git status --short -- dist docs index.html` prints nothing.
-- [ ] 3.5 Run `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs`, then `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs deferred`. Verify: both exit 0.
-- [ ] 3.6 Run `git grep -n -E "waitForTimeout|\.only\(|\.fill\(|test\.fixme" -- "tests/*.spec.js"` (the check of `tagify-testing`, "Prove it"). Verify: it prints nothing (and exits 1, which for `git grep` means "no match": not a failure).
+- [x] 3.1 Run `pnpm exec playwright test --project=chromium --project=firefox --project=webkit --reporter=line --retries=0 > ../dtl-3.1.txt; echo "exit=$?" >> ../dtl-3.1.txt` (the suite of `pnpm run test:browsers`). Verify: `grep -c "^exit=0$" ../dtl-3.1.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../dtl-3.1.txt` prints `0`. Write the `passed` and `skipped` lines of its summary into your report.
+- [x] 3.2 Run `pnpm run test:dist --reporter=line --retries=0 > ../dtl-3.2.txt; echo "exit=$?" >> ../dtl-3.2.txt` (pnpm passes the two options on to `playwright test`). It rebuilds `dist/`, `index.html` and `docs/examples/dist/` with `rollup -c` (whose messages may show in the terminal rather than in the file), then runs the suite against the build. Verify: `grep -c "^exit=0$" ../dtl-3.2.txt` prints `1`, and `grep -c -E "^ +[0-9]+ failed" ../dtl-3.2.txt` prints `0`. Write the `passed` and `skipped` lines of its summary into your report. **If this Verify does not hold, do task 3.4 (the restore) and then stop**: an exception to rule 8, so that the build does not stay in the tree; skip task 3.3.
+- [x] 3.3 Run `pnpm exec playwright test tests/dropdown.spec.js -g "the list is placed below the field|as set" --project=chromium --project=firefox --project=webkit --project=dist --repeat-each=20 --reporter=line --retries=0 > ../dtl-3.3.txt; echo "exit=$?" >> ../dtl-3.3.txt` (the 12 tests this change adds, 20 times in each project; `dist` uses the build of task 3.2). The `|` inside the quotes is part of the pattern of `-g`, not a pipe. Verify: `grep -c "^exit=0$" ../dtl-3.3.txt` prints `1`, and `grep -c " 960 passed" ../dtl-3.3.txt` prints `1`. If this Verify does not hold, do task 3.4 and then stop. **Result on 2026-12-15:** 959 passed, 1 failed, accepted by the orchestrating session. In Firefox, the row of the list appended to an element inside a dialog never showed its list after the click. The cause of that one run is not proven. What fits: `onClickScope` closes an open list when the click comes more than 500 ms after the focus, so a stall between the mouse-down and the click closes it. A mouse held for 700 ms does this in the three engines, also with the `src/` of `next`. The same 12 tests then ran 60 times each in Firefox: 720 passed.
+- [x] 3.4 Run `git restore dist index.html docs/examples/dist`. Verify: it exits 0, and then `git status --short -- dist docs index.html` prints nothing.
+- [x] 3.5 Run `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs`, then `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs deferred`. Verify: both exit 0.
+- [x] 3.6 Run `git grep -n -E "waitForTimeout|\.only\(|\.fill\(|test\.fixme" -- "tests/*.spec.js"` (the check of `tagify-testing`, "Prove it"). Verify: it prints nothing (and exits 1, which for `git grep` means "no match": not a failure).
 
 ## 4. Records
 
 In the tasks of this group, each text to find or to write is given in a fenced block. The text is exactly what is between the fences, except the two spaces of indentation that every line of the block has in this file: those belong to the list, not to the text. Every backtick in the blocks is a plain backtick (`` ` ``); there is no backslash in any of them. Edit with your editor, and change nothing else on the lines you touch.
 
-- [ ] 4.1 In `.agents/skills/tagify-internals/SKILL.md`, section "Focus, blur and the list", replace this line (a list item, one line in the file):
+- [x] 4.1 In `.agents/skills/tagify-internals/SKILL.md`, section "Focus, blur and the list", replace this line (a list item, one line in the file):
 
   ```
   - The list element is appended to `dropdown.appendTarget` (`document.body` by default), outside `<tags>`: "inside Tagify" checks also test `DOM.dropdown` (it carries `__tagify`).
@@ -80,7 +80,7 @@ In the tasks of this group, each text to find or to write is given in a fenced b
   - `git diff --numstat -- .agents/skills/tagify-internals/SKILL.md` prints one line: `1`, `1` and the path;
   - `grep -c "fix-dropdown-top-layer" .agents/skills/tagify-internals/SKILL.md` prints `1`;
   - `grep -c -F '\`' .agents/skills/tagify-internals/SKILL.md` prints `0` (no backslash before a backtick).
-- [ ] 4.2 Run `git status --short`. Verify: it prints exactly these nine lines, and nothing else. `tasks.md` is among them because you ticked tasks; this check does not depend on whether 4.2 itself is ticked yet.
+- [x] 4.2 Run `git status --short`. Verify: it prints exactly these nine lines, and nothing else. `tasks.md` is among them because you ticked tasks; this check does not depend on whether 4.2 itself is ticked yet. (On 2026-12-15 `design.md` was a tenth line, for the closing of PR #1510.)
 
   ```
    M .agents/skills/tagify-internals/SKILL.md
@@ -107,5 +107,5 @@ In the tasks of this group, each text to find or to write is given in a fenced b
 
   Then `git diff -- src tests README.md` must print nothing. Last, one commit `docs(openspec): Record the defects fixed by fix-dropdown-top-layer` with the skill file and this file.
 - The pull request into `next` says "Fixes #1222, fixes #963", names #893 and #1185 (fixed, though closed) and #1390 (not in this change), and carries the release-notes lines of `design.md`, which the maintainer confirmed (task 5.1).
-- Once the pull request is open, the orchestrating session drafts two comments, and posts them only after the maintainer approves them: one on #1222 that links the pull request, and one on PR #1510 that links it, thanks `@ThomasSarlin` and `@esnunes`, and closes #1510.
+- Once the pull request is open, the orchestrating session drafts a comment on #1222 that links it, and posts it only after the maintainer approves it. PR #1510 was commented on and closed on 2026-12-15, at the maintainer's request.
 - After the merge, the change is archived in its own pull request (`tagify-openspec`, "Archiving").
