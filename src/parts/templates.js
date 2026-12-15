@@ -1,4 +1,5 @@
 import {ZERO_WIDTH_UNICODE_CHAR} from './constants'
+import {escapeHTML} from './helpers'
 
 export default {
     /**
@@ -69,7 +70,7 @@ export default {
         return `<div ${this.getAttributes(item)}
                     class='${this.settings.classNames.dropdownItem} ${this.isTagDuplicate(item.value) ? this.settings.classNames.dropdownItemSelected: ""} ${item.class || ""}'
                     tabindex="0"
-                    role="option">${item.mappedValue || item.value}</div>`
+                    role="option">${item.mappedValue || (this.settings.dropdown.escapeHTML ? escapeHTML(item.value + "") : item.value)}</div>`
     },
 
     /**

@@ -430,10 +430,12 @@ which is a special template for rendering a suggestion item (in the dropdown lis
 templates: {
   dropdownItemNoMatch: data =>
     `<div class='${tagify.settings.classNames.dropdownItem}' value="noMatch" tabindex="0" role="option">
-        No suggestion found for: <strong>${data.value}</strong>
+        No suggestion found for: <strong>${tagify.helpers.escapeHTML(data.value)}</strong>
     </div>`
 }
 ```
+
+This template gets the text as it was typed, so it must be escaped, as above.
 
 [View templates](https://github.com/yairEO/tagify/blob/master/src/parts/templates.js)
 
@@ -443,10 +445,13 @@ Each template function is automatically bound with `this` pointing to the curren
 It is imperative to preserve the class names and also the `this.getAttributes(tagData)` for proper functionality.
 
 `this.getAttributes(tagData)` writes the properties of the tag's data as attributes, with their values escaped. It leaves out a property whose name
-cannot be an attribute name (it has a space, a quote or one of `<` `>` `/` `=`) or starts with `on` (`onclick`, but also `online`), because tag data may come from users.
+cannot be an attribute name (it is empty, or has a space, a quote or one of `<` `>` `/` `=`) or starts with `on` (`onclick`, but also `online`), because tag data may come from users.
 Such a property stays in the tag's data.
 
 In the `tagData` a `tag` template gets, `value`, `title`, `class` and the `tagTextProp` property are already escaped. Escape any other property you print yourself.
+
+In the item a `dropdownItem` template gets, `class` is already escaped, and so is `mappedValue`, the text to show (unless `dropdown.escapeHTML` is `false`).
+`mappedValue` is empty when `dropdown.mapValueTo` gives nothing. Escape `value` and any other property you print yourself.
 
 ```js
 new Tagify(inputElem, {

@@ -346,7 +346,7 @@ test.describe('README: DOM Templates', () => {
                 templates: {
                     dropdownItemNoMatch: data =>
                         `<div class='${tagify.settings.classNames.dropdownItem}' value="noMatch" tabindex="0" role="option">
-                            No suggestion found for: <strong>${data.value}</strong>
+                            No suggestion found for: <strong>${tagify.helpers.escapeHTML(data.value)}</strong>
                         </div>`,
                 },
             })
