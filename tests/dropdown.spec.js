@@ -1498,16 +1498,9 @@ test.describe('where the list is placed', () => {
     })
 
     test('#450 with `position: \'text\'`, a click on the empty input shows the whole list inside the viewport', async ({ mount, page }) => {
-        // a click that ends more than 500 ms after the focus closes the list again (see the last test of "clicks and
-        // the list"), which a loaded machine can take: the clock stands still during the click
-        await page.clock.install()
-
         const t = await mount('<input>', fruit, { delimiters: ' ', whitelist: ['a1', 'a2', 'a3', 'a4', 'a5'], dropdown: { enabled: 0, maxItems: 5, position: 'text' } })
 
-        await page.clock.pauseAt(Date.now() + 60_000)
         await t.input.click()
-        await page.clock.runFor(50)
-        await page.clock.resume()
 
         await expect(t.suggestions).toHaveCount(5)
         await expect(t.dropdown).toBeVisible()
@@ -1737,6 +1730,31 @@ test.describe('clicks and the list', () => {
         await expect(t.input).toHaveText('xy')
         expect((await t.run(tagify => tagify.testEvents)).filter(event => event.type == 'input').map(event => event.value)).toEqual(['x', 'xy'])
     })
+
+    for (const mode of [null, 'select'])
+        test(`${mode ? 'in select mode, ' : ''}the list opened by a press on the input stays open when the mouse is released late, and a later click removes it`, async ({ mount, page }) => {
+            await page.clock.install()
+
+            const t = await mount('<input>', (el, mode) => new Tagify(el, { mode, whitelist: ['aaa', 'bbb'], dropdown: { enabled: 0 } }), mode)
+
+            await t.pauseClock()
+            await t.input.hover()
+            await page.mouse.down()
+            await page.clock.runFor(700)
+            await expect(t.suggestions).toHaveCount(2)
+
+            await page.mouse.up()
+            await page.clock.runFor(300)
+            await expect(t.suggestions).toHaveCount(2)
+            expect((await t.run(tagify => tagify.testEvents)).filter(event => event.type == 'dropdown:hide')).toEqual([])
+
+            // held as long: only the press that gave the focus leaves the list alone
+            await page.mouse.down()
+            await page.clock.runFor(700)
+            await page.mouse.up()
+            await page.clock.runFor(300)
+            await expect(t.dropdown).toHaveCount(0)
+        })
 })
 
 test.describe('the list in special places', () => {
@@ -1884,6 +1902,7 @@ test.describe('the list in special places', () => {
 
             if (before) await before(page)
             await t.input.click()
+            await t.listReady()
             await expect(t.suggestions).toHaveCount(2)
 
             // with `position: 'text'` the list is placed below the caret, which in an empty field is Tagify's input
