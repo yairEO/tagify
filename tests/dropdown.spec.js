@@ -1922,7 +1922,7 @@ test.describe('the list in special places', () => {
         expect(await t.run(tagify => tagify.DOM.dropdown.parentElement == document.body)).toBe(true)
     })
 
-    test('#1222 with the whole page shown fullscreen, the list closes when the field loses the focus', async ({ mount, page }) => {
+    test('#1222 with the whole page shown fullscreen, the list is in the body, and closes when the field loses the focus', async ({ mount, page }) => {
         const t = await mount('<button id="go">fs</button><input><p id="outside" style="margin-top:300px">outside</p>', el => {
             document.querySelector('#go').addEventListener('click', () => document.documentElement.requestFullscreen())
 
@@ -1934,6 +1934,9 @@ test.describe('the list in special places', () => {
         await t.input.click()
         await t.listReady()
         await expect(t.suggestions).toHaveCount(2)
+
+        // not in <html>, where the list would lose the styles the page gives its body
+        expect(await t.run(tagify => tagify.DOM.dropdown.parentNode.nodeName)).toBe('BODY')
 
         await page.locator('#outside').click()
 
