@@ -226,3 +226,65 @@ test('random sequences of actions keep the value of select mode consistent', { t
         }
     }), { numRuns: 25 })
 })
+
+// pieces that mean something to the HTML parser, glued together in any order. Without the backtick: escapeHTML() turns it
+// into an apostrophe, which is safe, but not the same text
+const htmlPiece = fc.constantFrom('', 'x', 'A', 'on', 'onclick', 'ONCLICK=1', ' ', '\n', '\t', '\f', '=', '"', "'", '<', '>', '/', '/>', '<!--', '&', '&quot;', '&#34;', '-', '_', '.', ':', '$', '1', 'é', '<img src=x onerror=1>', '</tag>')
+const htmlText = fc.array(htmlPiece, { maxLength: 4 }).map(pieces => pieces.join(''))
+const tagData = fc.record({
+    value: htmlText,
+    class: fc.option(fc.oneof(htmlText, fc.array(htmlText, { maxLength: 2 })), { nil: undefined }),
+    title: fc.option(htmlText, { nil: undefined }),
+    // the other properties, as pairs of a name and a value
+    others: fc.array(fc.tuple(htmlText, fc.oneof(htmlText, fc.array(htmlText, { maxLength: 2 }), fc.integer(), fc.boolean(), fc.constant(null))), { maxLength: 3 }),
+})
+
+// What the browser makes of the HTML is the judge, so nothing here repeats how Tagify decides which names are safe
+test('#1567 random tag data adds no element, no event handler and no attribute of another name', { tag: '@fuzz' }, async ({ mount }) => {
+    test.setTimeout(300_000)
+
+    const t = await mount('<input>')
+
+    await fc.assert(fc.asyncProperty(tagData, async ({ others, ...known }) => {
+        const result = await t.run((tagify, { others, known }) => {
+            const data = { ...Object.fromEntries(others), ...known }
+            const list = document.createElement('template')   // nothing in it runs
+            const read = (element, own) => ({
+                // an attribute has the lowercase name of a property, and exactly its value
+                unexpected: [...element.attributes].filter(({ name, value }) => !own.includes(name) &&
+                    (name.startsWith('on') || !others.some(([key, given]) => key.toLowerCase() == name && String(given) === value))).map(({ name, value }) => [name, value]),
+                // the names that are surely harmless are not left out
+                missing: others.map(([key]) => key).filter(key => /^[a-z_][a-z1_.:-]*$/i.test(key) && !/^(on|__)/i.test(key) && !element.hasAttribute(key)),
+                class: element.className.replace(/\s+/g, ' ').trim(),
+            })
+
+            const tag = tagify.createTagElem({ ...data })
+            const refused = tagify.createTagElem({ ...data }, { class: data.class, title: data.value + ' is refused' })
+
+            list.innerHTML = tagify.dropdown.createListHTML([data])
+
+            return {
+                tags: [tag, refused].map(element => ({
+                    ...read(element, ['title', 'contenteditable', 'tabindex', 'class', 'value']),
+                    elements: [...element.querySelectorAll('*')].map(node => node.localName),
+                    text: element.querySelector('.' + tagify.settings.classNames.tagText).textContent.trim(),   // blank text is dropped
+                    title: element.title,
+                    value: element.getAttribute('value'),
+                })),
+                suggestion: {
+                    ...read(list.content.firstElementChild, ['title', 'tabindex', 'class', 'value', 'role', 'mappedvalue']),
+                    elements: list.content.querySelectorAll('*').length,
+                    text: list.content.textContent,
+                },
+            }
+        }, { others, known })
+
+        const classes = name => `${name} ${known.class ?? ''}`.replace(/\s+/g, ' ').trim()
+        const tag = { unexpected: [], missing: [], class: classes('tagify__tag'), elements: ['x', 'div', 'span'], text: known.value.trim(), value: known.value }
+
+        expect(result).toEqual({
+            tags: [{ ...tag, title: known.title || known.value }, { ...tag, title: known.value + ' is refused' }],
+            suggestion: { unexpected: [], missing: [], class: classes('tagify__dropdown__item'), elements: 1, text: known.value },
+        })
+    }), { numRuns: 1000 })
+})
