@@ -96,7 +96,7 @@ In the tasks of this group, each text to find or to write is given in a fenced b
 
 ## 5. For the maintainer
 
-- [ ] 5.1 **(maintainer)** Confirm the release-notes lines of `design.md` ("Release notes") for v5, or give your own. The pull request carries them.
+- [x] 5.1 **(maintainer)** Confirm the release-notes lines of `design.md` ("Release notes") for v5, or give your own. The pull request carries them. Confirmed as written on 2026-12-15.
 
 ## Workflow follow-up
 

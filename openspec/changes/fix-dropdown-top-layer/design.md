@@ -107,7 +107,7 @@ None in the code. The release notes of v5 carry the lines below.
 
 ## Release notes
 
-For the release notes of v5 (task 5.1 asks the maintainer to confirm them):
+For the release notes of v5 (confirmed by the maintainer on 2026-12-15, task 5.1):
 
 - **Breaking:** the suggestions list is shown as a popover, above the rest of the page: it is no longer covered by a modal `<dialog>`, a fullscreen element, a higher `z-index`, or cut off by an `overflow` (#1222, #963). It needs the Popover API (Chrome 114, Firefox 125, Safari 17). Load the `tagify.css` of this release with it: an older one leaves the browser's popover styles on the list.
 - **Breaking:** without `dropdown.appendTarget`, the list is appended to the closest `<dialog>`, popover or fullscreen element around the field, and to `document.body` only when there is none; there it inherits that element's font and colour. `tagify.settings.dropdown.appendTarget` is `undefined` when it was not set. Code or CSS that expects the list in `document.body` there must change.
