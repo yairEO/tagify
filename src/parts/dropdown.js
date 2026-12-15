@@ -201,8 +201,9 @@ export default {
     getAppendTarget() {
         var _sd = this.settings.dropdown,
             customTarget = typeof _sd.appendTarget === 'function' ? _sd.appendTarget() : _sd.appendTarget,
-            // what is outside a modal dialog or a fullscreen element cannot be clicked
-            topLayerAncestor = this.DOM.scope.closest('dialog, [popover], :fullscreen');
+            // what is outside a modal dialog or a fullscreen element cannot be clicked. When the whole page is fullscreen
+            // the body is inside it, and there the list keeps the styles of the page
+            topLayerAncestor = this.DOM.scope.closest('dialog, [popover], :fullscreen:not(:root)');
 
         return customTarget || topLayerAncestor || document.body;
     },
