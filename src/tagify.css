@@ -609,8 +609,8 @@
     border-top: 1px solid var(--tagify-dd-color-primary);
     overflow: hidden;
 
-    /* shown as a popover: undo the browser's own popover styles */
-    &[popover] {
+    /* shown as a popover: undo the browser's own popover styles. ":where" lets a single class of the page override them */
+    &:where([popover]) {
         inset: auto;
         width: auto;
         height: auto;
