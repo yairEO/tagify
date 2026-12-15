@@ -69,4 +69,3 @@ No noise is known. The Firefox test `#1482 Backspace on a new line after a tag o
 Findings that recur, undiagnosed: report each time one appears, and say that it recurs.
 
 - **Chromium, `#563 custom classNames replace the default ones everywhere`** (`tests/templates.spec.js`): flaky in 3 of the 11 runs of 4 and 5 December, with the tag `a` missing, and again on #1544.
-- **Chromium, `#262 #233 in a <textarea>, Enter with no active suggestion adds the typed text and leaves no line break`** (`tests/dropdown.spec.js`): flaky in the first of three runs with 4 workers (#1555), with the suggestions list still open after 5 s.

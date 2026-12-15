@@ -2017,8 +2017,6 @@ test.describe('the list in special places', () => {
 
 test.describe('a list closed before it was drawn', () => {
     test('`dropdown.hide()` right after `dropdown.show()` leaves no list', async ({ mount, page }) => {
-        test.fail(true, 'the list is shown and stays; `dropdown:show` fired, `dropdown:hide` did not')
-
         await page.clock.install()
 
         const t = await mount('<input>', fruit, { whitelist: ['ab', 'cd'] })
@@ -2028,11 +2026,60 @@ test.describe('a list closed before it was drawn', () => {
 
         expect(await t.run(tagify => document.contains(tagify.DOM.dropdown))).toBe(false)
         await expect(t.dropdown).toHaveCount(0)
+        // it was never on the page, so neither event fires
+        expect(await t.run(tagify => tagify.testEvents.filter(event => /^dropdown:(show|hide)$/.test(event.type)))).toEqual([])
+    })
+
+    // each row: the issue, the field, the whitelist, the text before the last key, and the last key
+    const typed = [
+        ['#829', '<input>', ['Java', 'JavaScript'], 'Jav', 'a'],
+        ['#262 #233', '<textarea></textarea>', ['bravo', 'brake'], 'br', 'a'],
+    ]
+
+    for (const [issue, html, whitelist, start, last] of typed)
+        test(`${issue} Enter before the list of the last key was drawn adds the typed text and leaves no list`, async ({ mount, page }) => {
+            await page.clock.install()
+
+            const t = await mount(html, fruit, { whitelist, dropdown: { enabled: 1, highlightFirst: false } })
+
+            await t.pauseClock()
+            await t.type(start)
+            await page.clock.runFor(500)
+            await expect(t.suggestions).toHaveCount(2)
+            await t.type(last)
+            await t.press('Enter')
+            await page.clock.runFor(500)
+
+            await expect(t.dropdown).toHaveCount(0)
+            await t.resumeClock()
+            await t.expectTags(start + last)
+        })
+
+    test('a list shown again right after that listens to the keys', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input>', fruit, { whitelist: ['Homer'], dropdown: { enabled: 1, highlightFirst: true } })
+
+        await t.pauseClock()
+        await t.type('Homx')
+        await t.press('Backspace')
+        await page.clock.runFor(50)
+        await expect(t.suggestions).toHaveText(['Homer'])
+        await t.press('Enter')
+        await t.resumeClock()
+
+        await t.expectTags('Homer')
+    })
+
+    test('`dropdown.show(null)` shows the whole list', async ({ mount }) => {
+        const t = await mount('<input>', fruit, { whitelist: ['ab', 'cd'] })
+
+        await t.run(tagify => { tagify.dropdown.show(null) })
+
+        await expect(t.suggestions).toHaveText(['ab', 'cd'])
     })
 
     test('a key that ends the match before the list of the previous key was drawn leaves no list', async ({ mount, page }) => {
-        test.fail(true, 'the list of the previous key (`Homer`) is shown for the text `Homex` and stays')
-
         await page.clock.install()
 
         const t = await mount('<input>', fruit, { whitelist: ['Homer'], dropdown: { enabled: 1 } })

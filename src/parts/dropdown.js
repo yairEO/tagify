@@ -46,7 +46,9 @@ export default {
             allowNewTags = _s.mode == 'mix' && !_s.enforceWhitelist,
             noWhitelist =  !_s.whitelist || !_s.whitelist.length,
             noMatchListItem,
-            isManual = _s.dropdown.position == 'manual';
+            isManual = _s.dropdown.position == 'manual',
+            // "hide" may be called before the timers below run, e.g. by Enter right after the last typed character
+            isOpen = () => this.state.dropdown.query != null;
 
         // if text still exists in the input, and `show` method has no argument, then the input's text should be used
         value = value === undefined ? this.state.inputText : value
@@ -118,12 +120,12 @@ export default {
         if( !this.state.dropdown.visible )
             // timeout is needed for when pressing arrow down to show the dropdown,
             // so the key event won't get registered in the dropdown events listeners
-            setTimeout(this.dropdown.events.binding.bind(this))
+            setTimeout(() => isOpen() && this.dropdown.events.binding.call(this))
 
         // set the dropdown visible state to be the same as the searched value.
         // MUST be set *before* position() is called
         this.state.dropdown.visible = value || true
-        this.state.dropdown.query = value
+        this.state.dropdown.query = value ?? ''
 
         this.setStateSelection()
 
@@ -132,6 +134,8 @@ export default {
             // a slight delay is needed if the dropdown "position" setting is "text", and nothing was typed in the input,
             // so sadly the "getCaretGlobalPosition" method doesn't recognize the caret position without this delay
             setTimeout(() => {
+                if( !isOpen() ) return
+
                 this.dropdown.position()
                 this.dropdown.render()
             })
@@ -140,7 +144,7 @@ export default {
         // a delay is needed because of the previous delay reason.
         // this event must be fired after the dropdown was rendered & positioned
         setTimeout(() => {
-            this.trigger("dropdown:show", this.DOM.dropdown)
+            isOpen() && this.trigger("dropdown:show", this.DOM.dropdown)
         })
     },
 
@@ -150,10 +154,12 @@ export default {
      */
     hide( overrideManual ){
         var {scope, dropdown} = this.DOM,
-            isManual = this.settings.dropdown.position == 'manual' && !overrideManual;
+            isManual = this.settings.dropdown.position == 'manual' && !overrideManual,
+            isDrawn = !!dropdown?.parentNode;
 
-        // if there's no dropdown, this means the dropdown events aren't binded
-        if( !dropdown?.parentNode || isManual ) return;
+        // if there's no dropdown, this means the dropdown events aren't binded.
+        // "query" is set from "show" on, also while the list is yet to be drawn
+        if( (!isDrawn && this.state.dropdown.query == null) || isManual ) return;
 
         window.removeEventListener('resize', this.dropdown.position)
         this.dropdown.events.binding.call(this, false) // unbind all events
@@ -166,13 +172,16 @@ export default {
 
 
         scope.setAttribute("aria-expanded", false)
-        dropdown.parentNode.removeChild(dropdown)
+        dropdown.remove()
 
         // scenario: clicking the scope to show the dropdown, clicking again to hide -> calls dropdown.hide() and then re-focuses the input
         // which casues another onFocus event, which checked "this.state.dropdown.visible" and see it as "false" and re-open the dropdown
-        setTimeout(() => {
+        if( isDrawn )
+            setTimeout(() => {
+                this.state.dropdown.visible = false
+            }, 100)
+        else
             this.state.dropdown.visible = false
-        }, 100)
 
         this.state.dropdown.query =
         this.state.ddItemData =
@@ -185,7 +194,7 @@ export default {
             this.state.flaggedTags[this.state.tag.baseOffset] = this.state.tag
         }
 
-        this.trigger("dropdown:hide", dropdown)
+        isDrawn && this.trigger("dropdown:hide", dropdown)
 
         return this
     },
