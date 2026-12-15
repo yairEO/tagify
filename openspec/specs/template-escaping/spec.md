@@ -7,7 +7,7 @@ Defines which parts of the data of a tag or a suggestion are escaped, or left ou
 ## Requirements
 
 ### Requirement: The data of a tag or a suggestion cannot add markup or script
-When Tagify writes a tag or a suggestion as HTML, no property of its data SHALL add an element or an event handler to the page, unless `dropdown.escapeHTML` is `false`, which lets the text of a suggestion be HTML. This holds for `addTags()`, a saved value, a paste, a refused tag and the suggestions, and for custom templates that print `class` and `getAttributes()` as the default ones do. The data itself is kept unchanged.
+When Tagify writes a tag or a suggestion as HTML, no property of its data SHALL add an element or an event handler to the page, unless `dropdown.escapeHTML` is `false`, which lets the text of a suggestion be HTML. This holds for `addTags()`, a saved value, a paste, a refused tag and the suggestions, and for custom templates that print `class` and `getAttributes()` as the default ones do. The data itself is kept unchanged, and a `__proto__` key in it SHALL NOT change any other object of the page.
 
 #### Scenario: A `class` with markup
 - **WHEN** a tag with the `class` `x"><img src=x onerror=…>` is loaded from the saved value of a field, in normal or in mix mode
@@ -22,7 +22,7 @@ When Tagify writes a tag or a suggestion as HTML, no property of its data SHALL 
 - **THEN** the suggestion is shown, no image is added, and nothing runs
 
 ### Requirement: A property becomes an attribute only when its name is safe
-A property of the data that Tagify writes as an attribute SHALL have its value escaped as a string. A property whose name holds white space, a quote or one of `<` `>` `/` `=`, or starts with `on` in any case, SHALL NOT be written as an attribute.
+A property of the data that Tagify writes as an attribute SHALL have its value escaped as a string, once. A property whose name is empty, holds white space, a quote or one of `<` `>` `/` `=`, or starts with `on` in any case, SHALL NOT be written as an attribute.
 
 #### Scenario: Safe names
 - **WHEN** a tag has the properties `_id`, `data-x`, `aria-label`, `data.x` and `xml:lang`
