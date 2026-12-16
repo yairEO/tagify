@@ -680,4 +680,34 @@ test.describe('the `data-blacklist` and `data-whitelist` attributes', () => {
         await t.expectTags('x')
         expect(await invalids(t)).toEqual([['z', texts.notAllowed]])
     })
+
+    // each row: the attribute's value, the settings, and the items it gives
+    const lists = [
+        ['a,b c', { delimiters: ',| ' }, ['a', 'b', 'c']],
+        ['a, b', { delimiters: ',| ' }, ['a', 'b']],
+        ['a, b,,', {}, ['a', 'b']],
+        ['a, b', { trim: false }, ['a', ' b']],
+        ['a,b', { delimiters: null }, ['a,b']],
+        ['a,null b', { delimiters: null }, ['a,null b']],
+        ['a,b', { delimiters: '' }, ['a,b']],
+        ['a+b', { delimiters: '+' }, ['a', 'b']], // not a valid RegExp, so it is used as text
+        ['a,b', { mode: 'mix' }, ['a', 'b']],
+        ['a,b;c', { mode: 'mix', delimiters: ',|;' }, ['a', 'b', 'c']],
+    ]
+
+    for (const [value, settings, items] of lists)
+        test(`#1566 "${value}" with ${JSON.stringify(settings)} gives ${JSON.stringify(items)}`, async ({ mount }) => {
+            const t = await mount(`<input data-whitelist="${value}" data-blacklist="${value}">`, (el, settings) => new Tagify(el, settings), settings)
+
+            expect(await t.run(({ settings: { whitelist, blacklist } }) => ({ whitelist, blacklist }))).toEqual({ whitelist: items, blacklist: items })
+        })
+
+    test('#1566 `data-blacklist` refuses a value written after a comma and a space', async ({ mount }) => {
+        const t = await mount('<input data-blacklist=".NET, PHP">')
+
+        await t.run(tagify => { tagify.addTags('PHP') })
+
+        await t.expectTags()
+        expect(await invalids(t)).toEqual([['PHP', texts.notAllowed]])
+    })
 })

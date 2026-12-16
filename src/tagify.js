@@ -144,15 +144,6 @@ Tagify.prototype = {
         if( this.isIE )
             _s.autoComplete = false; // IE goes crazy if this isn't false
 
-        ["whitelist", "blacklist"].forEach(name => {
-            var attrVal = input.getAttribute('data-' + name)
-            if( attrVal ){
-                attrVal = attrVal.split(_s.delimiters)
-                if( attrVal instanceof Array )
-                    _s[name] = attrVal
-            }
-        })
-
         // backward-compatibility for old version of "autoComplete" setting:
         if( "autoComplete" in settings && !isObject(settings.autoComplete) ){
             _s.autoComplete = {...DEFAULTS.autoComplete, enabled: settings.autoComplete}
@@ -185,6 +176,16 @@ Tagify.prototype = {
             try { _s.delimiters = new RegExp(this.settings.delimiters, "g") }
             catch(e){}
         }
+
+        ["whitelist", "blacklist"].forEach(name => {
+            const attrVal = input.getAttribute('data-' + name)
+
+            // a comma splits when the setting is not given, also in mix mode. `undefined` (the setting is off) does not split
+            if( attrVal )
+                _s[name] = attrVal.split(_s.delimiters || ('delimiters' in settings ? undefined : ','))
+                    .map(item => this.trim(item))
+                    .filter(item => item)
+        })
 
         if( _s.disabled || _s.readonly )
             _s.userInput = false;
