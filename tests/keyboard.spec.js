@@ -123,15 +123,23 @@ test.describe('the `beforeKeyDown` hook', () => {
 })
 
 // For a moment after the suggestions closed, Tagify still believes they are open and leaves Enter to them.
-// Enter then works through the line break it makes, so that line break must not be prevented in that moment
-test('values typed and confirmed one right after the other, with suggestions opening and closing, are all added', async ({ mount }) => {
+// Enter then works through the line break it makes, so that line break must not be prevented in that moment.
+// The clock is paused so that the second Enter always comes in that moment, however fast the machine is
+test('values typed and confirmed one right after the other, with suggestions opening and closing, are all added', async ({ mount, page }) => {
+    await page.clock.install()
+
     const t = await mount('<input>', el => new Tagify(el, { whitelist: ['apple', 'apricot', 'banana', 'bandana'] }))
+
+    await t.pauseClock()
 
     for (const value of ['apple', 'banana']) {
         await t.type(value)
+        await page.clock.runFor(10)
         await t.press('Enter')
+        await page.clock.runFor(10)
     }
 
+    await t.resumeClock()
     await t.expectTags('apple', 'banana')
 })
 
