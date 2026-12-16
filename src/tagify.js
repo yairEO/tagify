@@ -155,8 +155,7 @@ Tagify.prototype = {
 
         // backward-compatibility for old version of "autoComplete" setting:
         if( "autoComplete" in settings && !isObject(settings.autoComplete) ){
-            _s.autoComplete = DEFAULTS.autoComplete
-            _s.autoComplete.enabled = settings.autoComplete
+            _s.autoComplete = {...DEFAULTS.autoComplete, enabled: settings.autoComplete}
         }
 
         if( _s.mode == 'mix' ){
@@ -168,7 +167,7 @@ Tagify.prototype = {
             // define the same term in "dropdown.searchKeys" as defined in "tagTextProp" setting, so
             // by automatically adding it, tagify is "helping" out, guessing the intesntions of the developer.
             if( _s.tagTextProp && !_s.dropdown.searchKeys.includes(_s.tagTextProp) )
-                _s.dropdown.searchKeys.push(_s.tagTextProp)
+                _s.dropdown.searchKeys = [..._s.dropdown.searchKeys, _s.tagTextProp] // a new array: this one may be that of DEFAULTS
         }
 
         // a "pattern" given as a string validates like the "pattern" attribute (mix mode reads it as the prefix of a tag)
