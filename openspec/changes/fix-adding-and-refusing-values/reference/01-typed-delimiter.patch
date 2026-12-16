@@ -1,0 +1,72 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 4ece559c..8014a6a1 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -691,9 +691,10 @@ export default {
+ 
+             // if delimiters detected, add tags
+             if( value.search(_s.delimiters) != -1 ){
+-                if( this.addTags( value ) ){
+-                    this.input.set.call(this); // clear the input field's value
+-                }
++                this.input.set.call(this) // before "addTags", which puts a refused value back ("createInvalidTags: false")
++                this.addTags(value, true, false, true)
++                // typing on replaces the refused value, or it would join the next one. Not when a listener of "add" moved the focus away
++                this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement) && window.getSelection().selectAllChildren(this.DOM.input)
+             }
+ 
+             else if( _s.dropdown.enabled >= 0 ){
+diff --git a/tests/validation.spec.js b/tests/validation.spec.js
+index b1807f47..5b0400f4 100644
+--- a/tests/validation.spec.js
++++ b/tests/validation.spec.js
+@@ -282,6 +282,49 @@ test('#1074 with `createInvalidTags: false` a value that does not match `pattern
+     expect(await t.addedTags()).toEqual(['123'])
+ })
+ 
++test('#1562 with `createInvalidTags: false` a refused value stays in the input when a delimiter is typed after it', async ({ mount }) => {
++    const t = await mount('<input value="a">', el => new Tagify(el, { createInvalidTags: false }))
++
++    await t.type('a,')
++
++    await t.events()                        // let Tagify finish with the delimiter before the input is read
++    await expect(t.input).toHaveText('a')
++    await t.expectTags('a')
++
++    // the text is selected, so a key replaces it
++    await t.page.keyboard.type('Z')
++    await expect(t.input).toHaveText('Z')
++})
++
++test('#1562 with `createInvalidTags: false` a refused value does not join the value typed after it', async ({ mount }) => {
++    const t = await mount('<input value="red">', el => new Tagify(el, { createInvalidTags: false }))
++
++    await t.type('red,blue,')
++
++    await t.expectTags('red', 'blue')
++    await expect(t.input).toHaveText('')
++})
++
++test('#1562 a typed delimiter leaves the focus where a listener of "add" moved it', async ({ mount, page }) => {
++    const t = await mount('<input><input id="next">', el => new Tagify(el).on('add', () => document.querySelector('#next').focus()))
++
++    await t.type('a,')
++
++    await t.expectTags('a')
++    await expect(page.locator('#next')).toBeFocused()
++})
++
++test('#1562 with `createInvalidTags: false` a delimiter typed between an accepted value and a refused one leaves only the refused one', async ({ mount }) => {
++    const t = await mount('<input value="a">', el => new Tagify(el, { createInvalidTags: false }))
++
++    await t.type('ba')
++    await t.press('ArrowLeft')
++    await t.type(',')
++
++    await t.expectTags('a', 'b')
++    await expect(t.input).toHaveText('a')
++})
++
+ // each row: the refused value, the field's value, the settings (a function, because a function setting cannot travel to
+ // the page as data), how the user gives the value, and the text that goes back to the input, which is not the value
+ // Tagify refuses

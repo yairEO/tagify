@@ -1,0 +1,46 @@
+diff --git a/src/tagify.js b/src/tagify.js
+index 916783a1..a26cd69f 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -1679,7 +1679,12 @@ Tagify.prototype = {
+ 
+ 
+         if( tagsItems.length && clearInput ){
+-            this.input.set.call(this, keepInvalidInput ? aggregatedInvalidInput.join(_s._delimiters) : '')
++            // several refused values are joined by one of the delimiters: the setting can be a pattern of them, such as ",| "
++            let delimiter = typeof _s.delimiters == 'string'
++                ? _s.delimiters // not a valid RegExp, so it is used as text
++                : String(_s._delimiters).match(_s.delimiters)?.[0]
++
++            this.input.set.call(this, keepInvalidInput ? aggregatedInvalidInput.join(delimiter) : '')
+             this.setRangeAtStartEnd(false, this.DOM.input)
+         }
+ 
+diff --git a/tests/validation.spec.js b/tests/validation.spec.js
+index 5b0400f4..3f649132 100644
+--- a/tests/validation.spec.js
++++ b/tests/validation.spec.js
+@@ -325,6 +325,23 @@ test('#1562 with `createInvalidTags: false` a delimiter typed between an accepte
+     await expect(t.input).toHaveText('a')
+ })
+ 
++// each row: the `delimiters` setting (a function, because a RegExp cannot travel to the page as data), the text pasted, and
++// the text that goes back, which is also the value of the field
++for (const [delimiters, init, pasted, text] of [
++    ['`",| "`', el => new Tagify(el, { createInvalidTags: false, delimiters: ',| ' }), 'a b', 'a,b'],
++    ['`/[,;]/`', el => new Tagify(el, { createInvalidTags: false, delimiters: /[,;]/ }), 'a;b', 'a,b'],
++    ['`"+"`, which is not a valid RegExp', el => new Tagify(el, { createInvalidTags: false, delimiters: '+' }), 'a+b', 'a+b'],
++])
++    test(`#1562 several refused values go back to the input joined by one delimiter, with \`delimiters\` ${delimiters}`, async ({ mount }) => {
++        const t = await mount(`<input value="${text}">`, init)
++
++        await t.paste(pasted)
++
++        await t.events()                    // let Tagify finish with the paste before the input is read
++        await expect(t.input).toHaveText(text)
++        await t.expectTags('a', 'b')
++    })
++
+ // each row: the refused value, the field's value, the settings (a function, because a function setting cannot travel to
+ // the page as data), how the user gives the value, and the text that goes back to the input, which is not the value
+ // Tagify refuses
