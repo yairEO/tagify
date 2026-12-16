@@ -35,7 +35,7 @@ The agent's work ends at an open pull request into `next` with its CI result rep
 
 1. **Find the run.**
    - `gh pr checks <n> --json name,state,link`; the link of each job is `.../actions/runs/<run id>/job/<job id>`.
-   - A run takes about 6 minutes (Firefox and WebKit are the slowest jobs); `gh pr checks <n> --watch` waits for it.
+   - A run takes about 6 minutes (Firefox and WebKit are the slowest, so each is split into two jobs, `1/2` and `2/2`); `gh pr checks <n> --watch` waits for it.
    - `DeepScan` and `security/snyk (yairEO)` are outside services, not this workflow: report their state as it is. `Playwright report` is a status that the `report` job sets, red when any test job failed.
 
    Done when every check has a final state.
@@ -45,7 +45,7 @@ The agent's work ends at an open pull request into `next` with its CI result rep
    - If rtk wraps `gh`, its filtered `gh run view` drops the annotations and can print `[FAIL]` for a green run: use `rtk proxy gh run view <run id>`.
    - A job with no notice (it stopped before its tests, or the annotations were cut): read its log, `gh api repos/yairEO/tagify/actions/jobs/<job id>/logs`, searched for `flaky`, `passed`, `failed`, `Page crashed` and `Expected to fail, but passed`.
 
-   Done when you hold the passed and flaky counts of `chromium`, `firefox`, `webkit`, `dist` and `fuzz`.
+   Done when you hold the passed and flaky counts of `chromium`, `firefox` and `webkit` (both halves), `dist` and `fuzz`.
 3. **Classify every result that is not a plain pass**, with the table below. Done when each one has a row and an action.
 4. **Report** per job: passed, flaky, failed, and the name and class of every flaky or failed test. "All green" alone is an incomplete report.
 
