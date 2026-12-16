@@ -297,6 +297,24 @@ export function getSetTagData(tagElm, data, override){
     return tagElm.__tagifyTagData
 }
 
+/**
+ * How long a CSS transition lasts inside an element, in milliseconds. The browser itself parses the value, so every valid
+ * one works, and one that is not valid gives 0
+ * @param {HTMLElement} parent
+ * @param {String} transition [value of the CSS "transition" property, which may use the CSS variables of "parent"]
+ */
+export function getTransitionDuration( parent, transition ){
+    const probe = document.createElement('span')
+
+    probe.style.transition = transition
+    parent.append(probe)
+
+    const duration = parseFloat(getComputedStyle(probe).transitionDuration) * 1000
+
+    probe.remove()
+    return duration || 0
+}
+
 export function placeCaretAfterNode( node ){
     if( !node || !node.parentNode ) return
 

@@ -994,7 +994,7 @@ Name                            | Info
 --tag-remove-btn-bg             | Remove (`×`) button background color
 --tag-remove-btn-bg--hover      | Remove (`×`) button hover background color. Default is `--tag-remove-color`, darkened
 --input-color                   | Input text color
---tag-hide-transition           | Controls the transition property when a tag is removed. default is '.3s'
+--tag-hide-transition           | The `transition` of a tag which is being removed. Default is `.3s`. Any value of the CSS `transition` property works, and `0` turns the animation off. The tag is removed after the duration of the first transition listed, not counting a delay. It is read when Tagify is created
 --placeholder-color             | Placeholder text color
 --placeholder-color-focus       | Placeholder text color when Tagify has focus and no input was typed
 --loader-size                   | Loading animation size. `1em` is pretty big, default is a bit less.
