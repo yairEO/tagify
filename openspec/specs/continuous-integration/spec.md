@@ -117,7 +117,7 @@ A workflow of its own SHALL run the suite once a week in a random order, in Chro
 
 #### Scenario: A test that changes the result of another
 - **WHEN** a test fails because of what the test before it left in the page
-- **THEN** the job fails on that first failure, and the summary page of the run shows the command that repeats the order
+- **THEN** the job fails on that first failure, the summary page of the run shows the command that repeats the order, and the error of the failed test with a snapshot of its page can be downloaded from the run
 
 #### Scenario: The same order again
 - **WHEN** the workflow is started by hand with the seed of an earlier run, on the same commit

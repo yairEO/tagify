@@ -52,13 +52,34 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # the same check as in tests.yml
+      - name: Check that the image fits the Playwright version
+        run: |
+          image=$(node -p "JSON.parse(require('fs').readFileSync('/ms-playwright/.docker-info', 'utf8')).driverVersion")
+          installed=$(pnpm exec playwright --version)
+          if [ "$installed" != "Version $image" ]; then
+            echo "::error::The image has the browsers of Playwright $image, but $installed is installed. Change the tag of the image in .github/workflows/tests.yml and shuffled.yml to v${installed#Version }-resolute"
+            exit 1
+          fi
+
+      # no --trace: with one, the shared page made WebKit several times slower and crash
       - name: Run the tests in a random order
+        id: tests
         run: pnpm exec playwright test --project="$PROJECT" --shuffle "$SEED" --retries=0 --reporter=github,line
 
-      # the number of workers decides which tests share a page, so it belongs to the order
+      - name: Upload the error and the page of each failed test
+        if: failure() && steps.tests.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: failures-${{ matrix.project }}
+          path: test-results/
+          retention-days: 7
+
+      # the number of workers belongs to the order. Even so, the next test goes to whichever worker is free, so which tests
+      # share a page also depends on their timing
       - name: Say how to repeat this order
-        if: failure()
+        if: failure() && steps.tests.outcome == 'failure'
         run: |
           command="pnpm exec playwright test --project=$PROJECT --shuffle $SEED --workers=4 --retries=0"
           echo "::error::To repeat this order locally: $command"
-          printf '### %s failed with the seed `%s`\n\nTo repeat this order locally:\n\n```\n%s\n```\n' "$PROJECT" "$SEED" "$command" >> "$GITHUB_STEP_SUMMARY"
+          printf '### %s failed with the seed `%s`\n\nTo repeat this order locally:\n\n```\n%s\n```\n\nIf it passes, the failure can still be real: which tests share a page also depends on their timing. The artifact `failures-%s` of this run has the error and a snapshot of the page for each failed test.\n' "$PROJECT" "$SEED" "$command" "$PROJECT" >> "$GITHUB_STEP_SUMMARY"
