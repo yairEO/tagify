@@ -201,6 +201,7 @@ Defects of this file that were fixed afterwards. Their tests lost the expected-f
 | 2026-12-15 | (no row: decided by the maintainer on 2026-12-15) | A press on the input that gives it the focus opens the list and leaves it open, however late the mouse is released: the 500 ms after the focus, in which a click does not close the list, are counted up to the press. Released later than that, the click used to close the list it had just opened |
 | 2026-12-15 | none (#1512) | Enter or Tab after Tab completed a suggestion adds that suggestion only while the input still holds the completed text. Once the text is changed, deleted or added as a tag, the key acts on what the input holds: the suggestion used to be added in its place |
 | 2026-12-16 | none (#1579) | Leaving the field after Tab completed a suggestion adds that suggestion, as Enter does, while the input still holds the completed text. The blur used to add the text: the data of the item was lost when `mapValueTo` gave another text, and a value with a delimiter became several tags |
+| 2026-12-16 | none (#1566) | Creating one Tagify no longer changes the settings of another: a boolean `autoComplete`, and `tagTextProp` in mix mode, used to write to the shared defaults. `data-whitelist` and `data-blacklist` are split by `delimiters` as a RegExp, trimmed when `trim` is on, and without empty items; `delimiters: null` still keeps them whole. Any value of `--tag-hide-transition` works, also `0`, which made the constructor throw (the change `fix-settings-at-construction`) |
 
 ## Anything not decided here
 

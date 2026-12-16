@@ -1,0 +1,44 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: The settings of one instance do not change another
+Creating Tagify SHALL NOT change the settings of an instance created before it, nor the defaults of one created after it. `autoComplete` given as `true` or `false` SHALL set `autoComplete.enabled` of that instance and leave its other `autoComplete` settings at their defaults.
+
+#### Scenario: `autoComplete: false` in the first of two fields
+- **WHEN** a field is created with `autoComplete: false`, then another without that setting, and `ab` is typed in each with `abc` in the whitelist
+- **THEN** the first field suggests no completion, and the second suggests `c`
+
+#### Scenario: A mix-mode field with its own text property
+- **WHEN** a mix-mode field is created with `autoComplete: true` and `tagTextProp: 'name'`, then a field with no settings
+- **THEN** the second field has `autoComplete.rightKey` `false`, and searches its whitelist by `value` and `searchBy` only
+
+### Requirement: `data-whitelist` and `data-blacklist` are lists split by the delimiters
+The `data-whitelist` and `data-blacklist` attributes of the field SHALL replace the `whitelist` and `blacklist` settings. Their text SHALL be split by the `delimiters` setting, as the text of tags is; in mix mode without that setting, by commas; with `delimiters: null`, not at all. Each item SHALL be trimmed unless `trim` is `false`, and an empty item SHALL be dropped.
+
+#### Scenario: Several delimiters
+- **WHEN** the field has `data-whitelist="a, b c"` and the setting is `delimiters: ',| '`
+- **THEN** the whitelist is `a`, `b`, `c`
+
+#### Scenario: A space after the comma
+- **WHEN** the field has `data-blacklist=".NET, PHP"` and `addTags('PHP')` is called
+- **THEN** `PHP` is refused
+
+#### Scenario: No delimiters
+- **WHEN** the field has `data-whitelist="a,b"` and the setting is `delimiters: null`
+- **THEN** the whitelist has one item, `a,b`
+
+#### Scenario: Mix mode
+- **WHEN** the field has `data-whitelist="a,b"` and the only setting is `mode: 'mix'`
+- **THEN** the whitelist is `a`, `b`
+
+### Requirement: Every value of `--tag-hide-transition` works
+Tagify SHALL remove a tag from the page once the first duration of `--tag-hide-transition` has passed, as the browser computes it. With a value that is no valid `transition`, or where the page turns transitions off, the tag SHALL go at once. No value SHALL make the creation of Tagify throw.
+
+#### Scenario: A number without a unit
+- **WHEN** `--tag-hide-transition` is `0` and a tag is removed
+- **THEN** Tagify is created without an error, and the tag goes at once
+
+#### Scenario: A whole transition
+- **WHEN** `--tag-hide-transition` is `all .2s ease-out`
+- **THEN** a removed tag goes after 200 ms
