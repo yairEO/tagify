@@ -32,6 +32,21 @@ permissions:
   contents: read
 
 jobs:
+  # the rules of the test files that no test run checks: seconds, and nothing to install
+  rules:
+    name: rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - run: node tests/support/check-tests.mjs
+
   test:
     name: ${{ matrix.project }}${{ matrix.part && format(' {0}/2', matrix.part) }}
     runs-on: ubuntu-latest

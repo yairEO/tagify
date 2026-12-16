@@ -36,6 +36,13 @@ The workflow SHALL run seven jobs in parallel, each reported separately: the sui
 - **WHEN** the bundle job runs
 - **THEN** it runs the production build first, and tests the files that build wrote, not the `dist/` files committed in the repository
 
+### Requirement: The rules of the test files are checked
+Beside the seven jobs, the workflow SHALL run one job that checks what no test run shows: that no test uses a banned call (a wait for a time, `.only`, `.fill`, `test.fixme`), and that every scenario of the catalogue still has its test.
+
+#### Scenario: A catalogued test is renamed
+- **WHEN** a pull request renames a test that the catalogue of scenarios names, and leaves the catalogue as it is
+- **THEN** the job `rules` fails, and its log names the scenario
+
 ### Requirement: One report for the whole run
 After the seven jobs have finished, whether they passed or failed, the workflow SHALL build one HTML test report that contains the results of all seven, and SHALL keep it for 7 days in two forms: the page of the report as a single file that a browser can display, and the complete report including the traces of failed tests.
 
