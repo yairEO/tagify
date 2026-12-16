@@ -3,7 +3,7 @@ name: tagify-fix-known-defect
 description: Fixing a known defect of Tagify - a wrong behaviour that a `test.fail` mark in `tests/` records. Use when asked to fix a bug or an issue number in `src/`, or when a marked test starts to pass.
 ---
 
-About a hundred tests carry a **mark**: `test.fail(condition, 'what goes wrong today')`. The body of a marked test asserts the intended behaviour, so the test is the specification of the fix, and the suite proves the fix by itself: remove the mark, and the test must pass.
+Some tests carry a **mark**: `test.fail(condition, 'what goes wrong today')`. The body of a marked test asserts the intended behaviour, so the test is the specification of the fix, and the suite proves the fix by itself: remove the mark, and the test must pass.
 
 A fix changes `src/` until the test passes. The assertions of the test change only when the maintainer changes the decision behind them.
 
