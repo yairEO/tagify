@@ -1,0 +1,43 @@
+diff --git a/src/tagify.js b/src/tagify.js
+index a26cd69f..6fce4efd 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -1127,7 +1127,7 @@ Tagify.prototype = {
+             whitelistWithProps = whitelist ? whitelist[0] instanceof Object : false,
+             // checks if this is a "collection", meanning an Array of Objects
+             isArray = Array.isArray(tagsItems),
+-            isCollection = isArray && tagsItems[0].value,
++            isCollection = isArray && tagsItems[0]?.value,
+             mapStringToCollection = s => (s+"").split(delimiters).reduce((acc, v) => {
+                 const trimmed = this.trim(v)
+                 trimmed && acc.push({ [tagTextProp]:trimmed, value:trimmed })
+@@ -1700,6 +1700,8 @@ Tagify.prototype = {
+     addMixTags( tagsData ){
+         tagsData = this.normalizeTags(tagsData);
+ 
++        if( !tagsData.length ) return []
++
+         // flow for creating custom tags which aren't a part of the whitelist
+         if( tagsData[0].prefix || this.state.tag ){
+             return this.prefixedTextToTag(tagsData[0])
+diff --git a/tests/add-tags.spec.js b/tests/add-tags.spec.js
+index be42f071..df4a5700 100644
+--- a/tests/add-tags.spec.js
++++ b/tests/add-tags.spec.js
+@@ -68,6 +68,16 @@ test.describe('typing', () => {
+ })
+ 
+ test.describe('addTags()', () => {
++    // each row: a call that holds no value, and the mode
++    for (const [input, mode] of [[' ', 'mix'], [[' '], 'mix'], [[null], 'mix'], [[{ value: ' ' }], 'mix'], [[null], null]])
++        test(`#1562 addTags(${JSON.stringify(input)}) adds nothing and returns an empty list in ${mode || 'normal'} mode`, async ({ mount }) => {
++            const t = await mount('<textarea></textarea>', (el, mode) => new Tagify(el, { mode }), mode)
++
++            expect(await t.run((tagify, input) => tagify.addTags(input).length, input)).toBe(0)
++            await t.expectTags()
++            expect(await t.events('add', 'invalid')).toEqual([])
++        })
++
+     // each row: what is passed to addTags(), and the tags expected after "tag1" and "tag2"
+     const cases = [
+         ['a string', 'foo', ['foo']],

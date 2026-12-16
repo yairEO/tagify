@@ -1,0 +1,104 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index a0016820..b5072800 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -1,4 +1,4 @@
+-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, placeCaretAfterNode } from './helpers'
++import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, placeCaretAfterNode, mergeTextNode } from './helpers'
+ import {ZERO_WIDTH_CHAR} from './constants'
+ 
+ export function triggerChangeEvent(){
+@@ -1036,8 +1036,9 @@ export default {
+                         tagsElems = this.addTags(lines, clearInput, skipInvalid, keepInvalidInput)
+                     }
+                     else {
+-                        this.state.inputText = result
+-                        this.dropdown.show(result)
++                        isInjected && mergeTextNode(textNode, this.DOM.input)
++                        this.state.inputText = fullText
++                        this.dropdown.show(fullText)
+                     }
+                 }
+             }
+@@ -1108,15 +1109,7 @@ export default {
+             // nothing is pasted into a select-mode value with `enforceWhitelist` (#880)
+             if( this.settings.mode == 'select' && this.settings.enforceWhitelist ) return
+ 
+-            var newNode = injectAtCaret(pastedText),
+-                textBefore = newNode.previousSibling?.length ? newNode.previousSibling : null, // the text node before the caret, which keeps the merged text
+-                caretOffset = (textBefore?.length || 0) + pastedText.length
+-
+-            // join the pasted text to the text around it: "input.normalize" reads each text node as a line of its own
+-            tagElm.normalize()
+-
+-            // the caret goes after the pasted text
+-            window.getSelection().collapse(textBefore || newNode, caretOffset)
++            mergeTextNode(injectAtCaret(pastedText), tagElm)
+         },
+ 
+         onEditTagClick( tagElm, e) {
+diff --git a/src/parts/helpers.js b/src/parts/helpers.js
+index 7ba24d48..9c43d1a1 100644
+--- a/src/parts/helpers.js
++++ b/src/parts/helpers.js
+@@ -278,6 +278,20 @@ export function injectAtCaret(content, range){
+     return content
+ }
+ 
++/**
++ * Joins a text node that was just injected to the text around it, because "input.normalize" reads each text node as a line
++ * of its own, and puts the caret after the injected text
++ * @param {Text} textNode
++ * @param {HTMLElement} parent [the element whose text nodes are joined]
++ */
++export function mergeTextNode( textNode, parent ){
++    var textBefore = textNode.previousSibling?.length ? textNode.previousSibling : null, // keeps the merged text
++        caretOffset = (textBefore?.length || 0) + textNode.length
++
++    parent.normalize()
++    window.getSelection().collapse(textBefore || textNode, caretOffset)
++}
++
+ /** Setter/Getter
+  * Each tag DOM node contains a custom property called "__tagifyTagData" which hosts its data
+  * @param {Node}   tagElm
+diff --git a/tests/paste.spec.js b/tests/paste.spec.js
+index a15e6a71..06abb16c 100644
+--- a/tests/paste.spec.js
++++ b/tests/paste.spec.js
+@@ -302,6 +302,35 @@ test.describe('with `pasteAsTags: false`', () => {
+             expect(await t.events('paste')).toHaveLength(1)
+         })
+ 
++    // each row: where the text is pasted, the text typed before it, the part of it that is selected, and the tag after "Z" is typed
++    for (const [where, typed, [start, end], tag] of [
++        ['after the typed text', 'ab', [2, 2], 'abXZ'],
++        ['before the typed text', 'ab', [0, 0], 'XZab'],
++        ['over a selected character', 'abc', [1, 2], 'aXZc'],
++    ])
++        test(`#1562 typing goes on after text pasted ${where}, and it all becomes one tag`, async ({ mount, page }) => {
++            const t = await mount('<input>', el => new Tagify(el, { pasteAsTags: false }))
++
++            await t.type(typed)
++            await selectText(t, start, end)
++            await t.paste('X')
++            await t.events()                // let Tagify finish with the paste before the next key
++            await page.keyboard.type('Z')
++
++            await expect(t.input).toHaveText(tag)
++            await t.press('Enter')
++            await t.expectTags(tag)
++        })
++
++    test('#1562 the suggestions match the typed text together with the pasted text', async ({ mount }) => {
++        const t = await mount('<input>', el => new Tagify(el, { pasteAsTags: false, whitelist: ['apple', 'pear'] }))
++
++        await t.type('ap')
++        await t.paste('p')
++
++        await expect(t.suggestions).toHaveText(['apple'])
++    })
++
+     test('#141 an HTML paste puts only its plain text in the input', async ({ mount }) => {
+         const t = await mount('<input>', el => new Tagify(el, { pasteAsTags: false }))
+ 
