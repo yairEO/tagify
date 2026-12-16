@@ -37,6 +37,8 @@
     "test:browsers": "playwright test --project=chromium --project=firefox --project=webkit",
     "test:dist": "rollup -c && playwright test --project=dist",
     "test:fuzz": "playwright test --project=fuzz",
+    "test:fix": "node tests/support/test-fix.mjs",
+    "check:tests": "node tests/support/check-tests.mjs",
     "serve": "npx http-server -o index.html -c-1"
   },
   "author": "Yair Even-Or <vsync.design@gmail.com>",

@@ -17,14 +17,11 @@ A fix changes `src/` until the test passes. The assertions of the test change on
 
 4. **Fix the cause, minimally.** Find where the wrong state is produced (`tagify-internals`), and change that place alone. The maintainer reviews every change of behaviour in a library that many projects depend on: a fix that also tidies, renames or refactors is a fix they have to read twice. Then search `src/` for every line that relies on what you changed (a value, a place in the DOM, what a function does), and check each one: moving the list out of the body (#1569) left `hide()` still looking for it there. Done when the listed tests pass in Chromium and each of those lines is adapted or needs no change.
 
-5. **Prove it in the three engines, then against everything.**
-   - `pnpm exec playwright test <files> --project=chromium --project=firefox --project=webkit`: the tests of step 1 pass in each. Where an engine still fails, keep the mark with its condition narrowed to that engine (`tagify-browser-differences`).
-   - `pnpm run test:browsers`. Read its two kinds of failure differently. A marked test that "passed unexpectedly" is a sibling the fix also repaired: remove that mark and add it to your list. A test that newly fails is a behaviour your fix changed and another test pins: the fix is too wide.
-   - `pnpm run test:dist`, then restore what it rebuilt (`tagify-testing`).
-   - `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs` exits 0.
-   - The tests whose marks you removed, alone: `pnpm exec playwright test <file> -g "<title>" --project=<engine> --repeat-each=20 --retries=0` in the three engines and `dist`. Under its mark a test never had to pass, so a wait it lacks shows only now (`completes the suggested text` pressed → without waiting for `t.listReady()`, and CI's `dist` job caught it).
+5. **Prove it**: `pnpm run test:fix "<title>"`, with a title that matches every test whose mark you removed (`"#829|#262"`). It stops at the first failure; read that by the step it names:
+   - **The tests of the title, 20 times.** Where one engine always fails, keep the mark with its condition narrowed to that engine (`tagify-browser-differences`). A failure now and then is a wait the test lacks: under its mark it never had to pass (`tagify-test-timing`).
+   - **All tests.** A marked test that "passed unexpectedly" is a sibling the fix also repaired: remove that mark and add it to your list. A test that newly fails is a behaviour your fix changed and another test pins: the fix is too wide.
 
-   Done when all five are green and the count of marks dropped by exactly the number you list.
+   Done when it prints `The fix is proven` and the count of marks dropped by exactly the number you list.
 
 6. **Record it.**
    - Add a row to the table "Fixed since" of `decisions.md`: the date, the rows or issue numbers, and what changed.

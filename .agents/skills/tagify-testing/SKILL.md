@@ -19,7 +19,7 @@ Neighbouring subjects: timers, waits, the paused clock and flaky tests are `tagi
 4. **Prove it.** Done when all of these hold:
    - `pnpm exec playwright test tests/<area>.spec.js --project=chromium --project=firefox --project=webkit` exits 0;
    - the summary counts every test as passed: a marked test that fails as expected is listed with the failure sign (`x` or `✘`) and still counts as passed;
-   - `git grep -n -E "waitForTimeout|\.only\(|\.fill\(|test\.fixme" -- "tests/*.spec.js"` prints nothing.
+   - `pnpm run check:tests` exits 0.
 
 ## Known defects: the mark
 
@@ -56,7 +56,7 @@ Decided, so not a defect: a refused tag is shown for a moment, so it fires `add`
 
 A title states the behaviour in the present tense, without "should". It starts with the number of every GitHub issue it covers: `#1482 #1366 Backspace on a new line …`, so `pnpm exec playwright test -g "#1482"` finds it. A test of a README recipe starts with `README:` or `FAQ:` and the heading.
 
-The suite was written from rows that `openspec/changes/archive/2026-12-05-overhaul-test-suite/written/<area>.md` maps to titles, and `check-scenarios.mjs` in that folder finds each test by that title. Before renaming a test, search `written/` for its old title and update the line that quotes it. Done when `node openspec/changes/archive/2026-12-05-overhaul-test-suite/check-scenarios.mjs` and the same command with the argument `deferred` both exit 0.
+The suite was written from rows that `openspec/changes/archive/2026-12-05-overhaul-test-suite/written/<area>.md` maps to titles, and `check-scenarios.mjs` in that folder finds each test by that title. Before renaming a test, search `written/` for its old title and update the line that quotes it. Done when `pnpm run check:tests` exits 0.
 
 ## Choosing the run
 
@@ -69,5 +69,6 @@ Run the smallest command that proves the change (durations on the maintainer's m
 | `pnpm test` | the suite, Chromium, `src/` | about 1.3 min |
 | `pnpm run test:browsers` | the suite, three engines | about 5.5 min |
 | `pnpm run test:dist` | the built bundle and the example pages | about 1.5 min |
+| `pnpm run test:fix "<title>"` | a fix: the tests of that title 20 times, then everything above, and it restores the built files | about 6 min, plus the repeats |
 
 One run at a time per machine: two at once overload the browsers, and the failures they cause look like regressions. `pnpm run test:dist` runs the build, which rewrites tracked files: afterwards restore them with `git restore dist index.html docs/examples/dist`. A run failed only if its summary says `failed`.
