@@ -42,7 +42,6 @@ The agent's work ends at an open pull request into `next` with its CI result rep
 2. **Get the counts.**
    - `gh run view <run id>` lists, under ANNOTATIONS, one notice per test job: `N passed`, `N skipped`, and `N flaky` or `N failed` followed by the test names.
    - An `X` annotation with an error in a green run is the first attempt of a flaky test.
-   - If rtk wraps `gh`, its filtered `gh run view` drops the annotations and can print `[FAIL]` for a green run: use `rtk proxy gh run view <run id>`.
    - A job with no notice (it stopped before its tests, or the annotations were cut): read its log, `gh api repos/yairEO/tagify/actions/jobs/<job id>/logs`, searched for `flaky`, `passed`, `failed`, `Page crashed` and `Expected to fail, but passed`.
 
    Done when you hold the passed and flaky counts of `chromium`, `firefox` and `webkit` (both halves), `dist` and `fuzz`.
