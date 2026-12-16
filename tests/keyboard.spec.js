@@ -658,6 +658,56 @@ test.describe('the arrow keys, Backspace and Escape', () => {
         expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'b' } }])
     })
 
+    test('the arrow keys walk the empty input between the tags, and Backspace removes the tag before it wherever it stands', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b,c,d">')
+
+        await t.input.click()
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.press('ArrowLeft')
+        await expect.poll(() => order(t)).toEqual(['a', 'b', 'input', 'c', 'd'])
+        await page.keyboard.press('Backspace')
+        await t.expectTags('a', 'c', 'd')
+        await expect.poll(() => order(t)).toEqual(['a', 'input', 'c', 'd'])
+        await expect(t.input).toBeFocused()
+
+        await page.keyboard.press('ArrowRight')
+        await expect.poll(() => order(t)).toEqual(['a', 'c', 'input', 'd'])
+        await page.keyboard.press('Backspace')
+        await t.expectTags('a', 'd')
+        await expect.poll(() => order(t)).toEqual(['a', 'input', 'd'])
+
+        expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'b' } }, { type: 'remove', data: { value: 'c' } }])
+    })
+
+    test('the arrow keys walk the empty input between the tags, and Delete removes the tag after it wherever it stands', async ({ mount, page }) => {
+        test.fail(true, 'Delete in the empty input, with the input between two tags, removes no tag')
+
+        const t = await mount('<input value="a,b,c,d">')
+
+        await t.input.click()
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.press('ArrowLeft')
+        await expect.poll(() => order(t)).toEqual(['a', 'b', 'input', 'c', 'd'])
+        await page.keyboard.press('Delete')
+        await t.expectTags('a', 'b', 'd')
+        await expect.poll(() => order(t)).toEqual(['a', 'b', 'input', 'd'])
+        await expect(t.input).toBeFocused()
+
+        await page.keyboard.press('ArrowLeft')
+        await expect.poll(() => order(t)).toEqual(['a', 'input', 'b', 'd'])
+        await page.keyboard.press('Delete')
+        await t.expectTags('a', 'd')
+        await expect.poll(() => order(t)).toEqual(['a', 'input', 'd'])
+
+        await page.keyboard.press('ArrowRight')
+        await expect.poll(() => order(t)).toEqual(['a', 'd', 'input'])
+        await page.keyboard.press('Backspace')
+        await t.expectTags('a')
+        await expect.poll(() => order(t)).toEqual(['a', 'input'])
+
+        expect(await t.events('remove')).toEqual([{ type: 'remove', data: { value: 'c' } }, { type: 'remove', data: { value: 'b' } }, { type: 'remove', data: { value: 'd' } }])
+    })
+
     test('ArrowLeft and ArrowRight move the empty input between the tags, keeping the focus', async ({ mount, page }) => {
         const t = await mount('<input value="a,b,c">')
 
