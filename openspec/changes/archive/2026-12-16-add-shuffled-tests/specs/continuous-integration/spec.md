@@ -7,7 +7,7 @@ A workflow of its own SHALL run the suite once a week in a random order, in Chro
 
 #### Scenario: A test that changes the result of another
 - **WHEN** a test fails because of what the test before it left in the page
-- **THEN** the job fails on that first failure, and the summary page of the run shows the command that repeats the order
+- **THEN** the job fails on that first failure, the summary page of the run shows the command that repeats the order, and the error of the failed test with a snapshot of its page can be downloaded from the run
 
 #### Scenario: The same order again
 - **WHEN** the workflow is started by hand with the seed of an earlier run, on the same commit
@@ -29,7 +29,7 @@ The workflow SHALL run seven jobs in parallel, each reported separately: the sui
 ### Requirement: One report for the whole run
 After the seven jobs have finished, whether they passed or failed, the workflow SHALL build one HTML test report that contains the results of all seven, and SHALL keep it for 7 days in two forms: the page of the report as a single file that a browser can display, and the complete report including the traces of failed tests.
 
-#### Scenario: One report, five jobs
+#### Scenario: One report for all jobs
 - **WHEN** a test fails in Firefox and in WebKit and passes elsewhere
 - **THEN** the report lists that test once per browser and bundle, failed for Firefox and WebKit with the error of each, and passed for the others
 

@@ -53,7 +53,7 @@ The agent's work ends at an open pull request into `next` with its CI result rep
 |---|---|---|
 | A step before "Run the tests" failed, e.g. "Initialize containers" could not pull the image | the runner's network, not a test | `gh run rerun <run id> --failed`, then read the new attempt |
 | The step "Check that the image fits the Playwright version" failed | `@playwright/test` was updated, but the image in `.github/workflows/tests.yml` was not | change the tag of the image, there and in `shuffled.yml`, to the version that the error names, in the same pull request |
-| A job of the weekly workflow `Shuffled tests` failed | a test that depends on the one before it, or a flaky test: this workflow never retries | run the command that the summary page of the run shows, then `tagify-test-timing` |
+| A job of the weekly workflow `Shuffled tests` failed | a test that depends on the one before it, or a flaky test: this workflow never retries | run the command that the summary page of the run shows, then `tagify-test-timing`. A pass there does not clear the test, since which tests share a page also depends on their timing: read its error and the snapshot of its page, in the artifact `failures-<browser>` of the run |
 | `Expected to fail, but passed.` | a marked defect is fixed, or the test no longer reaches it | remove the mark in this pull request; see `tagify-fix-known-defect` |
 | Fails on CI's Linux, passes locally | usually a font-dependent size or a slower timer | `tagify-browser-differences` |
 | The `fuzz` job failed | a random sequence broke the model; not retried, since a retry draws another sequence | report the shrunk sequence with its `seed` and `path` from the log; the header of `tests/fuzz.spec.js` says how to replay it |
