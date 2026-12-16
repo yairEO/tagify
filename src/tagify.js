@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, fixCaretBetweenTags, logger } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, fixCaretBetweenTags, getTransitionDuration, logger } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -271,24 +271,12 @@ Tagify.prototype = {
     },
 
     /**
-     * Get specific CSS variables which are relevant to this script and parse them as needed.
+     * Get specific CSS variables which are relevant to this script.
      * The result is saved on the instance in "this.CSSVars"
      */
     getCSSVars(){
-        var compStyle = getComputedStyle(this.DOM.scope, null)
-
-        const getProp = name => compStyle.getPropertyValue('--'+name)
-
-        function seprateUnitFromValue(a){
-            if( !a ) return {}
-            a = a.trim().split(' ')[0]
-            var unit  = a.split(/\d+/g).filter(n=>n).pop().trim(),
-                value = +a.split(unit).filter(n=>n)[0].trim()
-            return {value, unit}
-        }
-
         this.CSSVars = {
-            tagHideTransition: (({value, unit}) => unit=='s' ? value * 1000 : value)(seprateUnitFromValue(getProp('tag-hide-transition')))
+            tagHideTransition: getTransitionDuration(this.DOM.scope, 'var(--tag-hide-transition)')
         }
     },
 

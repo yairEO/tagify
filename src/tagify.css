@@ -72,7 +72,7 @@
     --tag-inset-shadow-size    : 1.2em;
     --tag--min-width           : 1ch;
     --tag--max-width           : 100%;
-    --tag-hide-transition      : .3s; /* read (and parsed) by the JS, keep it a plain "<number>s|ms" literal */
+    --tag-hide-transition      : .3s; /* the JS reads its duration too, to know when to remove the tag */
 
     /* --- "remove" & "invalid" colors, all derived from a single base color --- */
     --tag-remove-color         : #D39494;

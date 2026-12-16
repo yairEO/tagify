@@ -360,6 +360,46 @@ test('#1127 a tag that is being hidden after its removal does not come back when
     expect(await t.events('invalid')).toEqual([])
 })
 
+// each row: `--tag-hide-transition`, and how many milliseconds the removed tag stays
+const hideTransitions = [
+    ['0', 0],
+    ['none', 0],
+    ['nonsense', 0],
+    ['500ms', 500],
+    ['all .2s ease-out', 200],
+    ['calc(.1s * 2)', 200],
+    ['1e3ms', 1000],
+]
+
+for (const [value, duration] of hideTransitions)
+    test(`#1566 with \`--tag-hide-transition: ${value}\`, a removed tag stays for ${duration} ms`, async ({ mount }) => {
+        const t = await mount(`<style>.tagify{--tag-hide-transition:${value}}</style><input value="a,b">`)
+
+        expect(await t.run(tagify => tagify.CSSVars.tagHideTransition)).toBeCloseTo(duration)
+
+        await t.tag('b').locator(sel.tagX).click()
+
+        await t.expectTags('a')
+        await expect(t.tags).toHaveCount(1)
+    })
+
+test('#1566 on a page that turns every transition off, removed tags do not wait for one', async ({ mount }) => {
+    const t = await mount('<style>*{transition:none !important}</style><input value="a,b">')
+
+    expect(await t.run(tagify => tagify.CSSVars.tagHideTransition)).toBe(0)
+
+    await t.tag('b').locator(sel.tagX).click()
+
+    await t.expectTags('a')
+    await expect(t.tags).toHaveCount(1)
+})
+
+test('#1566 reading the hide transition leaves nothing behind in the field', async ({ mount }) => {
+    const t = await mount('<input>')
+
+    await expect(t.scope.locator('> *')).toHaveCount(1) // the input
+})
+
 test('removeTags() takes the length of the hide transition as its third argument', async ({ mount, page }) => {
     const t = await mount('<input value="a,b,c">')
 
