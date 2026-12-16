@@ -18,3 +18,4 @@ Applied on 2026-12-16 by the session that planned it, together with the plan.
 
 - [x] 3.1 A review of the diff by an agent that did not write it. (It found nothing serious. Fixed: an explicit `delimiters: undefined` split at commas, the README row of `--tag-hide-transition` was wrong about delays, and one assertion could not fail. `design.md`, "Left out", has the fourth.)
 - [x] 3.2 `pnpm run test:fix "#1566"`: the new tests 20 times, then the whole suite, in the three engines and against the bundle. (1,920 passed, then 4,619 passed and 85 skipped, without retries.)
+- [x] 3.3 More tests, after the maintainer asked whether they cover enough: how long a removed tag really stays, an attribute together with its setting, the short form of `autoComplete`, an integrated field, and a field that is not in the page. (840 passed: 10 times in the three engines. A tag removed at once, and a temporary element left behind, each make them fail.)
