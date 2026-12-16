@@ -66,8 +66,8 @@ Run the smallest command that proves the change (durations on the maintainer's m
 |---|---|---|
 | `pnpm exec playwright test tests/<area>.spec.js` | one file, Chromium | seconds |
 | the same with `--project=chromium --project=firefox --project=webkit` | one file, three engines | about 40 s for `paste.spec.js` |
-| `pnpm test` | the suite, Chromium, `src/` | about 1.5 min |
-| `pnpm run test:browsers` | the suite, three engines | about 9.5 min |
-| `pnpm run test:dist` | the built bundle and the example pages | about 2 min |
+| `pnpm test` | the suite, Chromium, `src/` | about 1.3 min |
+| `pnpm run test:browsers` | the suite, three engines | about 5.5 min |
+| `pnpm run test:dist` | the built bundle and the example pages | about 1.5 min |
 
 One run at a time per machine: two at once overload the browsers, and the failures they cause look like regressions. `pnpm run test:dist` runs the build, which rewrites tracked files: afterwards restore them with `git restore dist index.html docs/examples/dist`. A run failed only if its summary says `failed`. Where `rtk --version` answers, rtk rewrites that summary (`PASS (n) FAIL (n)`) and drops the messages: run `rtk proxy pnpm exec playwright test … --reporter=line`.
