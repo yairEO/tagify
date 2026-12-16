@@ -31,7 +31,7 @@ permissions:
 
 jobs:
   test:
-    name: ${{ matrix.project }}
+    name: ${{ matrix.project }}${{ matrix.part && format(' {0}/2', matrix.part) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -45,11 +45,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # the projects of playwright.config.js
+        # the projects of playwright.config.js. The two slowest are split: each `part` is a job that runs half of the tests
         include:
           - { project: chromium }
-          - { project: firefox }
-          - { project: webkit }
+          - { project: firefox, part: 1 }
+          - { project: firefox, part: 2 }
+          - { project: webkit, part: 1 }
+          - { project: webkit, part: 2 }
           - { project: dist }
           - { project: fuzz }
 
@@ -83,22 +85,22 @@ jobs:
         run: pnpm run build
 
       - name: Run the tests
-        run: pnpm exec playwright test --project=${{ matrix.project }}
+        run: pnpm exec playwright test --project=${{ matrix.project }} ${{ matrix.part && format('--shard={0}/2', matrix.part) }}
         env:
           # in CI every job writes its results to blob-report/ (see playwright.config.js), under a name of its own
-          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.project }}.zip
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.project }}${{ matrix.part }}.zip
 
       - name: Hand the results to the report job
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: blob-report-${{ matrix.project }}
+          name: blob-report-${{ matrix.project }}${{ matrix.part }}
           path: blob-report/
           retention-days: 1
           # there are no results when a step before the tests failed
           if-no-files-found: ignore
 
-  # one HTML report for all five jobs, and a link to it in the list of checks of the commit or pull request
+  # one HTML report for all the test jobs, and a link to it in the list of checks of the commit or pull request
   report:
     name: report
     needs: test
@@ -177,7 +179,7 @@ jobs:
           {
             echo "### Playwright report"
             echo
-            echo "**[Open the report]($REPORT_URL)**: the results of all five jobs, with errors and steps. You must be signed in to GitHub."
+            echo "**[Open the report]($REPORT_URL)**: the results of all the test jobs, with errors and steps. You must be signed in to GitHub."
             echo
             echo "The traces of failed tests are in the complete report. To open it on your machine, run these two commands in the project folder:"
             echo
