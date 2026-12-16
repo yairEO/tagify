@@ -1,32 +1,25 @@
 schema: spec-driven
+skillsScope: project
 
 # Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+# This is shown to AI when creating artifacts.
+# Add your tech stack, conventions, style guides, domain knowledge, etc.
+context: |
+  State each fact or number once across a change's planning files (proposal, specs, design, tasks). The other files refer to it.
+  Specs must stand alone, because they outlive the change. They never refer to the other planning files.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
-
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+# Per-artifact rules, given to the AI that writes each artifact.
+# They must fit every kind of plan: code, CI/infrastructure, upgrades and investigations.
+rules:
+  proposal:
+    - Say how we will know it worked. For a measurable goal, give today's number, how it was measured, and the target.
+  specs:
+    - Describe behaviour a user or caller can observe, not how it is implemented.
+    - Do not write accessibility requirements.
+  design:
+    - Back every factual claim with evidence someone can recheck (file and symbol, command output, CI run, measurement, doc link). Otherwise mark it ASSUMPTION and say how to check it.
+    - Include exact code only where a reasonable variant would be silently wrong.
+    - Aim for under 1,500 words, unless the change is hard to undo.
+  tasks:
+    - Give each task an outcome and a way to verify it.
+    - If the plan depends on something unproven (a measurement, or a tool behaving as expected), prove it in the first task. Say what each result leads to, and do not detail the work after it.
