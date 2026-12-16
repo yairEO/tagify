@@ -76,7 +76,7 @@ jobs:
           image=$(node -p "JSON.parse(require('fs').readFileSync('/ms-playwright/.docker-info', 'utf8')).driverVersion")
           installed=$(pnpm exec playwright --version)
           if [ "$installed" != "Version $image" ]; then
-            echo "::error::The image has the browsers of Playwright $image, but $installed is installed. Change the tag of the image in .github/workflows/tests.yml to v${installed#Version }-resolute"
+            echo "::error::The image has the browsers of Playwright $image, but $installed is installed. Change the tag of the image in .github/workflows/tests.yml and shuffled.yml to v${installed#Version }-resolute"
             exit 1
           fi
 

@@ -1,0 +1,64 @@
+name: Shuffled tests
+
+# The tests of a worker share one page (see `page` in tests/support/fixtures.js). Here they run in a random order, without
+# retries, to find a test that changes the result of another one: the normal order would hide it, or a retry would.
+# GitHub runs the schedule, and shows the "Run workflow" button, only once this file is on the default branch
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: The seed of an earlier run, to repeat its order. Empty for a new order
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  shuffled:
+    # one browser per job: in a shuffled run of several, nearly every test would start a browser
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # the same image as in tests.yml, which says why. Both tags change together
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-resolute
+      options: --user 1001
+
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, firefox, webkit]
+
+    env:
+      # the run number is another one every week, and stays the same when a run is started again
+      SEED: ${{ inputs.seed || github.run_number }}
+      PROJECT: ${{ matrix.project }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Run the tests in a random order
+        run: pnpm exec playwright test --project="$PROJECT" --shuffle "$SEED" --retries=0 --reporter=github,line
+
+      # the number of workers decides which tests share a page, so it belongs to the order
+      - name: Say how to repeat this order
+        if: failure()
+        run: |
+          command="pnpm exec playwright test --project=$PROJECT --shuffle $SEED --workers=4 --retries=0"
+          echo "::error::To repeat this order locally: $command"
+          printf '### %s failed with the seed `%s`\n\nTo repeat this order locally:\n\n```\n%s\n```\n' "$PROJECT" "$SEED" "$command" >> "$GITHUB_STEP_SUMMARY"
