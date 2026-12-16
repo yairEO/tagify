@@ -35,7 +35,7 @@ The agent's work ends at an open pull request into `next` with its CI result rep
 
 1. **Find the run.**
    - `gh pr checks <n> --json name,state,link`; the link of each job is `.../actions/runs/<run id>/job/<job id>`.
-   - A run takes about 6 minutes (Firefox and WebKit are the slowest, so each is split into two jobs, `1/2` and `2/2`); `gh pr checks <n> --watch` waits for it.
+   - A run takes about 3.5 minutes (Firefox and WebKit are the slowest, so each is split into two jobs, `1/2` and `2/2`); `gh pr checks <n> --watch` waits for it.
    - `DeepScan` and `security/snyk (yairEO)` are outside services, not this workflow: report their state as it is. `Playwright report` is a status that the `report` job sets, red when any test job failed.
 
    Done when every check has a final state.
