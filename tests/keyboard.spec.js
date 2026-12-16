@@ -291,6 +291,51 @@ test.describe('Tab and Enter with suggestions', () => {
         await t.expectTags()
     })
 
+    // each row: what is special about the suggestion, how the field is created, what is typed, the text Tab completes, and
+    // the tag it gives
+    const completedItems = [
+        ['whose `mapValueTo` function gives another text', (el, enforceWhitelist) => new Tagify(el, {
+            enforceWhitelist, whitelist: [{ value: 'foo', email: 'foo@a.com' }], dropdown: { mapValueTo: item => 'To:' + item.email },
+        }), 'fo', 'To:foo@a.com', { value: 'foo', email: 'foo@a.com' }],
+        ['whose `mapValueTo` property is another text', (el, enforceWhitelist) => new Tagify(el, {
+            enforceWhitelist, whitelist: [{ value: 'foo', email: 'foo@a.com' }], dropdown: { mapValueTo: 'email' },
+        }), 'fo', 'foo@a.com', { value: 'foo', email: 'foo@a.com' }],
+        ['with a delimiter in its value', (el, enforceWhitelist) => new Tagify(el, {
+            enforceWhitelist, whitelist: ['Paris, France'],
+        }), 'pa', 'Paris, France', { value: 'Paris, France' }],
+    ]
+
+    for (const enforceWhitelist of [false, true])
+        for (const [what, init, typed, completed, tag] of completedItems)
+            test(`#1579 with \`enforceWhitelist: ${enforceWhitelist}\`, leaving the field after Tab completed a suggestion ${what} adds the suggestion`, async ({ mount }) => {
+                const t = await mount('<input>', init, enforceWhitelist)
+
+                await t.type(typed)
+                await expect(t.suggestions.first()).toHaveClass(active)
+                await t.listReady()
+                await t.press('Tab')
+                await expect(t.input).toHaveText(completed)
+                await t.input.blur()
+
+                // a refused tag fires "add" too
+                expect((await t.events('add')).map(event => event.data)).toEqual([tag])
+                expect(await t.run(tagify => tagify.getCleanValue())).toEqual([tag])
+            })
+
+    test('#1579 leaving the field after the text that Tab completed was edited adds the typed text', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { whitelist: ['apple'] }))
+
+        await t.type('ap')
+        await expect(t.suggestion('apple')).toHaveClass(active)
+        await t.listReady()
+        await t.press('Tab')
+        await expect(t.input).toHaveText('apple')
+        await t.type('pie')
+        await t.input.blur()
+
+        await t.expectTags('applepie')
+    })
+
     // each row: an edit that leaves the completed text as it was
     for (const [how, keys] of [['a space', ['Space']], ['a letter typed and deleted', ['x', 'Backspace']]])
         test(`#1512 after Tab completed a suggestion to its \`mapValueTo\` text, ${how} and Enter add the suggestion`, async ({ mount }) => {

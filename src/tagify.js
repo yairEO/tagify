@@ -889,6 +889,16 @@ Tagify.prototype = {
                 }
 
                 return false;
+            },
+
+            /**
+             * the suggestion Tab completed, only while the input still holds its text (#1512, #1579)
+             * @param {String} text [the trimmed text of the input]
+             */
+            completed( text ){
+                var data = this.state.autoCompleteData
+
+                return text && data && this.trim(this.dropdown.getMappedValue(data) + '') == text ? data : undefined
             }
         }
     },

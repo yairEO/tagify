@@ -287,7 +287,7 @@ export default {
 
                 shouldAddTags = text && !this.state.actions.selectOption && _s.addTagOnBlur && _s.addTagOn.includes('blur');
                 // do not add a tag if "selectOption" action was just fired (this means a tag was just added from the dropdown)
-                shouldAddTags && this.addTags(text, true, false, true)
+                shouldAddTags && this.addTags(this.input.autocomplete.completed.call(this, text) || text, true, false, true)
             }
 
             // when clicking a tag, do not consider this is a "blur" event
@@ -638,9 +638,7 @@ export default {
                             // manual suggestion boxes are assumed to always be visible
                             if( this.state.dropdown.visible && !isManualDropdown ) return
 
-                            // the suggestion Tab completed, only while the input still holds its text (#1512)
-                            var completed = this.state.autoCompleteData,
-                                thingToAdd = s && completed && this.trim(this.dropdown.getMappedValue(completed) + '') == s ? completed : s;
+                            var thingToAdd = this.input.autocomplete.completed.call(this, s) || s;
 
                             // if nothing to add and tab key was pressed, return true (must be before preventDefault)
                             if(!thingToAdd && e.key === "Tab") return true
