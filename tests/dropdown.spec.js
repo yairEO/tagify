@@ -586,6 +586,43 @@ test.describe('the suggested completion', () => {
             if (suggested) await expect(t.input).toHaveAttribute('data-suggest', suggested)
             else await expect(t.input).not.toHaveAttribute('data-suggest')
         })
+
+    // each row: the `autoComplete` of the first field, that of the second (none: the default), and what each one suggests
+    const twoFields = [
+        [false, undefined, undefined, 'c'],
+        [false, true, undefined, 'c'],
+        [true, false, 'c', undefined],
+    ]
+
+    for (const [first, second, ...suggested] of twoFields)
+        test(`#1566 with \`autoComplete: ${first}\` in one field and ${second ?? 'the default'} in the next, each field keeps its own`, async ({ mount }) => {
+            const t = await mount('<input><input>', (el, values) => [...document.querySelectorAll('input')].map((el, i) =>
+                new Tagify(el, { whitelist: ['abc'], dropdown: { enabled: 1 }, ...(values[i] == null ? {} : { autoComplete: values[i] }) })), [first, second])
+
+            for (const [index, text] of suggested.entries()) {
+                const field = t.other(index)
+
+                await field.type('ab')
+                await expect(t.suggestions).toHaveText(['abc'])
+
+                if (text) await expect(field.input).toHaveAttribute('data-suggest', text)
+                else await expect(field.input).not.toHaveAttribute('data-suggest')
+
+                await field.press('Escape')
+                await expect(t.dropdown).toHaveCount(0)
+            }
+        })
+
+    test('#1566 a mix-mode field with `autoComplete: true` and a `tagTextProp` leaves the defaults of the next field alone', async ({ mount }) => {
+        const t = await mount('<textarea></textarea><input>', el => [
+            new Tagify(el, { mode: 'mix', autoComplete: true, tagTextProp: 'name' }),
+            new Tagify(document.querySelector('input')),
+        ])
+        const settings = ({ settings }) => ({ rightKey: settings.autoComplete.rightKey, searchKeys: settings.dropdown.searchKeys })
+
+        expect(await t.run(settings)).toEqual({ rightKey: true, searchKeys: ['value', 'searchBy', 'name'] })
+        expect(await t.other(1).run(settings)).toEqual({ rightKey: false, searchKeys: ['value', 'searchBy'] })
+    })
 })
 
 test.describe('`hooks.suggestionClick`', () => {
