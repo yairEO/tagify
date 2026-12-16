@@ -360,44 +360,84 @@ test('#1127 a tag that is being hidden after its removal does not come back when
     expect(await t.events('invalid')).toEqual([])
 })
 
-// each row: `--tag-hide-transition`, and how many milliseconds the removed tag stays
+// each row: what it is, the page's style, and how many milliseconds a removed tag stays
 const hideTransitions = [
-    ['0', 0],
-    ['none', 0],
-    ['nonsense', 0],
-    ['500ms', 500],
-    ['all .2s ease-out', 200],
-    ['calc(.1s * 2)', 200],
-    ['1e3ms', 1000],
+    ...[
+        ['0', 0],
+        ['none', 0],
+        ['nonsense', 0],
+        ['500ms', 500],
+        ['all .2s ease-out', 200],
+        ['calc(.1s * 2)', 200],
+        ['1e3ms', 1000],
+    ].map(([value, duration]) => [`with \`--tag-hide-transition: ${value}\``, `.tagify{--tag-hide-transition:${value}}`, duration]),
+    ['on a page that turns every transition off', '*{transition:none !important}', 0],
 ]
 
-for (const [value, duration] of hideTransitions)
-    test(`#1566 with \`--tag-hide-transition: ${value}\`, a removed tag stays for ${duration} ms`, async ({ mount }) => {
-        const t = await mount(`<style>.tagify{--tag-hide-transition:${value}}</style><input value="a,b">`)
+for (const [what, style, duration] of hideTransitions)
+    test(`#1566 ${what}, a removed tag ${duration ? `stays for ${duration} ms` : 'goes at once'}`, async ({ mount, page }) => {
+        const t = await mount(`<style>${style}</style><input value="a,b">`)
 
-        expect(await t.run(tagify => tagify.CSSVars.tagHideTransition)).toBeCloseTo(duration)
+        // the clock of the page stands still, so the tag can go only when the test lets the time pass
+        await page.clock.install()
+        await page.clock.pauseAt(Date.now() + 2000)
 
         await t.tag('b').locator(sel.tagX).click()
 
+        if (duration) {
+            await expect(t.tag('b')).toContainClass('tagify__tag--hide')
+            await page.clock.runFor(duration - 50)
+            await expect(t.tag('b')).toHaveCount(1)
+            await page.clock.runFor(100)
+        }
+
+        await expect(t.tag('b')).toHaveCount(0)
+
+        await page.clock.resume()
         await t.expectTags('a')
-        await expect(t.tags).toHaveCount(1)
     })
 
-test('#1566 on a page that turns every transition off, removed tags do not wait for one', async ({ mount }) => {
-    const t = await mount('<style>*{transition:none !important}</style><input value="a,b">')
-
-    expect(await t.run(tagify => tagify.CSSVars.tagHideTransition)).toBe(0)
-
-    await t.tag('b').locator(sel.tagX).click()
-
-    await t.expectTags('a')
-    await expect(t.tags).toHaveCount(1)
-})
-
-test('#1566 reading the hide transition leaves nothing behind in the field', async ({ mount }) => {
-    const t = await mount('<input>')
+test('#1566 reading the hide transition leaves nothing behind in the field, nor in the content of an integrated one', async ({ mount, page }) => {
+    const t = await mount('<input><div contenteditable>Hello [[world]]</div>')
 
     await expect(t.scope.locator('> *')).toHaveCount(1) // the input
+
+    // in integrated mix mode <tags> is the page's own element. Creation writes its content anew, which would hide what
+    // was left behind, so the variable is read once more
+    const read = await page.evaluate(() => {
+        const field = document.querySelector('div')
+        const tagify = new Tagify(field, { mode: 'mix', mixMode: { integrated: true } })
+        const before = field.innerHTML
+
+        tagify.getCSSVars()
+
+        return { tags: tagify.value.map(tag => tag.value), text: field.textContent.includes('Hello'), unchanged: field.innerHTML == before }
+    })
+
+    expect(read).toEqual({ tags: ['world'], text: true, unchanged: true })
+})
+
+test('#1566 a field that is not in the page yet can be created, and its tags removed', async ({ mount }) => {
+    const t = await mount('<input>', el => {
+        const parent = document.createElement('div')
+        const field = document.createElement('input')
+
+        field.value = 'a,b'
+        parent.append(field)
+
+        const tagify = new Tagify(field)
+        window.whileDetached = tagify.CSSVars.tagHideTransition
+        document.body.append(parent)
+
+        return [new Tagify(el), tagify]
+    })
+
+    expect(await t.page.evaluate(() => window.whileDetached)).toBe(0)
+
+    await t.other(1).tag('b').locator(sel.tagX).click()
+
+    await t.other(1).expectTags('a')
+    await expect(t.other(1).tags).toHaveCount(1)
 })
 
 test('removeTags() takes the length of the hide transition as its third argument', async ({ mount, page }) => {

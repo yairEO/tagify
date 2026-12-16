@@ -613,6 +613,13 @@ test.describe('the suggested completion', () => {
             }
         })
 
+    for (const enabled of [true, false])
+        test(`#1566 \`autoComplete: ${enabled}\` sets \`enabled\` and leaves the other \`autoComplete\` settings at their defaults`, async ({ mount }) => {
+            const t = await mount('<input>', (el, autoComplete) => new Tagify(el, { autoComplete }), enabled)
+
+            expect(await t.run(tagify => tagify.settings.autoComplete)).toEqual({ enabled, rightKey: false, tabKey: true })
+        })
+
     test('#1566 a mix-mode field with `autoComplete: true` and a `tagTextProp` leaves the defaults of the next field alone', async ({ mount }) => {
         const t = await mount('<textarea></textarea><input>', el => [
             new Tagify(el, { mode: 'mix', autoComplete: true, tagTextProp: 'name' }),

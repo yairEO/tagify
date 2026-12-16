@@ -702,6 +702,12 @@ test.describe('the `data-blacklist` and `data-whitelist` attributes', () => {
             expect(await t.run(({ settings: { whitelist, blacklist } }) => ({ whitelist, blacklist }))).toEqual({ whitelist: items, blacklist: items })
         })
 
+    test('#1566 the attributes replace the `whitelist` and `blacklist` settings', async ({ mount }) => {
+        const t = await mount('<input data-whitelist="a,b" data-blacklist="c">', el => new Tagify(el, { whitelist: ['x'], blacklist: ['y'] }))
+
+        expect(await t.run(({ settings: { whitelist, blacklist } }) => ({ whitelist, blacklist }))).toEqual({ whitelist: ['a', 'b'], blacklist: ['c'] })
+    })
+
     test('#1566 `data-blacklist` refuses a value written after a comma and a space', async ({ mount }) => {
         const t = await mount('<input data-blacklist=".NET, PHP">')
 
