@@ -33,7 +33,9 @@ While the clock is paused no timer fires, so `t.events()`, `t.changes()` and `t.
 
 ## Diagnosing a flaky test
 
-1. **Measure it.** `pnpm exec playwright test <file> -g "<title>" --project=<engine> --repeat-each=40 --retries=0`. Done when the failure rate is a number. Forty passes mean the cause is not in this machine: go to `tagify-browser-differences`.
+1. **Measure it.** `pnpm exec playwright test <file> -g "<title>" --project=<engine> --repeat-each=40 --retries=0`. Done when the failure rate is a number. Forty passes leave two causes:
+   - The test before it. Each repeat gets a worker, and so a page, of its own, so this command never shows what another test left in the shared page. Run the whole suite in random order, one engine per command: `pnpm exec playwright test --project=<engine> --shuffle <seed> --retries=0`, and replay a failure with its seed. With several engines in one command, nearly every test starts a browser (34 minutes instead of 6).
+   - A difference between machines: go to `tagify-browser-differences`.
 2. **Name the window.** Take the action just before the failing assertion and find, in the table, the window it ran in. Done when you can say which timer had not fired yet. A cause outside the table is a new window: read the `setTimeout` calls around the code path, and add the row here.
 3. **Wait for the state that ends it**, with the helper of the table, or the helper at the top of that spec file if it has one.
 4. **Prove it.** The command of step 1 in the three engines: 40 of 40, three times. Done at 120 passes.
