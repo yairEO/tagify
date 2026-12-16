@@ -61,6 +61,12 @@ Both `onKeydown` and the list handler do their work inside `hooks.beforeKeyDown(
 - The list element is appended to `dropdown.appendTarget` (by default the closest `dialog`, popover or fullscreen element around the field, else `document.body`: what is outside a modal dialog or a fullscreen element cannot be clicked), outside `<tags>`: "inside Tagify" checks also test `DOM.dropdown` (it carries `__tagify`). Unless `position: 'manual'`, `render()` shows it as a popover, in the top layer, so `position()` places it against the document wherever it is appended (the change `fix-dropdown-top-layer`).
 - Invariant: Tagify never takes the caret or the focus from an element outside it. `setRangeAtStartEnd` returns unless the active element of `DOM.scope`'s root node (the document, or a shadow root) is inside `<tags>`; every caret placement after adding tags, loading the original field or choosing a suggestion goes through it. Its guard (added for #1115, changed for #1149) read the selection until 2026-12-06: creating Tagify, or an outside change of the field, moved the caret out of another editable element, and Firefox took the focus back after a blur.
 
+## Text into a whitelist item
+
+`normalizeTags` splits text by `delimiters`. When the whitelist holds objects, it looks for each part with `filterListItems(text, { exact: true })`, which compares it with the properties in `dropdown.searchKeys` (with `value`, for an item that has none of them). `tagTextProp` only chooses between several matches, and `mapValueTo` plays no part. So the text the user sees may lead to no item, and is then added as a tag of its own (#1397, #1579). Mix mode alone adds `tagTextProp` to `searchKeys`.
+
+Code that knows the item passes the item to `addTags()`, not its text. A test about this keeps the default `searchKeys`: adding the shown property to them hides the fault.
+
 ## Refused values
 
 `prepareNewTagNode` refuses a value when `hasMaxTags()` or `validateTag()` says so. Three settings decide what follows, and the first that applies wins:
