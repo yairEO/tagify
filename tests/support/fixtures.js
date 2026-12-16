@@ -221,17 +221,72 @@ class TagifyDriver {
     }
 }
 
+// marks the page as dirty once a test calls something that a later navigation does not undo
+function keepsState(shared) {
+    const { page } = shared
+    const calls = [[page, 'route'], [page.context(), 'newCDPSession'], [page, 'setViewportSize'], [page, 'addInitScript'], [page, 'emulateMedia'],
+        [page, 'exposeFunction'], [page.clock, 'install'], [page.mouse, 'down'], [page.keyboard, 'down']]
+
+    for (const [object, name] of calls) {
+        const original = object[name]
+        object[name] = function (...args) { shared.dirty = true; return original.apply(this, args) }
+    }
+}
+
+async function empty(page) {
+    page.removeAllListeners('console')
+    page.removeAllListeners('dialog')
+    await page.mouse.move(0, 0)
+    // about:blank, where a test that loaded nothing still is, has no storage
+    await page.evaluate(() => { if (location.origin != 'null') { localStorage.clear(); sessionStorage.clear() } })
+    // ends the timers of this test, so that none of their errors reaches the next one
+    await page.goto('about:blank')
+}
+
+async function closeShared(shared) {
+    const context = shared.page.context()
+    shared.page = null
+    await context.close()
+}
+
 export const test = base.extend({
     // which build the tests run against: 'src' (the ES modules of src/, as they are) or 'dist' (the bundle dist/tagify.js)
     bundle: ['src', { option: true }],
 
-    page: async ({ page }, use) => {
-        const errors = []
+    // the page that the tests of a worker hand on to each other (see `page`)
+    shared: [async ({}, use) => { await use({ page: null }) }, { scope: 'worker' }],
 
-        page.on('pageerror', error => errors.push(error.message))
-        await page.route(ORIGIN + '/**', serve)
+    // opening a page takes longer than most tests, so a test gets the page of the test before it, emptied. A page that
+    // cannot be emptied is closed instead, and the next test opens a new one: see keepsState() and the end of this fixture
+    page: async ({ browser, userAgent, shared }, use, testInfo) => {
+        if (shared.page && shared.userAgent != userAgent) await closeShared(shared)
+
+        if (!shared.page) {
+            const page = await (await browser.newContext()).newPage()
+
+            Object.assign(shared, { page, userAgent, errors: [], dirty: false })
+            page.on('pageerror', error => shared.errors.push(error.message))
+            await page.route(ORIGIN + '/**', serve)
+            keepsState(shared)
+        }
+
+        const { page } = shared
 
         await use(page)
+
+        const errors = shared.errors.splice(0)
+
+        if (shared.dirty || errors.length || testInfo.errors.length || page.isClosed()) await closeShared(shared)
+        else {
+            // WebKit once did not answer here for 30 s (1 in about 7,000 tests): such a page is given up, not waited for
+            const emptied = await Promise.race([
+                empty(page).then(() => true, () => false),
+                new Promise(resolve => setTimeout(resolve, 5000, false)),
+            ])
+
+            if (emptied) shared.errors.length = 0
+            else closeShared(shared).catch(() => {})
+        }
 
         // no test may leave an uncaught exception behind, whatever else it asserts
         expect(errors, 'uncaught errors in the page').toEqual([])
