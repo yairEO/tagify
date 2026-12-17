@@ -208,6 +208,7 @@ Defects of this file that were fixed afterwards. Their tests lost the expected-f
 | 2026-12-17 | deferred 2.14 | A list shown within 100 ms after it closed can be used, in every mode: whether to bind its events is read from `state.dropdown.query`, not from `visible` |
 | 2026-12-17 | deferred 3.2 (#366) | `dropdown.includeSelectedTags` follows `duplicates` unless it is given, in normal and mix mode; select mode keeps it `true` |
 | 2026-12-17 | none (#1249) | A delimiter typed after a value in mix mode puts its tag in the field, also while the list is open, and the caret stays after the delimiter. Without the setting `delimiters`, the text "null" is no longer read as one |
+| 2026-12-17 | defects 23 and 24 (#885) | Persisted data is restored again (broken since 4.31.4 by the fix of #1374, which compared the stored version, a string, with a number), and `clearPersistedData()` removes it. The version is now 2: what Tagify 4 saved is removed, not restored. A field left without tags is saved empty. Where the browser refuses `localStorage`, Tagify works and remembers nothing |
 
 ## Anything not decided here
 
