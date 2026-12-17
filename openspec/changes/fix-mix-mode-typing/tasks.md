@@ -74,6 +74,6 @@ The patches remove the five marks together with the defects, so no run reports `
 The ticks of this group go in with the commit of the archive.
 
 - [ ] 7.1 Run `pnpm run test:fix "where a tag may start|Enter after|no longer typed|within 100 ms|#366|#1249|mixTagsAllowedAfter|directly follows a letter"` (about 30 minutes). Verify: it exits 0 and prints `The fix is proven`. Where the `|` makes the shell answer "is not recognized as an internal or external command" (Volta's wrappers on Windows), run `node tests/support/test-fix.mjs` with the same text instead, with the `node.exe` that `volta which node` prints.
-- [ ] 7.2 **(orchestrator)** Have the diff reviewed by an agent that did not write it.
+- [x] 7.2 **(orchestrator)** Have the diff reviewed by an agent that did not write it. (2026-12-17, by reading. Fixed: in mix mode without `delimiters`, the text "null" acted as a delimiter, and patch 05 made that tag reach the field; commit `fix: Read no delimiter in mix mode without the delimiters setting`, `reference/07-no-null-delimiter.patch`, with a test that fails on `origin/next` and without the guard. Corrected: two sentences of the records. Described in `design.md`, "Left out": a very fast Enter when the list will not open.)
 - [ ] 7.3 **(maintainer)** Confirm the release notes in `design.md`.
 - [ ] 7.4 **(orchestrator)** Push, and open the pull request into `next`, naming #1345 and #1249. Once CI is green, archive this change as the last commit of the same pull request.

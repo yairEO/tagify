@@ -47,6 +47,8 @@ Since b0e38e12 Enter returned whenever `state.tag` was set (it was meant for Ent
 
 `replaceTextWithNode` splits the text at the saved selection, and the one saved when the list was shown is from before the delimiter. It looked for `@foo` in `@fo` and gave up. The selection is now saved again first. WebKit leaves the caret before the new tag, so the caret is put after the delimiter.
 
+Without the setting `delimiters` the value was searched with `match(null)`, which looks for the word "null": `hi @annull` made the tag `an`. It reached only `tagify.value` before, and the field once the selection was right, so the delimiters are now looked for only when the setting is there (a second review, commit 07).
+
 Now that the tag takes the place of the typed text, a refused one (a duplicate, or outside the whitelist with `enforceWhitelist`) takes the text with it when it goes after 1000 ms, as a refused suggestion chosen with Enter already does (decision 55).
 
 ## Evidence
@@ -67,6 +69,7 @@ Run on 2026-12-16 and 17 in Playwright's Chromium, Firefox and WebKit, on `origi
 - **A paste with `pasteAsTags` before an existing tag** gives the existing tag the data of the pasted one: `onPaste` takes the last tag elements for the new ones. One of the 45 controls meant to pass showed it. It loses data, and it belongs to `fix-mix-mode-adding`.
 - **Enter while a tag is being edited** writes white space into its text, and **Enter does not write the original field** until the next key. Both are older and have other causes.
 - **`mixTagsAllowedAfter` given as a string**, which the README does not allow, now throws when typing too, as it already did when pasting.
+- **An Enter within 10 ms of the last key, when the list will not open after all** (`enforceWhitelist` and nothing matches) does nothing: `isListPending` says that `show()` will run, not that a list will open. A second review found it; it needs a very fast Enter.
 - **With `createInvalidTags: false`, a refused value typed before a delimiter** throws, as before, a line earlier. It is the known gap of `fix-mix-mode-adding`.
 
 ## Not verified
