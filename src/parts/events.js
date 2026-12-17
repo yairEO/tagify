@@ -817,7 +817,8 @@ export default {
                         }
                         this.state.tag.baseOffset = selection.baseOffset - this.state.tag.value.length
 
-                        matchDelimiters = this.state.tag.value.match(_s.delimiters)
+                        // without the setting "delimiters" is null, and match(null) would look for the word "null"
+                        matchDelimiters = _s.delimiters && this.state.tag.value.match(_s.delimiters)
                         // if a delimeter exists, add the value as tag (exluding the delimiter)
                         if( matchDelimiters ){
                             this.state.tag.value = this.state.tag.value.replace(_s.delimiters, '')
