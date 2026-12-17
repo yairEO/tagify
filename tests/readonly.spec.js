@@ -341,6 +341,300 @@ test('the setting `required: true` gives <tags> the `required` attribute', async
     await expect(t.scope).toHaveAttribute('required')
 })
 
+test('the setting `required: true` marks an emptied select field invalid, and leaves the original field without `required`', async ({ mount }) => {
+    test.fail(true, 'no `tagify--invalid`: the setting is overwritten by the attribute check, so an empty value counts as valid')
+
+    const t = await mount('<input>', el => new Tagify(el, { mode: 'select', whitelist: ['a', 'b'], required: true }))
+
+    await t.input.click()
+    await t.type('a')
+    await t.press('Backspace')
+
+    await expect(t.input).toHaveText('')
+    await expect(t.scope).toHaveClass(new RegExp(sel.tagInvalid.slice(1)))
+    await expect(t.scope).toHaveAttribute('title', 'empty')
+    await expect(t.original).not.toHaveAttribute('required')
+})
+
+// turns off the lock of `attribute` ('readonly' or 'disabled') with its own method
+const unlock = (t, attribute) => t.run((tagify, attribute) => {
+    attribute == 'disabled' ? tagify.setDisabled(false) : tagify.setReadonly(false)
+}, attribute)
+
+test.describe('unlocking gives back what locking took', () => {
+    for (const [way, html, method, attribute] of WAYS)
+        test(`#1498 made read-only by ${way} without a \`dropdown\` setting, then unlocked, the list opens after two typed characters`, async ({ mount }) => {
+            test.fail(true, 'unlocking throws `Cannot read properties of undefined (reading \'enabled\')`')
+
+            const t = await mountLocked(mount, [html.replace('value="a,b"', 'value="a"'), method], { whitelist: ['abc'] })
+
+            await unlock(t, attribute)
+            await t.input.click()
+            await t.type('a')
+            expect(await t.events('dropdown:show')).toEqual([])
+            await t.type('b')
+
+            await expect(t.suggestions).toHaveText(['abc'])
+        })
+
+    for (const [way, html, method, attribute] of WAYS)
+        test(`a field with \`userInput: false\`, made read-only by ${way} and unlocked, still takes tags only from the list`, async ({ mount }) => {
+            test.fail(true, 'unlocking sets `userInput` to true: the input is contenteditable')
+
+            const t = await mountLocked(mount, [html.replace('value="a,b"', 'value="a"'), method],
+                { userInput: false, whitelist: ['a', 'b', 'c'], dropdown: { enabled: 0 } })
+
+            await unlock(t, attribute)
+            await t.input.click()
+            await expect(t.suggestions).toHaveText(['b', 'c'])
+            await t.listReady()
+            await t.type('x')
+
+            await expectNothingEditable(t)
+            await expect(t.input).toHaveText('')
+            await expect(t.suggestions).toHaveText(['b', 'c'])
+            await t.suggestion('b').click()
+            await t.expectTags('a', 'b')
+        })
+
+    // each row: the method that locks and unlocks, and the attribute it sets
+    for (const [method, attribute] of [['setReadonly', 'readonly'], ['setDisabled', 'disabled']])
+        test(`\`tagify.userInput = false\` set after the creation stays after ${method}(true) and ${method}(false)`, async ({ mount }) => {
+            test.fail(true, 'locking and unlocking set `userInput` to true: the input is contenteditable')
+
+            const t = await mount('<input value="a">', (el, method) => {
+                const tagify = new Tagify(el, { dropdown: { enabled: 2 } })
+
+                tagify.userInput = false
+                tagify[method](true)
+
+                return tagify
+            }, method)
+
+            await unlock(t, attribute)
+            await t.input.click()
+            await t.type('x')
+            await t.press('Enter')
+
+            await expectNothingEditable(t)
+            await t.expectTags('a')
+        })
+
+    test('setReadonly(false) on a field that is not read-only keeps `userInput: false`', async ({ mount }) => {
+        test.fail(true, 'setReadonly(false) sets `userInput` to true: the input is contenteditable')
+
+        const t = await mount('<input value="a">', el => new Tagify(el, { userInput: false, dropdown: { enabled: 0 } }))
+
+        await t.run(tagify => { tagify.setReadonly(false) })
+        await t.input.click()
+        await t.type('x')
+        await t.press('Enter')
+
+        await expectNothingEditable(t)
+        await t.expectTags('a')
+    })
+
+    test('setReadonly(true) called twice, then setReadonly(false) once, lets a tag be typed', async ({ mount }) => {
+        test.fail(true, 'setReadonly(false) throws `Cannot read properties of undefined (reading \'enabled\')`')
+
+        const t = await mount('<input value="a">', el => {
+            const tagify = new Tagify(el)
+
+            tagify.setReadonly(true)
+            tagify.setReadonly(true)
+
+            return tagify
+        })
+
+        await unlock(t, 'readonly')
+        await t.input.click()
+        await t.type('b')
+        await t.press('Enter')
+
+        await t.expectTags('a', 'b')
+    })
+
+    test('setDisabled(false) on a field that is only read-only leaves it read-only and reachable with Tab', async ({ mount, page }) => {
+        test.fail(true, 'setDisabled(false) makes the input contenteditable while the field is still read-only')
+
+        const t = await mount('<button>before</button><input readonly>', el => new Tagify(el, { dropdown: { enabled: 2 } }))
+
+        await t.run(tagify => { tagify.setDisabled(false) })
+        await page.getByRole('button', { name: 'before' }).focus()
+        await page.keyboard.press('Tab')
+
+        expect(await isFocusInside(t)).toBe(true)
+        await expect(t.scope).toHaveAttribute('readonly')
+        await expectNothingEditable(t)
+    })
+
+    test('setReadonly(false) unlocks a field whose `settings.readonly` the app set itself', async ({ mount }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, { dropdown: { enabled: 2 } }))
+
+        await t.run(tagify => {
+            tagify.settings.readonly = true
+            tagify.setReadonly(false)
+        })
+        await t.input.click()
+        await t.type('b')
+        await t.press('Enter')
+
+        await t.expectTags('a', 'b')
+    })
+
+    // each row: the markup, the method that unlocks, and the attribute
+    for (const [html, attribute] of [['<textarea readonly>hello</textarea>', 'readonly'], ['<textarea disabled>hello</textarea>', 'disabled']])
+        test(`a mix-mode field with the \`${attribute}\` attribute and no \`dropdown\` setting takes typed text once unlocked`, async ({ mount, page }) => {
+            test.fail(true, 'unlocking throws `Cannot read properties of undefined (reading \'enabled\')`')
+
+            const t = await mount(html, el => new Tagify(el, { mode: 'mix' }))
+
+            await unlock(t, attribute)
+            await t.caret('end')
+            await page.keyboard.type(' world')
+
+            await expect(t.original).toHaveValue(/^hello world/)
+        })
+})
+
+test.describe('a field both read-only and disabled', () => {
+    test('setReadonly(false) leaves it disabled, and setDisabled(false) then unlocks it', async ({ mount, page }) => {
+        test.fail(true, 'setReadonly(false) makes the input contenteditable while the field is still disabled')
+
+        const t = await mount('<button>before</button><input readonly disabled><button>after</button>', el => new Tagify(el, { dropdown: { enabled: 2 } }))
+
+        await t.run(tagify => { tagify.setReadonly(false) })
+
+        await expect(t.scope).toHaveAttribute('disabled')
+        await expectNothingEditable(t)
+        await page.getByRole('button', { name: 'before' }).focus()
+        await page.keyboard.press('Tab')
+        await expect(page.getByRole('button', { name: 'after' })).toBeFocused()
+
+        await t.run(tagify => { tagify.setDisabled(false) })
+        await t.input.click()
+        await t.type('c')
+        await t.press('Enter')
+
+        await t.expectTags('c')
+    })
+
+    test('setDisabled(false) leaves it read-only', async ({ mount, page }) => {
+        test.fail(true, 'setDisabled(false) makes the input contenteditable while the field is still read-only')
+
+        const t = await mount('<input value="a">', el => {
+            const tagify = new Tagify(el, { dropdown: { enabled: 2 } })
+
+            tagify.setReadonly(true)
+            tagify.setDisabled(true)
+
+            return tagify
+        })
+
+        await unlock(t, 'disabled')
+
+        await expect(t.scope).toHaveAttribute('readonly')
+        await expectNothingEditable(t)
+        await t.scope.click()
+        await page.keyboard.type('x')
+        await page.keyboard.press('Enter')
+        await t.expectTags('a')
+    })
+})
+
+test.describe('a select field locked after its creation', () => {
+    for (const method of ['setReadonly', 'setDisabled']) {
+        test(`after ${method}(true), a value set by addTags() and an empty field from removeAllTags() are not editable`, async ({ mount }) => {
+            test.fail(true, 'after addTags() the text of the value and the input are contenteditable')
+
+            const t = await mount('<input value="a">', (el, method) => {
+                const tagify = new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] })
+
+                tagify[method](true)
+
+                return tagify
+            }, method)
+
+            await t.run(tagify => { tagify.addTags('b') })
+            await t.expectTags('b')
+            await expectNothingEditable(t)
+
+            await t.run(tagify => { tagify.removeAllTags() })
+            await t.expectTags()
+            await expectNothingEditable(t)
+        })
+
+        test(`after ${method}(true), Shift+Tab from the next button does not reach the value, and typing leaves it`, async ({ mount, page }) => {
+            test.fail(true, 'Shift+Tab focuses the text of the value')
+
+            const t = await mount('<input value="a"><button>after</button>', (el, method) => {
+                const tagify = new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] })
+
+                tagify[method](true)
+
+                return tagify
+            }, method)
+
+            await page.getByRole('button', { name: 'after' }).focus()
+            await page.keyboard.press('Shift+Tab')
+            await page.keyboard.type('xyz')
+
+            expect(await isFocusInside(t)).toBe(false)
+            await t.expectTags('a')
+        })
+    }
+
+    for (const [way, html, method, attribute] of WAYS)
+        test(`made read-only by ${way}, then unlocked, its value can be edited again`, async ({ mount }) => {
+            test.fail(true, 'unlocking throws `Cannot read properties of undefined (reading \'enabled\')`')
+
+            const t = await mount(html.replace('value="a,b"', 'value="a"'), (el, method) => {
+                const tagify = new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] })
+
+                if (method) tagify[method](true)
+
+                return tagify
+            }, method)
+
+            await unlock(t, attribute)
+
+            await expect(t.tag('a').locator(sel.tagText)).toHaveAttribute('contenteditable', 'true')
+        })
+
+    test('`tagify.userInput = false` makes the value uneditable', async ({ mount }) => {
+        test.fail(true, 'the text of the value stays contenteditable')
+
+        const t = await mount('<input value="a">', el => new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] }))
+
+        await t.run(tagify => { tagify.userInput = false })
+
+        await expectNothingEditable(t)
+    })
+})
+
+// each row: the field, its mode, its markup between two buttons, the button the focus starts on, the key, and the button
+// it reaches
+const disabledFields = [
+    ['an empty normal-mode field', 'normal', '<input disabled>', 'after', 'Shift+Tab', 'before'],
+    ['an empty select-mode field', 'select', '<input disabled>', 'before', 'Tab', 'after'],
+    ['an empty mix-mode field', 'mix', '<textarea disabled></textarea>', 'before', 'Tab', 'after'],
+    ['a mix-mode field with text and a tag', 'mix', '<textarea disabled>hello [[a]]</textarea>', 'before', 'Tab', 'after'],
+]
+
+for (const [field, mode, html, from, key, to] of disabledFields)
+    test(`${field} with the \`disabled\` attribute is skipped by ${key}`, async ({ mount, page }) => {
+        test.fail(true, `${key} focuses Tagify's input (it has \`tabindex="0"\`)`)
+
+        const t = await mount(`<button>before</button>${html}<button>after</button>`,
+            (el, mode) => new Tagify(el, { mode: mode == 'normal' ? undefined : mode }), mode)
+
+        await page.getByRole('button', { name: from }).focus()
+        await page.keyboard.press(key)
+
+        await expect(page.getByRole('button', { name: to })).toBeFocused()
+        expect(await isFocusInside(t)).toBe(false)
+    })
+
 test('#853 a read-only select field shows its value', async ({ mount }) => {
     const t = await mount('<input readonly value="a">', el => new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] }))
 
