@@ -1,0 +1,57 @@
+# readonly-and-disabled Specification
+
+## Purpose
+
+Defines how a field becomes read-only or disabled (by attribute, setting or method) and is unlocked again, what unlocking gives back, what a locked field allows in each mode and with the keyboard, and the `required` setting.
+
+## Requirements
+
+### Requirement: Unlocking gives back what locking took
+A field locked by an attribute, the setting `readonly: true`, `setReadonly(true)` or `setDisabled(true)` SHALL have `userInput` off. When the last lock is lifted, `userInput` and `dropdown.enabled` SHALL be what they were just before the lock, a `tagify.userInput = …` included. Unlocking SHALL NOT throw without a `dropdown` setting (#1498, defect 26).
+
+#### Scenario: A field created read-only without a dropdown setting
+- **WHEN** a field with the `readonly` attribute and the whitelist `abc` is unlocked with `setReadonly(false)`, and `a` then `b` are typed
+- **THEN** nothing throws, no list opens after `a`, and the list shows `abc` after `b`
+
+#### Scenario: userInput false survives a lock
+- **WHEN** a field with `userInput: false` is locked and unlocked
+- **THEN** nothing in it is editable, typing adds nothing, and a suggestion can still be chosen
+
+### Requirement: A call that changes no lock changes nothing
+A call of `setReadonly()` or `setDisabled()` that neither locks an unlocked field nor lifts its last lock SHALL change neither `userInput`, `dropdown.enabled`, nor what can be edited or focused.
+
+#### Scenario: A field that was never locked
+- **WHEN** `setReadonly(false)` is called on a field with `userInput: false` that is not read-only
+- **THEN** nothing in it is editable
+
+#### Scenario: The other lock lifted from a read-only field
+- **WHEN** `setDisabled(false)` is called on an empty field that has only the `readonly` attribute
+- **THEN** it stays read-only, nothing in it is editable, and Tab still reaches it
+
+### Requirement: Each lock is lifted by its own method
+A field that is both read-only and disabled SHALL stay locked until both are lifted: `setReadonly(false)` SHALL leave it disabled, and `setDisabled(false)` SHALL leave it read-only.
+
+#### Scenario: Read-only lifted, disabled kept
+- **WHEN** an empty field has the `readonly` and `disabled` attributes, and `setReadonly(false)` is called
+- **THEN** it keeps the `disabled` attribute, nothing in it is editable, and Tab skips it; after `setDisabled(false)` a tag can be typed
+
+### Requirement: Nothing of a locked select field is editable
+In select mode, while the field is locked or `userInput` is off, the text of the value SHALL NOT be editable, also after `addTags()` or `removeAllTags()` changed the value, and Tab and Shift+Tab SHALL NOT reach it (#1443). Once unlocked with `userInput` on, the text SHALL be editable again.
+
+#### Scenario: Locked after the creation
+- **WHEN** a select field with the value `a` gets `setReadonly(true)`, and Shift+Tab is pressed on the button after it and `xyz` typed
+- **THEN** the focus is not in the field, and the value is still `a`
+
+### Requirement: A disabled field is not reached by Tab
+A field with the `disabled` attribute SHALL be skipped by Tab and Shift+Tab: an empty one in normal, select and mix mode, and a mix-mode one with any content.
+
+#### Scenario: Tab past an empty disabled field
+- **WHEN** Tab is pressed on a button before an empty field with the `disabled` attribute
+- **THEN** the button after the field has the focus
+
+### Requirement: The required setting works
+The setting `required: true` SHALL give Tagify's element the `required` attribute, as the attribute of the original field does, and SHALL NOT add the attribute to the original field (decision 43).
+
+#### Scenario: An emptied select field
+- **WHEN** a select field created with `required: true` and without the attribute is emptied
+- **THEN** Tagify's element has the class `tagify--invalid` and the title `empty`, and the original field has no `required` attribute
