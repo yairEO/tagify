@@ -1,0 +1,37 @@
+---
+name: tagify-review
+description: Reviewing a change to Tagify's `src/` - the checks a reviewer applies to the diff, and the brief that hands them to a review agent. Use before a pull request that changes `src/` opens, when writing the brief of a review agent, or when asked to review such a change.
+---
+
+A **review** is done by an agent that did not write the change, from the diff and this skill (`tagify-openspec`, planning step 4). The author has the most context pressure and the strongest belief in the design; the reviewer has neither, which is why the checks live here and not in the author's head.
+
+## The brief
+
+The brief is all the reviewer knows. It names:
+
+1. The worktree and the diff: `git diff origin/next HEAD -- src tests`.
+2. The intent: the issue number (`gh issue view <n> --json body`), and the change's `design.md` when there is one.
+3. This skill and `.agents/skills/tagify-internals/SKILL.md`, by path.
+4. The limits: read-only; reading, `node -e` snippets and read-only git. No Playwright run while another may use the machine.
+5. The report, below.
+
+Give it the code, not your conclusion: a reviewer handed the design's reasoning tends to confirm it.
+
+## The checks
+
+Apply every check to every changed function. Each names the bug that taught it.
+
+- **Focus and caret.** Tagify never takes the focus or the caret from an element outside it. Every new selection or caret change sits behind the check `setRangeAtStartEnd` makes (`DOM.scope.contains(DOM.scope.getRootNode().activeElement)`) or goes through it. The case to try: a listener of `add` that focuses another field. A selection after a typed delimiter pulled the focus back (#1562).
+- **Settings in every form.** A setting is read as `applySettings` leaves it, not as the README shows it: `delimiters` is a RegExp, the string itself when it is not a valid RegExp (`'+'`), or `null`. Matching a pattern against `'+'` made `new Tagify()` throw on a field with a value (#1562). The same for `whitelist` of strings or objects, `trim: false`, and a `pattern` attribute.
+- **Three modes.** Each changed path is tried in normal, select and mix mode (`tagify-internals`, "The three modes"): they keep tags in other places, and select mode empties the field before it validates.
+- **The user keeps typing.** After a change to what the input holds, follow the next keys: does text left in the input join the next value? A refused value put back with the caret after it turned `red,blue,` into the tag `redblue` (#1562).
+- **What listeners see.** Events fired inside the changed code (`add`, `invalid`, `remove`, `change`, `dropdown:*`), `validate` and `transformTag` may observe a state in between. Hooks may answer late (`beforeKeyDown`, `beforePaste`, `beforeRemoveTag`), after the focus moved or the key already acted.
+- **Callers.** Every caller of a changed function, found by search, still gets what it relied on; a fix of shared code is in the shared function, not in one caller.
+- **Untrusted data.** A change that reaches templates, attributes or `innerHTML` keeps tag data and whitelist items escaped (`tagify-internals`, "Text into HTML").
+- **Tests that can fail.** Each new test goes red on the code before the fix, or with the fix taken out (`tagify-testing`, step 4). A test that passes either way pins nothing new: say which.
+
+## The report
+
+For each finding: `file:line`, the input or situation, and the wrong result, marked **verified** (by reading or a snippet) or **suspected**. Every check gets a finding or the word "none". Under 500 words, no summary of the change.
+
+The review is complete when every check has an answer for every changed function. The author then fixes each verified finding with a test that goes red without the fix, and records the review in the change's `tasks.md`.

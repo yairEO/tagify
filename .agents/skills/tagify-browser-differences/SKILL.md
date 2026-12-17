@@ -18,6 +18,7 @@ A mark's condition is as narrow as the evidence. Playwright's WebKit for Windows
 - **Up to Firefox 161, Enter in a contenteditable made Firefox's own line break** on top of Tagify's `<br>`, and Backspace with `backspace: false` removed a mix-mode tag. Firefox 162 (`@playwright/test` 1.66) does neither, so their marks went: an upgrade of Playwright can change Firefox's behaviour and turn its marks into `Expected to fail, but passed`. The cause may be timing in Tagify rather than in Firefox, so users of older versions may still see these defects (row of 2026-12-13 in "Fixed since" of `decisions.md`).
 - **The caret of a tag entering edit mode can sit at the start**, so typed text lands in front (marks in `tests/edit-tags.spec.js`).
 - **Timers run late**, which widens every window of `tagify-test-timing`.
+- **The selection stays in Tagify's input when another field is clicked, and a paste inside a shadow root reaches the input.** A test of what happens when a paste does not reach the input (a late `beforePaste` answer after the focus moved, or a shadow root) can therefore fail only in Chromium and WebKit (#1562).
 - **Trait: Playwright's Firefox can crash the page** (`Error: Page crashed`) when a locator assertion waits on elements of the suggestions list while it is open: `toHaveText`, `toHaveClass`, an aria snapshot. Routes that held: `toHaveCount` first, attribute assertions, or reading through `t.run()`. Comments in `tests/recipes.spec.js` and `tests/templates.spec.js` mark the places.
 - **Trait: a synthetic `paste` event ignores `clipboardData`.** `t.paste()` already carries the text the way Firefox reads it.
 - Firefox logs deprecation warnings of its own: a test that asserts a clean console filters them (see `consoleProblems` in `tests/select-mode.spec.js`).
@@ -31,6 +32,7 @@ A mark's condition is as narrow as the evidence. Playwright's WebKit for Windows
 ## Chromium
 
 - A code path that needs a Chrome-on-Android user agent is tested in Chromium only, and skipped elsewhere.
+- **Chromium and WebKit: inside a shadow root, `window.getSelection()` gives a range on the host element**, so `onPaste` injects nothing there. With `pasteAsTags: false` the paste is lost (#1591).
 - Chromium alone logs `IndexSizeError` from `getRangeAt` in one select-mode path (mark in `tests/select-mode.spec.js`).
 
 ## Linux CI versus a desktop
