@@ -1,5 +1,6 @@
 // `pnpm run test:fix "<title>"`: everything that proves a fix, the check most likely to fail first. It stops at the first
 // failure. `<title>` is the `-g` of Playwright, a regular expression, and has to match every test the fix adds or changes.
+// Several titles are joined with `|`, which the Volta wrappers of Windows break on when it is typed in one.
 // `--from=repeat` or `--from=all` resumes a run that was cut off at that step: the build always runs, the steps before it do not.
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -10,7 +11,7 @@ const built = ['dist', 'index.html', 'docs/examples/dist']
 const projects = ['chromium', 'firefox', 'webkit', 'dist'].map(name => `--project=${name}`)
 const playwright = 'node_modules/@playwright/test/cli.js'
 const args = process.argv.slice(2)
-const title = args.find(arg => !arg.startsWith('--from='))
+const title = args.filter(arg => !arg.startsWith('--from=')).join('|')
 const steps = ['rules', 'repeat', 'all']
 const from = args.find(arg => arg.startsWith('--from='))?.slice('--from='.length) || 'rules'
 const skips = name => steps.indexOf(name) < steps.indexOf(from)
@@ -24,7 +25,7 @@ const step = (what, ...args) => {
 }
 
 if (!title || !steps.includes(from)) {
-    console.error(`Give the title of the tests of the fix, and optionally the step to resume at: pnpm run test:fix "#1482" [--from=${steps.slice(1).join('|')}]`)
+    console.error(`Give the title of the tests of the fix, and optionally the step to resume at: pnpm run test:fix "#1482" ["#1366" …] [--from=${steps.slice(1).join('|')}]`)
     process.exit(1)
 }
 
