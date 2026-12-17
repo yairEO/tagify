@@ -302,6 +302,35 @@ test.describe('with `pasteAsTags: false`', () => {
             expect(await t.events('paste')).toHaveLength(1)
         })
 
+    // each row: where the text is pasted, the text typed before it, the part of it that is selected, and the tag after "Z" is typed
+    for (const [where, typed, [start, end], tag] of [
+        ['after the typed text', 'ab', [2, 2], 'abXZ'],
+        ['before the typed text', 'ab', [0, 0], 'XZab'],
+        ['over a selected character', 'abc', [1, 2], 'aXZc'],
+    ])
+        test(`#1562 typing goes on after text pasted ${where}, and it all becomes one tag`, async ({ mount, page }) => {
+            const t = await mount('<input>', el => new Tagify(el, { pasteAsTags: false }))
+
+            await t.type(typed)
+            await selectText(t, start, end)
+            await t.paste('X')
+            await t.events()                // let Tagify finish with the paste before the next key
+            await page.keyboard.type('Z')
+
+            await expect(t.input).toHaveText(tag)
+            await t.press('Enter')
+            await t.expectTags(tag)
+        })
+
+    test('#1562 the suggestions match the typed text together with the pasted text', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { pasteAsTags: false, whitelist: ['apple', 'pear'] }))
+
+        await t.type('ap')
+        await t.paste('p')
+
+        await expect(t.suggestions).toHaveText(['apple'])
+    })
+
     test('#141 an HTML paste puts only its plain text in the input', async ({ mount }) => {
         const t = await mount('<input>', el => new Tagify(el, { pasteAsTags: false }))
 

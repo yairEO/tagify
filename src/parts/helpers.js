@@ -278,6 +278,20 @@ export function injectAtCaret(content, range){
     return content
 }
 
+/**
+ * Joins a text node that was just injected to the text around it, because "input.normalize" reads each text node as a line
+ * of its own, and puts the caret after the injected text
+ * @param {Text} textNode
+ * @param {HTMLElement} parent [the element whose text nodes are joined]
+ */
+export function mergeTextNode( textNode, parent ){
+    var textBefore = textNode.previousSibling?.length ? textNode.previousSibling : null, // keeps the merged text
+        caretOffset = (textBefore?.length || 0) + textNode.length
+
+    parent.normalize()
+    window.getSelection().collapse(textBefore || textNode, caretOffset)
+}
+
 /** Setter/Getter
  * Each tag DOM node contains a custom property called "__tagifyTagData" which hosts its data
  * @param {Node}   tagElm

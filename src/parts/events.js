@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, placeCaretAfterNode } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, placeCaretAfterNode, mergeTextNode } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 
 export function triggerChangeEvent(){
@@ -1036,8 +1036,9 @@ export default {
                         tagsElems = this.addTags(lines, clearInput, skipInvalid, keepInvalidInput)
                     }
                     else {
-                        this.state.inputText = result
-                        this.dropdown.show(result)
+                        isInjected && mergeTextNode(textNode, this.DOM.input)
+                        this.state.inputText = fullText
+                        this.dropdown.show(fullText)
                     }
                 }
             }
@@ -1108,15 +1109,7 @@ export default {
             // nothing is pasted into a select-mode value with `enforceWhitelist` (#880)
             if( this.settings.mode == 'select' && this.settings.enforceWhitelist ) return
 
-            var newNode = injectAtCaret(pastedText),
-                textBefore = newNode.previousSibling?.length ? newNode.previousSibling : null, // the text node before the caret, which keeps the merged text
-                caretOffset = (textBefore?.length || 0) + pastedText.length
-
-            // join the pasted text to the text around it: "input.normalize" reads each text node as a line of its own
-            tagElm.normalize()
-
-            // the caret goes after the pasted text
-            window.getSelection().collapse(textBefore || newNode, caretOffset)
+            mergeTextNode(injectAtCaret(pastedText), tagElm)
         },
 
         onEditTagClick( tagElm, e) {
