@@ -3,7 +3,7 @@
 ## Rules for whoever applies these tasks
 
 1. Run every command from the project root, one at a time and without a pipe. "Exits 0" means the exit code of that command. `R` stands for `openspec/changes/fix-persisted-data/reference`: write the path out.
-2. Change files only by applying the patches of `R`, in their order. Together they touch `src/parts/persist.js`, `README.md`, `tests/original-field.spec.js`, `tests/recipes.spec.js` and `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`. Besides those, edit only this file, to tick a task as soon as its Verify holds.
+2. Change files only by applying the patches of `R`, in their order. Together they touch `src/parts/persist.js`, `src/tagify.js`, `README.md`, `tests/original-field.spec.js`, `tests/recipes.spec.js` and `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`. Besides those, edit only this file, to tick a task as soon as its Verify holds.
 3. If a command fails or a Verify does not hold, stop: leave the working tree as it is, and report the task number, the command and its complete output.
 4. Only one Playwright run at a time on the machine. Write the output of a test run to a file outside the worktree, as `TEST` does, and wait for its exit code. Verify the counts with `grep` in that file.
 5. A task marked **(orchestrator)** belongs to the session that hands out this work, one marked **(maintainer)** to the maintainer. An applier never commits or pushes: it stops there and reports.
@@ -44,7 +44,7 @@ The patch removes the six marks together with the defects, so no run reports `Ex
 
 The ticks of this group go in with the commit of the archive.
 
-- [ ] 3.1 Run `pnpm run test:fix "with an .id. setting|README: Persisted data"` (about 30 minutes). Verify: it exits 0 and prints `The fix is proven`. Where the `|` makes the shell answer "is not recognized as an internal or external command" (Volta's wrappers on Windows), run `node tests/support/test-fix.mjs` with the same text instead, with the `node.exe` that `volta which node` prints.
-- [ ] 3.2 **(orchestrator)** Have the diff reviewed by an agent that did not write it.
+- [x] 3.0 **(orchestrator)** Have the diff reviewed by an agent that did not write it. (2026-12-17, by reading. Fixed, with a test each that fails without its fix in the three engines: `clearPersistedData()` removed the version and nothing wrote it again; a first creation with the `id` `a` removed the entries of `a/b`; integrated mix mode threw while restoring. Commit `fix: Keep persisted data working after a clear, and in integrated mix mode`, `R/03-review-findings.patch`; then `TEST` on both files gave 465 passed. Described in `design.md`, "Left out": four findings that are older than this change.)
+- [ ] 3.1 Run `pnpm run test:fix "with an .id. setting|README: Persisted data"` (about 30 minutes). Verify: it exits 0 and prints `The fix is proven`. Where the `|` makes the shell answer "is not recognized as an internal or external command" (Volta's wrappers on Windows), run `node tests/support/test-fix.mjs` with the same text instead, with the `node.exe` that `volta which node` prints. (A first run at `004a8ecd`, before the review: 1,680 passed in the repeats, then 5,115 passed and 85 skipped.)
 - [ ] 3.3 **(maintainer)** Confirm the release notes in `design.md`.
 - [ ] 3.4 **(orchestrator)** Push, and open the pull request into `next`. Once CI is green, archive this change as the last commit of the same pull request.
