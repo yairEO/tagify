@@ -112,3 +112,14 @@ Firing an event whose data is an element, such as `dropdown:show` and `dropdown:
 #### Scenario: A string item that holds a delimiter
 - **WHEN** the whitelist is `['F2YXJC2, F46R3L2']`, the list is opened without typing and the item is clicked
 - **THEN** the tags are `F2YXJC2` and `F46R3L2`, as before
+
+### Requirement: `addTags()` with nothing to add adds nothing
+When what is passed to `addTags()` holds no value (only white space, `null`, or objects whose value is white space), `addTags()` SHALL return an empty list, add no tag, fire neither `add` nor `invalid`, and not throw, in mix mode as in normal mode.
+
+#### Scenario: White space in mix mode (#1562)
+- **WHEN** `addTags(' ')`, `addTags([' '])` or `addTags([{ value: ' ' }])` is called in mix mode
+- **THEN** it returns an empty list, and nothing is thrown
+
+#### Scenario: `null` in a list (#1562)
+- **WHEN** `addTags([null])` is called in normal mode or in mix mode
+- **THEN** it returns an empty list, and nothing is thrown
