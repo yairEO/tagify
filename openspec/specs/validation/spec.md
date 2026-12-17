@@ -33,7 +33,7 @@ The field's `pattern` attribute SHALL win over a `pattern` setting, also a strin
 - **THEN** no error is thrown and `x` becomes a tag
 
 ### Requirement: With `createInvalidTags: false` a refused value the user gave stays in the input
-When `createInvalidTags` is `false` and `skipInvalid` is not set, a refused value SHALL create no tag element at any moment. When the user confirmed it (Enter, Tab, ArrowRight, a blur), pasted it, or chose it from the suggestions, its text SHALL go back to Tagify's input, with the caret at its end. Several go back joined with `delimiters` as written.
+In normal mode, when `createInvalidTags` is `false` and `skipInvalid` is not set, a refused value SHALL create no tag element at any moment. When the user confirmed it (Enter, Tab, ArrowRight, a blur or a typed delimiter), pasted it, or chose it from the suggestions, its text SHALL go back to Tagify's input, with the caret at its end. After a typed delimiter it SHALL be selected instead.
 
 #### Scenario: A typed duplicate confirmed with Enter
 - **WHEN** the field has the tag `a`, `createInvalidTags` is `false`, and `a` is typed and Enter is pressed
@@ -57,6 +57,22 @@ When `createInvalidTags` is `false` and `skipInvalid` is not set, a refused valu
 - **WHEN** the field has the tag `a`, `createInvalidTags` is `false`, the whitelist is `['a']` with `dropdown.includeSelectedTags`, and the suggestion `a` is clicked
 - **THEN** Tagify's input holds `a`, and a key typed next goes after it
 
+#### Scenario: A typed duplicate followed by a delimiter (#1562)
+- **WHEN** the field has the tag `a`, `createInvalidTags` is `false`, and `a,` is typed
+- **THEN** Tagify's input holds `a`, selected, the only tag is `a`, and a key typed next replaces it
+
+#### Scenario: A listener of `add` moves the focus (#1562)
+- **WHEN** a listener of `add` focuses another field, and `a,` is typed
+- **THEN** `a` is a tag, and the other field keeps the focus
+
+#### Scenario: Typing on after a refused value (#1562)
+- **WHEN** the field has the tag `red`, `createInvalidTags` is `false`, and `red,blue,` is typed
+- **THEN** the tags are `red` and `blue`, and Tagify's input is empty
+
+#### Scenario: A delimiter typed between an accepted value and a refused one (#1562)
+- **WHEN** the field has the tag `a`, `createInvalidTags` is `false`, and a comma is typed between the characters of `ba`
+- **THEN** the tags are `a` and `b`, and Tagify's input holds `a`
+
 ### Requirement: The refused text goes back as the user saw it
 The text that goes back to the input SHALL be the text from before `transformTag`: the `tagTextProp` text of a whitelist item, or else its value.
 
@@ -72,3 +88,21 @@ With `createInvalidTags: false`, a refused value read from the original field (i
 #### Scenario: A refused value that the user did not give is dropped
 - **WHEN** `createInvalidTags` is `false` and the field's initial value is `a,a`; or the field holds `a` and `b,b` is written to the original field from outside; or the whitelist holds five items, `maxTags` is `2` and `dropdown.selectAll()` is called; or the field holds `a` and code calls `addTags('a', true)`
 - **THEN** Tagify's input is empty
+
+### Requirement: A delimiter typed alone is cleared
+Outside mix mode, a delimiter typed into an empty input SHALL add no tag and leave the input empty.
+
+#### Scenario: A comma in an empty field
+- **WHEN** `,` is typed into an empty field
+- **THEN** there is no tag, and Tagify's input is empty
+
+### Requirement: Several refused values go back joined by one delimiter
+When several refused values go back to Tagify's input, they SHALL be joined by one delimiter: the first one found in the text of the `delimiters` setting, the setting itself when it is not a valid RegExp, or a comma when there is none.
+
+#### Scenario: Several refused values with several delimiters (#1562)
+- **WHEN** the field has the tags `a` and `b`, `createInvalidTags` is `false`, and `a b` is pasted with `delimiters: ',| '`, or `a;b` with `delimiters: /[,;]/`
+- **THEN** Tagify's input holds `a,b`
+
+#### Scenario: Several refused values with a delimiter that is not a valid RegExp (#1562)
+- **WHEN** `createInvalidTags` is `false`, `delimiters` is `'+'`, the field's value is `a+b`, and `a+b` is pasted
+- **THEN** the tags are `a` and `b`, and Tagify's input holds `a+b`

@@ -67,5 +67,5 @@ The ticks of this group go in with the commit of the archive.
 
 - [x] 7.1 Run `pnpm run test:fix "#1562"` (about 15 minutes). Verify: it exits 0 and prints `The fix is proven`. (Run step by step through the local test queue on 2026-12-17, because sessions ended during the 15 minutes. Before task 0.0d: the tests of `#1562` 20 times gave 1,599 of 1,600 passed with no failure, the last cut off by the end of a session. On the final code: the rules and the build passed, the tests of `#1562` gave 63 passed, and all tests gave 4,727 passed and 85 skipped. A first run of all tests ran at the same time as another session's and was cut off with 8 failures; it does not count.)
 - [x] 7.2 **(orchestrator)** Have the diff reviewed by an agent that did not write it. (Done on 2026-12-17: task 0.0d.)
-- [ ] 7.3 **(maintainer)** Confirm the release notes in `design.md`.
-- [ ] 7.4 **(orchestrator)** Push, and open the pull request into `next`. Once CI is green, archive this change as the last commit of the same pull request.
+- [x] 7.3 **(maintainer)** Confirm the release notes in `design.md`. (Confirmed on 2026-12-17, as written.)
+- [x] 7.4 **(orchestrator)** Push, and open the pull request into `next`. Once CI is green, archive this change as the last commit of the same pull request. (#1592, CI green on 2026-12-17: no flaky test.)
