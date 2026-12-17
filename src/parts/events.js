@@ -706,13 +706,13 @@ export default {
             }
 
             else if( _s.dropdown.enabled >= 0 ){
-                var wasListClosed = !this.state.dropdown.visible
+                var wasListClosed = this.state.dropdown.query == null
 
                 this.dropdown[showSuggestions ? "show" : "hide"](value);
 
                 // "show" binds the events of the list from a timer, for the key that opens it. Here that key is done, and the next
                 // one (Enter, Escape) may come before the timer
-                if( wasListClosed && this.state.dropdown.visible )
+                if( wasListClosed && this.state.dropdown.query != null )
                     this.dropdown.events.binding.call(this)
             }
 

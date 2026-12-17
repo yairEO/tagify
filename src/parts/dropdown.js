@@ -116,8 +116,8 @@ export default {
 
         // bind events, exactly at this stage of the code. "dropdown.show" method is allowed to be
         // called multiple times, regardless if the dropdown is currently visible, but the events-binding
-        // should only be called if the dropdown wasn't previously visible.
-        if( !this.state.dropdown.visible )
+        // should only be called if the dropdown wasn't previously open ("visible" stays set for a moment after it closed).
+        if( !isOpen() )
             // timeout is needed for when pressing arrow down to show the dropdown,
             // so the key event won't get registered in the dropdown events listeners
             setTimeout(() => isOpen() && this.dropdown.events.binding.call(this))
@@ -178,7 +178,9 @@ export default {
         // which casues another onFocus event, which checked "this.state.dropdown.visible" and see it as "false" and re-open the dropdown
         if( isDrawn )
             setTimeout(() => {
-                this.state.dropdown.visible = false
+                // unless it was shown again meanwhile
+                if( this.state.dropdown.query == null )
+                    this.state.dropdown.visible = false
             }, 100)
         else
             this.state.dropdown.visible = false

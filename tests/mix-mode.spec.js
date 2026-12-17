@@ -1667,8 +1667,6 @@ test.describe('a refused tag', () => {
 test('a list shown within 100 ms after the previous one closed can still choose a suggestion', async ({ mount, page }) => {
     // the row found this deterministic in Chromium only, with a clock that kept running; with the clock paused it
     // fails the same way in the three engines (in Firefox, Enter then makes a line break and closes the list)
-    test.fail(true, 'the second list shows `bbb` and `ccc` but neither Enter nor a click selects anything')
-
     await page.clock.install()
 
     const t = await mount('<textarea></textarea>',
