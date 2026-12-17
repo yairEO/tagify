@@ -2079,4 +2079,15 @@ test.describe('#1249 a delimiter typed after a value', () => {
             await t.expectTags('foo')
             await expect(t.original).toHaveValue(fieldValue(field.replace('TAG', '[[{"value":"foo","prefix":"@"}]]')))
         })
+
+    test('without the setting `delimiters`, the text "null" typed after a value is no delimiter', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.type('hi @annull')
+        await t.settled(() => {})
+
+        await t.expectTags()
+        await expect(t.original).toHaveValue(fieldValue('hi @annull'))
+    })
 })
