@@ -809,6 +809,63 @@ test.describe('focus, typing and editing', () => {
         expect(await page.evaluate(() => window.adds)).toEqual([{ isElement: true, value: 'randy' }, { isElement: true, value: 'x' }])
     })
 
+    // each row: how the tags are added, the text of the textarea, settings, the action, and the tags the "add" listener
+    // sees, as [text, index in `tagify.value`]
+    const mixAdds = [
+        ['a suggestion chosen with a click', '', { whitelist: ['randy'], dropdown: { enabled: 1 } }, async (t, page) => {
+            await t.caret('end')
+            await page.keyboard.type('@ra')
+            await t.listReady()
+            await t.suggestion('randy').click()
+        }, [['randy', 0]]],
+        ['a value typed after the pattern and ended with a delimiter', '', { delimiters: ',' }, async (t, page) => {
+            await t.caret('end')
+            await page.keyboard.type('@abc')
+            await t.settled(() => {})
+            await page.keyboard.type(',')
+        }, [['abc', 0]]],
+        ['addTags() of two values in a field that never had the focus', 'hello', {}, t => t.run(tagify => { tagify.addTags(['x', 'y']) }), [['x', 0], ['y', 1]]],
+        ['addTags() at the caret, before a tag', '[[a]] end', {}, async t => {
+            await t.caret('start')
+            await t.run(tagify => { tagify.addTags(['x']) })
+        }, [['x', 0]]],
+        ['addTags() of a value given with a `prefix`', 'hello', {}, t => t.run(tagify => { tagify.addTags([{ value: 'x', prefix: '@' }]) }), [['x', 0]]],
+    ]
+
+    for (const [how, text, settings, act, expected] of mixAdds)
+        test(`in mix mode, "add" fires once for each tag, with the tag element, its index and its data, for ${how}`, async ({ mount, page }) => {
+            test.fail(true, 'a typed tag, a chosen suggestion and a tag given with a `prefix` fire `add` with `detail.tag` an internal `{tagElm, tagData}` object and no `index`; `addTags()` of values without a prefix fires one `add` with only `detail.tags`')
+
+            const t = await mount(`<textarea>${text}</textarea>`, (el, settings) => {
+                window.adds = []
+
+                return new Tagify(el, { mode: 'mix', pattern: /@/, ...settings })
+                    .on('add', ({ detail }) => window.adds.push({
+                        isTag: detail.tag instanceof Element && detail.tag.isConnected && detail.tag.__tagifyTagData?.value == detail.data?.value,
+                        text: detail.data?.value,
+                        index: detail.index,
+                        hasList: 'tags' in detail,
+                    }))
+            }, settings)
+
+            await act(t, page)
+
+            await expect.poll(() => page.evaluate(() => window.adds.length)).toBe(expected.length)
+            await t.events()
+            expect(await page.evaluate(() => window.adds)).toEqual(expected.map(([text, index]) => ({ isTag: true, text, index, hasList: false })))
+        })
+
+    test('in mix mode, injectAtCaret() of a tag element into a field that never had the focus fires no "add"', async ({ mount }) => {
+        test.fail(true, 'with no saved caret `appendMixTags` fires `add` with `detail.tags`, the inserted elements')
+
+        const t = await mount('<textarea>hello</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.run(tagify => { tagify.injectAtCaret(tagify.createTagElem({ value: 'x' })) })
+
+        await t.expectTags('x')
+        expect(await t.events('add')).toEqual([])
+    })
+
     test('#819 the "input" event of a typed delimiter already sees the new tag', async ({ mount, page }) => {
         const t = await mount('<input>', el => {
             window.calls = []

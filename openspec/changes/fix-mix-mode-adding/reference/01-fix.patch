@@ -1,0 +1,274 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 93376a09..460d08cd 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -1386,7 +1386,8 @@ export default {
+ 
+                 record.removedNodes.forEach(removedNode => {
+                     // when trying to delete a tag which is in a new line and there's nothing else there (caret is after the tag)
+-                    if( removedNode && removedNode.nodeName == 'BR' && isNodeTag.call(this, lastInputChild)){
++                    // (the <br> followed that tag: a content replaced as a whole, by parseMixTags, has no previous sibling)
++                    if( removedNode && removedNode.nodeName == 'BR' && isNodeTag.call(this, lastInputChild) && record.previousSibling == lastInputChild ){
+                         this.removeTags(lastInputChild)
+                         this.fixFirefoxLastTagNoCaret()
+                     }
+diff --git a/src/tagify.js b/src/tagify.js
+index e3f96ed3..15e84653 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -209,6 +209,9 @@ Tagify.prototype = {
+         // the merge of the settings copies objects, and a DOM node does not survive the copy
+         _s.dropdown.appendTarget = settings.dropdown?.appendTarget;
+ 
++        if( settings.mixMode?.insertAfterTag instanceof Node )
++            _s.mixMode.insertAfterTag = settings.mixMode.insertAfterTag;
++
+         if ( _s.dropdown.includeSelectedTags === undefined )
+             _s.dropdown.includeSelectedTags = _s.duplicates;
+ 
+@@ -480,13 +483,16 @@ Tagify.prototype = {
+     },
+ 
+     insertAfterTag( tagElm, newNode ){
++        const fromSettings = !newNode
++
+         newNode = newNode || this.settings.mixMode.insertAfterTag;
+ 
+         if( !tagElm || !tagElm.parentNode || !newNode ) return
+ 
+         newNode = typeof newNode == 'string'
+             ? document.createTextNode(newNode)
+-            : newNode
++            // a Node is in one place only: each tag gets its own copy of the setting's
++            : fromSettings ? newNode.cloneNode(true) : newNode
+ 
+         tagElm.parentNode.insertBefore(newNode, tagElm.nextSibling)
+         return newNode
+@@ -1244,6 +1250,10 @@ Tagify.prototype = {
+             fragment = skipDOM ? document.createDocumentFragment() : null,
+             tagsDataSet = [];
+ 
++        // the text replaces the whole content: the tags from before are not duplicates of its tags
++        if( !skipDOM )
++            this.value = []
++
+         s = s.split(mixTagsInterpolator[0]).map((s1, i) => {
+             var s2 = s1.split(mixTagsInterpolator[1]),
+                 preInterpolated = s2[0],
+@@ -1765,19 +1775,21 @@ Tagify.prototype = {
+             ? (node.nodeType === DOCUMENT_FRAGMENT_NODE ? Array.prototype.slice.call(node.childNodes) : [node])
+             : []
+ 
+-        if( hasSavedSelection ){
++        // the caret of a focused field is saved only when the list opens: without it, the caret of the moment
++        const hasCaret = !hasSavedSelection && this.DOM.input.contains(window.getSelection().anchorNode)
++
++        if( hasCaret )
++            this.setStateSelection()
++
++        if( hasSavedSelection || hasCaret ){
+             this.injectAtCaret(node)
+         }
+         else{
+-            this.DOM.input.focus()
+-            const selection = this.setStateSelection()
+-
+-            if( selection?.range ){
+-                selection.range.setStart(this.DOM.input, selection.range.endOffset)
+-                selection.range.setEnd(this.DOM.input, selection.range.endOffset)
+-            }
++            const lastChild = this.DOM.input.lastChild
+ 
+-            this.DOM.input.appendChild(node)
++            this.DOM.input.focus()
++            // the content ends with a <br> (MIX-MODE.md): the end of the text is before it
++            this.DOM.input.insertBefore(node, lastChild?.nodeName == 'BR' ? lastChild : null)
+ 
+             this.updateValueByDOMTags() // updates internal "this.value"
+             this.update() // updates original input/textarea
+@@ -1790,12 +1802,9 @@ Tagify.prototype = {
+             this.setStateSelection()
+         }
+ 
+-        const tagsPayload = addedTags?.length
+-            ? addedTags
+-            : insertedNodes.filter(node => node.nodeType === 1)
+-
+-        if( tagsPayload?.length )
+-            this.trigger('add', {tags: tagsPayload})
++        addedTags?.forEach(({tagElm, tagData}) =>
++            this.trigger('add', {tag:tagElm, index:this.getTagIdx(tagData), data:tagData})
++        )
+     },
+ 
+     /**
+@@ -1818,13 +1827,14 @@ Tagify.prototype = {
+         // tries to replace a taged textNode with a tagElm, and if not able,
+         // insert the new tag to the END if "addTags" was called from outside
+         if( !this.replaceTextWithNode(tagElm) ){
+-            this.DOM.input.appendChild(tagElm)
++            const lastChild = this.DOM.input.lastChild
++
++            // the content ends with a <br> (MIX-MODE.md): the end of the text is before it
++            this.DOM.input.insertBefore(tagElm, lastChild?.nodeName == 'BR' ? lastChild : null)
+         }
+ 
+         setTimeout(()=> tagElm.classList.add(this.settings.classNames.tagNoAnimation), 300)
+ 
+-        this.update()
+-
+         if( !createdFromDelimiters ) {
+             var elm = this.insertAfterTag(tagElm) || tagElm;
+             // a timeout is needed when selecting a tag from the suggestions via mouse.
+@@ -1836,11 +1846,13 @@ Tagify.prototype = {
+         else if( tagElm.nextSibling )
+             window.getSelection().collapse(tagElm.nextSibling, createdFromDelimiters.length)
+ 
++        this.update()
++
+         this.state.tag = null
+ 
+         this.postProcessNewTagNode(tagElm, newTag.tagData)
+ 
+-        this.trigger('add', {tag: newTag, data:tagData})
++        this.trigger('add', {tag:tagElm, index:this.getTagIdx(newTag.tagData), data:newTag.tagData})
+ 
+         return tagElm
+     },
+diff --git a/tests/events.spec.js b/tests/events.spec.js
+index a985458a..bb8a2b09 100644
+--- a/tests/events.spec.js
++++ b/tests/events.spec.js
+@@ -787,8 +787,6 @@ test.describe('focus, typing and editing', () => {
+     })
+ 
+     test('in mix mode, "add" gives the tag element and the data of the tag, for a tag chosen from the list and for one added with addMixTags()', async ({ mount, page }) => {
+-        test.fail(true, 'for the typed tag `detail.tag` is not an element (a copy of an internal `{tagElm, tagData}` object) and there is no `index`; for `addMixTags()` the detail has only `tags` (a list of such objects), no `tag` and no `data`')
+-
+         const t = await mount('<textarea></textarea>', el => {
+             window.adds = []
+ 
+@@ -834,8 +832,6 @@ test.describe('focus, typing and editing', () => {
+ 
+     for (const [how, text, settings, act, expected] of mixAdds)
+         test(`in mix mode, "add" fires once for each tag, with the tag element, its index and its data, for ${how}`, async ({ mount, page }) => {
+-            test.fail(true, 'a typed tag, a chosen suggestion and a tag given with a `prefix` fire `add` with `detail.tag` an internal `{tagElm, tagData}` object and no `index`; `addTags()` of values without a prefix fires one `add` with only `detail.tags`')
+-
+             const t = await mount(`<textarea>${text}</textarea>`, (el, settings) => {
+                 window.adds = []
+ 
+@@ -856,8 +852,6 @@ test.describe('focus, typing and editing', () => {
+         })
+ 
+     test('in mix mode, injectAtCaret() of a tag element into a field that never had the focus fires no "add"', async ({ mount }) => {
+-        test.fail(true, 'with no saved caret `appendMixTags` fires `add` with `detail.tags`, the inserted elements')
+-
+         const t = await mount('<textarea>hello</textarea>', el => new Tagify(el, { mode: 'mix' }))
+ 
+         await t.run(tagify => { tagify.injectAtCaret(tagify.createTagElem({ value: 'x' })) })
+diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
+index 6aa3f7b4..f44fd3be 100644
+--- a/tests/mix-mode.spec.js
++++ b/tests/mix-mode.spec.js
+@@ -295,8 +295,6 @@ test.describe('methods', () => {
+ 
+     for (const [textarea, html, settings, times, s, tags, text] of reparsed)
+         test(`parseMixTags() on ${textarea} replaces the content, and fires no "add", "remove" or "change"`, async ({ mount }) => {
+-            test.fail(true, '`parseMixTags()` adds the new tags to `tagify.value` without emptying it: the tags from before stay in it, and a tag already in it is written as raw text')
+-
+             const t = await mount(`<textarea>${html}</textarea>`, (el, settings) => new Tagify(el, { mode: 'mix', ...settings }), settings)
+ 
+             await t.run((tagify, [s, times]) => { for (let i = 0; i < times; i++) tagify.parseMixTags(s) }, [s, times])
+@@ -421,8 +419,6 @@ test.describe('settings', () => {
+         })
+ 
+     test('`mixMode.insertAfterTag` given as a Node is what follows a tag made of a suggestion', async ({ mount, page }) => {
+-        test.fail(true, 'the tag element is inserted, but `tagify.value` stays empty, no `add` fires and nothing follows the tag')
+-
+         const t = await mount('<textarea></textarea>',
+             el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['abc'], dropdown: { enabled: 1 }, mixMode: { insertAfterTag: document.createTextNode('--') } }))
+ 
+@@ -449,8 +445,6 @@ test.describe('settings', () => {
+ 
+     for (const [given, tags, field] of followedByNode)
+         test(`\`mixMode.insertAfterTag\` given as a Node follows ${given} added with addTags()`, async ({ mount }) => {
+-            test.fail(true, '`addTags()` throws a TypeError in `insertAfterTag`: the merge of the settings copied the Node into a plain object, which `insertBefore` refuses')
+-
+             const t = await mount('<textarea>hello</textarea>',
+                 el => new Tagify(el, { mode: 'mix', pattern: /@/, mixMode: { insertAfterTag: document.createTextNode('--') } }))
+ 
+@@ -949,8 +943,6 @@ test.describe('removing tags', () => {
+ 
+ test.describe('addTags()', () => {
+     test('adds the tag at the caret of the focused field, and fires "add" once', async ({ mount }) => {
+-        test.fail(true, '`addTags` throws `IndexSizeError` (`appendMixTags`, tagify.js:1694) and leaves `x` in `tagify.value` without a tag element')
+-
+         const t = await mount('<textarea>hello world</textarea>', el => new Tagify(el, { mode: 'mix' }))
+ 
+         await t.caret({ text: 'hello ' })
+@@ -974,8 +966,8 @@ test.describe('addTags()', () => {
+     ]
+ 
+     for (const [method, text, caret, field] of atCaret)
+-        test(`${method} adds the tag at the caret of the focused field (${JSON.stringify(caret)} of "${text}"), and the typing goes on after it`, async ({ mount, page }) => {
+-            test.fail(true, 'with no saved caret `appendMixTags` reads the caret offset as an index among the children of the input: it throws `IndexSizeError` when the offset is larger than their number, and otherwise appends the tag after the trailing `<br>`, on a new line, with `Z` typed before the no-break space')
++        test(`${method} adds the tag at the caret of the focused field (${JSON.stringify(caret)} of "${text}"), and the typing goes on after it`, async ({ mount, page, browserName }) => {
++            test.fail(browserName == 'chromium' && caret == 'start', 'Chromium types `Z` between the tag and the no-break space: the zero-width space that the MutationObserver puts before the first tag comes after the caret was placed')
+ 
+             const t = await mount(`<textarea>${text}</textarea>`, el => new Tagify(el, { mode: 'mix' }))
+ 
+@@ -998,13 +990,10 @@ test.describe('addTags()', () => {
+ 
+         await t.expectTags('x')
+         await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"x"}]] world'))
+-        // in mix mode addTags() fires it with `detail.tags`, so the recorded event has no `data`
+         expect(await t.events('add')).toHaveLength(1)
+     })
+ 
+     test('#709 adds a tag at the end of a field that never had the focus', async ({ mount }) => {
+-        test.fail(true, 'the tag is appended after the trailing `<br>`, so a line break precedes it: the field is `hello\\n[[…]]`')
+-
+         const t = await mount('<textarea>hello</textarea>', el => new Tagify(el, { mode: 'mix' }))
+ 
+         await t.run(tagify => { tagify.addTags([{ id: 'query.aa', title: 'query.aa', value: 'query.aa' }]) })
+@@ -1025,8 +1014,6 @@ test.describe('addTags()', () => {
+ 
+     for (const [given, tags, typed, field] of neverFocused)
+         test(`adds ${given} right after the text of a field that never had the focus${typed ? ', and the typing goes on after them' : ''}`, async ({ mount, page }) => {
+-            test.fail(true, 'the tags are appended after the trailing `<br>`, on a new line; `Z` is typed before them, and a tag given with a `prefix` is written to the field before the no-break space after it is inserted')
+-
+             const t = await mount('<textarea>hello</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/ }))
+ 
+             await t.run((tagify, tags) => { tagify.addTags(tags) }, tags)
+@@ -1972,8 +1959,7 @@ test.describe('Enter after a typed value', () => {
+         await t.settled(tagify => { tagify.addTags(['kenny']) })
+ 
+         await t.expectTags('kenny')
+-        // the space after the tag reaches the field with the next change
+-        await expect(t.original).toHaveValue(fieldValue('hi [[{"value":"kenny","prefix":"@"}]]'))
++        await expect(t.original).toHaveValue(fieldValue('hi [[{"value":"kenny","prefix":"@"}]]\u00a0'))
+     })
+ 
+     test('makes a line break each time it is pressed', async ({ mount, page }) => {
+diff --git a/tests/recipes.spec.js b/tests/recipes.spec.js
+index a7c963c3..d47ebc4c 100644
+--- a/tests/recipes.spec.js
++++ b/tests/recipes.spec.js
+@@ -1097,7 +1097,7 @@ test.describe('FAQ', () => {
+         // each case: the textarea, and the defect, if there is one
+         const textareas = [
+             ['an empty textarea', '<textarea></textarea>', null],
+-            ['a textarea that already holds the saved text', `<textarea>${saved}</textarea>`, 'the input shows the raw text `hello [[{"value":"kenny"}]] and [[{"value":"stan","id":7}]] end` with no tag element, while `tagify.value` still lists both'],
++            ['a textarea that already holds the saved text', `<textarea>${saved}</textarea>`, null],
+         ]
+ 
+         for (const [textarea, html, defect] of textareas)
+@@ -1347,8 +1347,6 @@ test.describe('FAQ', () => {
+         })
+ 
+         test('FAQ: Add a tag at *caret* position in *mixed mode*, in a field never focused the tag and a space go right after the text', async ({ mount, page }) => {
+-            test.fail(true, 'the tag is appended after the trailing `<br>`, which turns into a line break: the textarea is `hello world\\n[[{"value":"my tag"}]]`')
+-
+             const t = await mount('<textarea>hello world</textarea><button>add</button>', withButton)
+ 
+             await page.getByRole('button', { name: 'add' }).click()

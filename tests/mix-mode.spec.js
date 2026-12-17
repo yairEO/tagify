@@ -285,6 +285,29 @@ test.describe('methods', () => {
         await expect(t.original).toHaveValue(fieldValue(s))
     })
 
+    // each row: the textarea, the settings, how many times parseMixTags() is called, the text it gets, and the tags and
+    // the text of the input afterwards
+    const reparsed = [
+        ['a textarea that holds other tags', 'old [[x]] text', {}, 1, 'new [[{"value":"a"}]] text', ['a'], 'new a text'],
+        ['an empty textarea, twice', '', {}, 2, '[[{"value":"a"}]] and [[{"value":"b"}]]', ['a', 'b'], 'a and b'],
+        ['a textarea that holds the same text, with `duplicates: true`', '[[a]] and [[b]]', { duplicates: true }, 1, '[[{"value":"a"}]] and [[{"value":"b"}]]', ['a', 'b'], 'a and b'],
+    ]
+
+    for (const [textarea, html, settings, times, s, tags, text] of reparsed)
+        test(`parseMixTags() on ${textarea} replaces the content, and fires no "add", "remove" or "change"`, async ({ mount }) => {
+            test.fail(true, '`parseMixTags()` adds the new tags to `tagify.value` without emptying it: the tags from before stay in it, and a tag already in it is written as raw text')
+
+            const t = await mount(`<textarea>${html}</textarea>`, (el, settings) => new Tagify(el, { mode: 'mix', ...settings }), settings)
+
+            await t.run((tagify, [s, times]) => { for (let i = 0; i < times; i++) tagify.parseMixTags(s) }, [s, times])
+
+            await t.expectTags(...tags)
+            await expect(t.input).toHaveText(new RegExp(`^\u200b?${text}$`))
+            await expect(t.original).toHaveValue(fieldValue(s, { zws: true }))
+            expect(await t.events('add', 'remove')).toEqual([])
+            expect(await t.changes()).toEqual([])
+        })
+
     test('removeAllTags() clears the text too, and fires one "change"', async ({ mount }) => {
         const t = await mount('<textarea>hello [[a]] and [[b]] end</textarea>', el => new Tagify(el, { mode: 'mix' }))
 
@@ -417,6 +440,25 @@ test.describe('settings', () => {
         await t.expectTags('abc')
         await expect(t.original).toHaveValue(fieldValue('[[{"value":"abc","prefix":"@"}]]--x', { zws: true }))
     })
+
+    // each row: the tags given to addTags(), and the field afterwards
+    const followedByNode = [
+        ['each of two tags', ['x', 'y'], 'hello[[{"value":"x"}]]--[[{"value":"y"}]]--'],
+        ['a tag given with a `prefix`', [{ value: 'x', prefix: '@' }], 'hello[[{"value":"x","prefix":"@"}]]--'],
+    ]
+
+    for (const [given, tags, field] of followedByNode)
+        test(`\`mixMode.insertAfterTag\` given as a Node follows ${given} added with addTags()`, async ({ mount }) => {
+            test.fail(true, '`addTags()` throws a TypeError in `insertAfterTag`: the merge of the settings copied the Node into a plain object, which `insertBefore` refuses')
+
+            const t = await mount('<textarea>hello</textarea>',
+                el => new Tagify(el, { mode: 'mix', pattern: /@/, mixMode: { insertAfterTag: document.createTextNode('--') } }))
+
+            await t.run((tagify, tags) => { tagify.addTags(tags) }, tags)
+
+            await t.expectTags(...tags.map(tag => tag.value ?? tag))
+            await expect(t.original).toHaveValue(fieldValue(field))
+        })
 })
 
 test.describe('choosing a suggestion', () => {
@@ -918,9 +960,34 @@ test.describe('addTags()', () => {
 
         expect(thrown).toBeUndefined()
         await t.expectTags('x')
-        await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"x"}]] world'))
+        await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"x"}]]\u00a0world'))
         expect(await t.events('add')).toHaveLength(1)
     })
+
+    // each row: the method, the text, the caret in the focused field (which never lost the focus), and the field after a
+    // tag `x` and then a typed `Z`
+    const atCaret = [
+        ['addTags()', 'hello world', 'start', '[[{"value":"x"}]]\u00a0Zhello world'],
+        ['addTags()', 'hello world', 'end', 'hello world[[{"value":"x"}]]\u00a0Z'],
+        ['addTags()', '[[a]] hello world', { text: 'hello ' }, '[[{"value":"a"}]] hello [[{"value":"x"}]]\u00a0Zworld'],
+        ['addMixTags()', 'hello world', { text: 'hello ' }, 'hello [[{"value":"x"}]]\u00a0Zworld'],
+    ]
+
+    for (const [method, text, caret, field] of atCaret)
+        test(`${method} adds the tag at the caret of the focused field (${JSON.stringify(caret)} of "${text}"), and the typing goes on after it`, async ({ mount, page }) => {
+            test.fail(true, 'with no saved caret `appendMixTags` reads the caret offset as an index among the children of the input: it throws `IndexSizeError` when the offset is larger than their number, and otherwise appends the tag after the trailing `<br>`, on a new line, with `Z` typed before the no-break space')
+
+            const t = await mount(`<textarea>${text}</textarea>`, el => new Tagify(el, { mode: 'mix' }))
+
+            await t.caret(caret)
+            const thrown = await t.run((tagify, method) => { try { tagify[method](['x']) } catch (error) { return error.name } }, method.slice(0, -2))
+            await page.keyboard.type('Z')
+
+            expect(thrown).toBeUndefined()
+            await t.expectTags(...text.includes('[[a]]') ? ['a', 'x'] : ['x'])
+            await expect(t.original).toHaveValue(fieldValue(field, { zws: true }))
+            expect(await t.events('add')).toHaveLength(1)
+        })
 
     test('adds the tag where the caret was when the field lost the focus', async ({ mount, page }) => {
         const t = await mount('<textarea>hello world</textarea><button>outside</button>', el => new Tagify(el, { mode: 'mix' }))
@@ -936,16 +1003,39 @@ test.describe('addTags()', () => {
     })
 
     test('#709 adds a tag at the end of a field that never had the focus', async ({ mount }) => {
+        test.fail(true, 'the tag is appended after the trailing `<br>`, so a line break precedes it: the field is `hello\\n[[…]]`')
+
         const t = await mount('<textarea>hello</textarea>', el => new Tagify(el, { mode: 'mix' }))
 
         await t.run(tagify => { tagify.addTags([{ id: 'query.aa', title: 'query.aa', value: 'query.aa' }]) })
 
         await expect(t.input.locator(sel.tag)).toHaveCount(1)
         await t.expectTags('query.aa')
-        // a line break precedes the tag today, which is not decided: so the field is checked for the tag only
-        await expect(t.original).toHaveValue(containing('[[{"id":"query.aa","title":"query.aa","value":"query.aa"}]]'))
+        // decision 47: right after the text, on the same line
+        await expect(t.original).toHaveValue(fieldValue('hello[[{"id":"query.aa","title":"query.aa","value":"query.aa"}]]\u00a0'))
         expect(await t.events('add')).toHaveLength(1)
     })
+
+    // each row: the tags given to addTags(), what is typed next, and the field afterwards. A tag given with a `prefix`
+    // does not move the focus into the field, so nothing is typed after it
+    const neverFocused = [
+        ['two tags', ['x', 'y'], 'Z', 'hello[[{"value":"x"}]]\u00a0[[{"value":"y"}]]\u00a0Z'],
+        ['a tag given with a `prefix`', [{ value: 'x', prefix: '@' }], '', 'hello[[{"value":"x","prefix":"@"}]]\u00a0'],
+    ]
+
+    for (const [given, tags, typed, field] of neverFocused)
+        test(`adds ${given} right after the text of a field that never had the focus${typed ? ', and the typing goes on after them' : ''}`, async ({ mount, page }) => {
+            test.fail(true, 'the tags are appended after the trailing `<br>`, on a new line; `Z` is typed before them, and a tag given with a `prefix` is written to the field before the no-break space after it is inserted')
+
+            const t = await mount('<textarea>hello</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/ }))
+
+            await t.run((tagify, tags) => { tagify.addTags(tags) }, tags)
+            if (typed) await page.keyboard.type(typed)
+
+            await t.expectTags(...tags.map(tag => tag.value ?? tag))
+            await expect(t.original).toHaveValue(fieldValue(field))
+            expect(await t.events('add')).toHaveLength(tags.length)
+        })
 
     // each row: the state of the field when addTags() is called, the prefix given with the tag, and how to get there
     for (const [state, prefix, prepare] of [
