@@ -13,9 +13,12 @@ const banned = [
     [/\btest\.fixme\b/, 'mark a known defect with test.fail(), which still runs the test'],
 ]
 let failed = false
+let marks = 0
 
 for (const file of fs.readdirSync('tests').filter(name => name.endsWith('.spec.js')))
     fs.readFileSync(`tests/${file}`, 'utf8').split('\n').forEach((line, index) => {
+        if (/\btest\.fail\(/.test(line)) marks++
+
         for (const [call, instead] of banned)
             if (call.test(line)) {
                 failed = true
@@ -35,4 +38,6 @@ for (const scope of [[], ['deferred']]) {
 }
 
 if (!failed) console.log('The test files follow the rules, and every scenario has its test')
+// a mark in a loop marks every row of its table: this counts the calls, not the tests
+console.log(`${marks} marks (test.fail calls) in tests/*.spec.js`)
 process.exit(failed ? 1 : 0)

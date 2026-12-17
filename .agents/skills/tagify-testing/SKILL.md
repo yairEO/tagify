@@ -70,6 +70,6 @@ Run the smallest command that proves the change (durations on the maintainer's m
 | `pnpm test` | the suite, Chromium, `src/` | about 1.3 min |
 | `pnpm run test:browsers` | the suite, three engines | about 5.5 min |
 | `pnpm run test:dist` | the built bundle and the example pages | about 1.5 min |
-| `pnpm run test:fix "<title>"` | a fix: the tests of that title 20 times, then everything above, and it restores the built files. A run that was cut off resumes with `--from=repeat` or `--from=all`; its first line names the commit, so an old output file shows itself | about 6 min, plus the repeats |
+| `pnpm run test:fix "<title>" …` | a fix: the tests of those titles 20 times, then everything above, and it restores the built files. A run that was cut off resumes with `--from=repeat` or `--from=all`; its first line names the commit, so an old output file shows itself | about 6 min, plus the repeats |
 
 One run at a time per machine: two at once overload the browsers, and the failures they cause look like regressions. `pnpm run test:dist` runs the build, which rewrites tracked files: afterwards restore them with `git restore dist index.html docs/examples/dist`. A run failed only if its summary says `failed`.
