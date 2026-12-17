@@ -1016,13 +1016,18 @@ export default {
                 }
 
                 else {
-                    this.injectAtCaret(result, window.getSelection().getRangeAt(0))
+                    let textNode = document.createTextNode(result)
+
+                    this.injectAtCaret(textNode, window.getSelection().getRangeAt(0))
+
+                    // not so when the focus left the input while "beforePaste" was waiting
+                    let isInjected = this.DOM.input.contains(textNode),
+                        // the pasted text with the typed text around it
+                        fullText = isInjected ? this.input.raw.call(this) : this.state.inputText + result
 
                     if( this.settings.pasteAsTags ){
-                        // the text already typed joins the start of the pasted text
-                        var fullText = this.state.inputText + result,
-                            // a line break ends a tag, as a delimiter does: "addTags" then splits each line by the delimiters
-                            lines = fullText.split(/\r\n|\r|\n/),
+                        // a line break ends a tag, as a delimiter does: "addTags" then splits each line by the delimiters
+                        var lines = fullText.split(/\r\n|\r|\n/),
                             clearInput = true,
                             skipInvalid = false,
                             // with "createInvalidTags: false", a refused pasted value goes back to the input, to be corrected

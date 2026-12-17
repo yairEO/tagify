@@ -33,6 +33,11 @@ async function dispatchPaste(t, data, target = t.input) {
     }, data)
 }
 
+// selects the characters from `start` to `end` of the text typed in Tagify's input. The same number twice puts the caret there
+const selectText = (t, start, end) => t.run((tagify, [start, end]) => {
+    getSelection().setBaseAndExtent(tagify.DOM.input.firstChild, start, tagify.DOM.input.firstChild, end)
+}, [start, end])
+
 test('pasting text with delimiters adds one tag per part and fires "paste" once', async ({ mount }) => {
     const t = await mount(FIELD)
 
@@ -162,6 +167,50 @@ test.describe('pasting as tags', () => {
         await t.expectTags('ABC123456789')
         await expect(t.input).toHaveText('')
         expect(await t.events('add')).toHaveLength(1)
+    })
+
+    // each row: where the text is pasted, the text typed before it, the part of it that is selected, what is pasted, and the tags
+    for (const [where, typed, [start, end], pasted, tags] of [
+        ['between two typed characters', 'ab', [1, 1], 'X', ['aXb']],
+        ['over a selected character', 'abc', [1, 2], 'X', ['aXc']],
+        ['in two lines between two typed characters', 'ab', [1, 1], 'X\nY', ['aX', 'Yb']],
+    ])
+        test(`#1562 text pasted ${where} stays where it was pasted`, async ({ mount }) => {
+            const t = await mount('<input>')
+
+            await t.type(typed)
+            await selectText(t, start, end)
+            await t.paste(pasted)
+
+            await t.expectTags(...tags)
+        })
+
+    test('#1562 text is pasted as a tag when the focus moves to another field before `hooks.beforePaste` answers', async ({ mount, page }) => {
+        const t = await mount('<input><input id="other">', el => new Tagify(el, {
+            hooks: { beforePaste: () => new Promise(resolve => { window.answer = resolve }) },
+        }))
+
+        await t.paste('X')
+        await page.locator('#other').click()
+        await page.evaluate(() => { window.answer() })
+
+        await t.expectTags('X')
+    })
+
+    test('#1562 in a shadow root, text typed and then pasted becomes one tag', async ({ mount }) => {
+        const t = await mount('<div id="host"></div>', () => {
+            const root = document.querySelector('#host').attachShadow({ mode: 'open' })
+
+            // the styles of the page do not reach into a shadow root
+            root.append(document.querySelector('link[rel=stylesheet]').cloneNode(), document.createElement('input'))
+
+            return new Tagify(root.querySelector('input'))
+        })
+
+        await t.type('ab')
+        await t.paste('X')
+
+        await t.expectTags('abX')
     })
 
     test('#376 an HTML paste becomes a tag of its plain text, with no markup', async ({ mount }) => {
