@@ -79,6 +79,7 @@ Run on 2026-12-17 in Playwright's Chromium, Firefox and WebKit, on `origin/next`
 | The 3 tests of patch 03, each with its own part of the fix broken on purpose, in Chromium | each fails only with its own part broken (a `SyntaxError`; Tab not reaching the field; no list on a click) |
 | Patch 03, the file in the three engines | 254 passed, 4 skipped |
 | Patch 03, the suite in Chromium | 1,320 passed, 18 skipped |
+| `pnpm run test:fix` at `a662fbbd`, with 10 repeats as the maintainer chose | `The fix is proven`: 1,760 runs of the 44 tests of the title, then 5,267 passed and 85 skipped in the three engines and against the bundle |
 
 Every added marked test fails today. The one that passes today fails on the first patch 01, without its guard.
 
@@ -100,15 +101,18 @@ Every added marked test fails today. The one that passes today fails on the firs
 
 ## Release notes
 
+Confirmed by the maintainer on 2026-12-17, after a check that added the line about `tagify.userInput` and narrowed the line about Tab.
+
 > **Breaking**
-> - `setReadonly(false)` and `setDisabled(false)` give back the `userInput` and `dropdown.enabled` the field had before it was locked. They used to switch typing on, also for a field with `userInput: false`, and also when the field was not locked.
-> - A field that is both read-only and disabled stays locked until both are lifted, each by its own method.
-> - The setting `required: true` gives Tagify's element the `required` attribute, also without the attribute on the field; an emptied select field is then marked invalid. The original field does not get it.
+> - Turning read-only or disabled off with `setReadonly(false)` or `setDisabled(false)` now restores the `userInput` and `dropdown.enabled` values the field had before. For a field created read-only or disabled, those are the values its settings give. Before, these calls always allowed typing: even on a field with `userInput: false`, and even on a field that was neither read-only nor disabled.
+> - While a field is read-only or disabled, `tagify.userInput` is `false`. Before, `setReadonly(true)` and `setDisabled(true)` set it to `true`.
+> - A field that is both read-only and disabled stays locked until both are turned off: `setReadonly(false)` leaves it disabled, and `setDisabled(false)` leaves it read-only.
+> - The setting `required: true` now adds the `required` attribute to Tagify's element, as the attribute on the original field already did. The original field itself does not get the attribute. In select mode, a field that has been emptied is then marked invalid.
 >
 > **Fixed**
-> - `setReadonly(false)` and `setDisabled(false)` no longer throw on a field created without a `dropdown` setting (#1498).
-> - In select mode the value can no longer be edited after `setReadonly(true)` or `setDisabled(true)` (#1443), nor after `tagify.userInput = false`.
-> - A field with the `disabled` attribute is skipped by <kbd>Tab</kbd> when it is empty, and in mix mode always.
+> - `setReadonly(false)` and `setDisabled(false)` no longer throw an error when Tagify was created without a `dropdown` setting (#1498).
+> - In select mode, the value can no longer be edited after `setReadonly(true)`, `setDisabled(true)` or `tagify.userInput = false` (#1443).
+> - <kbd>Tab</kbd> skips the input of a field created with the `disabled` attribute. Before, it stopped there when the field was empty, and in mix mode always.
 
 ## Answers of the maintainer
 
