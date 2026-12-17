@@ -9,7 +9,7 @@ A **review** is done by an agent that did not write the change, from the diff an
 
 The brief is all the reviewer knows. It names:
 
-1. The worktree and the diff: `git diff origin/next HEAD -- src tests`.
+1. The worktree and the diff: `git diff origin/next...HEAD -- src tests`. Three dots: only what the branch changed, also after `next` moved on.
 2. The intent: the issue number (`gh issue view <n> --json body`), and the change's `design.md` when there is one.
 3. This skill and `.agents/skills/tagify-internals/SKILL.md`, by path.
 4. The limits: read-only; reading, `node -e` snippets and read-only git. No Playwright run while another may use the machine.
