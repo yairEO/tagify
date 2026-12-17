@@ -1,0 +1,36 @@
+diff --git a/README.md b/README.md
+index 2e24b901..4d7b77cc 100644
+--- a/README.md
++++ b/README.md
+@@ -783,7 +783,7 @@ Attribute         | Example                                               | Info
+ [placeholder](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefplaceholder) | <pre lang=html>`<input placeholder='please type your tags'>`</pre>        | This attribute's value will be used as a constant placeholder, which is visible unless something is being typed.
+ readOnly          | <pre lang=html>`<input readOnly>`</pre> | No user-interaction (add/remove/edit) allowed.
+ autofocus         | <pre lang=html>`<input autofocus>`</pre> | Automatically focus the Tagify component when the component is loaded
+-required          | <pre lang=html>`<input required>`</pre> | Adds a `required` attribute to the Tagify wrapper element. In `select` mode, an emptied field is also marked invalid (`tagify--invalid` class, `title="empty"`).
++required          | <pre lang=html>`<input required>`</pre> | Adds a `required` attribute to the Tagify wrapper element. The setting `required: true` does the same, and leaves the original field without the attribute. In `select` mode, an emptied field is also marked invalid (`tagify--invalid` class, `title="empty"`).
+ data-whitelist    | <pre lang=html>`<input data-whitelist='red, green, blue'>`</pre> | The `whitelist`, as text, which replaces that setting. The text is split by the `delimiters` setting (in *mix-mode*, by commas unless that setting is given), and is one single item with `delimiters: null`. Spaces around each item are removed, unless the `trim` setting is `false`.
+ data-blacklist    | <pre lang=html>`<input data-blacklist='red, green, blue'>`</pre> | The `blacklist`, as text, which replaces that setting. It is split in the same way as `data-whitelist`.
+ 
+@@ -1105,8 +1105,8 @@ Name                       | Parameters
+ `dropdown.toggle`          | `Boolean`                                                                               | Toggles dropdown show/hide. the boolean parameter will force-show
+ `updateValueByDOMTags`     |                                                                                         | Iterate tag DOM nodes and re-build  the `tagify.value` array (call this if tags get sorted manually)
+ `parseTemplate`            | `String`/`Function` <sub>(template name or function)</sub>, `Array` <sub>(data)</sub>   | converts a template string (by selecting one from the `settings.templates` by name or supplying a template function which returns a String) into a DOM node
+-`setReadonly`              | `Boolean`                                                                               | Toggles "readonly" mode on/off
+-`setDisabled`              | `Boolean`                                                                               | Toggles "disabled" mode on/off
++`setReadonly`              | `Boolean`                                                                               | Toggles "readonly" mode on/off. Turning it off gives back the `userInput` and `dropdown.enabled` the field had before it was locked; a field that is also disabled stays disabled
++`setDisabled`              | `Boolean`                                                                               | Toggles "disabled" mode on/off, as `setReadonly` does. A disabled field cannot be reached with <kbd>Tab</kbd>
+ `getPersistedData`         | `String`                                                                                | Get data for the specific instance by parameter
+ `setPersistedData`         | `*`, `String`                                                                           | Set data for the specific instance. Must supply a second parameter which will be the key to save the data in the localstorage (under the tagify namespace)
+ `clearPersistedData`       | `String`                                                                                | Clears data for the specific instance, by parameter. If the parameter is omitted, clears all persisted data related to this instance (by its `id` which was set in the instance's settings)
+diff --git a/openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md b/openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md
+index 8eb1027f..79cc439d 100644
+--- a/openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md
++++ b/openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md
+@@ -209,6 +209,7 @@ Defects of this file that were fixed afterwards. Their tests lost the expected-f
+ | 2026-12-17 | deferred 3.2 (#366) | `dropdown.includeSelectedTags` follows `duplicates` unless it is given, in normal and mix mode; select mode keeps it `true` |
+ | 2026-12-17 | none (#1249) | A delimiter typed after a value in mix mode puts its tag in the field, also while the list is open, and the caret stays after the delimiter. Without the setting `delimiters`, the text "null" is no longer read as one |
+ | 2026-12-17 | defects 23 and 24 (#885) | Persisted data is restored again (broken since 4.31.4 by the fix of #1374, which compared the stored version, a string, with a number), and `clearPersistedData()` removes it. The version is now 2: what Tagify 4 saved is removed, not restored. A field left without tags is saved empty. Where the browser refuses `localStorage`, Tagify works and remembers nothing |
++| 2026-12-17 | defect 26 and decision 43 (#1454, #1221, #1443, #1498) | `setReadonly(false)` and `setDisabled(false)` no longer throw without a `dropdown` setting, and give back the `userInput` and `dropdown.enabled` the field had before it was locked; lifting one of the two locks leaves the other. A select-mode value is no longer editable after `setReadonly(true)` or `setDisabled(true)`, nor after `tagify.userInput = false`. A field with the `disabled` attribute is skipped by Tab when it is empty, and in mix mode always. The setting `required: true` gives `<tags>` the attribute, and not the original field |
+ 
+ ## Anything not decided here
+ 
