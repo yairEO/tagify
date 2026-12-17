@@ -2058,3 +2058,25 @@ test.describe('a value that is no longer typed', () => {
             await expect(t.original).toHaveValue(new RegExp(before.source + '\\[\\[\\{"value":"stan"\\}\\]\\]'))
         })
 })
+
+test.describe('#1249 a delimiter typed after a value', () => {
+    // each row: the state of the list, the field, the caret in it, settings, the field afterwards
+    const rows = [
+        ['with the list open', 'hi ', 'end', {}, 'hi TAG,x'],
+        ['with the list turned off', 'hi ', 'end', { dropdown: { enabled: false } }, 'hi TAG,x'],
+        ['in the middle of the text', 'one two', { text: 'one ' }, {}, 'one TAG,xtwo'],
+    ]
+
+    for (const [state, html, caret, settings, field] of rows)
+        test(`${state}, makes a tag of it, and the caret stays after the delimiter`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${html}</textarea>`, mix, { delimiters: ',', ...settings })
+
+            await t.caret(caret)
+            await page.keyboard.type('@foo')
+            await t.settled(() => {})
+            await page.keyboard.type(',x')
+
+            await t.expectTags('foo')
+            await expect(t.original).toHaveValue(fieldValue(field.replace('TAG', '[[{"value":"foo","prefix":"@"}]]')))
+        })
+})
