@@ -19,9 +19,9 @@ It splits the value on the interpolator, reads each part as JSON or else through
 
 ## Typing a tag
 
-`onMixTagsInput` looks at the text before the caret for `pattern`. A match becomes `state.tag` (`prefix`, `value`, `baseOffset`); a delimiter inside it creates the tag at once. Closing the list while a tag is typed records it in `state.flaggedTags`, so the list stays closed for that tag. The `update()`, the `input` event and the list are run from a timer, after the keydown handler (durations: `tagify-test-timing`).
+`onMixTagsInput` looks at the text before the caret for `pattern`. `getMixTagStarts` gives the matches that may start a tag: at the start of the text, after a tag or a line break, or after a character that `mixTagsAllowedAfter` matches (decision 12). The character before may be in an earlier text node (`getCharBefore`), since the text nodes are never joined. The last match becomes `state.tag` (`prefix`, `value`, `baseOffset`); a delimiter inside it creates the tag at once, from the caret of that moment (#1249). With no match `state.tag` is `null`: `addTags()` and Enter read it, so one left behind lost a tag. Closing the list while a tag is typed records it in `state.flaggedTags`, so the list stays closed for that tag. The `update()`, the `input` event and the list are run from a timer, after the keydown handler (durations: `tagify-test-timing`).
 
-`pattern` defaults to `/@/` and may be a string. `convertPastedTextToMixTags` matches a string literally and steps past an empty match (both once froze the page); `onMixTagsInput` passes `pattern` to `String.match` and `split`, where a string is read as a regular expression. `validateTag` does not apply `pattern` in mix mode.
+`pattern` defaults to `/@/` and may be a string. `getMixTagStarts`, which typing and pasting share, matches a string literally and leaves out an empty match (both once froze the page). `validateTag` does not apply `pattern` in mix mode.
 
 Other mix-mode settings set in `applySettings`: `delimiters` is `null` unless given, `autoComplete.rightKey` is `true`, `tagTextProp` is added to `dropdown.searchKeys`; the defaults of `pasteAsTags` (`false`) and `dropdown.position` (`'text'`) differ.
 
@@ -35,7 +35,7 @@ Backspace, Delete, undo, and select-all-then-delete remove tag elements natively
 
 ## Keys
 
-The mix branch of `onKeydown` sets `state.actions.ArrowLeft` (the list then lets ArrowRight move the caret), handles Backspace and Delete next to a tag (`backspace: 'edit'`, readonly tags, Android Chrome, and Backspace with a tag right before the caret between two children of the input, where Chromium and WebKit delete nothing: it removes that tag with `removeTags()` unless the tag is already hiding, #1482; the node before the caret is read when the key is pressed), and inserts a `<br>` on Enter itself unless `state.tag` is set (Enter then belongs to the suggestion). Line breaks differ between engines: `tagify-browser-differences`.
+The mix branch of `onKeydown` sets `state.actions.ArrowLeft` (the list then lets ArrowRight move the caret), handles Backspace and Delete next to a tag (`backspace: 'edit'`, readonly tags, Android Chrome, and Backspace with a tag right before the caret between two children of the input, where Chromium and WebKit delete nothing: it removes that tag with `removeTags()` unless the tag is already hiding, #1482; the node before the caret is read when the key is pressed), and inserts a `<br>` on Enter itself. Enter belongs to the list instead when a tag is being typed (`state.tag`) and its list is open, about to be drawn (`state.mixMode.isListPending`, the 10 ms between the `input` event and `dropdown.show()`) or loading. That is read when the key is pressed, as is the rest of what a key acts on. Line breaks differ between engines: `tagify-browser-differences`.
 
 ## `mixMode.integrated`
 

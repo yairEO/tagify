@@ -26,48 +26,48 @@ The patches remove the five marks together with the defects, so no run reports `
 - [x] 0.3 **(maintainer)** Answer the four open questions of `design.md`. The patches hold the recommended answers. (2026-12-17: the four recommendations; `design.md`, "Answers of the maintainer".)
 - [x] 0.4 **(orchestrator)** Where an answer differs from the recommendation, change the patches and prove them again, and empty "Open Questions". (No answer differed.)
 - [x] 0.5 **(orchestrator)** Create the branch `fix/mix-mode-typing` from `origin/next` with this change folder as its only commit.
-- [ ] 0.6 Run `git status --short`, then `git diff --name-only origin/next HEAD`. Verify: the first prints nothing but untracked files that were there before, and the second lists only files under `openspec/changes/fix-mix-mode-typing/`.
-- [ ] 0.7 Run `openspec validate fix-mix-mode-typing`. Verify: it exits 0.
-- [ ] 0.8 Run `git apply --check R/01-where-a-tag-may-start.patch`. Verify: it exits 0.
+- [x] 0.6 Run `git status --short`, then `git diff --name-only origin/next HEAD`. Verify: the first prints nothing but untracked files that were there before, and the second lists only files under `openspec/changes/fix-mix-mode-typing/`.
+- [x] 0.7 Run `openspec validate fix-mix-mode-typing`. Verify: it exits 0.
+- [x] 0.8 Run `git apply --check R/01-where-a-tag-may-start.patch`. Verify: it exits 0.
 
 ## 1. Where a tag may start
 
-- [ ] 1.1 Run `git apply R/01-where-a-tag-may-start.patch`. Verify: it exits 0.
-- [ ] 1.2 Run `TEST tests/mix-mode.spec.js 1.2`. Verify: it exits 0, `COUNT 1.2 "463 passed"` and `COUNT 1.2 "2 skipped"`.
-- [ ] 1.3 **(orchestrator)** Commit `README.md`, `src/` and `tests/` as `fix!: Start a tag in mix mode only where mixTagsAllowedAfter allows it (#1345)`.
+- [x] 1.1 Run `git apply R/01-where-a-tag-may-start.patch`. Verify: it exits 0.
+- [x] 1.2 Run `TEST tests/mix-mode.spec.js 1.2`. Verify: it exits 0, `COUNT 1.2 "463 passed"` and `COUNT 1.2 "2 skipped"`. (2026-12-17, in the run of each patch in turn on the same patches: 463 passed, 2 skipped.)
+- [x] 1.3 **(orchestrator)** Commit `README.md`, `src/` and `tests/` as `fix!: Start a tag in mix mode only where mixTagsAllowedAfter allows it (#1345)`.
 
 ## 2. Enter after a typed value
 
-- [ ] 2.1 Run `git apply R/02-enter-after-a-typed-value.patch`. Verify: it exits 0.
-- [ ] 2.2 Run `TEST tests/mix-mode.spec.js 2.2`. Verify: it exits 0, `COUNT 2.2 "526 passed"` and `COUNT 2.2 "2 skipped"`.
-- [ ] 2.3 **(orchestrator)** Commit `src/` and `tests/` as `fix!: Make a line break with Enter in mix mode when no suggestion can be chosen`.
+- [x] 2.1 Run `git apply R/02-enter-after-a-typed-value.patch`. Verify: it exits 0.
+- [x] 2.2 Run `TEST tests/mix-mode.spec.js 2.2`. Verify: it exits 0, `COUNT 2.2 "526 passed"` and `COUNT 2.2 "2 skipped"`. (2026-12-17, in the run of each patch in turn on the same patches: 526 passed, 2 skipped.)
+- [x] 2.3 **(orchestrator)** Commit `src/` and `tests/` as `fix!: Make a line break with Enter in mix mode when no suggestion can be chosen`.
 
 ## 3. A list shown again
 
-- [ ] 3.1 Run `git apply R/03-list-shown-again.patch`. Verify: it exits 0.
-- [ ] 3.2 Run `TEST tests/dropdown.spec.js 3.2`. Verify: it exits 0 and `COUNT 3.2 "561 passed"`.
-- [ ] 3.3 Run `TEST tests/select-mode.spec.js 3.3`. Verify: it exits 0, `COUNT 3.3 "219 passed"` and `COUNT 3.3 "3 skipped"`. (The first version of this patch failed here.)
-- [ ] 3.4 Run `TEST tests/mix-mode.spec.js 3.4`. Verify: it exits 0 and `COUNT 3.4 "526 passed"`.
-- [ ] 3.5 **(orchestrator)** Commit `src/` and `tests/` as `fix: Let a suggestions list that opens right after another one closed be used`.
+- [x] 3.1 Run `git apply R/03-list-shown-again.patch`. Verify: it exits 0.
+- [x] 3.2 Run `TEST tests/dropdown.spec.js 3.2`. Verify: it exits 0 and `COUNT 3.2 "561 passed"`. (2026-12-17, in the run of each patch in turn on the same patches: 561 passed.)
+- [x] 3.3 Run `TEST tests/select-mode.spec.js 3.3`. Verify: it exits 0, `COUNT 3.3 "219 passed"` and `COUNT 3.3 "3 skipped"`. (The first version of this patch failed here.) (2026-12-17, in the run of each patch in turn on the same patches: 219 passed, 3 skipped.)
+- [x] 3.4 Run `TEST tests/mix-mode.spec.js 3.4`. Verify: it exits 0 and `COUNT 3.4 "526 passed"`. (2026-12-17, in the run of each patch in turn on the same patches: 526 passed.)
+- [x] 3.5 **(orchestrator)** Commit `src/` and `tests/` as `fix: Let a suggestions list that opens right after another one closed be used`.
 
 ## 4. `duplicates` and the list
 
-- [ ] 4.1 Run `git apply R/04-duplicates-in-the-list.patch`. Verify: it exits 0.
-- [ ] 4.2 Run `TEST tests/dropdown.spec.js 4.2`. Verify: it exits 0 and `COUNT 4.2 "591 passed"`.
-- [ ] 4.3 Run `TEST tests/mix-mode.spec.js 4.3`. Verify: it exits 0 and `COUNT 4.3 "526 passed"`.
-- [ ] 4.4 **(orchestrator)** Commit `README.md`, `src/` and `tests/` as `fix!: Offer the values that are tags already with duplicates: true (#366)`.
+- [x] 4.1 Run `git apply R/04-duplicates-in-the-list.patch`. Verify: it exits 0.
+- [x] 4.2 Run `TEST tests/dropdown.spec.js 4.2`. Verify: it exits 0 and `COUNT 4.2 "591 passed"`. (2026-12-17, in the run of each patch in turn on the same patches: 591 passed.)
+- [x] 4.3 Run `TEST tests/mix-mode.spec.js 4.3`. Verify: it exits 0 and `COUNT 4.3 "526 passed"`. (2026-12-17, in the run of each patch in turn on the same patches: 526 passed.)
+- [x] 4.4 **(orchestrator)** Commit `README.md`, `src/` and `tests/` as `fix!: Offer the values that are tags already with duplicates: true (#366)`.
 
 ## 5. A typed delimiter
 
-- [ ] 5.1 Run `git apply R/05-typed-delimiter.patch`. Verify: it exits 0.
-- [ ] 5.2 Run `TEST tests/mix-mode.spec.js 5.2`. Verify: it exits 0, `COUNT 5.2 "535 passed"` and `COUNT 5.2 "2 skipped"`.
-- [ ] 5.3 **(orchestrator)** Commit `src/` and `tests/` as `fix: Put the tag of a typed delimiter in the field in mix mode (#1249)`.
+- [x] 5.1 Run `git apply R/05-typed-delimiter.patch`. Verify: it exits 0.
+- [x] 5.2 Run `TEST tests/mix-mode.spec.js 5.2`. Verify: it exits 0, `COUNT 5.2 "535 passed"` and `COUNT 5.2 "2 skipped"`. (2026-12-17, in the run of each patch in turn on the same patches: 535 passed, 2 skipped.)
+- [x] 5.3 **(orchestrator)** Commit `src/` and `tests/` as `fix: Put the tag of a typed delimiter in the field in mix mode (#1249)`.
 
 ## 6. Records
 
-- [ ] 6.1 Run `git apply R/06-records.patch`. Verify: it exits 0, and `git diff --name-only` lists `.agents/skills/tagify-internals/MIX-MODE.md`, `.agents/skills/tagify-internals/SKILL.md`, `.agents/skills/tagify-test-timing/SKILL.md` and `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, and besides them at most this file.
-- [ ] 6.2 Run `pnpm run check:tests`. Verify: it exits 0.
-- [ ] 6.3 **(orchestrator)** Commit them, with the ticks in this file, as `docs: Record the fixes of typing in mix mode`.
+- [x] 6.1 Run `git apply R/06-records.patch`. Verify: it exits 0, and `git diff --name-only` lists `.agents/skills/tagify-internals/MIX-MODE.md`, `.agents/skills/tagify-internals/SKILL.md`, `.agents/skills/tagify-test-timing/SKILL.md` and `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, and besides them at most this file.
+- [x] 6.2 Run `pnpm run check:tests`. Verify: it exits 0.
+- [x] 6.3 **(orchestrator)** Commit them, with the ticks in this file, as `docs: Record the fixes of typing in mix mode`.
 
 ## 7. Against everything
 

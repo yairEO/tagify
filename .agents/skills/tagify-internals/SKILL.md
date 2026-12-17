@@ -83,7 +83,7 @@ Known gaps, not marked: in select mode the text is wiped on every path, because 
 
 ## Guards
 
-`state.actions.selectOption` (set when a suggestion is chosen: blur and the deferred Enter skip adding), `state.dropdown.visible` (stays truthy for a while after `hide()` removed a drawn list, so a refocus does not reopen it; while shown it holds the query), `state.blockChangeEvent`, the `state.hasFocus` age that `onClickScope` compares (a click that focused versus a click on a focused field), `state.composing` (IME), `state.editing`. Durations and how tests wait for them: `tagify-test-timing`. Before you shorten or remove a guard, read part 1 of `openspec/changes/archive/2026-12-11-fix-browser-differences/design.md`: preventing Enter while the list still counts as open lost typed tags.
+`state.actions.selectOption` (set when a suggestion is chosen: blur and the deferred Enter skip adding), `state.dropdown.visible` (stays truthy for a while after `hide()` removed a drawn list, so a refocus does not reopen it; while shown it holds the query. To ask whether the list is open, read `state.dropdown.query`, which is `null` from `hide()` on: a list shown again in that while once got no listeners), `state.blockChangeEvent`, the `state.hasFocus` age that `onClickScope` compares (a click that focused versus a click on a focused field), `state.composing` (IME), `state.editing`. Durations and how tests wait for them: `tagify-test-timing`. Before you shorten or remove a guard, read part 1 of `openspec/changes/archive/2026-12-11-fix-browser-differences/design.md`: preventing Enter while the list still counts as open lost typed tags.
 
 ## Edit mode
 
