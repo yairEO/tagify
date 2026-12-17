@@ -2282,3 +2282,115 @@ test('#382 scrolling the list fires "dropdown:scroll" with the scrolled percenta
     expect(end).toBeGreaterThanOrEqual(99)
     expect(end).toBeLessThanOrEqual(101)
 })
+
+// `dropdown.hide()` counts the list as closed only 100 ms later, so that the focus coming back does not open it again.
+// The clock moves only by runFor(): the second list is then shown within that time on any machine
+test.describe('a list shown again within 100 ms after it closed', () => {
+    async function mountPaused(mount, page, settings) {
+        await page.clock.install()
+
+        const t = await mount(settings ? '<textarea></textarea>' : '<input>',
+            (el, settings) => new Tagify(el, { whitelist: ['aaa', 'bbb', 'ccc'], dropdown: { enabled: 0 }, ...settings }), settings)
+
+        await t.pauseClock()
+        settings ? await t.caret('end') : await t.run(tagify => tagify.DOM.input.focus())
+        await page.clock.runFor(200)
+
+        return t
+    }
+
+    async function press(page, key, wait) {
+        key.length == 1 ? await page.keyboard.type(key) : await page.keyboard.press(key)
+        await page.clock.runFor(wait)
+    }
+
+    // each row: the first letter, the key that closes the list, how long after the second letter Enter comes, the tags
+    for (const [letter, key, wait, tags] of [['a', 'Enter', 40, ['aaa', 'bbb']], ['a', 'Enter', 500, ['aaa', 'bbb']], ['b', 'Escape', 40, ['bbb']]])
+        test(`closed with ${key}, Enter ${wait} ms after the next letter chooses the suggestion`, async ({ mount, page }) => {
+            const t = await mountPaused(mount, page)
+
+            await press(page, letter, 50)
+            await press(page, key, 50)
+            await press(page, 'b', wait)
+            await press(page, 'Enter', 1000)
+
+            await t.expectTags(...tags)
+        })
+
+    test('with dropdown.show() right after dropdown.hide(), Enter chooses the suggestion', async ({ mount, page }) => {
+        const t = await mountPaused(mount, page)
+
+        await t.run(tagify => {
+            tagify.dropdown.hide()
+            tagify.dropdown.show()
+        })
+        await page.clock.runFor(40)
+        await press(page, 'Enter', 1000)
+
+        await t.expectTags('aaa')
+    })
+
+    test('text that matches nothing, typed in that time, is added with Enter', async ({ mount, page }) => {
+        const t = await mountPaused(mount, page)
+
+        await press(page, 'a', 50)
+        await press(page, 'Enter', 50)
+        await press(page, 'z', 5)
+        await press(page, 'z', 100)
+        await press(page, 'Enter', 1000)
+
+        await t.expectTags('aaa', 'zz')
+    })
+
+    test('a focus that comes back in that time does not open it', async ({ mount, page }) => {
+        const t = await mountPaused(mount, page)
+
+        await t.run(tagify => {
+            tagify.dropdown.hide()
+            tagify.DOM.input.blur()
+            tagify.DOM.input.focus()
+        })
+        await page.clock.runFor(300)
+
+        expect(await t.run(tagify => tagify.DOM.dropdown.isConnected)).toBe(false)
+    })
+
+    const mix = { mode: 'mix', pattern: /@/ }
+
+    test('in mix mode, a click chooses the suggestion', async ({ mount, page }) => {
+        const t = await mountPaused(mount, page, mix)
+
+        await press(page, '@', 50)
+        await press(page, 'Enter', 50)
+        await press(page, '@', 40)
+        await t.suggestion('bbb').dispatchEvent('mousedown', { button: 0 })
+        await page.clock.runFor(1000)
+
+        await t.expectTags('aaa', 'bbb')
+    })
+
+    test('in mix mode, ArrowDown and Enter choose the second suggestion', async ({ mount, page }) => {
+        const t = await mountPaused(mount, page, mix)
+
+        await press(page, '@', 50)
+        await press(page, 'Enter', 50)
+        await press(page, '@', 40)
+        await press(page, 'ArrowDown', 10)
+        await press(page, 'Enter', 1000)
+
+        await t.expectTags('aaa', 'ccc')
+    })
+
+    test('in mix mode, it still counts as open after the 100 ms, and Escape closes it', async ({ mount, page }) => {
+        const t = await mountPaused(mount, page, mix)
+        const isOpen = () => t.run(tagify => [tagify.DOM.dropdown.isConnected, !!tagify.state.dropdown.visible])
+
+        await press(page, '@', 50)
+        await press(page, 'Enter', 50)
+        await press(page, '@', 200)
+        expect(await isOpen()).toEqual([true, true])
+
+        await press(page, 'Escape', 200)
+        expect(await isOpen()).toEqual([false, false])
+    })
+})
