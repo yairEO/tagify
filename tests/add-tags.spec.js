@@ -68,6 +68,16 @@ test.describe('typing', () => {
 })
 
 test.describe('addTags()', () => {
+    // each row: a call that holds no value, and the mode
+    for (const [input, mode] of [[' ', 'mix'], [[' '], 'mix'], [[null], 'mix'], [[{ value: ' ' }], 'mix'], [[null], null]])
+        test(`#1562 addTags(${JSON.stringify(input)}) adds nothing and returns an empty list in ${mode || 'normal'} mode`, async ({ mount }) => {
+            const t = await mount('<textarea></textarea>', (el, mode) => new Tagify(el, { mode }), mode)
+
+            expect(await t.run((tagify, input) => tagify.addTags(input).length, input)).toBe(0)
+            await t.expectTags()
+            expect(await t.events('add', 'invalid')).toEqual([])
+        })
+
     // each row: what is passed to addTags(), and the tags expected after "tag1" and "tag2"
     const cases = [
         ['a string', 'foo', ['foo']],

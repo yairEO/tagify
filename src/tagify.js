@@ -1127,7 +1127,7 @@ Tagify.prototype = {
             whitelistWithProps = whitelist ? whitelist[0] instanceof Object : false,
             // checks if this is a "collection", meanning an Array of Objects
             isArray = Array.isArray(tagsItems),
-            isCollection = isArray && tagsItems[0].value,
+            isCollection = isArray && tagsItems[0]?.value,
             mapStringToCollection = s => (s+"").split(delimiters).reduce((acc, v) => {
                 const trimmed = this.trim(v)
                 trimmed && acc.push({ [tagTextProp]:trimmed, value:trimmed })
@@ -1699,6 +1699,8 @@ Tagify.prototype = {
      */
     addMixTags( tagsData ){
         tagsData = this.normalizeTags(tagsData);
+
+        if( !tagsData.length ) return []
 
         // flow for creating custom tags which aren't a part of the whitelist
         if( tagsData[0].prefix || this.state.tag ){
