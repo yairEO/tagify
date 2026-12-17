@@ -412,7 +412,15 @@ export default {
 
             // What the key must not do by itself is prevented here, at once. Further down it is prevented again, but only
             // after the "beforeKeyDown" hook has resolved, and a browser may have done the key's own action by then
-            if( _s.mode != 'mix' ){
+            if( _s.mode == 'mix' ){
+                // Enter belongs to the list of the text typed after the pattern: while it is open, about to be drawn, or loading.
+                // With the list turned off it is left to the program, which may show suggestions of its own
+                var listHandlesEnter = this.state.tag && (_s.dropdown.enabled === false || this.state.dropdown.query != null || this.state.mixMode.isListPending || this.state.isLoading)
+
+                if( e.key == 'Enter' )
+                    e.preventDefault() // solves Chrome bug - http://stackoverflow.com/a/20398191/104380
+            }
+            else {
                 var listHandlesKey = this.state.dropdown.visible && _s.dropdown.position != 'manual';
 
                 // in select mode Tab is not held back: the focus moves on, and the blur selects the typed text (#725)
@@ -558,9 +566,9 @@ export default {
                             }
                             // currently commented to allow new lines in mixed-mode
                             case 'Enter' : {
-                                e.preventDefault(); // solves Chrome bug - http://stackoverflow.com/a/20398191/104380
-
-                                if(this.state.tag) return; // assume a tag has just been added, so no need to create a new line
+                                if( listHandlesEnter ) return
+                                this.state.tag = null // what was typed after the pattern stays text
+                                this.state.mixMode.matchedPatternCount = 0 // the new line has none yet
                                 // https://stackoverflow.com/a/72279112/104380
                                 let selection = window.getSelection();
                                 let range = selection.getRangeAt(0);
@@ -723,6 +731,7 @@ export default {
                 lastTagsCount = this.value.length,
                 matchFlaggedTag,
                 matchDelimiters,
+                lastTag = this.state.tag,
                 // as in updateValueByDOMTags(), a refused tag and a hiding one are not in the value
                 isValueTag = node => !node.classList.contains(_s.classNames.tagNotAllowed.split(' ')[0]) && !node.classList.contains(_s.classNames.tagHide),
                 tagsElems = this.getTagElms().filter(isValueTag),
@@ -780,6 +789,9 @@ export default {
 
             if( this.hasMaxTags() )
                 return true
+
+            // set again below while the caret is after a pattern
+            this.state.tag = null
 
             if( window.getSelection ){
                 selection = window.getSelection()
@@ -855,12 +867,14 @@ export default {
             // wait until the "this.value" has been updated (see "onKeydown" method for "mix-mode")
             // the dropdown must be shown only after this event has been triggered, so an implementer could
             // dynamically change the whitelist.
+            this.state.mixMode.isListPending = showSuggestions
             setTimeout(()=>{
+                this.state.mixMode.isListPending = false
                 this.update({withoutChangeEvent:true})
                 this.trigger('input', extend({}, this.state.tag, {textContent:this.DOM.input.textContent}))
 
-                if( this.state.tag )
-                    this.dropdown[showSuggestions ? "show" : "hide"](this.state.tag.value);
+                if( this.state.tag || lastTag )
+                    this.dropdown[this.state.tag && showSuggestions ? "show" : "hide"](this.state.tag?.value);
             }, 10)
         },
 

@@ -1826,3 +1826,239 @@ test.describe('where a tag may start', () => {
         await expect(t.original).toHaveValue(fieldValue('a@kenny'))
     })
 })
+
+test.describe('Enter after a typed value', () => {
+    // presses Enter, and checks with an "x" typed after it where the caret went. Enter alone does not write the field
+    async function enter(t, field) {
+        await t.page.keyboard.press('Enter')
+        await t.page.keyboard.type('x')
+        await t.settled(() => {})
+
+        await expect(t.original).toHaveValue(fieldValue(field))
+    }
+
+    // each row: why no suggestion can be chosen, the typed text, the keys pressed next, settings, the text before the line break
+    const closed = [
+        ['nothing in the whitelist matches', 'meet @ noon', [], { enforceWhitelist: true }, 'meet @ noon'],
+        ['the value is shorter than `dropdown.enabled`', 'hi @k', [], { dropdown: { enabled: 3 } }, 'hi @k'],
+        ['Escape closed the list', 'hi @ke', ['Escape'], {}, 'hi @ke'],
+        ['Escape closed the list, and the typing went on', 'hi @ke', ['Escape', 'n'], {}, 'hi @ken'],
+        ['the pattern character was deleted', 'hi @', ['Backspace'], {}, 'hi '],
+    ]
+
+    for (const [why, text, keys, settings, before] of closed)
+        test(`makes a line break when ${why}`, async ({ mount, page }) => {
+            const t = await mount('<textarea></textarea>', mix, settings)
+
+            await t.caret('end')
+            await page.keyboard.type(text)
+
+            for (const key of keys) {
+                await t.settled(() => {})
+                await page.keyboard.press(key)
+            }
+
+            await t.settled(() => {})
+            await enter(t, before + '\nx')
+            await t.expectTags()
+        })
+
+    test('makes a line break after two unfinished values, and the pattern character on the new line opens the list', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix, { enforceWhitelist: true })
+
+        await t.caret('end')
+        await page.keyboard.type('@zzz @yyy')
+        await t.settled(() => {})
+        await page.keyboard.press('Enter')
+        await page.keyboard.type('@')
+
+        await listShown(t)
+        await expect(t.original).toHaveValue(fieldValue('@zzz @yyy\n@'))
+    })
+
+    test('with the list turned off, leaves Enter to the program, whose addTags() replaces the typed value', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix, { dropdown: { enabled: false } })
+
+        await t.caret('end')
+        await page.keyboard.type('hi @ke')
+        await t.settled(() => {})
+        await page.keyboard.press('Enter')
+        await t.settled(tagify => { tagify.addTags(['kenny']) })
+
+        await t.expectTags('kenny')
+        // the space after the tag reaches the field with the next change
+        await expect(t.original).toHaveValue(fieldValue('hi [[{"value":"kenny","prefix":"@"}]]'))
+    })
+
+    test('makes a line break each time it is pressed', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix, { enforceWhitelist: true })
+
+        await t.caret('end')
+        await page.keyboard.type('@zzz')
+        await t.settled(() => {})
+        await page.keyboard.press('Enter')
+        await enter(t, '@zzz\n\nx')
+    })
+
+    test('makes a line break where the caret was moved to', async ({ mount, page }) => {
+        const t = await mount('<textarea>one\ntwo</textarea>', mix, { enforceWhitelist: true })
+
+        await t.caret('end')
+        await page.keyboard.type(' @zz')
+        await t.settled(() => {})
+        await t.caret({ text: 'one' })
+        await enter(t, 'one\nx\ntwo @zz')
+    })
+
+    test('with `highlightFirst: false`, closes the list, and makes a line break when pressed again', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix, { dropdown: { enabled: 0, highlightFirst: false } })
+
+        await t.caret('end')
+        await page.keyboard.type('hi @ke')
+        await listShown(t)
+        await t.settled(() => {}) // each letter shows the list again from a timer
+        await page.keyboard.press('Enter')
+        expect(await t.settled(tagify => tagify.DOM.dropdown.isConnected)).toBe(false)
+        await enter(t, 'hi @ke\nx')
+    })
+
+    // each row: the text before Enter, when the hook answers, the field after Enter and "x"
+    for (const [text, answer, field] of [['hi', 'later', 'hi\nx'], ['hi @zzz', 'later', 'hi @zzz\nx'], ['hi', 'never', 'hix']])
+        test(`with a \`beforeKeyDown\` hook that ${answer == 'never' ? 'rejects it, makes no line break' : `answers later, makes one line break: ${text}`}`, async ({ mount, page }) => {
+            const t = await mount('<textarea></textarea>', (el, answer) => new Tagify(el, {
+                mode: 'mix', pattern: /@/, whitelist: ['kenny'], enforceWhitelist: true,
+                hooks: { beforeKeyDown: e => e.key != 'Enter' ? Promise.resolve() : answer == 'never' ? Promise.reject() : new Promise(resolve => setTimeout(resolve, 50)) },
+            }), answer)
+
+            await t.caret('end')
+            await page.keyboard.type(text)
+            await t.settled(() => {})
+            await page.keyboard.press('Enter')
+            await t.settled(() => {})
+            await page.keyboard.type('x')
+            await t.settled(() => {})
+
+            await expect(t.original).toHaveValue(fieldValue(field))
+        })
+
+    test('with a `beforeKeyDown` hook that answers later, chooses the suggestion and makes no line break', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', el => new Tagify(el, {
+            mode: 'mix', pattern: /@/, whitelist: ['kenny'],
+            hooks: { beforeKeyDown: e => new Promise(resolve => setTimeout(resolve, e.key == 'Enter' ? 50 : 0)) },
+        }))
+
+        await t.caret('end')
+        await page.keyboard.type('hi @kenny')
+        await listShown(t)
+        await t.settled(() => {}) // each letter draws the list again from a timer
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('kenny')
+        await caretAfterTag(t, 'kenny')
+        await page.keyboard.type('x')
+        await expect(t.original).toHaveValue(fieldValue('hi [[{"value":"kenny","prefix":"@"}]] x'))
+    })
+
+    test('makes no line break while the list is about to be drawn', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<textarea></textarea>', mix)
+
+        await t.pauseClock()
+        await t.caret('end')
+        await page.keyboard.type('@ke')
+        await page.keyboard.press('Enter')
+        await t.resumeClock()
+
+        await listShown(t)
+        await expect(t.original).toHaveValue(fieldValue('@ke'))
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('Enter')
+        await t.expectTags('kenny')
+    })
+
+    test('makes no line break while `loading()` waits for the suggestions', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix, { whitelist: [], enforceWhitelist: true })
+
+        await t.caret('end')
+        await page.keyboard.type('hi @ke')
+        await t.settled(tagify => { tagify.loading(true) })
+        await page.keyboard.press('Enter')
+        await t.run(tagify => {
+            tagify.whitelist = ['kenny', 'kyle']
+            tagify.loading(false).dropdown.show('ke')
+        })
+        await listShown(t)
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('kenny')
+        await caretAfterTag(t, 'kenny')
+        await page.keyboard.type('x')
+        await expect(t.original).toHaveValue(fieldValue('hi [[{"value":"kenny","prefix":"@"}]] x'))
+    })
+})
+
+test.describe('a value that is no longer typed', () => {
+    test('after Escape closed its list, typing on keeps the list closed', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.type('hi @ke')
+        await listShown(t)
+        await t.settled(() => {})
+        await page.keyboard.press('Escape')
+        await t.forgetEvents()
+        await page.keyboard.type('n')
+
+        expect(await t.events('dropdown:show')).toEqual([])
+        expect(await t.settled(tagify => tagify.DOM.dropdown.isConnected)).toBe(false)
+    })
+
+    test('after "@zzz and @", Backspace opens no list for the first value', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.type('@zzz and @')
+        await t.settled(() => {})
+        await page.keyboard.press('Backspace')
+
+        expect(await t.settled(tagify => tagify.DOM.dropdown.isConnected)).toBe(false)
+    })
+
+    test('after the pattern character was deleted, "input" has no prefix', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', el => {
+            const tagify = new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['kenny'], dropdown: { enabled: 0 } })
+
+            tagify.on('input', e => tagify.testPrefix = e.detail.prefix)
+
+            return tagify
+        })
+
+        await t.caret('end')
+        await page.keyboard.type('@')
+        await listShown(t)
+        expect(await t.settled(tagify => tagify.testPrefix)).toBe('@')
+        await page.keyboard.press('Backspace')
+
+        expect(await t.settled(tagify => [tagify.testPrefix, tagify.DOM.dropdown.isConnected])).toEqual([undefined, false])
+    })
+
+    // each row: what is typed, the key that ends the value, the field before the tag
+    for (const [text, key, before] of [['hi @', 'Backspace', /^hi /], ['@zzz', 'Enter', /^@zzz\n/]])
+        test(`after "${text}" and ${key}, addTags() adds the tag at the caret`, async ({ mount, page }) => {
+            const t = await mount('<textarea></textarea>', mix, { enforceWhitelist: true })
+
+            await t.caret('end')
+            await page.keyboard.type(text)
+            await t.settled(() => {})
+            await page.keyboard.press(key)
+            await t.settled(() => {})
+            await t.run(tagify => {
+                tagify.setStateSelection()
+                tagify.addTags(['stan'])
+            })
+
+            await t.expectTags('stan')
+            await expect(t.original).toHaveValue(new RegExp(before.source + '\\[\\[\\{"value":"stan"\\}\\]\\]'))
+        })
+})
