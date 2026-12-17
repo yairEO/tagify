@@ -13,13 +13,12 @@ Two worked examples show the artifacts: `openspec/changes/archive/2026-12-11-fix
 2. **Prove the fix before you plan it.** Diagnose, write the fix in a scratch worktree, and run the marked tests against it in the three engines. Save it as `reference/<name>.patch`. The applier applies a proven patch; a task that says "find out why and fix it" hands the design to the model least able to do it. Done when `git apply --check` accepts the patch on `origin/next` and the marked tests pass with it.
 3. **Write the artifacts.** What a fix change must say beyond the template:
    - `proposal.md`: the issue numbers and the marks it removes, and whether a correct program can observe the difference (then it is a breaking change, with its line for the release notes).
-   - `design.md`: the cause, with file and function; the decision and the alternatives it rejected; a section "Not verified" for everything you believe and did not check.
+   - `design.md`: the cause, with file and function; the decision and the alternatives it rejected; a section "Not verified" for everything you believe and did not check; every answer of the maintainer, and "Open Questions", empty or holding only what the maintainer chose to leave open.
    - the spec delta: the intended behaviour as scenarios, agreeing with `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`.
    - `tasks.md`: by the rules of the next section.
 
    Done when `openspec validate <name>` exits 0.
 4. **Have it checked by agents that did not write it.** One checks every fact (paths, functions, line numbers, titles, commands, counts) against the code and the patches. Then a cheaper model applies `tasks.md` literally in a throwaway worktree and lists every place where it had to guess. On their first plans the two found 21 wrong facts and 33 such places, with every patch right. Done when both lists are worked into the plan, and a ticked task in `tasks.md` names who checked and what they found. A session that plans a change and also applies it has the diff reviewed before it opens the pull request, with the checks and the brief of `tagify-review`: the change for #1567 skipped this, and the review of its pull request found the hole still open.
-5. **Collect the questions, ask them last.** Finish everything that needs no answer, then put the open questions to the maintainer in rounds of a few, each with a recommendation. Record every answer in the change. Done when "Open Questions" of `design.md` is empty or lists only what the maintainer chose to leave open.
 
 ## Tasks an applier can follow
 
@@ -45,6 +44,6 @@ The archive is the last commit of the change's own pull request, made once CI is
 
 1. **Check that it is complete.** Done when `openspec list` shows the change as complete and every `(maintainer)` task is ticked or recorded as dropped. Ask the maintainer about an open one before the merge.
 2. **Look for what the repository still uses.** A change folder can hold living things: a script, a record that later work updates. Search for the change's path outside its folder. A script inside it finds the repository root from the nearest `package.json`, never from a count of parent folders: archiving moves the folder one level down. Done when each such file would still work from `openspec/changes/archive/<date>-<name>/`.
-3. **Archive.** `openspec archive <name> -y` moves the folder and merges its spec deltas into `openspec/specs/`.
+3. **Archive.** `openspec archive <name> -y` moves the folder and merges its spec deltas into `openspec/specs/`. A spec it creates holds "TBD" under "Purpose", which `openspec validate` accepts: write there one sentence on what the spec covers, as the other specs have it.
 4. **Repair the pointers.** Replace the old path in the open changes, in `AGENTS.md` and in `.agents/skills/`. Done when a search for the old path finds it only inside archived folders, and `openspec validate --all` exits 0.
 5. **Commit the archive by itself**, with nothing but the moves, the specs and the pointers: a reviewer reads moves differently from changes.

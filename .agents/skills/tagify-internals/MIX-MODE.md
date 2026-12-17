@@ -39,4 +39,6 @@ The mix branch of `onKeydown` sets `state.actions.ArrowLeft` (the list then lets
 
 ## `mixMode.integrated`
 
-With it there is no original field: `DOM.originalInput` is `null` and the element given to the constructor is both `DOM.scope` and `DOM.input`. Code that touches `DOM.originalInput` checks `settings.mixMode.integrated` first, as `setOriginalInputValue` and `triggerChangeEvent` do.
+With it there is no original field: `DOM.originalInput` is `null` and the element given to the constructor is both `DOM.scope` and `DOM.input`. Code that touches `DOM.originalInput` checks `settings.mixMode.integrated` first, as `setOriginalInputValue`, `triggerChangeEvent` and `loadOriginalValues` do: restoring a persisted value once read it without the check, and threw (#1596).
+
+The interval that watches the original field (`bindOriginaInputListener`) has no such check, and once an update has run it throws on every tick (#1068). A test of this mode therefore reads what it asserts and calls `destroy()`, which stops the interval before it throws itself, in the same `page.evaluate()`: `tests/original-field.spec.js`, "in integrated mix mode, an empty element with an \`id\` gets back the saved text and tags".

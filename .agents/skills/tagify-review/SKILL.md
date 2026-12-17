@@ -27,6 +27,7 @@ Apply every check to every changed function. Each names the bug that taught it.
 - **The user keeps typing.** After a change to what the input holds, follow the next keys: does text left in the input join the next value? A refused value put back with the caret after it turned `red,blue,` into the tag `redblue` (#1562).
 - **What listeners see.** Events fired inside the changed code (`add`, `invalid`, `remove`, `change`, `dropdown:*`), `validate` and `transformTag` may observe a state in between. Hooks may answer late (`beforeKeyDown`, `beforePaste`, `beforeRemoveTag`), after the focus moved or the key already acted.
 - **Callers.** Every caller of a changed function, found by search, still gets what it relied on; a fix of shared code is in the shared function, not in one caller.
+- **Code that never ran.** When the change switches on a path that was dead, every line behind it runs for the first time, also the lines the diff leaves alone: review them as new code, in each mode and in integrated mix mode. Restoring persisted data had been off since 4.31.4, and the three defects the review of #1596 found were all behind it, one in a line the diff did not touch.
 - **Untrusted data.** A change that reaches templates, attributes or `innerHTML` keeps tag data and whitelist items escaped (`tagify-internals`, "Text into HTML").
 - **Tests that can fail.** Each new test goes red on the code before the fix, or with the fix taken out (`tagify-testing`, step 4). A test that passes either way pins nothing new: say which.
 
