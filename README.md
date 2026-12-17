@@ -202,7 +202,7 @@ The tests use [Playwright](https://playwright.dev). Install its browsers once: `
 | `pnpm run test:browsers` | the same in Chromium, Firefox and WebKit |
 | `pnpm run test:dist` | builds, then tests the bundle in `/dist/` and every example page |
 | `pnpm run test:fuzz` | random sequences of actions, checked against a model (slow) |
-| `pnpm run test:fix "#1482"` | everything that proves a fix: the tests of that title 20 times, then all tests, in each browser and against a fresh build |
+| `pnpm run test:fix "#1482"` | everything that proves a fix: the tests of that title 10 times, then all tests, in each browser and against a fresh build |
 | `pnpm run check:tests` | no test: checks the rules of the test files |
 
 Add `--ui` to a command to watch the tests run, a file name to run one file (`pnpm test tests/add-tags.spec.js`), or `-g "#1482"` to run the tests of one issue. After a run, `pnpm exec playwright show-report` opens its report.

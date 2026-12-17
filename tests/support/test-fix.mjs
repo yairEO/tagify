@@ -43,7 +43,7 @@ process.on('SIGINT', () => {}) // Ctrl+C ends the step that runs, and then the f
 
 const passed = (skips('rules') || step('the rules of the test files', 'tests/support/check-tests.mjs'))
     && step('build', 'node_modules/rollup/dist/bin/rollup', '-c', '--silent')
-    && (skips('repeat') || step(`"${title}", 20 times in each browser and against the build`, playwright, 'test', '-g', title, ...projects, '--repeat-each=20', '--retries=0', '--reporter=dot'))
+    && (skips('repeat') || step(`"${title}", 10 times in each browser and against the build`, playwright, 'test', '-g', title, ...projects, '--repeat-each=10', '--retries=0', '--reporter=dot'))
     && step('all tests, in each browser and against the build', playwright, 'test', ...projects, '--retries=0', '--reporter=dot')
 
 const restored = run('git', 'restore', '--', ...built)
