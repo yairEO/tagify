@@ -6,7 +6,7 @@ import TEXTS from './parts/texts'
 import templates from './parts/templates'
 import EventDispatcher from './parts/EventDispatcher'
 import events, { triggerChangeEvent } from './parts/events'
-import { UPDATE_DELAY } from './parts/constants'
+import { UPDATE_DELAY, ZERO_WIDTH_CHAR } from './parts/constants'
 
 // the key of the template data that holds what is already escaped. A symbol, so that no tag data from JSON can have it
 const ESCAPED = Symbol()
@@ -1312,13 +1312,42 @@ Tagify.prototype = {
     },
 
     /**
+     * in mix-mode, whether a tag may start after this character, or end before it
+     * @param {String} char [empty at the start, at the end, and next to a tag]
+     */
+    isMixTagBoundary( char ){
+        const { mixTagsAllowedAfter } = this.settings
+        // "search" and not "test", which remembers where it stopped when the setting has the flag "g"
+        return !char || char == ZERO_WIDTH_CHAR || !mixTagsAllowedAfter || char.search(mixTagsAllowedAfter) != -1
+    },
+
+    /**
+     * in mix-mode, the matches of "pattern" in a text which may start a tag
+     * @param {String} text
+     * @param {String} charBefore [the character before the text]
+     * @returns {Array} RegExp matches
+     */
+    getMixTagStarts( text, charBefore ){
+        const { pattern } = this.settings,
+            // a string is matched literally
+            regex = new RegExp(pattern?.source || String(pattern).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g' + (pattern?.flags || '').replace(/[gy]/g, ''))
+
+        return [...text.matchAll(regex)].filter(({0: prefix, index}) => {
+            // a pattern such as /(^|\s)@/ matches the space before the prefix too
+            index += prefix.length - prefix.trimStart().length
+            return prefix && this.isMixTagBoundary(index ? text[index - 1] : charBefore)
+        })
+    },
+
+    /**
      * Converts pasted text in mix-mode into tags by detecting pattern-prefixed text
      * that matches items in the whitelist
      * @param {String} text - The pasted text to process
+     * @param {String} charBefore - The character before the caret
      * @returns {String} - Text with matched items wrapped in mixTagsInterpolator
      */
-    convertPastedTextToMixTags( text ){
-        const { pattern, whitelist, mixTagsInterpolator, mixTagsAllowedAfter, tagTextProp } = this.settings
+    convertPastedTextToMixTags( text, charBefore ){
+        const { pattern, whitelist, mixTagsInterpolator, tagTextProp } = this.settings
 
         if( !pattern || !whitelist?.length )
             return text
@@ -1355,22 +1384,15 @@ Tagify.prototype = {
             .sort((a, b) => b.value.length - a.value.length)
         })
 
-        // Find all pattern prefix positions
-        // ("pattern" may also be a string, which has no "source": it is then matched literally)
-        const patternRegex = new RegExp(pattern.source || String(pattern).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')
         const replacements = [] // Store replacements to apply in reverse order
-        let match
 
-        while ((match = patternRegex.exec(text)) !== null) {
+        for( const match of this.getMixTagStarts(text, charBefore) ){
             const prefix = match[0]
-
-            // a match of no characters does not advance the search by itself, and would be found again forever
-            if( !prefix ){
-                patternRegex.lastIndex++
-                continue
-            }
-
             const startIndex = match.index
+
+            // inside the previous match
+            if( startIndex < replacements.at(-1)?.end ) continue
+
             const afterPrefixIndex = startIndex + prefix.length
 
             // Get text after the prefix
@@ -1394,10 +1416,8 @@ Tagify.prototype = {
                 if( textSegment.toLowerCase() === item.searchValue ){
                     // Check if this match ends at a valid boundary or end of text
                     const charAfterMatch = textAfterPrefix[itemLength]
-                    const isValidBoundary = !charAfterMatch || // end of string
-                                           mixTagsAllowedAfter.test(charAfterMatch) // or boundary char
 
-                    if( isValidBoundary ){
+                    if( this.isMixTagBoundary(charAfterMatch) ){
                         matchedItem = item
                         matchedLength = itemLength
                         break // Found longest match
@@ -1423,9 +1443,6 @@ Tagify.prototype = {
                         end: afterPrefixIndex + matchedLength,
                         replacement
                     })
-
-                    // Skip ahead past this match to avoid re-processing
-                    patternRegex.lastIndex = afterPrefixIndex + matchedLength
                 }
             }
         }

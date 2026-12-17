@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, placeCaretAfterNode, mergeTextNode } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, placeCaretAfterNode, mergeTextNode } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 
 export function triggerChangeEvent(){
@@ -718,7 +718,7 @@ export default {
         },
 
         onMixTagsInput( e ){
-            var rangeText, match, matchedPatternCount, tag, showSuggestions, selection,
+            var rangeText, tagStarts, match, matchedPatternCount, showSuggestions, selection,
                 _s = this.settings,
                 lastTagsCount = this.value.length,
                 matchFlaggedTag,
@@ -791,20 +791,17 @@ export default {
                     range.setStart(selection.focusNode, 0)
 
                     rangeText = range.toString().slice(0, range.endOffset)  // slice the range so everything AFTER the caret will be trimmed
-                    // split = range.toString().split(_s.mixTagsAllowedAfter)  // ["foo", "bar", "@baz"]
-                    matchedPatternCount = rangeText.split(_s.pattern).length - 1;
+                    tagStarts = this.getMixTagStarts(rangeText, getCharBefore(selection.focusNode, 0))
+                    matchedPatternCount = tagStarts.length
 
-                    match = rangeText.match( _s.pattern )
+                    match = tagStarts.at(-1)
 
-                    if( match )
-                        // tag string, example: "@aaa ccc"
-                        tag = rangeText.slice( rangeText.lastIndexOf(match[match.length-1]) )
-
-                    if( tag ){
+                    if( match ){
                         this.state.actions.ArrowLeft = false // start fresh, assuming the user did not (yet) used any arrow to move the caret
+                        // example: "@aaa ccc"
                         this.state.tag = {
-                            prefix : tag.match(_s.pattern)[0],
-                            value  : tag.replace(_s.pattern, ''), // get rid of the prefix
+                            prefix : match[0],
+                            value  : rangeText.slice(match.index + match[0].length),
                         }
                         this.state.tag.baseOffset = selection.baseOffset - this.state.tag.value.length
 
@@ -990,7 +987,8 @@ export default {
                 if( this.settings.mode == 'mix' ){
                     // Auto-convert pasted pattern-prefixed text to tags if pasteAsTags is enabled
                     if( this.settings.pasteAsTags ){
-                        const interpolatedText = this.convertPastedTextToMixTags(result)
+                        const {startContainer, startOffset} = window.getSelection().getRangeAt(0)
+                        const interpolatedText = this.convertPastedTextToMixTags(result, getCharBefore(startContainer, startOffset))
                         const fragment = this.parseMixTags(interpolatedText, { skipDOM: true })
                         const tagsData = fragment.__tagifyTagsData || []
 
