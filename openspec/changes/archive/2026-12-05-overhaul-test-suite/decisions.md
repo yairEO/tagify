@@ -209,6 +209,7 @@ Defects of this file that were fixed afterwards. Their tests lost the expected-f
 | 2026-12-17 | deferred 3.2 (#366) | `dropdown.includeSelectedTags` follows `duplicates` unless it is given, in normal and mix mode; select mode keeps it `true` |
 | 2026-12-17 | none (#1249) | A delimiter typed after a value in mix mode puts its tag in the field, also while the list is open, and the caret stays after the delimiter. Without the setting `delimiters`, the text "null" is no longer read as one |
 | 2026-12-17 | defects 23 and 24 (#885) | Persisted data is restored again (broken since 4.31.4 by the fix of #1374, which compared the stored version, a string, with a number), and `clearPersistedData()` removes it. The version is now 2: what Tagify 4 saved is removed, not restored. A field left without tags is saved empty. Where the browser refuses `localStorage`, Tagify works and remembers nothing |
+| 2026-12-17 | defect 26 and decision 43 (#1454, #1221, #1443, #1498) | `setReadonly(false)` and `setDisabled(false)` no longer throw without a `dropdown` setting, and give back the `userInput` and `dropdown.enabled` the field had before it was locked; lifting one of the two locks leaves the other. A select-mode value is no longer editable after `setReadonly(true)` or `setDisabled(true)`, nor after `tagify.userInput = false`. A field with the `disabled` attribute is skipped by Tab when it is empty, and in mix mode always. The setting `required: true` gives `<tags>` the attribute, and not the original field |
 
 ## Anything not decided here
 
