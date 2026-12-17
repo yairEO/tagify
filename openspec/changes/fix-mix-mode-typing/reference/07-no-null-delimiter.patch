@@ -1,0 +1,49 @@
+commit 7834c5126194becebb1afb0fd06a42f9ccc9640b
+Author: Yair Even Or <vsync.design@gmail.com>
+Date:   Thu Dec 17 13:47:58 2026 +0100
+
+    fix: Read no delimiter in mix mode without the delimiters setting
+    
+    Mix mode sets delimiters to null unless it is given, and the typed value
+    was searched with match(null), which looks for the word "null": typing
+    "hi @annull" made the tag "an". Before #1249 was fixed the tag reached
+    only tagify.value; with that fix it reached the field. The delimiters
+    are now looked for only when the setting is there (review of the change
+    fix-mix-mode-typing).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/src/parts/events.js b/src/parts/events.js
+index de01abce..790e1a2e 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -816,7 +816,8 @@ export default {
+                         }
+                         this.state.tag.baseOffset = selection.baseOffset - this.state.tag.value.length
+ 
+-                        matchDelimiters = this.state.tag.value.match(_s.delimiters)
++                        // without the setting "delimiters" is null, and match(null) would look for the word "null"
++                        matchDelimiters = _s.delimiters && this.state.tag.value.match(_s.delimiters)
+                         // if a delimeter exists, add the value as tag (exluding the delimiter)
+                         if( matchDelimiters ){
+                             this.state.tag.value = this.state.tag.value.replace(_s.delimiters, '')
+diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
+index d63074ec..6a5084de 100644
+--- a/tests/mix-mode.spec.js
++++ b/tests/mix-mode.spec.js
+@@ -2079,4 +2079,15 @@ test.describe('#1249 a delimiter typed after a value', () => {
+             await t.expectTags('foo')
+             await expect(t.original).toHaveValue(fieldValue(field.replace('TAG', '[[{"value":"foo","prefix":"@"}]]')))
+         })
++
++    test('without the setting `delimiters`, the text "null" typed after a value is no delimiter', async ({ mount, page }) => {
++        const t = await mount('<textarea></textarea>', mix)
++
++        await t.caret('end')
++        await page.keyboard.type('hi @annull')
++        await t.settled(() => {})
++
++        await t.expectTags()
++        await expect(t.original).toHaveValue(fieldValue('hi @annull'))
++    })
+ })
