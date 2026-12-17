@@ -1,0 +1,179 @@
+diff --git a/src/parts/dropdown.js b/src/parts/dropdown.js
+index 13caae22..88875cfb 100644
+--- a/src/parts/dropdown.js
++++ b/src/parts/dropdown.js
+@@ -116,8 +116,8 @@ export default {
+ 
+         // bind events, exactly at this stage of the code. "dropdown.show" method is allowed to be
+         // called multiple times, regardless if the dropdown is currently visible, but the events-binding
+-        // should only be called if the dropdown wasn't previously visible.
+-        if( !this.state.dropdown.visible )
++        // should only be called if the dropdown wasn't previously open ("visible" stays set for a moment after it closed).
++        if( !isOpen() )
+             // timeout is needed for when pressing arrow down to show the dropdown,
+             // so the key event won't get registered in the dropdown events listeners
+             setTimeout(() => isOpen() && this.dropdown.events.binding.call(this))
+@@ -178,7 +178,9 @@ export default {
+         // which casues another onFocus event, which checked "this.state.dropdown.visible" and see it as "false" and re-open the dropdown
+         if( isDrawn )
+             setTimeout(() => {
+-                this.state.dropdown.visible = false
++                // unless it was shown again meanwhile
++                if( this.state.dropdown.query == null )
++                    this.state.dropdown.visible = false
+             }, 100)
+         else
+             this.state.dropdown.visible = false
+diff --git a/src/parts/events.js b/src/parts/events.js
+index c2b83c5e..a03bcb1b 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -705,13 +705,13 @@ export default {
+             }
+ 
+             else if( _s.dropdown.enabled >= 0 ){
+-                var wasListClosed = !this.state.dropdown.visible
++                var wasListClosed = this.state.dropdown.query == null
+ 
+                 this.dropdown[showSuggestions ? "show" : "hide"](value);
+ 
+                 // "show" binds the events of the list from a timer, for the key that opens it. Here that key is done, and the next
+                 // one (Enter, Escape) may come before the timer
+-                if( wasListClosed && this.state.dropdown.visible )
++                if( wasListClosed && this.state.dropdown.query != null )
+                     this.dropdown.events.binding.call(this)
+             }
+ 
+diff --git a/tests/dropdown.spec.js b/tests/dropdown.spec.js
+index 47439a07..c45b026e 100644
+--- a/tests/dropdown.spec.js
++++ b/tests/dropdown.spec.js
+@@ -2282,3 +2282,115 @@ test('#382 scrolling the list fires "dropdown:scroll" with the scrolled percenta
+     expect(end).toBeGreaterThanOrEqual(99)
+     expect(end).toBeLessThanOrEqual(101)
+ })
++
++// `dropdown.hide()` counts the list as closed only 100 ms later, so that the focus coming back does not open it again.
++// The clock moves only by runFor(): the second list is then shown within that time on any machine
++test.describe('a list shown again within 100 ms after it closed', () => {
++    async function mountPaused(mount, page, settings) {
++        await page.clock.install()
++
++        const t = await mount(settings ? '<textarea></textarea>' : '<input>',
++            (el, settings) => new Tagify(el, { whitelist: ['aaa', 'bbb', 'ccc'], dropdown: { enabled: 0 }, ...settings }), settings)
++
++        await t.pauseClock()
++        settings ? await t.caret('end') : await t.run(tagify => tagify.DOM.input.focus())
++        await page.clock.runFor(200)
++
++        return t
++    }
++
++    async function press(page, key, wait) {
++        key.length == 1 ? await page.keyboard.type(key) : await page.keyboard.press(key)
++        await page.clock.runFor(wait)
++    }
++
++    // each row: the first letter, the key that closes the list, how long after the second letter Enter comes, the tags
++    for (const [letter, key, wait, tags] of [['a', 'Enter', 40, ['aaa', 'bbb']], ['a', 'Enter', 500, ['aaa', 'bbb']], ['b', 'Escape', 40, ['bbb']]])
++        test(`closed with ${key}, Enter ${wait} ms after the next letter chooses the suggestion`, async ({ mount, page }) => {
++            const t = await mountPaused(mount, page)
++
++            await press(page, letter, 50)
++            await press(page, key, 50)
++            await press(page, 'b', wait)
++            await press(page, 'Enter', 1000)
++
++            await t.expectTags(...tags)
++        })
++
++    test('with dropdown.show() right after dropdown.hide(), Enter chooses the suggestion', async ({ mount, page }) => {
++        const t = await mountPaused(mount, page)
++
++        await t.run(tagify => {
++            tagify.dropdown.hide()
++            tagify.dropdown.show()
++        })
++        await page.clock.runFor(40)
++        await press(page, 'Enter', 1000)
++
++        await t.expectTags('aaa')
++    })
++
++    test('text that matches nothing, typed in that time, is added with Enter', async ({ mount, page }) => {
++        const t = await mountPaused(mount, page)
++
++        await press(page, 'a', 50)
++        await press(page, 'Enter', 50)
++        await press(page, 'z', 5)
++        await press(page, 'z', 100)
++        await press(page, 'Enter', 1000)
++
++        await t.expectTags('aaa', 'zz')
++    })
++
++    test('a focus that comes back in that time does not open it', async ({ mount, page }) => {
++        const t = await mountPaused(mount, page)
++
++        await t.run(tagify => {
++            tagify.dropdown.hide()
++            tagify.DOM.input.blur()
++            tagify.DOM.input.focus()
++        })
++        await page.clock.runFor(300)
++
++        expect(await t.run(tagify => tagify.DOM.dropdown.isConnected)).toBe(false)
++    })
++
++    const mix = { mode: 'mix', pattern: /@/ }
++
++    test('in mix mode, a click chooses the suggestion', async ({ mount, page }) => {
++        const t = await mountPaused(mount, page, mix)
++
++        await press(page, '@', 50)
++        await press(page, 'Enter', 50)
++        await press(page, '@', 40)
++        await t.suggestion('bbb').dispatchEvent('mousedown', { button: 0 })
++        await page.clock.runFor(1000)
++
++        await t.expectTags('aaa', 'bbb')
++    })
++
++    test('in mix mode, ArrowDown and Enter choose the second suggestion', async ({ mount, page }) => {
++        const t = await mountPaused(mount, page, mix)
++
++        await press(page, '@', 50)
++        await press(page, 'Enter', 50)
++        await press(page, '@', 40)
++        await press(page, 'ArrowDown', 10)
++        await press(page, 'Enter', 1000)
++
++        await t.expectTags('aaa', 'ccc')
++    })
++
++    test('in mix mode, it still counts as open after the 100 ms, and Escape closes it', async ({ mount, page }) => {
++        const t = await mountPaused(mount, page, mix)
++        const isOpen = () => t.run(tagify => [tagify.DOM.dropdown.isConnected, !!tagify.state.dropdown.visible])
++
++        await press(page, '@', 50)
++        await press(page, 'Enter', 50)
++        await press(page, '@', 200)
++        expect(await isOpen()).toEqual([true, true])
++
++        await press(page, 'Escape', 200)
++        expect(await isOpen()).toEqual([false, false])
++    })
++})
+diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
+index 6e0a488b..78e3a179 100644
+--- a/tests/mix-mode.spec.js
++++ b/tests/mix-mode.spec.js
+@@ -1667,8 +1667,6 @@ test.describe('a refused tag', () => {
+ test('a list shown within 100 ms after the previous one closed can still choose a suggestion', async ({ mount, page }) => {
+     // the row found this deterministic in Chromium only, with a clock that kept running; with the clock paused it
+     // fails the same way in the three engines (in Firefox, Enter then makes a line break and closes the list)
+-    test.fail(true, 'the second list shows `bbb` and `ccc` but neither Enter nor a click selects anything')
+-
+     await page.clock.install()
+ 
+     const t = await mount('<textarea></textarea>',
