@@ -213,8 +213,6 @@ test('README: Ajax whitelist, with a `.catch` for the aborted requests, shows th
 })
 
 test('README: Persisted data, a field with the same `id` gets back the whitelist and the tags', async ({ mount }) => {
-    test.fail(true, 'the whitelist is `[]` and there is no tag')
-
     const persisted = input => new Tagify(input, { id: 'test1', enforceWhitelist: true })
     const first = await mount('<input>', persisted)
 

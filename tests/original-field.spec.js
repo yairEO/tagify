@@ -109,15 +109,13 @@ test.describe('with an `id` setting', () => {
         await page.clock.runFor(300)
 
         expect(await stored(page)).toEqual({
-            '@yaireo/tagify/test1/v': '1',
+            '@yaireo/tagify/test1/v': '2',
             '@yaireo/tagify/test1/whitelist': '["a","b","c"]',
             '@yaireo/tagify/test1/value': JSON.stringify('[{"value":"a"},{"value":"b"}]'),
         })
     })
 
     test('the value is restored when Tagify is created again', async ({ mount }) => {
-        test.fail(true, 'nothing is restored (`getPersistedData` compares the stored version, a string, with the number 1)')
-
         let t = await mount('<input>', withId, ['test1'])
 
         await t.run(tagify => { tagify.addTags('a,b'); tagify.whitelist = ['a', 'b', 'c'] })
@@ -130,8 +128,6 @@ test.describe('with an `id` setting', () => {
     })
 
     test('the whitelist is restored when Tagify is created again', async ({ mount }) => {
-        test.fail(true, 'the whitelist is saved (`…/test1/whitelist` = `["a","b"]`) but not restored, so `a` is refused and removed')
-
         let t = await mount('<input>', withId, ['test1'])
 
         await t.run(tagify => { tagify.whitelist = ['a', 'b'] })
@@ -152,8 +148,6 @@ test.describe('with an `id` setting', () => {
     })
 
     test('getPersistedData() reads what setPersistedData() saved', async ({ mount, page }) => {
-        test.fail(true, 'the entry is written, but the getter returns `undefined`')
-
         const t = await mount('<input>', withId, ['p1'])
 
         await t.run(tagify => { tagify.setPersistedData({ a: 1 }, 'custom') })
@@ -175,8 +169,6 @@ test.describe('with an `id` setting', () => {
     })
 
     test('clearPersistedData() removes what was saved', async ({ mount, page }) => {
-        test.fail(true, 'nothing is removed (the key is built with a doubled slash)')
-
         const foreign = { '@yaireo/tagify/other/value': '[{"value":"z"}]', unrelated: 'keep' }
         const t = await mount('<input>', (el, foreign) => {
             Object.entries(foreign).forEach(([key, value]) => localStorage.setItem(key, value))
@@ -194,8 +186,6 @@ test.describe('with an `id` setting', () => {
     })
 
     test('clearPersistedData() with a key removes only that entry', async ({ mount, page }) => {
-        test.fail(true, 'nothing is removed')
-
         const t = await mount('<input>', withId, ['p1'])
 
         await t.run(tagify => { tagify.addTags('a'); tagify.whitelist = ['a'] })
@@ -205,6 +195,160 @@ test.describe('with an `id` setting', () => {
 
         expect(Object.keys(await stored(page)).sort()).toEqual(['@yaireo/tagify/p1/v', '@yaireo/tagify/p1/value'])
     })
+
+    test('a removed tag stays removed when Tagify is created again', async ({ mount }) => {
+        let t = await mount('<input>', withId, ['test1'])
+
+        await t.run(tagify => { tagify.addTags('a,b,c') })
+        await t.expectTags('a', 'b', 'c')
+        await t.run(tagify => { tagify.removeTags('b') })
+        await t.expectTags('a', 'c')
+        await t.events()
+
+        t = await mount('<input>', withId, ['test1'])
+
+        await t.expectTags('a', 'c')
+    })
+
+    test('a field emptied of its tags is empty when Tagify is created again', async ({ mount }) => {
+        let t = await mount('<input>', withId, ['test1'])
+
+        await t.run(tagify => { tagify.addTags('a,b') })
+        await t.expectTags('a', 'b')
+        await t.events()
+        await t.run(tagify => { tagify.removeAllTags() })
+        await t.expectTags()
+        await t.events()
+
+        t = await mount('<input>', withId, ['test1'])
+
+        await t.expectTags()
+    })
+
+    test('a value written in the field wins over the saved one', async ({ mount }) => {
+        let t = await mount('<input>', withId, ['test1'])
+
+        await t.run(tagify => { tagify.addTags('a,b') })
+        await t.expectTags('a', 'b')
+        await t.events()
+
+        t = await mount('<input value="x">', withId, ['test1'])
+
+        await t.expectTags('x')
+    })
+
+    test('the saved whitelist is added to the whitelist of the settings, without duplicates', async ({ mount }) => {
+        let t = await mount('<input>', withId, ['test1'])
+
+        await t.run(tagify => { tagify.whitelist = ['a', 'b'] })
+        await t.events()
+
+        t = await mount('<input>', withId, ['test1', { whitelist: ['b', 'c'] }])
+
+        expect(await t.run(tagify => tagify.whitelist)).toEqual(['b', 'c', 'a'])
+    })
+
+    test('restoring the saved value fires no "change", like a value written in the field', async ({ mount }) => {
+        let t = await mount('<input>', withId, ['test1'])
+
+        await t.run(tagify => { tagify.addTags('a') })
+        await t.expectTags('a')
+        await t.events()
+
+        t = await mount('<input>', withId, ['test1'])
+
+        await t.expectTags('a')
+        expect(await t.changes()).toEqual([])
+        expect(await t.events('change')).toEqual([])
+    })
+
+    test('two fields with different `id`s each get back their own tags', async ({ mount }) => {
+        const two = () => [...document.querySelectorAll('input')].map((input, index) => new Tagify(input, { id: 'field' + index }))
+        let t = await mount('<input><input>', two)
+
+        await t.run(tagify => { tagify.addTags('a') })
+        await t.other(1).run(tagify => { tagify.addTags('b') })
+        await t.expectTags('a')
+        await t.other(1).expectTags('b')
+        await t.events()
+        await t.other(1).events()
+
+        t = await mount('<input><input>', two)
+
+        await t.expectTags('a')
+        await t.other(1).expectTags('b')
+    })
+
+    test('data saved by Tagify 4 (version 1) is removed, not restored', async ({ mount, page }) => {
+        const old = {
+            '@yaireo/tagify/test1/v': '1',
+            '@yaireo/tagify/test1/value': JSON.stringify('[{"value":"old"}]'),
+            '@yaireo/tagify/test1/whitelist': '["old"]',
+        }
+        const t = await mount('<input>', (el, old) => {
+            Object.entries(old).forEach(([key, value]) => localStorage.setItem(key, value))
+
+            return new Tagify(el, { id: 'test1' })
+        }, old)
+
+        await t.expectTags()
+        expect(await t.run(tagify => tagify.whitelist)).toEqual([])
+        await t.events()
+        expect(Object.values(await stored(page)).join(' ')).not.toContain('old')
+    })
+
+    test('a field with an `id` in a mix-mode textarea gets back its text and tags', async ({ mount }) => {
+        const mixWithId = el => new Tagify(el, { mode: 'mix', id: 'mix1' })
+        let t = await mount('<textarea>hello [[a]] world</textarea>', mixWithId)
+
+        await expect(t.tags).toHaveCount(1)
+        await t.events()
+
+        t = await mount('<textarea></textarea>', mixWithId)
+
+        await expect(t.tags).toHaveText(['a'])
+        await expect(t.original).toHaveValue(/^hello \[\[\{"value":"a"\}\]\] world\n?$/)
+    })
+
+    test('a field with an `id` in select mode gets back its value', async ({ mount }) => {
+        const selectWithId = el => new Tagify(el, { mode: 'select', id: 'select1', whitelist: ['a', 'b'] })
+        let t = await mount('<input>', selectWithId)
+
+        await t.run(tagify => { tagify.addTags('b') })
+        await t.expectTags('b')
+        await t.events()
+
+        t = await mount('<input>', selectWithId)
+
+        await t.expectTags('b')
+    })
+
+    // each row: how the browser refuses localStorage (strict privacy settings, a sandboxed frame, a full storage), set up
+    // before Tagify is created. Tagify works as without an `id`, and remembers nothing
+    for (const [refusal, block] of [
+        ['reading localStorage throws', () => Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('The operation is insecure.', 'SecurityError') } })],
+        ['writing to localStorage throws', () => { Storage.prototype.setItem = () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError') } }],
+    ])
+        test(`with an \`id\`, Tagify works when ${refusal}`, async ({ mount }) => {
+            const t = await mount('<input>', (el, block) => {
+                new Function(`return (${block})`)()()
+
+                return new Tagify(el, { id: 'blocked' })
+            }, block.toString())
+
+            await t.run(tagify => { tagify.addTags('a,b'); tagify.whitelist = ['a', 'b', 'c'] })
+            await t.run(tagify => { tagify.removeTags('b') })
+            await t.expectTags('a')
+            await t.events()
+
+            expect(await t.run(tagify => {
+                tagify.setPersistedData({ x: 1 }, 'custom')
+                tagify.clearPersistedData('custom')
+                tagify.clearPersistedData()
+
+                return [tagify.getPersistedData('custom'), tagify.whitelist]
+            })).toEqual([undefined, ['a', 'b', 'c']])
+        })
 })
 
 test.describe('what the field holds', () => {

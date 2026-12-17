@@ -334,6 +334,12 @@ var input = document.querySelector('input'),
     }),
 ```
 
+- The saved tags are restored only when the original field has no value of its own: a value written in the field wins. A field left without tags is restored empty.
+- The saved whitelist is added to the `whitelist` setting, without duplicates.
+- Restoring fires no `change` event, as with a value written in the field.
+- Data saved by Tagify 4 is removed, not restored.
+- Where the browser refuses *localstorage* (strict privacy settings, a sandboxed frame, a full storage), Tagify works as without an `id`, and remembers nothing.
+
 ## Edit tags
 Tags that aren't `read-only` can be edited by double-clicking them (by default)
 or by changing the `editTags` *setting* to `1`, making tags editable by single-clicking them.
