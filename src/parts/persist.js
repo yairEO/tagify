@@ -1,4 +1,4 @@
-const VERSION = 2; // current version of persisted data. if code change breaks persisted data, verison number should be bumped.
+const VERSION = '2'; // current version of persisted data, as text: localStorage holds strings. if code change breaks persisted data, verison number should be bumped.
 const STORE_KEY = '@yaireo/tagify/'
 
 // a browser may refuse localStorage (privacy settings, a sandboxed frame, a full storage), and then throws on its use:
@@ -12,8 +12,7 @@ export const getPersistedData = id => key => {
         persistedData
 
     try{
-        // localStorage holds strings
-        if( localStorage.getItem(STORE_KEY + id + '/v') === String(VERSION) )
+        if( localStorage.getItem(STORE_KEY + id + '/v') === VERSION )
             persistedData = JSON.parse(localStorage[STORE_KEY + id + customKey])
     }
     catch(err){}
@@ -24,15 +23,14 @@ export const getPersistedData = id => key => {
 export const setPersistedData = id => {
     if( !id ) return () => {};
 
-    // for storage invalidation: what another version saved is removed, so that it is never read as this version's
+    // for storage invalidation: what another version saved is removed, so that it is never read as this version's.
+    // Each save below writes the version
     try{
         const storedVersion = localStorage.getItem(STORE_KEY + id + '/v')
 
         // without a stored version there is nothing of this `id` to remove, and "a" would remove the entries of "a/b"
-        if( storedVersion !== null && storedVersion !== String(VERSION) )
+        if( storedVersion !== null && storedVersion !== VERSION )
             clearPersistedData(id)()
-
-        localStorage.setItem(STORE_KEY + id + '/v', VERSION)
     }
     catch(err){}
 
@@ -43,7 +41,7 @@ export const setPersistedData = id => {
         // "" is the value of a field without tags, and is saved too
         if( data !== undefined && key ){
             try{
-                // clearPersistedData() removes the version too
+                // also after clearPersistedData(), which removes the version too
                 localStorage.setItem(STORE_KEY + id + '/v', VERSION)
                 localStorage.setItem(STORE_KEY + id + customKey, persistedData)
             }
