@@ -1100,7 +1100,7 @@ Tagify.prototype = {
 
         // a call that neither adds the first lock nor lifts the last one changes nothing
         if( isLocked != wasLocked )
-            this.setContentEditable(_s.userInput, !isLocked)
+            this.setContentEditable(!!_s.userInput, !isLocked)
 
         // when readonly is toggled to false, re-bind all events
         if( !toggle ) {
