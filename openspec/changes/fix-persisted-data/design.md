@@ -14,16 +14,16 @@ The value is saved as `getInputValue()` gives it: the JSON of the tags, the mixe
 
 ### 1. Nothing is restored
 
-`getPersistedData` compared `localStorage.getItem(…/v)`, always a string, with the number `VERSION` using `===`. 92dfd051 (4.31.4, the fix of #1374) made it `===`; before that it was `==`. It is now `=== String(VERSION)`, so a later "fix" back to `===` against a number cannot recur unnoticed.
+`getPersistedData` compared `localStorage.getItem(…/v)`, always a string, with the number `VERSION` using `===`. 92dfd051 (4.31.4, the fix of #1374) made it `===`; before that it was `==`. `VERSION` is now the text `'2'` and is compared as it is, so no comparison against a number is left to slip (patch 04, from a second review).
 
 ### 2. What Tagify 4 saved (question 2)
 
-Data saved while restoring was off may be two years old. `VERSION` becomes 2. Raising it is not enough on its own: binding `setPersistedData` writes the version before anything is read, so the old entries would then be read as version 2. `setPersistedData(id)` now removes the entries of the `id` (`clearPersistedData(id)()`) when another version is stored, and then writes it.
+Data saved while restoring was off may be two years old. `VERSION` becomes 2. Raising it is not enough on its own: binding `setPersistedData` writes the version before anything is read, so the old entries would then be read as version 2. `setPersistedData(id)` now removes the entries of the `id` (`clearPersistedData(id)()`) when another version is stored. Each save writes the version.
 
 Two details came from the review (patch 03):
 
 - **Only when a version is stored.** With none, there is nothing of the `id` to remove. The search of `clearPersistedData()` is by prefix, so a first creation with the `id` `a` would remove the entries of `a/b`.
-- **Every save writes the version too.** `clearPersistedData()` removes it with the rest. Without it, what was saved afterwards could not be read in that session, and the next creation removed it.
+- **Every save writes the version.** `clearPersistedData()` removes it with the rest. Without it, what was saved afterwards could not be read in that session, and the next creation removed it. Patch 04 then dropped the write when Tagify is created: no reader could see it, and it left a version entry for fields that never save.
 
 *Rejected: write the version only together with data.* Then a version-1 key stays next to version-2 data until the first save, and the order of the writes decides what a reload reads.
 
@@ -63,6 +63,10 @@ Run on 2026-12-17 in Playwright's Chromium, Firefox and WebKit, on `origin/next`
 | A review of the diff by an agent that did not write it, by reading | 3 defects of the change, fixed in patch 03; 4 older findings, under "Left out" |
 | The 3 tests of patch 03, without their fix, in the three engines | each fails |
 | Patch 03, both spec files in the three engines | 465 of 465 pass |
+| `pnpm run test:fix` with patches 01 to 03 (`7c56222f`) | `The fix is proven`: 1,920 runs of the tests of the title, then 5,127 passed and 85 skipped |
+| CI of #1596 at `7c56222f` | green: chromium 1,285, firefox 632 + 650, webkit 631 + 643, dist 1,286, fuzz 5 passed; no flaky test |
+| A second review, of the pull request (2026-12-17) | no defect; two simplifications, applied as patch 04 |
+| Patch 04, both spec files in the three engines, and the suite in Chromium | 465 of 465 pass; 1,285 passed and 18 skipped |
 
 ## Left out
 

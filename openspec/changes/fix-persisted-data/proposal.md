@@ -26,7 +26,7 @@ One patch, `reference/01-restore-persisted-data.patch`, changes `src/parts/persi
 - **A browser that refuses `localStorage` no longer stops Tagify.** Tagify then remembers nothing. Today a field with an `id` throws while it is created there.
 - **`clearPersistedData()` builds its key correctly.**
 
-The same patch removes the six marks, adds 11 tests and changes one assertion: the version saved is `"2"`. It also updates the README section "Persisted data". `reference/02-records.patch` adds the row to "Fixed since" of `decisions.md`. `reference/03-review-findings.patch` fixes what the review found (`design.md`, sections 2 and 6), with 3 more tests: after `clearPersistedData()` the version is written again, a first creation removes nothing, and integrated mix mode no longer throws while restoring.
+The same patch removes the six marks, adds 11 tests and changes one assertion: the version saved is `"2"`. It also updates the README section "Persisted data". `reference/02-records.patch` adds the row to "Fixed since" of `decisions.md`. `reference/03-review-findings.patch` fixes what the review found (`design.md`, sections 2 and 6), with 3 more tests: after `clearPersistedData()` the version is written again, a first creation removes nothing, and integrated mix mode no longer throws while restoring. `reference/04-version-as-text.patch` keeps the version as text and writes it only with a save.
 
 We will know it worked when the six marks are gone, the 14 added tests pass (11 of them fail today), and the rest of the suite passes in the three engines and against the bundle. 25 marks are left on `next` today; 19 will remain.
 
