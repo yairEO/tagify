@@ -137,7 +137,7 @@ Tagify.prototype = {
         _s.disabled = input.hasAttribute('disabled')
         _s.readonly = _s.readonly || input.hasAttribute('readonly')
         _s.placeholder = escapeHTML(input.getAttribute('placeholder') || _s.placeholder || "")
-        _s.required = input.hasAttribute('required')
+        _s.required = _s.required || input.hasAttribute('required')
 
         this.generateClassSelectors(_s.classNames)
 
@@ -187,9 +187,6 @@ Tagify.prototype = {
                     .filter(item => item)
         })
 
-        if( _s.disabled || _s.readonly )
-            _s.userInput = false;
-
         this.TEXTS = {...TEXTS, ...(_s.texts || {})}
 
         // it makes sense to enable "includeSelectedTags" in "select-mode"
@@ -202,9 +199,11 @@ Tagify.prototype = {
             _s.dropdown.enabled = 0
         }
 
-        // additional override
-        if( _s.disabled ) {
-            _s.dropdown.enabled = false;
+        // a field created read-only or disabled is locked; unlocking gives back what the lock takes (setReadonly)
+        if( _s.disabled || _s.readonly ){
+            this.unlockedSettings = { userInput: _s.userInput, dropdownEnabled: _s.dropdown.enabled }
+            _s.userInput = false
+            _s.dropdown.enabled = _s.disabled ? false : 0
         }
 
         // the merge of the settings copies objects, and a DOM node does not survive the copy
@@ -1079,31 +1078,51 @@ Tagify.prototype = {
     },
 
     setReadonly( toggle, attrribute ){
-        var _s = this.settings
+        var _s = this.settings,
+            wasLocked = _s.readonly || _s.disabled,
+            isLocked;
 
         this.DOM.scope.contains(document.activeElement) && document.activeElement.blur() // exit possible edit-mode
         _s[attrribute || 'readonly'] = toggle
         this.DOM.scope[(toggle ? 'set' : 'remove') + 'Attribute'](attrribute || 'readonly', true)
+        isLocked = _s.readonly || _s.disabled
 
-        this.settings.userInput = true;
-        this.setContentEditable(!toggle)
+        // the first lock keeps the settings it takes away, and lifting the last lock gives them back
+        if( isLocked && !wasLocked ){
+            this.unlockedSettings = { userInput: _s.userInput, dropdownEnabled: _s.dropdown.enabled }
+            _s.userInput = false
+        }
+        // nothing is kept when the app set `settings.readonly` or `settings.disabled` itself
+        else if( !isLocked && wasLocked && this.unlockedSettings ){
+            _s.userInput = this.unlockedSettings.userInput
+            _s.dropdown.enabled = this.unlockedSettings.dropdownEnabled
+        }
 
-        // when readonly is toggled to false, re-bind all events and change back auto-modified settings
+        // a call that neither adds the first lock nor lifts the last one changes nothing
+        if( isLocked != wasLocked )
+            this.setContentEditable(_s.userInput, !isLocked)
+
+        // when readonly is toggled to false, re-bind all events
         if( !toggle ) {
             // first unbind all events
             this.events.binding.call(this, true)
             // re-bind all events
             this.events.binding.call(this)
-
-            _s.dropdown.enabled = this.origSettings.dropdown.enabled;
         }
     },
 
-    setContentEditable(state){
+    setContentEditable(state, focusable = state){
         this.DOM.scope.querySelectorAll("[data-can-editable]").forEach(elm => {
             elm.contentEditable = state
-            elm.tabIndex = !!state ? 0 : -1;
+            elm.tabIndex = focusable ? 0 : -1;
         })
+
+        // the text of a select-mode value is editable as the input is (templates.tag)
+        if( this.settings.mode == 'select' )
+            this.getTagElms().forEach(tagElm => {
+                var textElm = this.getTagTextNode(tagElm)
+                if( textElm ) textElm.contentEditable = state
+            })
     },
 
     setDisabled( isDisabled ){
