@@ -86,9 +86,10 @@ Run on 2026-12-16 and 17 in Playwright's Chromium, Firefox and WebKit, on `origi
 > - A suggestions list that opens right after another one closed can be used.
 > - Mix mode: a tag made by typing a delimiter appears in the field (#1249).
 
+## Answers of the maintainer
+
+On 2026-12-17 the maintainer took the four recommendations: the default of `mixTagsAllowedAfter` stays as decision 12 set it; `duplicates: true` changes the list in normal mode too; #1249 stays in this change; with `dropdown.enabled: false`, Enter does nothing while a value is typed. The patches already held them.
+
 ## Open Questions
 
-1. **Should the default of `mixTagsAllowedAfter` change?** With the default of decision 12, `(@kenny`, `"@kenny` and `你好@kenny` stop opening the list. Adding brackets and quotes would cover the first two, but a pasted `(@kenny)` would then also need `)` after the value. A default of "anything but a Latin letter, a digit, `_`, `%`, `+` or `-`" (`/[^\w%+-]/`) would cover all three and still keep e-mail addresses as text, but a pasted `@kenny@stan` would make `kenny` a tag. *Recommended: keep the decided default*, as the patches do, and say in the release notes which characters to add. Either other default is one line of `defaults.js`, the README row and a few rows of tests.
-2. **Should `duplicates: true` change the list in normal mode too, or only in mix mode?** *Recommended: normal mode too*, as the patches do. The code was written for that, and a list that hides a value the field accepts is wrong in normal mode too. `selectAll()` then adds duplicates.
-3. **Should #1249 stay in this change?** It has no mark, and you wrote in the issue that mix mode has no delimiters. *Recommended: yes*, as the patches do. The code does have them, the tag is lost from the field, and the patch is a few lines that can be dropped without touching the others.
-4. **With `dropdown.enabled: false`, should Enter keep doing nothing while a value is typed?** *Recommended: yes*, as the patches do (section 2). The price: with the list off, Enter right after an unfinished `@value` breaks no line until something else is typed.
+None.
