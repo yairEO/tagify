@@ -18,7 +18,12 @@ The value is saved as `getInputValue()` gives it: the JSON of the tags, the mixe
 
 ### 2. What Tagify 4 saved (question 2)
 
-Data saved while restoring was off may be two years old. `VERSION` becomes 2. Raising it is not enough on its own: binding `setPersistedData` writes the version before anything is read, so the old entries would then be read as version 2. `setPersistedData(id)` now removes the entries of the `id` (`clearPersistedData(id)()`) when the stored version is not this one, and then writes it.
+Data saved while restoring was off may be two years old. `VERSION` becomes 2. Raising it is not enough on its own: binding `setPersistedData` writes the version before anything is read, so the old entries would then be read as version 2. `setPersistedData(id)` now removes the entries of the `id` (`clearPersistedData(id)()`) when another version is stored, and then writes it.
+
+Two details came from the review (patch 03):
+
+- **Only when a version is stored.** With none, there is nothing of the `id` to remove. The search of `clearPersistedData()` is by prefix, so a first creation with the `id` `a` would remove the entries of `a/b`.
+- **Every save writes the version too.** `clearPersistedData()` removes it with the rest. Without it, what was saved afterwards could not be read in that session, and the next creation removed it.
 
 *Rejected: write the version only together with data.* Then a version-1 key stays next to version-2 data until the first save, and the order of the writes decides what a reload reads.
 
@@ -33,6 +38,10 @@ In a sandboxed frame or with strict privacy settings, reading `window.localStora
 ### 5. `clearPersistedData()`
 
 Its key was `STORE_KEY + '/' + id`, `@yaireo/tagify//<id>/`, and matched nothing. It is now `STORE_KEY + id + '/'`, as in the other two.
+
+### 6. Integrated mix mode (patch 03)
+
+With `mixMode: { integrated: true }`, which the README does not describe, `build()` sets `DOM.originalInput` to `null`. `loadOriginalValues` read `originalInput.value` as soon as a value was saved, and threw. It now reads the field's own value first: the element's text in that mode, as the line after it already did.
 
 ### Kept as they are (stated to the maintainer on 2026-12-17)
 
@@ -50,6 +59,20 @@ Run on 2026-12-17 in Playwright's Chromium, Firefox and WebKit, on `origin/next`
 | The patch, "with an \`id\` setting" and the README recipe | 63 of 63 pass in the three engines |
 | The two added tests that pass today, with the fix broken on purpose | "a field emptied of its tags …" fails when `""` is not saved; "a value written in the field wins …" fails when the saved value is preferred |
 | "data saved by Tagify 4 …" with the version raised but nothing removed | fails |
+| `pnpm run test:fix` with patches 01 and 02 (`004a8ecd`) | `The fix is proven`: 1,680 runs of the tests of the title, then 5,115 passed and 85 skipped in the three engines and against the bundle |
+| A review of the diff by an agent that did not write it, by reading | 3 defects of the change, fixed in patch 03; 4 older findings, under "Left out" |
+| The 3 tests of patch 03, without their fix, in the three engines | each fails |
+| Patch 03, both spec files in the three engines | 465 of 465 pass |
+
+## Left out
+
+Found by the review. Each behaves as it did before 4.31.4, when restoring worked.
+
+- **The merged whitelist is saved.** Once a whitelist is saved, the whitelist of the settings is added to it. An item that the page later drops from its settings stays saved and suggested to earlier visitors until `clearPersistedData('whitelist')`.
+- **A `storage` event during creation.** The `whitelist` setter saves, and the save dispatches a plain `storage` event on `window`, while the constructor runs.
+- **`originalInputValueFormat`.** The value is saved in that format and read back as a value written in the field is, so a format that the delimiters cannot split restores as one tag.
+- **Integrated mix mode saves no tags.** The saved value of that mode is the text without its tags (`hello  world`). The interval that watches the original field throws there on every tick (#1068). The test of patch 03 therefore seeds the saved value and stops the interval with `destroy()`.
+- **An `id` with a `/` in it.** `clearPersistedData()` on `a` also removes the entries of `a/b`.
 
 ## Not verified
 
