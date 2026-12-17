@@ -1815,6 +1815,9 @@ Tagify.prototype = {
             // node which was inserted after the tag (whitespace by default)
             setTimeout(placeCaretAfterNode, 0, elm);
         }
+        // WebKit leaves the caret before the tag
+        else if( tagElm.nextSibling )
+            window.getSelection().collapse(tagElm.nextSibling, createdFromDelimiters.length)
 
         this.state.tag = null
 

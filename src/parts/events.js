@@ -822,6 +822,7 @@ export default {
                         if( matchDelimiters ){
                             this.state.tag.value = this.state.tag.value.replace(_s.delimiters, '')
                             this.state.tag.delimiters = matchDelimiters[0]
+                            this.setStateSelection() // the one saved when the list was shown is from before the delimiter (#1249)
                             this.addTags(this.state.tag.value, _s.dropdown.clearOnSelect)
                             this.dropdown.hide()
                             return
