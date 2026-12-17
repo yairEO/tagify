@@ -2394,3 +2394,44 @@ test.describe('a list shown again within 100 ms after it closed', () => {
         expect(await isOpen()).toEqual([false, false])
     })
 })
+
+test.describe('#366 values that are tags already', () => {
+    // each row: settings, what the list offers when the field holds "apple"
+    const offered = [
+        [{}, ['apricot']],
+        [{ duplicates: true }, ['apple', 'apricot']],
+        [{ duplicates: true, dropdown: { includeSelectedTags: false } }, ['apricot']],
+        [{ dropdown: { includeSelectedTags: true } }, ['apple', 'apricot']],
+    ]
+
+    for (const [settings, items] of offered)
+        for (const text of ['', 'ap'])
+            test(`with ${JSON.stringify(settings)}, the list offers ${items.join(' and ')} ${text ? 'after typing' : 'on focus'}`, async ({ mount }) => {
+                const t = await mount('<input value="apple">',
+                    (el, settings) => new Tagify(el, { whitelist: ['apple', 'apricot'], ...settings, dropdown: { enabled: 0, ...settings.dropdown } }), settings)
+
+                await t.input.click()
+                await t.listReady()
+                if (text) await t.type(text)
+
+                expect(await t.settled(tagify => tagify.dropdown.getAllSuggestionsRefs().map(item => item.getAttribute('value')))).toEqual(items)
+            })
+
+    test('with `duplicates: true`, dropdown.selectAll() adds the values that are tags already again', async ({ mount }) => {
+        const t = await mount('<input value="apple">', el => new Tagify(el, { duplicates: true, whitelist: ['apple', 'apricot'] }))
+
+        await t.run(tagify => { tagify.dropdown.selectAll() })
+
+        await t.expectTags('apple', 'apple', 'apricot')
+    })
+
+    test('with `duplicates: true`, a suggestion that is a tag already is added again', async ({ mount }) => {
+        const t = await mount('<input value="apple">', el => new Tagify(el, { duplicates: true, whitelist: ['apple', 'apricot'], dropdown: { enabled: 0 } }))
+
+        await t.input.click()
+        await t.listReady()
+        await t.suggestions.first().click()
+
+        await t.expectTags('apple', 'apple')
+    })
+})
