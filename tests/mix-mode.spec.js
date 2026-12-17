@@ -1324,8 +1324,6 @@ test.describe('typing after the pattern character', () => {
     })
 
     test('#366 with `duplicates: true`, a whitelisted value that is a tag already is still offered', async ({ mount, page }) => {
-        test.fail(true, 'the list shows `b` only')
-
         const t = await mount('<textarea>[[a]] </textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/, duplicates: true, whitelist: ['a', 'b'], dropdown: { enabled: 0 } }))
 
         await t.caret('end')

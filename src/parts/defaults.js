@@ -84,7 +84,7 @@ export default {
         fuzzySearch        : true,
         caseSensitive      : false,
         accentedSearch     : true,
-        includeSelectedTags: false,  // Should the suggestions list Include already-selected tags (after filtering)
+        includeSelectedTags: undefined, // Should the suggestions list Include already-selected tags (after filtering). Same as "duplicates" unless given
         escapeHTML         : true,   // escapes HTML entities in the suggestions' rendered text
         highlightFirst     : true,   // highlights first-matched item in the list
         closeOnSelect      : true,   // closes the dropdown after selecting an item
