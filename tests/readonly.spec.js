@@ -454,6 +454,45 @@ test.describe('unlocking gives back what locking took', () => {
         await t.expectTags('a', 'b')
     })
 
+    test('a field with `userInput: false`, locked by setReadonly(true) and unlocked, is reached by Tab again', async ({ mount, page }) => {
+        const t = await mount('<button>before</button><input value="a">', el => {
+            const tagify = new Tagify(el, { userInput: false, whitelist: ['a', 'b'] })
+
+            tagify.setReadonly(true)
+
+            return tagify
+        })
+
+        await t.run(tagify => { tagify.setReadonly(false) })
+        await page.getByRole('button', { name: 'before' }).focus()
+        await page.keyboard.press('Tab')
+
+        expect(await isFocusInside(t)).toBe(true)
+        await expectNothingEditable(t)
+    })
+
+    test('a field created with `userInput: 0` is locked and unlocked without an error', async ({ mount }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, { userInput: 0, dropdown: { enabled: 0 } }))
+
+        await t.run(tagify => {
+            tagify.setReadonly(true)
+            tagify.setReadonly(false)
+        })
+
+        await expect(t.scope).not.toHaveAttribute('readonly')
+        await expectNothingEditable(t)
+        await t.expectTags('a')
+    })
+
+    test('a select field created read-only without a `dropdown` setting opens its list on a click once unlocked', async ({ mount }) => {
+        const t = await mount('<input readonly value="a">', el => new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] }))
+
+        await t.run(tagify => { tagify.setReadonly(false) })
+        await t.tag('a').locator(sel.tagText).click()
+
+        await expect(t.suggestions).toHaveText(['a', 'b'])
+    })
+
     // each row: the markup, the method that unlocks, and the attribute
     for (const [html, attribute] of [['<textarea readonly>hello</textarea>', 'readonly'], ['<textarea disabled>hello</textarea>', 'disabled']])
         test(`a mix-mode field with the \`${attribute}\` attribute and no \`dropdown\` setting takes typed text once unlocked`, async ({ mount, page }) => {

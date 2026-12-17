@@ -35,6 +35,8 @@ The plan commit adds 32 tests to the same file. 31 are marked: they fail on toda
 - **The input of a field created disabled has `tabindex="-1"`.**
 - **`required` reads the setting** as `readonly` does: `_s.required || input.hasAttribute('required')`.
 
+`reference/03-review-findings.patch` fixes what the review of the diff found (`design.md`, "Evidence"), with 3 more tests: a `userInput` that is not a boolean, Tab after unlocking a field with `userInput: false`, and the list of a select field created read-only.
+
 `reference/02-records.patch` adds the row to "Fixed since" of `decisions.md` and updates three rows of `README.md`: the attribute `required`, and the methods `setReadonly` and `setDisabled`.
 
 We will know it worked when `tests/readonly.spec.js` has no mark left and passes in the three engines, and `pnpm run test:fix` proves it. 19 marks are on `next` today; 12 will remain.
