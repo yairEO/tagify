@@ -35,9 +35,11 @@ What a refused value does is described in the skill `tagify-internals`, "Refused
 ## Release notes
 
 > **Fixed**
-> - With `createInvalidTags: false`, a refused value stays in the input when a delimiter is typed after it. It is selected, so typing on replaces it (#1562).
+> - With `createInvalidTags: false`, a value Tagify refuses (for example a duplicate, or one that fails the `pattern`) stays in the input when a delimiter is typed after it. It is selected, so the next key you type replaces it (#1562).
+> - With `createInvalidTags: false`, several refused values put back in the input are joined by one delimiter, for example `a,b` (#1562).
 > - Text pasted in the middle of typed text, or over a selected part of it, becomes a tag in the right order (#1562).
-> - With `pasteAsTags: false`, typing on after a paste no longer splits the text into several tags, and the suggestions match the whole text (#1562).
+> - With `pasteAsTags: false`, typing after a paste no longer splits the text into several tags, and the suggestions match the whole text (#1562).
+> - `addTags()` called with no usable value, such as `' '` or `[null]`, no longer throws. It returns an empty list (#1562).
 
 ## Open Questions
 

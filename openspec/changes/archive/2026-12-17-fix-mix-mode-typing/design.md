@@ -80,9 +80,9 @@ Run on 2026-12-16 and 17 in Playwright's Chromium, Firefox and WebKit, on `origi
 ## Release notes
 
 > **Breaking**
-> - Mix mode: the pattern character starts a tag only at the start of the text, after a tag or a line break, or after a character that `mixTagsAllowedAfter` matches, when typing as when pasting. `me@site.com` stays text (#1345). So do mentions written right after a letter, also in scripts without spaces such as Chinese, and after a bracket or a quote: add such characters to the setting where tags should start after them. A `pattern` given as a string is matched as it is.
-> - Mix mode: Enter breaks the line after a typed value whose suggestions are not open. A program that chooses the value itself on Enter while Tagify's list is on should call `tagify.loading(true)` until it has, or turn the list off with `dropdown.enabled: false`.
-> - With `duplicates: true`, the suggestions include the values that are tags already, in normal and mix mode, and `dropdown.selectAll()` adds them again. Set `dropdown.includeSelectedTags: false` for the old list (#366).
+> - Mix mode: the pattern character starts a tag only at the start of the text, after a tag or a line break, or after a character that `mixTagsAllowedAfter` matches, when typing as when pasting. So `me@site.com` stays text, the `@` starts no tag (#1345). So do mentions written right after a letter, also in scripts without spaces such as Chinese, and after a bracket or a quote: add such characters to the setting where tags should start after them. A `pattern` given as a string is matched as it is.
+> - Mix mode: pressing Enter after typing a value (for example `@ noon`) now inserts a new line when the suggestion list is closed. Before, nothing happened. A program that chooses the value itself on Enter while Tagify's list is on should call `tagify.loading(true)` until it has, or turn the list off with `dropdown.enabled: false`.
+> - With `duplicates: true`, the suggestions include the values that are tags already, in normal and mix mode, and `dropdown.selectAll()` adds them again. `dropdown.includeSelectedTags` now follows `duplicates` unless you set it. Set it to `false` for the old list (#366).
 >
 > **Fixed**
 > - Mix mode: Enter breaks the line after text such as `meet @ noon`, or after Escape closed the suggestions, with one line break also when `hooks.beforeKeyDown` answers later.

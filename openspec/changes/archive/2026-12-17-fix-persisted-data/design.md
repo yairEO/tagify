@@ -87,12 +87,12 @@ Found by the review. Each behaves as it did before 4.31.4, when restoring worked
 ## Release notes
 
 > **Breaking**
-> - Persisted data works again: a field with an `id` gets back its tags and whitelist on the next visit, as the README describes (broken since 4.31.4). A value written in the field still wins.
-> - What Tagify 4 saved in `localStorage` is removed on the first load, not restored. That includes keys written with `setPersistedData()`.
+> - Persisted data works again: a field with an `id` gets back its tags and whitelist on the next visit, as the README describes (broken since 4.31.4). The saved whitelist is merged into the `whitelist` setting. A value written in the field still wins.
+> - What Tagify 4 saved in `localStorage` is removed, not restored. This happens when Tagify v5 first runs on a field with an `id`, and includes keys written with `setPersistedData()`.
 >
 > **Fixed**
 > - `getPersistedData()` returns what `setPersistedData()` saved, and `clearPersistedData()` removes it.
-> - A field emptied of its tags is restored empty.
+> - A field whose tags were all removed now comes back empty on the next visit, instead of bringing back older tags.
 > - A field with an `id` no longer throws where the browser refuses `localStorage`. It remembers nothing there.
 
 ## Answers of the maintainer
