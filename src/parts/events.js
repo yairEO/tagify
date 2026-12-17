@@ -691,9 +691,10 @@ export default {
 
             // if delimiters detected, add tags
             if( value.search(_s.delimiters) != -1 ){
-                if( this.addTags( value ) ){
-                    this.input.set.call(this); // clear the input field's value
-                }
+                this.input.set.call(this) // before "addTags", which puts a refused value back ("createInvalidTags: false")
+                this.addTags(value, true, false, true)
+                // typing on replaces the refused value, or it would join the next one. Not when a listener of "add" moved the focus away
+                this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement) && window.getSelection().selectAllChildren(this.DOM.input)
             }
 
             else if( _s.dropdown.enabled >= 0 ){

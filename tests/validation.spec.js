@@ -282,6 +282,49 @@ test('#1074 with `createInvalidTags: false` a value that does not match `pattern
     expect(await t.addedTags()).toEqual(['123'])
 })
 
+test('#1562 with `createInvalidTags: false` a refused value stays in the input when a delimiter is typed after it', async ({ mount }) => {
+    const t = await mount('<input value="a">', el => new Tagify(el, { createInvalidTags: false }))
+
+    await t.type('a,')
+
+    await t.events()                        // let Tagify finish with the delimiter before the input is read
+    await expect(t.input).toHaveText('a')
+    await t.expectTags('a')
+
+    // the text is selected, so a key replaces it
+    await t.page.keyboard.type('Z')
+    await expect(t.input).toHaveText('Z')
+})
+
+test('#1562 with `createInvalidTags: false` a refused value does not join the value typed after it', async ({ mount }) => {
+    const t = await mount('<input value="red">', el => new Tagify(el, { createInvalidTags: false }))
+
+    await t.type('red,blue,')
+
+    await t.expectTags('red', 'blue')
+    await expect(t.input).toHaveText('')
+})
+
+test('#1562 a typed delimiter leaves the focus where a listener of "add" moved it', async ({ mount, page }) => {
+    const t = await mount('<input><input id="next">', el => new Tagify(el).on('add', () => document.querySelector('#next').focus()))
+
+    await t.type('a,')
+
+    await t.expectTags('a')
+    await expect(page.locator('#next')).toBeFocused()
+})
+
+test('#1562 with `createInvalidTags: false` a delimiter typed between an accepted value and a refused one leaves only the refused one', async ({ mount }) => {
+    const t = await mount('<input value="a">', el => new Tagify(el, { createInvalidTags: false }))
+
+    await t.type('ba')
+    await t.press('ArrowLeft')
+    await t.type(',')
+
+    await t.expectTags('a', 'b')
+    await expect(t.input).toHaveText('a')
+})
+
 // each row: the refused value, the field's value, the settings (a function, because a function setting cannot travel to
 // the page as data), how the user gives the value, and the text that goes back to the input, which is not the value
 // Tagify refuses
