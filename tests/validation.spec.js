@@ -325,6 +325,23 @@ test('#1562 with `createInvalidTags: false` a delimiter typed between an accepte
     await expect(t.input).toHaveText('a')
 })
 
+// each row: the `delimiters` setting (a function, because a RegExp cannot travel to the page as data), the text pasted, and
+// the text that goes back, which is also the value of the field
+for (const [delimiters, init, pasted, text] of [
+    ['`",| "`', el => new Tagify(el, { createInvalidTags: false, delimiters: ',| ' }), 'a b', 'a,b'],
+    ['`/[,;]/`', el => new Tagify(el, { createInvalidTags: false, delimiters: /[,;]/ }), 'a;b', 'a,b'],
+    ['`"+"`, which is not a valid RegExp', el => new Tagify(el, { createInvalidTags: false, delimiters: '+' }), 'a+b', 'a+b'],
+])
+    test(`#1562 several refused values go back to the input joined by one delimiter, with \`delimiters\` ${delimiters}`, async ({ mount }) => {
+        const t = await mount(`<input value="${text}">`, init)
+
+        await t.paste(pasted)
+
+        await t.events()                    // let Tagify finish with the paste before the input is read
+        await expect(t.input).toHaveText(text)
+        await t.expectTags('a', 'b')
+    })
+
 // each row: the refused value, the field's value, the settings (a function, because a function setting cannot travel to
 // the page as data), how the user gives the value, and the text that goes back to the input, which is not the value
 // Tagify refuses

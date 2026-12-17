@@ -1679,7 +1679,12 @@ Tagify.prototype = {
 
 
         if( tagsItems.length && clearInput ){
-            this.input.set.call(this, keepInvalidInput ? aggregatedInvalidInput.join(_s._delimiters) : '')
+            // several refused values are joined by one of the delimiters: the setting can be a pattern of them, such as ",| "
+            let delimiter = typeof _s.delimiters == 'string'
+                ? _s.delimiters // not a valid RegExp, so it is used as text
+                : String(_s._delimiters).match(_s.delimiters)?.[0]
+
+            this.input.set.call(this, keepInvalidInput ? aggregatedInvalidInput.join(delimiter) : '')
             this.setRangeAtStartEnd(false, this.DOM.input)
         }
 
