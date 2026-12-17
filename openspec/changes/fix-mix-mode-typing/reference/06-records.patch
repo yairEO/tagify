@@ -1,0 +1,67 @@
+diff --git a/.agents/skills/tagify-internals/MIX-MODE.md b/.agents/skills/tagify-internals/MIX-MODE.md
+index 2bf1110e..f9779eeb 100644
+--- a/.agents/skills/tagify-internals/MIX-MODE.md
++++ b/.agents/skills/tagify-internals/MIX-MODE.md
+@@ -19,9 +19,9 @@ It splits the value on the interpolator, reads each part as JSON or else through
+ 
+ ## Typing a tag
+ 
+-`onMixTagsInput` looks at the text before the caret for `pattern`. A match becomes `state.tag` (`prefix`, `value`, `baseOffset`); a delimiter inside it creates the tag at once. Closing the list while a tag is typed records it in `state.flaggedTags`, so the list stays closed for that tag. The `update()`, the `input` event and the list are run from a timer, after the keydown handler (durations: `tagify-test-timing`).
++`onMixTagsInput` looks at the text before the caret for `pattern`. `getMixTagStarts` gives the matches that may start a tag: at the start of the text, after a tag or a line break, or after a character that `mixTagsAllowedAfter` matches (decision 12). The character before may be in an earlier text node (`getCharBefore`), since the text nodes are never joined. The last match becomes `state.tag` (`prefix`, `value`, `baseOffset`); a delimiter inside it creates the tag at once, from the caret of that moment (#1249). With no match `state.tag` is `null`: `addTags()` and Enter read it, so one left behind lost a tag. Closing the list while a tag is typed records it in `state.flaggedTags`, so the list stays closed for that tag. The `update()`, the `input` event and the list are run from a timer, after the keydown handler (durations: `tagify-test-timing`).
+ 
+-`pattern` defaults to `/@/` and may be a string. `convertPastedTextToMixTags` matches a string literally and steps past an empty match (both once froze the page); `onMixTagsInput` passes `pattern` to `String.match` and `split`, where a string is read as a regular expression. `validateTag` does not apply `pattern` in mix mode.
++`pattern` defaults to `/@/` and may be a string. `getMixTagStarts`, which typing and pasting share, matches a string literally and leaves out an empty match (both once froze the page). `validateTag` does not apply `pattern` in mix mode.
+ 
+ Other mix-mode settings set in `applySettings`: `delimiters` is `null` unless given, `autoComplete.rightKey` is `true`, `tagTextProp` is added to `dropdown.searchKeys`; the defaults of `pasteAsTags` (`false`) and `dropdown.position` (`'text'`) differ.
+ 
+@@ -35,7 +35,7 @@ Backspace, Delete, undo, and select-all-then-delete remove tag elements natively
+ 
+ ## Keys
+ 
+-The mix branch of `onKeydown` sets `state.actions.ArrowLeft` (the list then lets ArrowRight move the caret), handles Backspace and Delete next to a tag (`backspace: 'edit'`, readonly tags, Android Chrome, and Backspace with a tag right before the caret between two children of the input, where Chromium and WebKit delete nothing: it removes that tag with `removeTags()` unless the tag is already hiding, #1482; the node before the caret is read when the key is pressed), and inserts a `<br>` on Enter itself unless `state.tag` is set (Enter then belongs to the suggestion). Line breaks differ between engines: `tagify-browser-differences`.
++The mix branch of `onKeydown` sets `state.actions.ArrowLeft` (the list then lets ArrowRight move the caret), handles Backspace and Delete next to a tag (`backspace: 'edit'`, readonly tags, Android Chrome, and Backspace with a tag right before the caret between two children of the input, where Chromium and WebKit delete nothing: it removes that tag with `removeTags()` unless the tag is already hiding, #1482; the node before the caret is read when the key is pressed), and inserts a `<br>` on Enter itself. Enter belongs to the list instead when a tag is being typed (`state.tag`) and its list is open, about to be drawn (`state.mixMode.isListPending`, the 10 ms between the `input` event and `dropdown.show()`) or loading. That is read when the key is pressed, as is the rest of what a key acts on. Line breaks differ between engines: `tagify-browser-differences`.
+ 
+ ## `mixMode.integrated`
+ 
+diff --git a/.agents/skills/tagify-internals/SKILL.md b/.agents/skills/tagify-internals/SKILL.md
+index c22ed16d..e66fd45e 100644
+--- a/.agents/skills/tagify-internals/SKILL.md
++++ b/.agents/skills/tagify-internals/SKILL.md
+@@ -83,7 +83,7 @@ Known gaps, not marked: typing a delimiter after a refused value clears it (`onI
+ 
+ ## Guards
+ 
+-`state.actions.selectOption` (set when a suggestion is chosen: blur and the deferred Enter skip adding), `state.dropdown.visible` (stays truthy for a while after `hide()` removed a drawn list, so a refocus does not reopen it; while shown it holds the query), `state.blockChangeEvent`, the `state.hasFocus` age that `onClickScope` compares (a click that focused versus a click on a focused field), `state.composing` (IME), `state.editing`. Durations and how tests wait for them: `tagify-test-timing`. Before you shorten or remove a guard, read part 1 of `openspec/changes/archive/2026-12-11-fix-browser-differences/design.md`: preventing Enter while the list still counts as open lost typed tags.
++`state.actions.selectOption` (set when a suggestion is chosen: blur and the deferred Enter skip adding), `state.dropdown.visible` (stays truthy for a while after `hide()` removed a drawn list, so a refocus does not reopen it; while shown it holds the query. To ask whether the list is open, read `state.dropdown.query`, which is `null` from `hide()` on: a list shown again in that while once got no listeners), `state.blockChangeEvent`, the `state.hasFocus` age that `onClickScope` compares (a click that focused versus a click on a focused field), `state.composing` (IME), `state.editing`. Durations and how tests wait for them: `tagify-test-timing`. Before you shorten or remove a guard, read part 1 of `openspec/changes/archive/2026-12-11-fix-browser-differences/design.md`: preventing Enter while the list still counts as open lost typed tags.
+ 
+ ## Edit mode
+ 
+diff --git a/.agents/skills/tagify-test-timing/SKILL.md b/.agents/skills/tagify-test-timing/SKILL.md
+index 3efad7cb..e8923066 100644
+--- a/.agents/skills/tagify-test-timing/SKILL.md
++++ b/.agents/skills/tagify-test-timing/SKILL.md
+@@ -12,7 +12,7 @@ Tagify does much of its work from timers. Each timer opens a **window**: a stret
+ | Delayed update (`update()`) | `UPDATE_DELAY` after the last change | The original field is already written, but `change` has not fired and the state classes are stale. A burst of changes gives one `change` | `t.expectTags()`, `t.events()`, `t.changes()`: each answers only once **settled** |
+ | List opening | 0 ms timers: the listeners are bound from one, `dropdown:show` fires from a later one. Outside mix mode and the editing of a tag, a typed character binds them at once | The list is visible and its first item highlighted, but a key or a click is not yet a choice | `t.listReady(n)`: the n-th `dropdown:show` since `mount()` |
+ | Selection guard `state.actions.selectOption` | 100 ms after Enter or a click on a suggestion | The blur logic is off; an Enter that finds the list closed adds nothing and leaves the typed text (a side effect of the guard, left as it is); the focus leaves the input and comes back from a timer; in mix mode the caret is moved from a timer | Poll the guard to `false`, then act. Mix mode: `caretAfterTag` at the top of `tests/mix-mode.spec.js` |
+-| List closing `state.dropdown.visible` | Stays truthy 100 ms after `hide()` removed the element; `false` at once if the list was not drawn yet | A focus, ArrowDown or the pattern character does not open the list again | Poll `state.dropdown.visible` to `false`; the element being gone proves nothing |
++| List closing `state.dropdown.visible` | Stays truthy 100 ms after `hide()` removed the element; `false` at once if the list was not drawn yet | A focus or ArrowDown does not open the list again. Typing does, and that list works | Poll `state.dropdown.visible` to `false`; the element being gone proves nothing |
+ | Refused tag | 1000 ms, then it is removed (with `keepInvalidTags` it stays) | The tag element is in the DOM with the not-allowed class, and is in no value | `t.invalidTags` while it shows; `t.watchTags()` to prove it appeared at all |
+ | Original field observer | An interval of 500 to 600 ms | A value written to the original field from outside is not loaded yet | `t.expectTags()`, which polls long enough |
+ | Creation | `UPDATE_DELAY` after `new Tagify()` | A change fires no `change` event | Nothing: `mount()` waits. A test about that moment acts inside `init` |
+diff --git a/openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md b/openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md
+index 99a8cf13..e12b3cbd 100644
+--- a/openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md
++++ b/openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md
+@@ -202,6 +202,11 @@ Defects of this file that were fixed afterwards. Their tests lost the expected-f
+ | 2026-12-15 | none (#1512) | Enter or Tab after Tab completed a suggestion adds that suggestion only while the input still holds the completed text. Once the text is changed, deleted or added as a tag, the key acts on what the input holds: the suggestion used to be added in its place |
+ | 2026-12-16 | none (#1579) | Leaving the field after Tab completed a suggestion adds that suggestion, as Enter does, while the input still holds the completed text. The blur used to add the text: the data of the item was lost when `mapValueTo` gave another text, and a value with a delimiter became several tags |
+ | 2026-12-16 | none (#1566) | Creating one Tagify no longer changes the settings of another: a boolean `autoComplete`, and `tagTextProp` in mix mode, used to write to the shared defaults. `data-whitelist` and `data-blacklist` are split by `delimiters` as a RegExp, trimmed when `trim` is on, and without empty items; `delimiters: null` still keeps them whole. Any value of `--tag-hide-transition` works, also `0`, which made the constructor throw (the change `fix-settings-at-construction`) |
++| 2026-12-17 | mix-mode 2.6, deferred 3.1 (decision 12, #1345) | In mix mode the pattern character starts a tag, typed or pasted, only at the start of the text, after a tag or a line break, or after a character that `mixTagsAllowedAfter` matches. Of two pattern characters the last allowed one counts, and a `pattern` given as a string is matched literally when typing too (the change `fix-mix-mode-typing`, as are the rows below) |
++| 2026-12-17 | deferred 2.15 | Enter makes a line break unless the list of the typed value is open, about to be drawn or loading. `state.tag` is cleared once the caret is no longer after a pattern character, so `addTags()` no longer loses its tag then. Enter is prevented when the key is pressed, so a `beforeKeyDown` hook that answers later gets one line break, and one that rejects gets none |
++| 2026-12-17 | deferred 2.14 | A list shown within 100 ms after it closed can be used, in every mode: whether to bind its events is read from `state.dropdown.query`, not from `visible` |
++| 2026-12-17 | deferred 3.2 (#366) | `dropdown.includeSelectedTags` follows `duplicates` unless it is given, in every mode |
++| 2026-12-17 | none (#1249) | A delimiter typed after a value in mix mode puts its tag in the field, also while the list is open, and the caret stays after the delimiter |
+ 
+ ## Anything not decided here
+ 

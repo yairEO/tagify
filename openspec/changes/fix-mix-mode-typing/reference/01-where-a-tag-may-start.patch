@@ -1,0 +1,381 @@
+diff --git a/README.md b/README.md
+index eee7fc75..4436810a 100644
+--- a/README.md
++++ b/README.md
+@@ -1218,10 +1218,10 @@ id                             | <sub>String</sub>            |
+ tagTextProp                    | <sub>String</sub>            | `"value"`                                   | Tag data Object property which will be displayed as the tag's text. Remember to keep "value" property <em>unique</em>. See Also: `dropdown.mapValueTo`, `dropdown.searchKeys`
+ placeholder                    | <sub>String</sub>            |                                             | Placeholder text. If this attribute is set on an input/textarea element it will override this setting
+ delimiters                     | <sub>String</sub>            | `","`                                       | [RegEx **string**] split tags by any of these delimiters. Example delimeters: `",\|\\.\| "` (*comma*, *dot* or *whitespace*). `null` turns splitting off, which is the default in *mix-mode*
+-pattern                        | <sub>String/RegEx</sub>      | null                                        | Validate input by RegEx pattern (can also be applied on the input itself as an attribute) Ex: `/[1-9]/`. A String is turned into a RegEx without flags, as the attribute is: `'^[a-z]+$'` works like `/^[a-z]+$/`. In *mix-mode* it is what starts a tag
++pattern                        | <sub>String/RegEx</sub>      | null                                        | Validate input by RegEx pattern (can also be applied on the input itself as an attribute) Ex: `/[1-9]/`. A String is turned into a RegEx without flags, as the attribute is: `'^[a-z]+$'` works like `/^[a-z]+$/`. In *mix-mode* it is what starts a tag, and a String is matched as it is
+ mode                           | <sub>String</sub>            | null                                        | Use `select` for single-value dropdown-like select box. See `mix` as value to allow mixed-content. In mix mode the 'pattern' setting defaults to `/@/`.
+ mixTagsInterpolator            | <sub>Array</sub>             | <sub>`['[[', ']]']`</sub>                   | Interpolation for mix mode. Everything between these will become a tag
+-mixTagsAllowedAfter            | <sub>RegEx</sub>             | <sub>`/,\|\.\|\:\|\s/`</sub>                | Define conditions in which typed mix-tags content is allowing a tag to be created after.
++mixTagsAllowedAfter            | <sub>RegEx</sub>             | <sub>`/,\|\.\|\:\|\s/`</sub>                | In *mix-mode*, the characters next to which a tag may start or end. The `pattern` character starts a tag only at the start of the text, after another tag or line break, or after a character this matches, so `me@site.com` stays text. Pasted text (`pasteAsTags`) becomes a tag only when what follows it also matches. `null` allows every character.
+ duplicates                     | <sub>Boolean</sub>           | false                                       | Should duplicate tags be allowed or not
+ trim                           | <sub>Boolean</sub>           | true                                        | If `true` trim the tag's value (remove before/after whitespaces)
+ enforceWhitelist               | <sub>Boolean</sub>           | false                                       | Should ONLY use tags allowed in whitelist.<br>In `mix-mode`, setting it to `false` allows creating new tags, and `true` does not.<br>In select mode the text of the value cannot be typed or pasted into, and Backspace or Delete removes the whole value.
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 4ece559c..c25a285d 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -1,4 +1,4 @@
+-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, placeCaretAfterNode } from './helpers'
++import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, placeCaretAfterNode } from './helpers'
+ import {ZERO_WIDTH_CHAR} from './constants'
+ 
+ export function triggerChangeEvent(){
+@@ -717,7 +717,7 @@ export default {
+         },
+ 
+         onMixTagsInput( e ){
+-            var rangeText, match, matchedPatternCount, tag, showSuggestions, selection,
++            var rangeText, tagStarts, match, matchedPatternCount, showSuggestions, selection,
+                 _s = this.settings,
+                 lastTagsCount = this.value.length,
+                 matchFlaggedTag,
+@@ -790,20 +790,17 @@ export default {
+                     range.setStart(selection.focusNode, 0)
+ 
+                     rangeText = range.toString().slice(0, range.endOffset)  // slice the range so everything AFTER the caret will be trimmed
+-                    // split = range.toString().split(_s.mixTagsAllowedAfter)  // ["foo", "bar", "@baz"]
+-                    matchedPatternCount = rangeText.split(_s.pattern).length - 1;
++                    tagStarts = this.getMixTagStarts(rangeText, getCharBefore(selection.focusNode, 0))
++                    matchedPatternCount = tagStarts.length
+ 
+-                    match = rangeText.match( _s.pattern )
++                    match = tagStarts.at(-1)
+ 
+-                    if( match )
+-                        // tag string, example: "@aaa ccc"
+-                        tag = rangeText.slice( rangeText.lastIndexOf(match[match.length-1]) )
+-
+-                    if( tag ){
++                    if( match ){
+                         this.state.actions.ArrowLeft = false // start fresh, assuming the user did not (yet) used any arrow to move the caret
++                        // example: "@aaa ccc"
+                         this.state.tag = {
+-                            prefix : tag.match(_s.pattern)[0],
+-                            value  : tag.replace(_s.pattern, ''), // get rid of the prefix
++                            prefix : match[0],
++                            value  : rangeText.slice(match.index + match[0].length),
+                         }
+                         this.state.tag.baseOffset = selection.baseOffset - this.state.tag.value.length
+ 
+@@ -989,7 +986,8 @@ export default {
+                 if( this.settings.mode == 'mix' ){
+                     // Auto-convert pasted pattern-prefixed text to tags if pasteAsTags is enabled
+                     if( this.settings.pasteAsTags ){
+-                        const interpolatedText = this.convertPastedTextToMixTags(result)
++                        const {startContainer, startOffset} = window.getSelection().getRangeAt(0)
++                        const interpolatedText = this.convertPastedTextToMixTags(result, getCharBefore(startContainer, startOffset))
+                         const fragment = this.parseMixTags(interpolatedText, { skipDOM: true })
+                         const tagsData = fragment.__tagifyTagsData || []
+ 
+diff --git a/src/parts/helpers.js b/src/parts/helpers.js
+index 7ba24d48..fb8cdecb 100644
+--- a/src/parts/helpers.js
++++ b/src/parts/helpers.js
+@@ -328,6 +328,22 @@ export function placeCaretAfterNode( node ){
+     sel.addRange(range)
+ }
+ 
++/**
++ * the character before a place in the DOM, also when it is in an earlier text node: the text nodes of mix mode are not joined
++ * @returns {String} empty after anything but text (a tag, a line break) and at the start
++ */
++export function getCharBefore(node, offset) {
++    if( node.nodeType == 1 )
++        node = node.childNodes[offset - 1], offset = undefined
++
++    for( ; node?.nodeType == 3; node = node.previousSibling, offset = undefined ) {
++        const text = node.data.slice(0, offset)
++        if( text ) return text.slice(-1)
++    }
++
++    return ''
++}
++
+ /**
+  * iterate all tags, checking if multiple ones are close-siblings and if so, add a zero-space width character between them,
+  * which forces the caret to be rendered when the selection is between tags.
+diff --git a/src/tagify.js b/src/tagify.js
+index 916783a1..fd2af684 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -6,7 +6,7 @@ import TEXTS from './parts/texts'
+ import templates from './parts/templates'
+ import EventDispatcher from './parts/EventDispatcher'
+ import events, { triggerChangeEvent } from './parts/events'
+-import { UPDATE_DELAY } from './parts/constants'
++import { UPDATE_DELAY, ZERO_WIDTH_CHAR } from './parts/constants'
+ 
+ // the key of the template data that holds what is already escaped. A symbol, so that no tag data from JSON can have it
+ const ESCAPED = Symbol()
+@@ -1311,14 +1311,43 @@ Tagify.prototype = {
+         return s
+     },
+ 
++    /**
++     * in mix-mode, whether a tag may start after this character, or end before it
++     * @param {String} char [empty at the start, at the end, and next to a tag]
++     */
++    isMixTagBoundary( char ){
++        const { mixTagsAllowedAfter } = this.settings
++        // "search" and not "test", which remembers where it stopped when the setting has the flag "g"
++        return !char || char == ZERO_WIDTH_CHAR || !mixTagsAllowedAfter || char.search(mixTagsAllowedAfter) != -1
++    },
++
++    /**
++     * in mix-mode, the matches of "pattern" in a text which may start a tag
++     * @param {String} text
++     * @param {String} charBefore [the character before the text]
++     * @returns {Array} RegExp matches
++     */
++    getMixTagStarts( text, charBefore ){
++        const { pattern } = this.settings,
++            // a string is matched literally
++            regex = new RegExp(pattern?.source || String(pattern).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g' + (pattern?.flags || '').replace(/[gy]/g, ''))
++
++        return [...text.matchAll(regex)].filter(({0: prefix, index}) => {
++            // a pattern such as /(^|\s)@/ matches the space before the prefix too
++            index += prefix.length - prefix.trimStart().length
++            return prefix && this.isMixTagBoundary(index ? text[index - 1] : charBefore)
++        })
++    },
++
+     /**
+      * Converts pasted text in mix-mode into tags by detecting pattern-prefixed text
+      * that matches items in the whitelist
+      * @param {String} text - The pasted text to process
++     * @param {String} charBefore - The character before the caret
+      * @returns {String} - Text with matched items wrapped in mixTagsInterpolator
+      */
+-    convertPastedTextToMixTags( text ){
+-        const { pattern, whitelist, mixTagsInterpolator, mixTagsAllowedAfter, tagTextProp } = this.settings
++    convertPastedTextToMixTags( text, charBefore ){
++        const { pattern, whitelist, mixTagsInterpolator, tagTextProp } = this.settings
+ 
+         if( !pattern || !whitelist?.length )
+             return text
+@@ -1355,22 +1384,15 @@ Tagify.prototype = {
+             .sort((a, b) => b.value.length - a.value.length)
+         })
+ 
+-        // Find all pattern prefix positions
+-        // ("pattern" may also be a string, which has no "source": it is then matched literally)
+-        const patternRegex = new RegExp(pattern.source || String(pattern).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')
+         const replacements = [] // Store replacements to apply in reverse order
+-        let match
+ 
+-        while ((match = patternRegex.exec(text)) !== null) {
++        for( const match of this.getMixTagStarts(text, charBefore) ){
+             const prefix = match[0]
++            const startIndex = match.index
+ 
+-            // a match of no characters does not advance the search by itself, and would be found again forever
+-            if( !prefix ){
+-                patternRegex.lastIndex++
+-                continue
+-            }
++            // inside the previous match
++            if( startIndex < replacements.at(-1)?.end ) continue
+ 
+-            const startIndex = match.index
+             const afterPrefixIndex = startIndex + prefix.length
+ 
+             // Get text after the prefix
+@@ -1394,10 +1416,8 @@ Tagify.prototype = {
+                 if( textSegment.toLowerCase() === item.searchValue ){
+                     // Check if this match ends at a valid boundary or end of text
+                     const charAfterMatch = textAfterPrefix[itemLength]
+-                    const isValidBoundary = !charAfterMatch || // end of string
+-                                           mixTagsAllowedAfter.test(charAfterMatch) // or boundary char
+ 
+-                    if( isValidBoundary ){
++                    if( this.isMixTagBoundary(charAfterMatch) ){
+                         matchedItem = item
+                         matchedLength = itemLength
+                         break // Found longest match
+@@ -1423,9 +1443,6 @@ Tagify.prototype = {
+                         end: afterPrefixIndex + matchedLength,
+                         replacement
+                     })
+-
+-                    // Skip ahead past this match to avoid re-processing
+-                    patternRegex.lastIndex = afterPrefixIndex + matchedLength
+                 }
+             }
+         }
+diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
+index c94a0c13..cbfd2506 100644
+--- a/tests/mix-mode.spec.js
++++ b/tests/mix-mode.spec.js
+@@ -121,8 +121,6 @@ test('#422 #335 Backspace directly after a tag removes it and fires "remove" onc
+ })
+ 
+ test('the pattern character opens the suggestions only after a character of `mixTagsAllowedAfter`', async ({ mount, page }) => {
+-    test.fail(true, '`a@` opens the list')
+-
+     const t = await mount('<textarea></textarea>', mix)
+ 
+     await t.caret('end')
+@@ -523,8 +521,6 @@ test.describe('line breaks', () => {
+     })
+ 
+     test('Enter after a pattern character that became no tag makes a line break', async ({ mount, page }) => {
+-        test.fail(true, 'Enter does nothing and the value is `mail a@b.com nowx`')
+-
+         const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['homer'], enforceWhitelist: true }))
+ 
+         await t.input.click()
+@@ -1181,8 +1177,6 @@ test.describe('pasting', () => {
+     })
+ 
+     test('with `pasteAsTags`, a pattern character that directly follows a letter makes no tag', async ({ mount }) => {
+-        test.fail(true, '`kenny` becomes a tag (`hi a[[{"value":"kenny","prefix":"@"}]] bye`)')
+-
+         const t = await mount('<textarea></textarea>', mix, { pasteAsTags: true })
+ 
+         await t.caret('end')
+@@ -1695,3 +1689,140 @@ test('a list shown within 100 ms after the previous one closed can still choose
+ 
+     await t.expectTags('aaa', 'bbb')
+ })
++
++test.describe('where a tag may start', () => {
++    const all = ['kenny', 'kyle', 'stan']
++
++    // Tagify keeps a U+200B before a tag that starts the field or follows another: the caret "before" it is after that character.
++    // each row: where the pattern character is typed, the field, the caret in it, the typed text, settings, and what the
++    // list offers then (none: it never opens). Without `enforceWhitelist` the typed value itself comes first
++    const typed = [
++        ['after a digit', '', 'end', '7@', {}],
++        ['after a letter that is not Latin', '', 'end', 'é@', {}],
++        ['after a hyphen', '', 'end', '-@', {}],
++        ['after another pattern character', '', 'end', '@@', { enforceWhitelist: true }],
++        ['after a comma, which the default `mixTagsAllowedAfter` allows', '', 'end', 'a,@', {}, all],
++        ['after a period, which the default `mixTagsAllowedAfter` allows', '', 'end', 'a.@', {}, all],
++        ['after a colon, which the default `mixTagsAllowedAfter` allows', '', 'end', 'a:@', {}, all],
++        ['after the no-break space that follows a tag', '[[kenny]] ', 'end', '@', {}, ['kyle', 'stan']],
++        ['inside a word', 'onetwo', { text: 'one' }, '@', {}],
++        ['inside an e-mail address (#1345)', '', 'end', 'mail test@test.com now', {}],
++        ['after a letter, with a `pattern` of two characters', '', 'end', 'a{{', { pattern: /{{/ }],
++        ['after a letter, with a `pattern` given as a string', '', 'end', 'a@', { pattern: '@' }],
++        ['after a space, which a custom `mixTagsAllowedAfter` leaves out', '', 'end', 'a @', { mixTagsAllowedAfter: /\(/ }],
++        ['after a bracket, which a custom `mixTagsAllowedAfter` allows', '', 'end', 'a(@', { mixTagsAllowedAfter: /\(/ }, all],
++        ['after a space, with the flag "g" in `mixTagsAllowedAfter`', '', 'end', 'a @ky', { mixTagsAllowedAfter: /\s/g }, ['ky', 'kyle']],
++        ['after a letter, with `mixTagsAllowedAfter: null`', '', 'end', 'a@', { mixTagsAllowedAfter: null }, all],
++        ['before a tag that starts the field', '[[kenny]]', { before: 'kenny' }, '@', {}, ['kyle', 'stan']],
++        ['between two tags', '[[kenny]][[kyle]]', { before: 'kyle' }, '@', {}, ['stan']],
++        ['after an e-mail address and a space', '', 'end', 'a@b.com @', {}, all],
++        ['after an e-mail address and a space, as the other character of the `pattern`', '', 'end', 'a@b.com #', { pattern: /@|#/ }, all],
++        ['after an unfinished value, as the other character of the `pattern`', '', 'end', '@zzz #', { pattern: /@|#/, enforceWhitelist: true }, all],
++        ['inside a typed value that is an e-mail address', '', 'end', '@bob@x', { whitelist: ['bob@x.com', 'amy@x.com'], enforceWhitelist: true }, ['bob@x.com']],
++        ['after a space that the `pattern` matches too', '', 'end', 'hi @ky', { pattern: /(^|\s)@/ }, ['ky', 'kyle']],
++        ['in the other case, with the flag "i" in the `pattern`', '', 'end', 'hi Xky', { pattern: /x/i }, ['ky', 'kyle']],
++        ['as "$", given as a string', '', 'end', 'hi $ky', { pattern: '$' }, ['ky', 'kyle']],
++        ['as "+", given as a string', '', 'end', 'hi +ky', { pattern: '+' }, ['ky', 'kyle']],
++        ['after a space inside a value, as the other character of the `pattern`', '', 'end', '@issue #fi', { pattern: /@|#/, whitelist: ['issue', 'five'], enforceWhitelist: true }, ['five']],
++    ]
++
++    for (const [where, field, caret, text, settings, offered] of typed)
++        test(`typed ${where}, the pattern character ${offered ? 'opens the list' : 'opens no list'}`, async ({ mount, page }) => {
++            const t = await mount(`<textarea>${field}</textarea>`, mix, settings)
++
++            await t.caret(caret)
++            await page.keyboard.type(text)
++
++            // a pattern character that may start a tag can open the list for a moment before the next key closes it ("@@")
++            if (!offered) return expect(await t.settled(tagify => tagify.DOM.dropdown.isConnected)).toBe(false)
++
++            await listShown(t)
++            expect(await t.settled(tagify => tagify.DOM.dropdown.isConnected && tagify.dropdown.getAllSuggestionsRefs().map(item => item.getAttribute('value')))).toEqual(offered)
++        })
++
++    test('typed where a tag was removed between two letters, the pattern character opens no list', async ({ mount, page }) => {
++        const t = await mount('<textarea>a[[kenny]]b</textarea>', mix)
++
++        await t.caret({ after: 'kenny' })
++        await page.keyboard.press('Backspace')
++        await t.expectTags()
++        await page.keyboard.type('@')
++
++        expect(await t.events('dropdown:show')).toEqual([])
++    })
++
++    test('typed at the start of a line made with Enter, the pattern character opens the list', async ({ mount, page }) => {
++        const t = await mount('<textarea></textarea>', mix)
++
++        await t.caret('end')
++        await page.keyboard.type('abc')
++        await page.keyboard.press('Enter')
++        await page.keyboard.type('@')
++
++        await listShown(t)
++        expect(await t.settled(tagify => tagify.dropdown.getAllSuggestionsRefs().map(item => item.getAttribute('value')))).toEqual(all)
++    })
++
++    test('#1345 an e-mail address is plain text: no prefix in "input", no tag from a delimiter or Enter', async ({ mount, page }) => {
++        const t = await mount('<textarea></textarea>', el => {
++            const tagify = new Tagify(el, { mode: 'mix', pattern: /@/, delimiters: ',', whitelist: ['kenny'], dropdown: { enabled: 0 } })
++
++            tagify.on('input', e => tagify.testPrefix = e.detail.prefix)
++
++            return tagify
++        })
++
++        await t.caret('end')
++        await page.keyboard.type('a@b.com')
++        expect(await t.settled(tagify => tagify.testPrefix)).toBe(undefined)
++
++        await page.keyboard.type(',')
++        await page.keyboard.press('Enter')
++        await page.keyboard.type('x')
++
++        await t.expectTags()
++        await expect(t.original).toHaveValue(fieldValue('a@b.com,\nx'))
++    })
++
++    const kenny = '[[{"value":"kenny","prefix":"@"}]]'
++    const stan = '[[{"value":"stan","prefix":"@"}]]'
++
++    // each row: what is pasted with `pasteAsTags`, the field, the caret in it, the pasted text, the tags, the field afterwards, settings
++    const pasted = [
++        ['an e-mail address with a whitelisted domain', '', 'end', 'me@stan.com', [], 'me@stan.com'],
++        ['a value after a letter of the field', 'abc', 'end', '@kenny', [], 'abc@kenny'],
++        ['a value after a letter inside the text', 'one two', { text: 'one' }, '@kenny', [], 'one@kenny two'],
++        ['a value after a space of the field', 'abc ', 'end', '@kenny', ['kenny'], `abc ${kenny}`],
++        ['a value directly after a tag', 'a [[stan]]', { after: 'stan' }, '@kenny', ['stan', 'kenny'], `a [[{"value":"stan"}]]​${kenny}`],
++        ['a value on the second line', '', 'end', 'a\n@kenny', ['kenny'], `a\n${kenny}`],
++        ['two values without a space between', '', 'end', '@kenny@stan', [], '@kenny@stan'],
++        ['a value after a letter and one after a space', '', 'end', 'a@kenny @stan', ['stan'], `a@kenny ${stan}`],
++        ['two values, with the flag "g" in `mixTagsAllowedAfter`', '', 'end', 'a @kenny b @stan c', ['kenny', 'stan'], `a ${kenny} b ${stan} c`, { mixTagsAllowedAfter: /\s/g }],
++        ['a value after a space, with `mixTagsAllowedAfter: null`', '', 'end', 'a @kenny b', ['kenny'], `a ${kenny} b`, { mixTagsAllowedAfter: null }],
++        ['a whitelisted value that holds the pattern', '', 'end', '@kenny @stan', ['kenny @stan'], '[[{"value":"kenny @stan","prefix":"@"}]]', { whitelist: ['kenny', 'stan', 'kenny @stan'] }],
++    ]
++
++    for (const [what, html, caret, text, tags, field, settings] of pasted)
++        test(`pasted: ${what} makes ${tags.length ? `the tag ${tags.at(-1)}` : 'no tag'}`, async ({ mount }) => {
++            const t = await mount(`<textarea>${html}</textarea>`, mix, { pasteAsTags: true, ...settings })
++
++            await t.caret(caret)
++            await t.paste(text)
++
++            await t.settled(() => {})
++            await t.expectTags(...tags)
++            await expect(t.original).toHaveValue(fieldValue(field, { zws: true }))
++        })
++
++    test('pasted over a letter selected after a letter: a value makes no tag', async ({ mount, page }) => {
++        const t = await mount('<textarea>ab</textarea>', mix, { pasteAsTags: true })
++
++        await t.caret('end')
++        await page.keyboard.press('Shift+ArrowLeft')
++        await t.paste('@kenny')
++
++        await t.settled(() => {})
++        await t.expectTags()
++        await expect(t.original).toHaveValue(fieldValue('a@kenny'))
++    })
++})

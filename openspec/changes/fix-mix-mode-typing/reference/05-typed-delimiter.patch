@@ -1,0 +1,56 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index a03bcb1b..de01abce 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -821,6 +821,7 @@ export default {
+                         if( matchDelimiters ){
+                             this.state.tag.value = this.state.tag.value.replace(_s.delimiters, '')
+                             this.state.tag.delimiters = matchDelimiters[0]
++                            this.setStateSelection() // the one saved when the list was shown is from before the delimiter (#1249)
+                             this.addTags(this.state.tag.value, _s.dropdown.clearOnSelect)
+                             this.dropdown.hide()
+                             return
+diff --git a/src/tagify.js b/src/tagify.js
+index fd2af684..eadc705d 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -1808,6 +1808,9 @@ Tagify.prototype = {
+             // node which was inserted after the tag (whitespace by default)
+             setTimeout(placeCaretAfterNode, 0, elm);
+         }
++        // WebKit leaves the caret before the tag
++        else if( tagElm.nextSibling )
++            window.getSelection().collapse(tagElm.nextSibling, createdFromDelimiters.length)
+ 
+         this.state.tag = null
+ 
+diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
+index 70e3fe4a..d63074ec 100644
+--- a/tests/mix-mode.spec.js
++++ b/tests/mix-mode.spec.js
+@@ -2058,3 +2058,25 @@ test.describe('a value that is no longer typed', () => {
+             await expect(t.original).toHaveValue(new RegExp(before.source + '\\[\\[\\{"value":"stan"\\}\\]\\]'))
+         })
+ })
++
++test.describe('#1249 a delimiter typed after a value', () => {
++    // each row: the state of the list, the field, the caret in it, settings, the field afterwards
++    const rows = [
++        ['with the list open', 'hi ', 'end', {}, 'hi TAG,x'],
++        ['with the list turned off', 'hi ', 'end', { dropdown: { enabled: false } }, 'hi TAG,x'],
++        ['in the middle of the text', 'one two', { text: 'one ' }, {}, 'one TAG,xtwo'],
++    ]
++
++    for (const [state, html, caret, settings, field] of rows)
++        test(`${state}, makes a tag of it, and the caret stays after the delimiter`, async ({ mount, page }) => {
++            const t = await mount(`<textarea>${html}</textarea>`, mix, { delimiters: ',', ...settings })
++
++            await t.caret(caret)
++            await page.keyboard.type('@foo')
++            await t.settled(() => {})
++            await page.keyboard.type(',x')
++
++            await t.expectTags('foo')
++            await expect(t.original).toHaveValue(fieldValue(field.replace('TAG', '[[{"value":"foo","prefix":"@"}]]')))
++        })
++})
