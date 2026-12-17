@@ -121,8 +121,6 @@ test('#422 #335 Backspace directly after a tag removes it and fires "remove" onc
 })
 
 test('the pattern character opens the suggestions only after a character of `mixTagsAllowedAfter`', async ({ mount, page }) => {
-    test.fail(true, '`a@` opens the list')
-
     const t = await mount('<textarea></textarea>', mix)
 
     await t.caret('end')
@@ -523,8 +521,6 @@ test.describe('line breaks', () => {
     })
 
     test('Enter after a pattern character that became no tag makes a line break', async ({ mount, page }) => {
-        test.fail(true, 'Enter does nothing and the value is `mail a@b.com nowx`')
-
         const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['homer'], enforceWhitelist: true }))
 
         await t.input.click()
@@ -1181,8 +1177,6 @@ test.describe('pasting', () => {
     })
 
     test('with `pasteAsTags`, a pattern character that directly follows a letter makes no tag', async ({ mount }) => {
-        test.fail(true, '`kenny` becomes a tag (`hi a[[{"value":"kenny","prefix":"@"}]] bye`)')
-
         const t = await mount('<textarea></textarea>', mix, { pasteAsTags: true })
 
         await t.caret('end')
@@ -1694,4 +1688,141 @@ test('a list shown within 100 ms after the previous one closed can still choose 
     await page.clock.runFor(1000)
 
     await t.expectTags('aaa', 'bbb')
+})
+
+test.describe('where a tag may start', () => {
+    const all = ['kenny', 'kyle', 'stan']
+
+    // Tagify keeps a U+200B before a tag that starts the field or follows another: the caret "before" it is after that character.
+    // each row: where the pattern character is typed, the field, the caret in it, the typed text, settings, and what the
+    // list offers then (none: it never opens). Without `enforceWhitelist` the typed value itself comes first
+    const typed = [
+        ['after a digit', '', 'end', '7@', {}],
+        ['after a letter that is not Latin', '', 'end', 'é@', {}],
+        ['after a hyphen', '', 'end', '-@', {}],
+        ['after another pattern character', '', 'end', '@@', { enforceWhitelist: true }],
+        ['after a comma, which the default `mixTagsAllowedAfter` allows', '', 'end', 'a,@', {}, all],
+        ['after a period, which the default `mixTagsAllowedAfter` allows', '', 'end', 'a.@', {}, all],
+        ['after a colon, which the default `mixTagsAllowedAfter` allows', '', 'end', 'a:@', {}, all],
+        ['after the no-break space that follows a tag', '[[kenny]] ', 'end', '@', {}, ['kyle', 'stan']],
+        ['inside a word', 'onetwo', { text: 'one' }, '@', {}],
+        ['inside an e-mail address (#1345)', '', 'end', 'mail test@test.com now', {}],
+        ['after a letter, with a `pattern` of two characters', '', 'end', 'a{{', { pattern: /{{/ }],
+        ['after a letter, with a `pattern` given as a string', '', 'end', 'a@', { pattern: '@' }],
+        ['after a space, which a custom `mixTagsAllowedAfter` leaves out', '', 'end', 'a @', { mixTagsAllowedAfter: /\(/ }],
+        ['after a bracket, which a custom `mixTagsAllowedAfter` allows', '', 'end', 'a(@', { mixTagsAllowedAfter: /\(/ }, all],
+        ['after a space, with the flag "g" in `mixTagsAllowedAfter`', '', 'end', 'a @ky', { mixTagsAllowedAfter: /\s/g }, ['ky', 'kyle']],
+        ['after a letter, with `mixTagsAllowedAfter: null`', '', 'end', 'a@', { mixTagsAllowedAfter: null }, all],
+        ['before a tag that starts the field', '[[kenny]]', { before: 'kenny' }, '@', {}, ['kyle', 'stan']],
+        ['between two tags', '[[kenny]][[kyle]]', { before: 'kyle' }, '@', {}, ['stan']],
+        ['after an e-mail address and a space', '', 'end', 'a@b.com @', {}, all],
+        ['after an e-mail address and a space, as the other character of the `pattern`', '', 'end', 'a@b.com #', { pattern: /@|#/ }, all],
+        ['after an unfinished value, as the other character of the `pattern`', '', 'end', '@zzz #', { pattern: /@|#/, enforceWhitelist: true }, all],
+        ['inside a typed value that is an e-mail address', '', 'end', '@bob@x', { whitelist: ['bob@x.com', 'amy@x.com'], enforceWhitelist: true }, ['bob@x.com']],
+        ['after a space that the `pattern` matches too', '', 'end', 'hi @ky', { pattern: /(^|\s)@/ }, ['ky', 'kyle']],
+        ['in the other case, with the flag "i" in the `pattern`', '', 'end', 'hi Xky', { pattern: /x/i }, ['ky', 'kyle']],
+        ['as "$", given as a string', '', 'end', 'hi $ky', { pattern: '$' }, ['ky', 'kyle']],
+        ['as "+", given as a string', '', 'end', 'hi +ky', { pattern: '+' }, ['ky', 'kyle']],
+        ['after a space inside a value, as the other character of the `pattern`', '', 'end', '@issue #fi', { pattern: /@|#/, whitelist: ['issue', 'five'], enforceWhitelist: true }, ['five']],
+    ]
+
+    for (const [where, field, caret, text, settings, offered] of typed)
+        test(`typed ${where}, the pattern character ${offered ? 'opens the list' : 'opens no list'}`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${field}</textarea>`, mix, settings)
+
+            await t.caret(caret)
+            await page.keyboard.type(text)
+
+            // a pattern character that may start a tag can open the list for a moment before the next key closes it ("@@")
+            if (!offered) return expect(await t.settled(tagify => tagify.DOM.dropdown.isConnected)).toBe(false)
+
+            await listShown(t)
+            expect(await t.settled(tagify => tagify.DOM.dropdown.isConnected && tagify.dropdown.getAllSuggestionsRefs().map(item => item.getAttribute('value')))).toEqual(offered)
+        })
+
+    test('typed where a tag was removed between two letters, the pattern character opens no list', async ({ mount, page }) => {
+        const t = await mount('<textarea>a[[kenny]]b</textarea>', mix)
+
+        await t.caret({ after: 'kenny' })
+        await page.keyboard.press('Backspace')
+        await t.expectTags()
+        await page.keyboard.type('@')
+
+        expect(await t.events('dropdown:show')).toEqual([])
+    })
+
+    test('typed at the start of a line made with Enter, the pattern character opens the list', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.type('abc')
+        await page.keyboard.press('Enter')
+        await page.keyboard.type('@')
+
+        await listShown(t)
+        expect(await t.settled(tagify => tagify.dropdown.getAllSuggestionsRefs().map(item => item.getAttribute('value')))).toEqual(all)
+    })
+
+    test('#1345 an e-mail address is plain text: no prefix in "input", no tag from a delimiter or Enter', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', el => {
+            const tagify = new Tagify(el, { mode: 'mix', pattern: /@/, delimiters: ',', whitelist: ['kenny'], dropdown: { enabled: 0 } })
+
+            tagify.on('input', e => tagify.testPrefix = e.detail.prefix)
+
+            return tagify
+        })
+
+        await t.caret('end')
+        await page.keyboard.type('a@b.com')
+        expect(await t.settled(tagify => tagify.testPrefix)).toBe(undefined)
+
+        await page.keyboard.type(',')
+        await page.keyboard.press('Enter')
+        await page.keyboard.type('x')
+
+        await t.expectTags()
+        await expect(t.original).toHaveValue(fieldValue('a@b.com,\nx'))
+    })
+
+    const kenny = '[[{"value":"kenny","prefix":"@"}]]'
+    const stan = '[[{"value":"stan","prefix":"@"}]]'
+
+    // each row: what is pasted with `pasteAsTags`, the field, the caret in it, the pasted text, the tags, the field afterwards, settings
+    const pasted = [
+        ['an e-mail address with a whitelisted domain', '', 'end', 'me@stan.com', [], 'me@stan.com'],
+        ['a value after a letter of the field', 'abc', 'end', '@kenny', [], 'abc@kenny'],
+        ['a value after a letter inside the text', 'one two', { text: 'one' }, '@kenny', [], 'one@kenny two'],
+        ['a value after a space of the field', 'abc ', 'end', '@kenny', ['kenny'], `abc ${kenny}`],
+        ['a value directly after a tag', 'a [[stan]]', { after: 'stan' }, '@kenny', ['stan', 'kenny'], `a [[{"value":"stan"}]]​${kenny}`],
+        ['a value on the second line', '', 'end', 'a\n@kenny', ['kenny'], `a\n${kenny}`],
+        ['two values without a space between', '', 'end', '@kenny@stan', [], '@kenny@stan'],
+        ['a value after a letter and one after a space', '', 'end', 'a@kenny @stan', ['stan'], `a@kenny ${stan}`],
+        ['two values, with the flag "g" in `mixTagsAllowedAfter`', '', 'end', 'a @kenny b @stan c', ['kenny', 'stan'], `a ${kenny} b ${stan} c`, { mixTagsAllowedAfter: /\s/g }],
+        ['a value after a space, with `mixTagsAllowedAfter: null`', '', 'end', 'a @kenny b', ['kenny'], `a ${kenny} b`, { mixTagsAllowedAfter: null }],
+        ['a whitelisted value that holds the pattern', '', 'end', '@kenny @stan', ['kenny @stan'], '[[{"value":"kenny @stan","prefix":"@"}]]', { whitelist: ['kenny', 'stan', 'kenny @stan'] }],
+    ]
+
+    for (const [what, html, caret, text, tags, field, settings] of pasted)
+        test(`pasted: ${what} makes ${tags.length ? `the tag ${tags.at(-1)}` : 'no tag'}`, async ({ mount }) => {
+            const t = await mount(`<textarea>${html}</textarea>`, mix, { pasteAsTags: true, ...settings })
+
+            await t.caret(caret)
+            await t.paste(text)
+
+            await t.settled(() => {})
+            await t.expectTags(...tags)
+            await expect(t.original).toHaveValue(fieldValue(field, { zws: true }))
+        })
+
+    test('pasted over a letter selected after a letter: a value makes no tag', async ({ mount, page }) => {
+        const t = await mount('<textarea>ab</textarea>', mix, { pasteAsTags: true })
+
+        await t.caret('end')
+        await page.keyboard.press('Shift+ArrowLeft')
+        await t.paste('@kenny')
+
+        await t.settled(() => {})
+        await t.expectTags()
+        await expect(t.original).toHaveValue(fieldValue('a@kenny'))
+    })
 })

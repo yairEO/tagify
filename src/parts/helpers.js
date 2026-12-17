@@ -343,6 +343,22 @@ export function placeCaretAfterNode( node ){
 }
 
 /**
+ * the character before a place in the DOM, also when it is in an earlier text node: the text nodes of mix mode are not joined
+ * @returns {String} empty after anything but text (a tag, a line break) and at the start
+ */
+export function getCharBefore(node, offset) {
+    if( node.nodeType == 1 )
+        node = node.childNodes[offset - 1], offset = undefined
+
+    for( ; node?.nodeType == 3; node = node.previousSibling, offset = undefined ) {
+        const text = node.data.slice(0, offset)
+        if( text ) return text.slice(-1)
+    }
+
+    return ''
+}
+
+/**
  * iterate all tags, checking if multiple ones are close-siblings and if so, add a zero-space width character between them,
  * which forces the caret to be rendered when the selection is between tags.
  * Also do that if the tag is the first node.
