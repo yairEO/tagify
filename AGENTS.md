@@ -20,6 +20,7 @@ Read the skill before the work it names. Each is `.agents/skills/<name>/SKILL.md
 | handle a result that differs per browser or operating system, or a failure that appears only on CI | `tagify-browser-differences` |
 | fix a bug or an issue in `src/` | `tagify-fix-known-defect` |
 | read or change code in `src/` | `tagify-internals` |
+| review a change to `src/`, or brief a review agent | `tagify-review` |
 | commit, open a pull request, or read a CI run (a green one included) | `tagify-ci-and-prs` |
 | plan work as an OpenSpec change, write its tasks, hand them to another agent, or archive it | `tagify-openspec` |
 | write a skill or edit this file | `writing-for-agents` |

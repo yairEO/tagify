@@ -26,6 +26,7 @@ The agent's work ends at an open pull request into `next` with its CI result rep
 5. **Open it** with `gh pr create --base next`: the repository's default branch is `master`, so `--base` is required. Title: the commit subject when there is one commit, else `type: Summary` in the same style. Body, short and factual:
    - `## What this changes` (or `## What this fixes`): the change, with a table when there are several items; for a change in `src/`, the line "`dist/` is not rebuilt here".
    - `## Why`, when the reason is not obvious from the first section.
+   - `## Tests`, when the pull request adds, removes or renames tests: how many were added and removed, then each by its full title, a removed one struck through (`~~title~~`). A renamed test is one removed and one added. Count against `origin/next`, not against your own earlier versions.
    - `## Checked before opening`: one bullet per command with its real numbers, e.g. `three browsers against the sources: 2,933 passed, 64 skipped`.
 
    Done when `gh pr view <n> --json baseRefName` says `next`.
