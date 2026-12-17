@@ -26,7 +26,10 @@
 ## Release notes
 
 > **Fixed**
-> - `autoComplete: true` or `false` in one Tagify no longer changes the others on the page, `data-whitelist` and `data-blacklist` are split by the `delimiters` setting and their items trimmed, and any value of `--tag-hide-transition`, such as `0`, works (#1566).
+> - `autoComplete: true` or `false` in one Tagify no longer changes the other Tagify inputs on the page (#1566).
+> - `data-whitelist` and `data-blacklist` are now split by the `delimiters` setting (for example `',| '`), as tags are. Spaces around each item are removed, unless `trim` is `false` (#1566).
+> - `--tag-hide-transition` accepts any CSS time value, such as `0`, `none` or `.3s`. Before, `0` made `new Tagify()` throw (#1566).
+> - In mix mode, `tagTextProp` no longer leaks into the default `dropdown.searchKeys` of Tagify inputs created after it (#1566).
 
 ## Open Questions
 
