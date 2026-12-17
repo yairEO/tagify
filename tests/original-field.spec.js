@@ -323,6 +323,62 @@ test.describe('with an `id` setting', () => {
         await t.expectTags('b')
     })
 
+    test('in integrated mix mode, an empty element with an `id` gets back the saved text and tags', async ({ mount, page }) => {
+        // mount() makes Tagify on an <input> only: the integrated one is made here, on an element of its own
+        await mount('<input><div contenteditable></div>')
+
+        const read = await page.evaluate(() => {
+            localStorage.setItem('@yaireo/tagify/mix2/v', '2')
+            localStorage.setItem('@yaireo/tagify/mix2/value', JSON.stringify('hello [[{"value":"a"}]] world'))
+
+            const field = document.querySelector('div')
+            const tagify = new Tagify(field, { mode: 'mix', id: 'mix2', mixMode: { integrated: true } })
+            const read = { tags: tagify.value.map(tag => tag.value), text: field.textContent.includes('hello') }
+
+            // without an original field, the interval that watches it throws on every tick: destroy() stops it first,
+            // and then throws itself (#1068)
+            try { tagify.destroy() } catch (error) {}
+
+            return read
+        })
+
+        expect(read).toEqual({ tags: ['a'], text: true })
+    })
+
+    test('what is saved after clearPersistedData() is restored', async ({ mount }) => {
+        let t = await mount('<input>', withId, ['test1'])
+
+        await t.run(tagify => { tagify.addTags('a') })
+        await t.expectTags('a')
+        await t.events()
+
+        expect(await t.run(tagify => {
+            tagify.clearPersistedData()
+            tagify.setPersistedData({ a: 1 }, 'custom')
+            tagify.addTags('b')
+
+            return tagify.getPersistedData('custom')
+        })).toEqual({ a: 1 })
+        await t.expectTags('a', 'b')
+        await t.events()
+
+        t = await mount('<input>', withId, ['test1'])
+
+        await t.expectTags('a', 'b')
+    })
+
+    test('a field created with an `id` for the first time leaves the entries of a longer `id` alone', async ({ mount, page }) => {
+        const longer = { '@yaireo/tagify/a/b/v': '2', '@yaireo/tagify/a/b/value': JSON.stringify('[{"value":"x"}]') }
+
+        await mount('<input>', (el, longer) => {
+            Object.entries(longer).forEach(([key, value]) => localStorage.setItem(key, value))
+
+            return new Tagify(el, { id: 'a' })
+        }, longer)
+
+        expect(await stored(page)).toMatchObject(longer)
+    })
+
     // each row: how the browser refuses localStorage (strict privacy settings, a sandboxed frame, a full storage), set up
     // before Tagify is created. Tagify works as without an `id`, and remembers nothing
     for (const [refusal, block] of [

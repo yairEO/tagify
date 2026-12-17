@@ -26,7 +26,10 @@ export const setPersistedData = id => {
 
     // for storage invalidation: what another version saved is removed, so that it is never read as this version's
     try{
-        if( localStorage.getItem(STORE_KEY + id + '/v') !== String(VERSION) )
+        const storedVersion = localStorage.getItem(STORE_KEY + id + '/v')
+
+        // without a stored version there is nothing of this `id` to remove, and "a" would remove the entries of "a/b"
+        if( storedVersion !== null && storedVersion !== String(VERSION) )
             clearPersistedData(id)()
 
         localStorage.setItem(STORE_KEY + id + '/v', VERSION)
@@ -39,7 +42,11 @@ export const setPersistedData = id => {
 
         // "" is the value of a field without tags, and is saved too
         if( data !== undefined && key ){
-            try{ localStorage.setItem(STORE_KEY + id + customKey, persistedData) }
+            try{
+                // clearPersistedData() removes the version too
+                localStorage.setItem(STORE_KEY + id + '/v', VERSION)
+                localStorage.setItem(STORE_KEY + id + customKey, persistedData)
+            }
             catch(err){ return }
 
             dispatchEvent( new Event('storage') )

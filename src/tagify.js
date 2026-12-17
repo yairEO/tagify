@@ -335,14 +335,12 @@ Tagify.prototype = {
         this.state.blockChangeEvent = true
 
         if( value === undefined ){
-            const persistedOriginalValue = this.getPersistedData('value')
+            const persistedOriginalValue = this.getPersistedData('value'),
+                  fieldValue = _s.mixMode.integrated ? this.DOM.input.textContent : this.DOM.originalInput.value
 
             // if the field already has a field, trust its the desired
             // one to be rendered and do not use the persisted one
-            if( persistedOriginalValue && !this.DOM.originalInput.value )
-                value = persistedOriginalValue
-            else
-                value = _s.mixMode.integrated ? this.DOM.input.textContent : this.DOM.originalInput.value
+            value = persistedOriginalValue && !fieldValue ? persistedOriginalValue : fieldValue
         }
 
         this.removeAllTags()
