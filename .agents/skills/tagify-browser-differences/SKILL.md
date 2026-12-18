@@ -1,6 +1,6 @@
 ---
 name: tagify-browser-differences
-description: Browser differences in Tagify - what Chromium, Firefox and WebKit, and Linux CI versus a desktop, do differently. Use when a test or a fix gives another result in one engine or one operating system, when Firefox reports "Page crashed", or when a failure appears only on CI.
+description: Browser differences in Tagify - what Chromium, Firefox and WebKit, and Linux CI versus a desktop, do differently. Use when a test or a fix gives another result in one engine or one operating system, when Firefox reports "Page crashed", when a failure appears only on CI, or before a test presses undo or redo.
 ---
 
 A result that differs per engine or machine is one of three **kinds**, and the kind decides what you write. Classify first.
@@ -34,6 +34,15 @@ A mark's condition is as narrow as the evidence. Playwright's WebKit for Windows
 - A code path that needs a Chrome-on-Android user agent is tested in Chromium only, and skipped elsewhere.
 - **Chromium and WebKit: inside a shadow root, `window.getSelection()` gives a range on the host element**, so `onPaste` injects nothing there. With `pasteAsTags: false` the paste is lost (#1591).
 - Chromium alone logs `IndexSizeError` from `getRangeAt` in one select-mode path (mark in `tests/select-mode.spec.js`).
+
+## Undo and redo
+
+Tagify has no undo of its own: Ctrl+Z and the redo keys run the browser's, and the tests check how Tagify copes (`UNDO`, `REDO` and `ALL_UNDO_KEYS` in `fixtures.js`; the groups `undo and redo` of `tests/keyboard.spec.js` and `tests/mix-mode.spec.js`).
+
+- **Trait: Playwright's WebKit redoes only with Ctrl+Shift+Z.** Ctrl+Y does nothing there, on Windows and on CI's Linux; Chromium and Firefox redo with both. `REDO` names the engine per key.
+- **Chromium splits text typed key by key into undo steps** by the time between the keys, so one undo removes a varying part of it. A test that undoes typed text types it with `page.keyboard.insertText()`: one call, one step, in every engine.
+- **What Tagify changes itself is outside the browser's history**: a tag made by Enter or from a suggestion, a tag removed by Backspace or its ×. Undo and redo then replay the typed steps around it, and the engines replay them in different places (three marks in the groups above).
+- **Defect, decision 52:** in WebKit, about 1 run in 15, undo puts deleted mix-mode tags back in the page but not in `tagify.value`. It shows too rarely for a mark: the tests that reach it are skipped in WebKit (`UNDO_IN_WEBKIT` in `tests/mix-mode.spec.js`).
 
 ## Linux CI versus a desktop
 
