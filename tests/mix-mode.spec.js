@@ -1068,6 +1068,20 @@ test.describe('addTags()', () => {
         await expect(t.original).toHaveValue(containing('[[{"value":"x"}]]'))
     })
 
+    test('injectAtCaret() puts a tag at the caret of the focused field, and fires no "add"', async ({ mount }) => {
+        const t = await mount('<textarea>hello world</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret({ text: 'hello ' })
+
+        // the message differs per engine, the name does not
+        const thrown = await t.run(tagify => { try { tagify.injectAtCaret(tagify.createTagElem({ value: 'x' })) } catch (error) { return error.name } })
+
+        expect(thrown).toBeUndefined()
+        await t.expectTags('x')
+        await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"x"}]]world'))
+        expect(await t.events('add')).toEqual([])
+    })
+
     test('#1301 #1148 addMixTags() and then addTags() add both tags in that order', async ({ mount }) => {
         const t = await mount('<textarea>hello </textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/ }))
 
