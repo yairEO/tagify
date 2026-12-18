@@ -46,7 +46,7 @@ Patch 01 removes 10 `test.fail` calls together with the defects, and narrows an 
 
 The ticks of this group go in with the commit of the archive.
 
-- [ ] 3.0 **(orchestrator)** Have the diff reviewed by an agent that did not write it, briefed as `.agents/skills/tagify-review/SKILL.md` says. Fix each finding with a test that fails without its fix, as a new patch in `R`.
+- [x] 3.0 **(orchestrator)** Have the diff reviewed by an agent that did not write it, briefed as `.agents/skills/tagify-review/SKILL.md` says. Fix each finding with a test that fails without its fix, as a new patch in `R`. (2026-12-18: no defect in the code; 5 sentences of the README and the release notes corrected, one test added for the second argument of `insertAfterTag()`, `R/03-review-findings.patch`; the rest in `design.md`, "Left out".)
 - [ ] 3.1 **(orchestrator)** Prove the fix: `pnpm run test:fix "given as a Node" "at the caret of the focused field" "right after the text of a field that never had the focus" "#709" "replaces the content, and fires no" "of a saved text on" "in a field never focused the tag" "its index and its data" "the tag element and the data of the tag" "of a tag element into a field" "leaves Enter to the program, whose addTags"`. The titles match 26 tests per engine. Verify: it exits 0 and prints `The fix is proven`.
 - [ ] 3.2 **(maintainer)** Confirm the release notes in `design.md`.
 - [ ] 3.3 **(orchestrator)** Push, and open the pull request into `next`. Once CI is green, archive this change as the last commit of the same pull request, in the same round. The archive merges the requirements into the existing `openspec/specs/mix-mode/spec.md`, whose "Purpose" is written already.
