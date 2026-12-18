@@ -22,25 +22,25 @@ Patch 01 removes 10 `test.fail` calls together with the defects, and narrows an 
 
 - [x] 0.1 Scenarios first: the 17 added tests were run on today's code in the three engines before the fix was written. With the marks removed, each failed for the reason of its mark, as did the 5 tests marked before; each part of patch 01 fails a test when it is broken on purpose. (2026-12-17; `design.md`, "Evidence".)
 - [x] 0.2 **(maintainer)** Answer the six questions. (2026-12-17: the six recommendations; `design.md`, "Answers of the maintainer".)
-- [ ] 0.3 **(orchestrator)** Have the plan checked by agents that did not write it: one checks every fact against the code and the patches, and a cheaper model applies tasks 0.5 to 2.2 literally in a throwaway worktree.
+- [x] 0.3 **(orchestrator)** Have the plan checked by agents that did not write it: one checks every fact against the code and the patches, and a cheaper model applies tasks 0.5 to 2.2 literally in a throwaway worktree. (2026-12-18. The agent checking the facts stalled and was stopped; the orchestrating session checked them instead: 2 counts were wrong (10 `test.fail` calls removed, not 11; 9 marks left, not 8), the scenario row was named "section 5", one release-notes line claimed too much, and one effect was unstated (`injectAtCaret()` in a focused field); all corrected. A cheaper model applied tasks 0.5 to 2.2 literally: its first run stopped at 1.2 on the wrong count, as rule 3 says; the second held every Verify, with nothing ambiguous beyond `;` between commands.)
 - [x] 0.4 **(orchestrator)** Create the branch `fix/mix-mode-adding` from `origin/next` with two commits: `chore: Let test:fix repeat the tests of the title 10 times`, then this change folder with the 17 added tests and the two changed ones of `tests/mix-mode.spec.js` and `tests/events.spec.js`.
-- [ ] 0.5 Run `git status --short`, then `git diff --name-only origin/next HEAD`. Verify: the first prints nothing, or only this file once a task is ticked; the second lists `.agents/skills/tagify-fix-known-defect/SKILL.md`, `.agents/skills/tagify-testing/SKILL.md`, `README.md`, `tests/events.spec.js`, `tests/mix-mode.spec.js`, `tests/support/test-fix.mjs` and files under `openspec/changes/fix-mix-mode-adding/`, nothing else.
-- [ ] 0.6 Run `openspec validate fix-mix-mode-adding --strict`. Verify: it exits 0.
-- [ ] 0.7 Run `git apply --check openspec/changes/fix-mix-mode-adding/reference/01-fix.patch`. Verify: it exits 0.
+- [x] 0.5 Run `git status --short`, then `git diff --name-only origin/next HEAD`. Verify: the first prints nothing, or only this file once a task is ticked; the second lists `.agents/skills/tagify-fix-known-defect/SKILL.md`, `.agents/skills/tagify-testing/SKILL.md`, `README.md`, `tests/events.spec.js`, `tests/mix-mode.spec.js`, `tests/support/test-fix.mjs` and files under `openspec/changes/fix-mix-mode-adding/`, nothing else.
+- [x] 0.6 Run `openspec validate fix-mix-mode-adding --strict`. Verify: it exits 0.
+- [x] 0.7 Run `git apply --check openspec/changes/fix-mix-mode-adding/reference/01-fix.patch`. Verify: it exits 0.
 
 ## 1. The fix
 
-- [ ] 1.1 Run `git apply openspec/changes/fix-mix-mode-adding/reference/01-fix.patch`. Verify: it exits 0.
-- [ ] 1.2 Run `pnpm run check:tests`. Verify: it exits 0 and its last line is `9 marks (test.fail calls) in tests/*.spec.js`.
-- [ ] 1.3 Run `TEST 1.3` (about 2 minutes). Verify: it exits 0, `COUNT 1.3 "1203 passed"` and `COUNT 1.3 "6 skipped"`.
-- [ ] 1.4 Run `pnpm test > ../fix-mix-mode-adding-1.4.txt` (about 2 minutes). Verify: it exits 0, and `grep -c "failed" ../fix-mix-mode-adding-1.4.txt` prints `0` (that `grep` exits 1 when it finds nothing: here the printed `0` is the check).
-- [ ] 1.5 **(orchestrator)** Commit `src/` and `tests/` as `fix!: Add mix-mode tags at the caret or at the end of the text, and fire "add" for each tag`.
+- [x] 1.1 Run `git apply openspec/changes/fix-mix-mode-adding/reference/01-fix.patch`. Verify: it exits 0.
+- [x] 1.2 Run `pnpm run check:tests`. Verify: it exits 0 and its last line is `9 marks (test.fail calls) in tests/*.spec.js`.
+- [x] 1.3 Run `TEST 1.3` (about 2 minutes). Verify: it exits 0, `COUNT 1.3 "1203 passed"` and `COUNT 1.3 "6 skipped"`.
+- [x] 1.4 Run `pnpm test > ../fix-mix-mode-adding-1.4.txt` (about 2 minutes). Verify: it exits 0, and `grep -c "failed" ../fix-mix-mode-adding-1.4.txt` prints `0` (that `grep` exits 1 when it finds nothing: here the printed `0` is the check).
+- [x] 1.5 **(orchestrator)** Commit `src/` and `tests/` as `fix!: Add mix-mode tags at the caret or at the end of the text, and fire "add" for each tag`.
 
 ## 2. Records
 
-- [ ] 2.1 Run `git apply openspec/changes/fix-mix-mode-adding/reference/02-records.patch`. Verify: it exits 0.
-- [ ] 2.2 Run `pnpm run check:tests`. Verify: it exits 0.
-- [ ] 2.3 **(orchestrator)** Commit `README.md`, `decisions.md`, `MIX-MODE.md` and the ticks in this file as `docs: Record the fix of adding tags in mix mode`.
+- [x] 2.1 Run `git apply openspec/changes/fix-mix-mode-adding/reference/02-records.patch`. Verify: it exits 0.
+- [x] 2.2 Run `pnpm run check:tests`. Verify: it exits 0.
+- [x] 2.3 **(orchestrator)** Commit `README.md`, `decisions.md`, `MIX-MODE.md` and the ticks in this file as `docs: Record the fix of adding tags in mix mode`.
 
 ## 3. Against everything
 

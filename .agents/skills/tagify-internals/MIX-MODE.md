@@ -27,7 +27,9 @@ Other mix-mode settings set in `applySettings`: `delimiters` is `null` unless gi
 
 ## Adding
 
-`addTags` hands mix mode to `addMixTags`. With a `prefix` in the data, or a `state.tag` being typed, `prefixedTextToTag` swaps the typed `@text` for the tag (`replaceTextWithNode` splits the text node at the caret), or appends it to the end when no tag is being typed. Otherwise `appendMixTags` inserts at `state.selection.range`, the caret saved by `setStateSelection()` (on `dropdown.show()` and on blur; `dropdown.hide()` clears it), or appends to the end. `addTags()` on a field that never had the focus is a mark (decision 47). The `add` detail differs between these paths (a mark in `events.spec.js`).
+`addTags` hands mix mode to `addMixTags`. With a `prefix` in the data, or a `state.tag` being typed, `prefixedTextToTag` swaps the typed `@text` for the tag (`replaceTextWithNode` splits the text node at the caret), or inserts it at the end of the text, before the trailing `<br>`, when no tag is being typed. Otherwise `appendMixTags` inserts at `state.selection.range`, the caret saved by `setStateSelection()` (on `dropdown.show()` and on blur; `dropdown.hide()` clears it), or at the caret of the moment when the selection is in the input (it saves it first), or else at the end of the text, before the trailing `<br>`. Both fire `add` once for each tag with `tag`, `index` and `data`, as in normal mode; what `injectAtCaret()` inserts fires none. A Node in `mixMode.insertAfterTag` survives the merge of the settings only because `applySettings` puts it back, and `insertAfterTag()` inserts a copy of it for each tag.
+
+`parseMixTags()` empties `value` first, unless `skipDOM`. Its `innerHTML` removes the trailing `<br>` in the same record as the rest, which `onInputDOMChange` tells from a deleted line break by `record.previousSibling`: it removes a last tag for a removed `<br>` only when that `<br>` came right after it.
 
 ## Removing
 
