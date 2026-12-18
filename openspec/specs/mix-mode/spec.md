@@ -151,7 +151,7 @@ In mix mode with the setting `delimiters`, a delimiter typed after a value SHALL
 - **THEN** the field holds `hi `, the tag `foo`, and `,x`
 
 ### Requirement: A tag added by a method goes to the caret, or to the end of the text
-`addTags()` and `addMixTags()` SHALL put the tags at the saved caret, or at the caret of a focused field when none is saved, and SHALL NOT throw. On a field without a caret they, and `injectAtCaret()`, SHALL put the tag at the end of the text, on its line, before the line break that ends the content (decision 47, #709).
+`addTags()`, `addMixTags()` and `injectAtCaret()` without a range SHALL put the tags at the caret of the focused field, or else at the caret saved last, each only when it is in the input and not in the text of a tag being edited, and SHALL NOT throw. Otherwise they SHALL put the tag at the end of the text, on its line, before the line break that ends the content (decision 47, #709).
 
 #### Scenario: The caret of a focused field
 - **WHEN** a field holds `hello world`, the caret is placed after `hello ` without opening the list, `addMixTags(['x'])` is called and `Z` typed
@@ -160,6 +160,14 @@ In mix mode with the setting `delimiters`, a delimiter typed after a value SHALL
 #### Scenario: A field that never had the focus
 - **WHEN** a field holds `hello` and `addTags(['x', 'y'])` is called, then `Z` typed
 - **THEN** the field is `hello[[{"value":"x"}]] [[{"value":"y"}]] Z`, with no line break before the tags
+
+#### Scenario: The caret moved after an earlier add
+- **WHEN** a field holds `hello world`, `addTags(['x'])` is called with the caret after `hello `, then the caret is placed after `wor` and `addTags(['y'])` is called
+- **THEN** the field is `hello [[{"value":"x"}]] wor[[{"value":"y"}]] ld`, with a no-break space after each tag
+
+#### Scenario: A tag being edited
+- **WHEN** the tag `a` of `hello [[a]] world` is being edited, also after the suggestions were shown for it, and `addTags(['x'])` is called
+- **THEN** `x` is a tag of its own in the input, not inside `a`
 
 ### Requirement: A Node as `mixMode.insertAfterTag` follows each tag
 A Node given as `mixMode.insertAfterTag` SHALL follow each new tag as its own copy (decision 42).

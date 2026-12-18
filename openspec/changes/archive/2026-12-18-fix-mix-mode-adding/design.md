@@ -50,6 +50,15 @@ Emptying `value` showed a second cause. `innerHTML` replaces the trailing `<br>`
 
 *Rejected: end the new content with a `<br>` when the old content ended with one, as `loadOriginalValues()` ends it.* `getMixedTagsAsString()` writes it as `\r\n`, and "FAQ: Writing to tagify textarea, parseMixTags() of a saved text on a textarea that already holds the saved text shows its text and its tags", which pins the field to the saved text, fails in the three engines. Ending every content with one would also change what "parseMixTags() and getMixedTagsAsString() are inverse" pins (not run).
 
+### 6. A caret that moved, and a tag being edited (the ponytail review, 2026-12-18)
+
+A review with `/ponytail:ponytail-review` after the archive found two faults of section 1, each confirmed by a test in the three engines:
+
+- **The saved caret won over the caret of the moment.** `appendMixTags()` used `state.selection` whenever it was set, and every insert sets it (`injectAtCaret()` saves the caret after inserting), as do the list and the blur. A `Range` from `getRangeAt(0)` stays where it was when the user moves the caret, so a second `addTags()` after the caret moved went next to the first tag. `injectAtCaret()` without a range read `state.selection` the same way.
+- **The caret in the text of a tag being edited counted as a caret in the input**, so `addTags()` during an edit put the new tag inside the edited one. With the list shown during the edit, the saved caret is inside that text too, which nested the tag on `next` already.
+
+**Decision.** One method, `getMixInsertRange()`, says where a node added without a range goes, and `injectAtCaret()` and `appendMixTags()` both ask it: the caret of the moment, saved first with `setStateSelection()`, or else the caret saved last, each only when its start is in the input and not inside a tag; otherwise `null`, the end of the text. A caret saved outside the field therefore sends the node to the end of the text, where `injectAtCaret()` inserted nothing before (finding 4 of that review). An explicit `range` of `injectAtCaret()` is used as before, with its check against `DOM.scope` ("#1466 injectAtCaret() with a range outside the field inserts nothing").
+
 ## Evidence
 
 Run on 2026-12-17 in Playwright's Chromium, Firefox and WebKit, on `origin/next` at f33941d9 (with `reference/01-fix.patch` where it says so):
@@ -70,6 +79,10 @@ Run on 2026-12-17 in Playwright's Chromium, Firefox and WebKit, on `origin/next`
 | `transformTag` upper-casing the value, a suggestion chosen with Enter and `addTags(['bart'])`, on the branch, in Chromium | `e.detail.data.value` of the two `add` events is `HOMER` and `BART` |
 | "injectAtCaret() puts a tag at the caret of the focused field, and fires no "add"", added after the proof | fails on `origin/next`'s `src/` with `IndexSizeError` in the three engines; on the branch 30 passed (10 times in each engine) and 10 passed against the bundle |
 | 12 user edits around a tag that ends the text (2026-12-18), with a probe in `onInputDOMChange` that records each time the condition of 2021 (without `record.previousSibling`) holds, run with that condition and with the narrowed one, in the three engines: a tag alone on a new line with the caret after it and Backspace (the case its comment names), Delete, Backspace twice, Backspace before the tag; a tag at the end of a line with Backspace, Enter then Backspace once and twice, Enter then undo; select all then Backspace or cut; text after a tag on its own line removed with Backspace; two lines of tags with Backspace | the condition of 2021 holds in none of the 72 runs, and every result is the same under both conditions: since #1482, `onKeydown` removes a tag next to the caret before the browser edits the content. So no user edit tried reaches the branch, only `parseMixTags()` did, and no test can pin the narrowing; "#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag" pins the outcome of the case it was written for |
+| `/ponytail:ponytail-review` of #1601 by a fresh agent, by reading | the two faults of section 6, a caret saved outside the field that `injectAtCaret()` ignored, and 3 smaller points (a backward selection made by script, the end-of-text code written twice, `addTags()` with a `prefix` adding only the first tag, which was so before) |
+| The 5 tests of section 6 on the branch before it (a680be51) | the 15 runs fail in the three engines: the second tag next to the first, `x` inside `a` (its text `ax `), nothing inserted for a caret saved outside |
+| Section 6, the four spec files in the three engines; the whole suite in Chromium | 1,224 passed, 6 skipped; 1,344 passed, 18 skipped |
+| Section 6 with one part broken on purpose: no caret of the moment; no check for a tag; a saved caret taken anywhere | each fails its own tests in the three engines (6 runs each) |
 | `pnpm run test:fix` at `53e4f26e`, with the 12 titles of task 3.1 and 10 repeats | `The fix is proven`: 1,080 runs of the 27 tests of the titles, then 5,339 passed and 85 skipped in the three engines and against the bundle |
 
 Every added test fails today. Every part of the patch is pinned by a test that fails without it.
@@ -81,11 +94,10 @@ Every added test fails today. Every part of the patch is pinned by a test that f
 - **`addTags()` with a `prefix` on a field that never had the focus** does not move the focus into it, unlike `addTags()` without one. As today.
 - **`createInvalidTags: false`** still makes `addMixTags()` and `prefixedTextToTag()` read `.tagElm` of nothing, and throw on a refused value (`tagify-internals`, "Known gaps").
 - **What the review found that was there before, or is suspected without a test that can show it** (2026-12-18):
-  - `appendMixTags()` takes the selection in the input for the caret of a focused field without checking the focus. A browser that keeps the selection after the focus moved (suspected: Firefox) then gets its caret placed in the input; the code before also took the focus there (`DOM.input.focus()`).
+  - `getMixInsertRange()` takes the selection in the input for the caret of a focused field without checking the focus. A browser that keeps the selection after the focus moved (suspected: Firefox) then gets its caret placed in the input; the code before also took the focus there (`DOM.input.focus()`).
   - `prefixedTextToTag()` places the caret from a timer, after `add`, so a listener of `add` that focuses another field loses its caret. As before.
   - A Node from another frame fails `instanceof Node`, and the merge still flattens it.
   - Text or tags selected in a focused field are replaced by the tag (`range.deleteContents()` in `injectAtCaret`), and the tags removed that way fire no `remove`. A selection saved on blur did the same before.
-  - A caret saved on blur is used before the caret of the moment, so after the field is focused again with the list never opened, `addTags()` from a button that does not take the focus adds at the old caret, where the saved range does not follow the selection.
   - A tag given with a `prefix` to a focused field goes at the end of the text and takes the caret there, not at the caret.
 - **The trailing line break of the field** (#983) stays: the `<br>` that ends the content is written as `\r\n` once Tagify adds it.
 
@@ -97,7 +109,7 @@ Every added test fails today. Every part of the patch is pinned by a test that f
 
 ## Release notes
 
-Confirmed by the maintainer on 2026-12-18, after a check of every line against the code, which split the first item, added `injectAtCaret()` to the first fix, and removed three claims that were not true everywhere.
+Changed after the ponytail review of 2026-12-18 (the first fix, and the line on a tag being edited): to be confirmed again. Before that, confirmed by the maintainer on 2026-12-18, after a check of every line against the code, which split the first item, added `injectAtCaret()` to the first fix, and removed three claims that were not true everywhere.
 
 > **Breaking**
 > - **Mix mode: `add` fires once for each tag, with the tag element and its data**, as in normal mode: `e.detail.tag` is the tag element, `e.detail.index` its position in `tagify.value`, and `e.detail.data` its data after `transformTag`. The `onAdd` prop of the React wrapper gets the same event. Before:
@@ -106,7 +118,8 @@ Confirmed by the maintainer on 2026-12-18, after a check of every line against t
 > - **`injectAtCaret()` no longer fires `add`.** Before, it fired `add` (with `e.detail.tags`) for an element it inserted into a field without a saved caret position, and nothing otherwise. To add a tag with its event, use `addTags()`.
 >
 > **Fixed** (all in mix mode)
-> - **`addTags()`, `addMixTags()` and `injectAtCaret()` add at the caret of a focused field.** Before, they used the caret only when Tagify had saved it, for example while the suggestions list was shown; otherwise they threw an `IndexSizeError` (`addTags()` then listed the tag in `tagify.value` without showing it) or put the tag on a new line at the end. A tag given with a `prefix` takes the place of the value being typed after the `pattern` character, if there is one, and otherwise still goes at the end of the text.
+> - **`addTags()`, `addMixTags()` and `injectAtCaret()` add at the caret of a focused field, wherever the user moved it.** Without one they use the caret Tagify saved last (when the field lost the focus, or while the suggestions list was shown), and otherwise add at the end of the text. Before, a saved caret was used even after the user had moved the caret, so a second tag landed next to the first one; without a saved caret they threw an `IndexSizeError` (`addTags()` then listed the tag in `tagify.value` without showing it) or put the tag on a new line at the end; and `injectAtCaret()` inserted nothing when the saved caret was outside the field. A tag given with a `prefix` takes the place of the value being typed after the `pattern` character, if there is one, and otherwise still goes at the end of the text.
+> - **A tag added while another tag is being edited is no longer put inside that tag.** Before, it was when the suggestions had been shown during the edit.
 > - **A tag added to a field without a caret, such as one that never had the focus, goes right after the text, on the same line** (#709). That holds for `addTags()`, `addMixTags()` and `injectAtCaret()`, and for a tag given with a `prefix`. Before, a line break came before it.
 > - **`mixMode.insertAfterTag` given as a DOM node works**: each tag is followed by its own copy of the node (`cloneNode(true)`, which does not copy event listeners). Before, adding a tag threw a `TypeError`.
 > - **`parseMixTags()` replaces the tags of the field together with its text.** Before, on a field that already had tags, the old tags stayed in `tagify.value`, and a tag that was already there appeared as raw text (`[[{"value":"a"}]]`) unless `duplicates: true`. On any field that had content, a tag that ended the new text was dropped from `tagify.value` and from the textarea while it still showed. As before, it fires no `add`, `remove` or `change`.
