@@ -273,6 +273,23 @@ Tagify.prototype = {
     },
 
     /**
+     * in mix mode, where a node added without a range goes: the caret of the moment, or else the caret saved last,
+     * each only when it is in the input and not in the text of a tag being edited
+     * @returns {Range|null} [null: at the end of the text]
+     */
+    getMixInsertRange(){
+        var selection = window.getSelection(),
+            isInInput = range => !!range && this.DOM.input.contains(range.startContainer)
+                && !(range.startContainer.nodeType == 1 ? range.startContainer : range.startContainer.parentElement).closest(this.settings.classNames.tagSelector);
+
+        // a saved Range stays where it was when the caret moves
+        if( selection.rangeCount && isInInput(selection.getRangeAt(0)) )
+            this.setStateSelection()
+
+        return isInInput(this.state.selection?.range) ? this.state.selection.range : null
+    },
+
+    /**
      * Get specific CSS variables which are relevant to this script.
      * The result is saved on the instance in "this.CSSVars"
      */
@@ -730,7 +747,7 @@ Tagify.prototype = {
      * @param {Object} selection [optional range Object. must have "anchorNode" & "anchorOffset"]
      */
     injectAtCaret( injectedNode, range ){
-        range = range || this.state.selection?.range
+        range = range || this.getMixInsertRange()
 
         if( typeof injectedNode === 'string' )
             injectedNode = document.createTextNode(injectedNode)
@@ -1769,19 +1786,11 @@ Tagify.prototype = {
 
     appendMixTags( node, addedTags ) {
         const DOCUMENT_FRAGMENT_NODE = 11
-        const savedRange = this.state.selection?.range
-        const hasSavedSelection = !!savedRange && this.DOM.scope.contains(savedRange.startContainer)
         const insertedNodes = node
             ? (node.nodeType === DOCUMENT_FRAGMENT_NODE ? Array.prototype.slice.call(node.childNodes) : [node])
             : []
 
-        // the caret of a focused field is saved only when the list opens: without it, the caret of the moment
-        const hasCaret = !hasSavedSelection && this.DOM.input.contains(window.getSelection().anchorNode)
-
-        if( hasCaret )
-            this.setStateSelection()
-
-        if( hasSavedSelection || hasCaret ){
+        if( this.getMixInsertRange() ){
             this.injectAtCaret(node)
         }
         else{
