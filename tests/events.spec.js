@@ -787,8 +787,6 @@ test.describe('focus, typing and editing', () => {
     })
 
     test('in mix mode, "add" gives the tag element and the data of the tag, for a tag chosen from the list and for one added with addMixTags()', async ({ mount, page }) => {
-        test.fail(true, 'for the typed tag `detail.tag` is not an element (a copy of an internal `{tagElm, tagData}` object) and there is no `index`; for `addMixTags()` the detail has only `tags` (a list of such objects), no `tag` and no `data`')
-
         const t = await mount('<textarea></textarea>', el => {
             window.adds = []
 
@@ -834,8 +832,6 @@ test.describe('focus, typing and editing', () => {
 
     for (const [how, text, settings, act, expected] of mixAdds)
         test(`in mix mode, "add" fires once for each tag, with the tag element, its index and its data, for ${how}`, async ({ mount, page }) => {
-            test.fail(true, 'a typed tag, a chosen suggestion and a tag given with a `prefix` fire `add` with `detail.tag` an internal `{tagElm, tagData}` object and no `index`; `addTags()` of values without a prefix fires one `add` with only `detail.tags`')
-
             const t = await mount(`<textarea>${text}</textarea>`, (el, settings) => {
                 window.adds = []
 
@@ -856,8 +852,6 @@ test.describe('focus, typing and editing', () => {
         })
 
     test('in mix mode, injectAtCaret() of a tag element into a field that never had the focus fires no "add"', async ({ mount }) => {
-        test.fail(true, 'with no saved caret `appendMixTags` fires `add` with `detail.tags`, the inserted elements')
-
         const t = await mount('<textarea>hello</textarea>', el => new Tagify(el, { mode: 'mix' }))
 
         await t.run(tagify => { tagify.injectAtCaret(tagify.createTagElem({ value: 'x' })) })

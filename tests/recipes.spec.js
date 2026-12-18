@@ -1097,7 +1097,7 @@ test.describe('FAQ', () => {
         // each case: the textarea, and the defect, if there is one
         const textareas = [
             ['an empty textarea', '<textarea></textarea>', null],
-            ['a textarea that already holds the saved text', `<textarea>${saved}</textarea>`, 'the input shows the raw text `hello [[{"value":"kenny"}]] and [[{"value":"stan","id":7}]] end` with no tag element, while `tagify.value` still lists both'],
+            ['a textarea that already holds the saved text', `<textarea>${saved}</textarea>`, null],
         ]
 
         for (const [textarea, html, defect] of textareas)
@@ -1347,8 +1347,6 @@ test.describe('FAQ', () => {
         })
 
         test('FAQ: Add a tag at *caret* position in *mixed mode*, in a field never focused the tag and a space go right after the text', async ({ mount, page }) => {
-            test.fail(true, 'the tag is appended after the trailing `<br>`, which turns into a line break: the textarea is `hello world\\n[[{"value":"my tag"}]]`')
-
             const t = await mount('<textarea>hello world</textarea><button>add</button>', withButton)
 
             await page.getByRole('button', { name: 'add' }).click()
