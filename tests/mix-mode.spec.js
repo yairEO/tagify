@@ -1,4 +1,4 @@
-import { test, expect, sel } from './support/fixtures'
+import { test, expect, sel, UNDO, REDO, ALL_UNDO_KEYS } from './support/fixtures'
 
 // a textarea in mix mode: text with tags in it. Typing "@" opens the suggestions.
 // The field does not hold a JSON array in this mode, so tests assert it with expect(t.original).toHaveValue(…)
@@ -2089,5 +2089,117 @@ test.describe('#1249 a delimiter typed after a value', () => {
 
         await t.expectTags()
         await expect(t.original).toHaveValue(fieldValue('hi @annull'))
+    })
+})
+
+test.describe('undo and redo', () => {
+    const FIELD = '<textarea>hello [[kenny]] and [[{"value":"stan","id":7}]] end</textarea>'
+    const RESTORED = 'hello [[{"value":"kenny"}]] and [[{"value":"stan","id":7}]] end'
+    // a mark would fail the run whenever the defect does not show
+    const UNDO_IN_WEBKIT = 'decision 52: in WebKit, about 1 run in 15, the undone tags are back in the page but not in `tagify.value`'
+
+    for (const { key, noRedoIn } of REDO) {
+        test(`undo brings back the text and the tags of a deleted selection with their data, and redo with ${key} removes them again and fires "remove" for each`, async ({ mount, page, browserName }) => {
+            test.skip(browserName == noRedoIn, `${key} redoes nothing in ${browserName}`)
+            test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
+            const t = await mount(FIELD, mix)
+
+            await t.caret('end')
+            await page.keyboard.press('ControlOrMeta+a')
+            await page.keyboard.press('Delete')
+            await t.expectTags()
+            await t.forgetEvents()
+
+            await page.keyboard.press(UNDO)
+            await t.expectTags('kenny', 'stan')
+            await expect(t.input).toHaveText('hello kenny and stan end')
+            await expect(t.original).toHaveValue(fieldValue(RESTORED))
+            expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'kenny' }, { value: 'stan', id: 7 }])
+
+            await page.keyboard.press(key)
+            await t.expectTags()
+            await expect(t.original).toHaveValue(fieldValue(''))
+            expect((await t.events('remove')).map(event => event.data)).toEqual([{ value: 'kenny' }, { value: 'stan', id: 7 }])
+        })
+
+        test(`undo, and redo with ${key}, of text typed after a tag change only that text`, async ({ mount, page, browserName }) => {
+            test.skip(browserName == noRedoIn, `${key} redoes nothing in ${browserName}`)
+            test.fail(browserName != 'firefox', 'the undo leaves a second line break, and the redo puts the text on a new line after the tag')
+            const t = await mount('<textarea>hello [[kenny]]</textarea>', mix)
+
+            await t.caret('end')
+            await page.keyboard.insertText(' world')
+            await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"kenny"}]] world'))
+
+            await page.keyboard.press(UNDO)
+            await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"kenny"}]]'))
+
+            await page.keyboard.press(key)
+            await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"kenny"}]] world'))
+            await t.expectTags('kenny')
+        })
+
+        test(`after a suggestion became a tag, undo and then redo with ${key} give back the text and the tag as they were`, async ({ mount, page, browserName }) => {
+            test.skip(browserName == noRedoIn, `${key} redoes nothing in ${browserName}`)
+            test.fail(true, 'the redo types the replaced "@k" again: before the tag in Chromium and Firefox, on a new line after it in WebKit')
+            const t = await mount('<textarea></textarea>', mix)
+
+            await t.caret('end')
+            await page.keyboard.insertText('hi ')
+            await page.keyboard.insertText('@k')
+            await listShown(t)
+            await t.suggestion('kenny').click()
+            await caretAfterTag(t, 'kenny')
+            await t.expectTags('kenny')
+            await expect(t.input).toHaveText(/^hi kenny\s*$/)
+
+            await page.keyboard.press(UNDO)
+            await page.keyboard.press(key)
+
+            await t.expectTags('kenny')
+            await expect(t.input).toHaveText(/^hi kenny\s*$/)
+            // the no-break space after the tag reaches the field only with its next update
+            await expect(t.original).toHaveValue(new RegExp(`^${escapeRegExp('hi [[{"value":"kenny","prefix":"@"}]]')}\\s*$`))
+        })
+    }
+
+    test('after undo brought tags back, a blur fires "change" with the restored field', async ({ mount, page, browserName }) => {
+        test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
+        const t = await mount(FIELD + '<button>outside</button>', mix)
+
+        await t.caret('end')
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.press('Delete')
+        await page.keyboard.press(UNDO)
+        await t.expectTags('kenny', 'stan')
+        await page.locator('button').focus()
+
+        await expect(t.original).toHaveValue(fieldValue(RESTORED))
+        expect(await t.changes()).toEqual([await t.original.inputValue()])
+    })
+
+    test('undo and redo after Backspace removed the tag before the caret leave the text and the tags as they are', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello [[kenny]] end</textarea>', mix)
+
+        await t.caret({ after: 'kenny' })
+        await page.keyboard.press('Backspace')
+        await t.expectTags()
+
+        for (const key of ALL_UNDO_KEYS) await page.keyboard.press(key)
+
+        await t.expectTags()
+        await expect(t.original).toHaveValue(fieldValue('hello  end'))
+    })
+
+    test('undo and redo with nothing to undo change nothing and fire no event', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello [[kenny]] end</textarea>', mix)
+
+        await t.caret('end')
+        for (const key of ALL_UNDO_KEYS) await page.keyboard.press(key)
+
+        await t.expectTags('kenny')
+        await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"kenny"}]] end'))
+        expect((await t.events()).map(event => event.type).filter(type => type != 'keydown' && type != 'focus')).toEqual([])
+        expect(await t.changes()).toEqual([])
     })
 })
