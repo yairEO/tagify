@@ -20,7 +20,7 @@ Neighbouring subjects: timers, waits, the paused clock and flaky tests are `tagi
    - `pnpm exec playwright test tests/<area>.spec.js --project=chromium --project=firefox --project=webkit` exits 0;
    - the summary counts every test as passed: a marked test that fails as expected is listed with the failure sign (`x` or `✘`) and still counts as passed;
    - `pnpm run check:tests` exits 0;
-   - every new test of something that works has been seen **red**: on the code before the fix, or with a bug put into `src/` on purpose and taken out again. The title claims only what went red: a test titled "a removed tag stays for 500 ms" read the number, and would have passed with the tag gone at once (#1587).
+   - every new test of something that works has been seen **red**: on the code before the fix, or with a bug put into `src/` on purpose and taken out again. The title claims only what went red: a test titled "a removed tag stays for 500 ms" read the number, and would have passed with the tag gone at once (#1587). A test that asserts nothing happened (no event, no change, the same tags) also shows that its action reached Tagify: a `keydown` among `t.events()`, the focus inside the field, or another effect of the same action. Keys pressed after an edit was confirmed with Enter went to the page, and the test of their undo passed whatever Tagify did (#1602).
 
 ## Known defects: the mark
 
