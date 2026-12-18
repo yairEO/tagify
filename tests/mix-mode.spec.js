@@ -993,6 +993,64 @@ test.describe('addTags()', () => {
             expect(await t.events('add')).toHaveLength(1)
         })
 
+    // each row: the method, and the field after it added `x` at one caret and then `y` at another
+    const twoCarets = [
+        ['addTags', 'hello [[{"value":"x"}]]\u00a0wor[[{"value":"y"}]]\u00a0ld'],
+        ['injectAtCaret', 'hello [[{"value":"x"}]]wor[[{"value":"y"}]]ld'],
+    ]
+
+    for (const [method, field] of twoCarets)
+        test(`${method}() adds at the caret of the moment in the focused field, also after an earlier add saved another caret`, async ({ mount }) => {
+            const t = await mount('<textarea>hello world</textarea>', el => new Tagify(el, { mode: 'mix' }))
+            const add = value => t.run((tagify, [method, value]) => {
+                method == 'addTags' ? tagify.addTags([value]) : tagify.injectAtCaret(tagify.createTagElem({ value }))
+            }, [method, value])
+
+            await t.caret({ text: 'hello ' })
+            await add('x')
+            await t.caret({ text: 'wor' })
+            await add('y')
+
+            await t.expectTags('x', 'y')
+            await expect(t.original).toHaveValue(fieldValue(field))
+        })
+
+    // each row: the edit, its settings, and what is typed in the tag before addTags(). With the list shown, Tagify saves
+    // the caret inside the text of the tag
+    const whileEditing = [
+        ['', {}, ''],
+        [', after the suggestions were shown for it', { whitelist: ['ab', 'abc'], dropdown: { enabled: 0 } }, 'b'],
+    ]
+
+    for (const [edit, settings, typed] of whileEditing)
+        test(`addTags() while a tag is being edited${edit} adds the tag outside that tag`, async ({ mount, page }) => {
+            const t = await mount('<textarea>hello [[a]] world</textarea>', (el, settings) => new Tagify(el, { mode: 'mix', ...settings }), settings)
+
+            await t.run(tagify => { tagify.editTag(tagify.getTagElms()[0]) })
+            if (typed) {
+                await page.keyboard.type(typed)
+                await t.listReady()
+            }
+            await t.run(tagify => { tagify.addTags(['x']) })
+
+            await expect.poll(() => t.run(tagify => tagify.value.map(tag => tag.value))).toContain('x')
+            expect(await t.run(tagify => tagify.getTagElms().map(tag => tag.parentNode == tagify.DOM.input))).toEqual([true, true])
+        })
+
+    test('injectAtCaret() with a caret saved outside the field puts the node at the end of the text', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello</textarea><p>other text</p>', el => new Tagify(el, { mode: 'mix' }))
+
+        await page.evaluate(() => getSelection().collapse(document.querySelector('p').firstChild, 2))
+        await t.run(tagify => {
+            tagify.setStateSelection()
+            tagify.injectAtCaret(tagify.createTagElem({ value: 'x' }))
+        })
+
+        await t.expectTags('x')
+        await expect(t.original).toHaveValue(fieldValue('hello[[{"value":"x"}]]'))
+        await expect(page.locator('p')).toHaveText('other text')
+    })
+
     test('adds the tag where the caret was when the field lost the focus', async ({ mount, page }) => {
         const t = await mount('<textarea>hello world</textarea><button>outside</button>', el => new Tagify(el, { mode: 'mix' }))
 
