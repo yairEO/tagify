@@ -1,4 +1,4 @@
-import { test, expect, sel } from './support/fixtures'
+import { test, expect, sel, UNDO, REDO, ALL_UNDO_KEYS } from './support/fixtures'
 
 const active = new RegExp(sel.dropdownItemActive.slice(1))
 
@@ -1036,4 +1036,73 @@ test.describe('accessibility', () => {
             await expect(t.suggestion('apple')).toHaveAttribute('role', 'option')
             await expect(t.dropdown).toHaveAttribute('role', 'listbox')
         })
+})
+
+test.describe('undo and redo', () => {
+    // the events other than the keys and the focus, by name
+    const fired = async t => (await t.events()).map(event => event.type).filter(type => type != 'keydown' && type != 'focus')
+
+    for (const { key, noRedoIn } of REDO) {
+        test(`undo, and redo with ${key}, of text typed in the input change only the text, and Enter then makes a tag of it`, async ({ mount, page, browserName }) => {
+            test.skip(browserName == noRedoIn, `${key} redoes nothing in ${browserName}`)
+            const t = await mount('<input value="a">')
+
+            await t.input.focus()
+            await page.keyboard.insertText('abc')
+            await page.keyboard.press(UNDO)
+            await expect(t.input).toHaveText('')
+
+            await page.keyboard.press(key)
+            await expect(t.input).toHaveText('abc')
+            await t.expectTags('a')
+
+            await t.press('Enter')
+            await t.expectTags('a', 'abc')
+        })
+
+        test(`after Enter made a tag, undo and ${key} keep the tag and put no text back in the input`, async ({ mount, page, browserName }) => {
+            test.skip(browserName == noRedoIn, `${key} redoes nothing in ${browserName}`)
+            test.fail(browserName != 'firefox', 'the redo puts the typed text back in the input twice: "abcabc"')
+            const t = await mount('<input value="a">')
+
+            await t.input.focus()
+            await page.keyboard.insertText('abc')
+            await t.press('Enter')
+            await t.expectTags('a', 'abc')
+
+            await page.keyboard.press(UNDO)
+            await expect(t.input).toHaveText('')
+            await t.expectTags('a', 'abc')
+
+            await page.keyboard.press(key)
+            await expect(t.input).toHaveText('')
+            await t.expectTags('a', 'abc')
+        })
+    }
+
+    test('undo and redo after Backspace removed a tag leave the tags and the input as they are', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">')
+
+        await t.press('Backspace')
+        await t.expectTags('a')
+        await t.forgetEvents()
+
+        for (const key of ALL_UNDO_KEYS) await page.keyboard.press(key)
+
+        await expect(t.input).toHaveText('')
+        await t.expectTags('a')
+        expect(await fired(t)).toEqual([])
+    })
+
+    test('undo and redo with nothing to undo change nothing and fire no event', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">')
+
+        await t.input.focus()
+        for (const key of ALL_UNDO_KEYS) await page.keyboard.press(key)
+
+        await expect(t.input).toHaveText('')
+        await t.expectTags('a', 'b')
+        expect(await fired(t)).toEqual([])
+        expect(await t.changes()).toEqual([])
+    })
 })

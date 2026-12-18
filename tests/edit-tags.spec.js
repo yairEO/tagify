@@ -1,4 +1,4 @@
-import { test, expect, sel } from './support/fixtures'
+import { test, expect, sel, UNDO, REDO } from './support/fixtures'
 
 const FIELD = '<input value="a,b">'
 
@@ -830,3 +830,19 @@ test("the browser's undo while editing restores the text and the validity of the
     await expect(t.tags.nth(1).locator(sel.tagText)).toHaveText('b')
     await expect(t.tags.nth(1)).not.toHaveClass(hasClass(sel.tagInvalid))
 })
+
+for (const { key, noRedoIn } of REDO)
+    test(`the browser's redo with ${key} while editing brings back the new text and the invalidity of the tag`, async ({ mount, page, browserName }) => {
+        test.skip(browserName == noRedoIn, `${key} redoes nothing in ${browserName}`)
+        const t = await mount(FIELD)
+
+        await retype(t, 'b', 'a')
+        await page.keyboard.press(UNDO)
+        await expect(t.tags.nth(1)).not.toHaveClass(hasClass(sel.tagInvalid))
+
+        await page.keyboard.press(key)
+
+        await expect(t.tags.nth(1).locator(sel.tagText)).toHaveText('a')
+        await expect(t.tags.nth(1)).toHaveClass(hasClass(sel.tagInvalid))
+        await expect(editing(t)).toHaveCount(1)
+    })

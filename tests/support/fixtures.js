@@ -13,6 +13,14 @@ export const ORIGIN = 'http://tagify.localhost'
 // CSS selectors of every class name Tagify uses, e.g. sel.tag is ".tagify__tag"
 export const sel = Object.fromEntries(Object.entries(defaults.classNames).map(([key, value]) => [key, '.' + value]))
 
+// the browser's own undo, and its redo keys. Tagify has no undo of its own: these test how it copes with the browser's.
+// Each row of REDO: a redo key, and the engine in which that key redoes nothing (Playwright's WebKit redoes only with
+// Shift). Type text for these tests with page.keyboard.insertText(), which is one step to undo: Chromium splits text
+// typed key by key into steps by the time between the keys
+export const UNDO = 'ControlOrMeta+z'
+export const REDO = [{ key: 'ControlOrMeta+Shift+z' }, { key: 'Control+y', noRedoIn: 'webkit' }]
+export const ALL_UNDO_KEYS = [UNDO, ...REDO.map(redo => redo.key)]
+
 async function serve(route) {
     let file = path.join(ROOT, decodeURIComponent(new URL(route.request().url()).pathname))
 
