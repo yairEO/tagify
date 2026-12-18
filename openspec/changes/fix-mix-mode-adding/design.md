@@ -65,6 +65,8 @@ Run on 2026-12-17 in Playwright's Chromium, Firefox and WebKit, on `origin/next`
 | `reference/01-fix.patch`, the same four files | 1,203 passed, 6 skipped |
 | `reference/01-fix.patch`, the whole suite in the three engines | 3,997 passed, 68 skipped; no marked test passed unexpectedly |
 | `reference/01-fix.patch` with one part broken on purpose, the tests matching `given as a Node\|parseMixTags\(\)` in the three engines | without the copy of the Node: "…follows each of two tags added with addTags()" fails (3); without the condition in `onInputDOMChange`: the `duplicates: true` row (3) and the "twice" row in WebKit fail; without emptying `value`: the 3 `parseMixTags()` rows and the FAQ row fail (12) |
+| A review of the diff by an agent that did not write it, by reading, with `.agents/skills/tagify-review/SKILL.md` | no defect in the code; 3 README sentences and 2 release-notes sentences that claimed too much (corrected); one rule no test pinned, that a node given as the second argument of `insertAfterTag()` is not copied (patch 03 adds the test); the rest under "Left out" |
+| The test of patch 03 | passes in the three engines; fails in the three when `insertAfterTag()` always copies |
 
 Every added test fails today. Every part of the patch is pinned by a test that fails without it.
 
@@ -74,13 +76,20 @@ Every added test fails today. Every part of the patch is pinned by a test that f
 - **The order of `tagify.value` for a tag typed before another tag.** `prefixedTextToTag()` appends to `value` (`postProcessNewTagNode()`), so its `index` is that of the end of `value`, not of its place in the text. As today.
 - **`addTags()` with a `prefix` on a field that never had the focus** does not move the focus into it, unlike `addTags()` without one. As today.
 - **`createInvalidTags: false`** still makes `addMixTags()` and `prefixedTextToTag()` read `.tagElm` of nothing, and throw on a refused value (`tagify-internals`, "Known gaps").
+- **What the review found that was there before, or is suspected without a test that can show it** (2026-12-18):
+  - `appendMixTags()` takes the selection in the input for the caret of a focused field without checking the focus. A browser that keeps the selection after the focus moved (suspected: Firefox) then gets its caret placed in the input; the code before also took the focus there (`DOM.input.focus()`).
+  - `prefixedTextToTag()` places the caret from a timer, after `add`, so a listener of `add` that focuses another field loses its caret. As before.
+  - A Node from another frame fails `instanceof Node`, and the merge still flattens it.
+  - Text or tags selected in a focused field are replaced by the tag (`range.deleteContents()` in `injectAtCaret`), and the tags removed that way fire no `remove`. A selection saved on blur did the same before.
+  - A caret saved on blur is used before the caret of the moment, so after the field is focused again with the list never opened, `addTags()` from a button that does not take the focus adds at the old caret, where the saved range does not follow the selection.
+  - A tag given with a `prefix` to a focused field goes at the end of the text and takes the caret there, not at the caret.
 - **The trailing line break of the field** (#983) stays: the `<br>` that ends the content is written as `\r\n` once Tagify adds it.
 
 ## Not verified
 
 - **Desktop browsers and mobile**: everything ran in Playwright's builds.
 - **A Node other than a Text node** as `insertAfterTag` (an element): read, not tested. `cloneNode(true)` copies its children, not its listeners.
-- **The user's deletion of a line break after a last tag** (the branch of `onInputDOMChange` narrowed in section 5): the whole suite passed with the condition, but whether a test reaches that branch was not checked. That the browser's record of that deletion has the tag as `previousSibling` is reasoned, not run.
+- **The user's deletion of a line break after a last tag** (the branch of `onInputDOMChange` narrowed in section 5): no test reaches that branch. With the branch removed, `mix-mode`, `recipes`, `api`, `events`, `keyboard` and `remove-tags` pass in the three engines (1,598 passed). The review suspects a deletion whose record has an empty text node between the tag and the `<br>`, which the narrowed condition would no longer handle. That the browser's record of that deletion has the tag as `previousSibling` is reasoned, not run.
 - **`injectAtCaret()` in a focused field without a saved caret** inserts at the caret after the patch (section 1): read, not tested.
 - **The React wrapper**: not run.
 
@@ -90,10 +99,10 @@ To be confirmed by the maintainer.
 
 > **Breaking**
 > - In mix mode, the `add` event now fires once for each added tag, with `e.detail.tag` (the tag element), `e.detail.index` and `e.detail.data`, as in the other modes. Before, `addTags()` and `addMixTags()` fired a single `add` with a list in `e.detail.tags`, and for a tag typed after the pattern or chosen from the suggestions `e.detail.tag` was an internal object instead of the element.
-> - `injectAtCaret()` no longer fires `add`. Before, it did when the field had no saved caret position.
+> - `injectAtCaret()` no longer fires `add`. Before, it fired `add` for an element it inserted into a field that had no saved caret position.
 >
 > **Fixed**
-> - In mix mode, `addTags()` and `addMixTags()` add the tag at the caret of a focused field. Before, they threw an `IndexSizeError` or put the tag on a new line at the end.
+> - In mix mode, `addTags()` and `addMixTags()` add the tag at the caret of a focused field. Before, they threw an `IndexSizeError` or put the tag on a new line at the end. A tag given with a `prefix` still goes at the end of the text, unless a value is being typed.
 > - In a mix-mode field that has no caret, `addTags()`, `addMixTags()` and `injectAtCaret()` put the tag at the end of the text, on the same line. Before, a line break came before it (#709).
 > - `mixMode.insertAfterTag` given as a DOM node works: each tag is followed by its own copy of it. Before, adding a tag threw an error.
 > - `parseMixTags()` replaces the tags of the field. Before, the old tags stayed in `tagify.value`, a tag that was already there appeared as raw text, and on a field that had content a tag at the end of the new text was dropped from `tagify.value` and from the textarea.
