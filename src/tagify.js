@@ -209,6 +209,9 @@ Tagify.prototype = {
         // the merge of the settings copies objects, and a DOM node does not survive the copy
         _s.dropdown.appendTarget = settings.dropdown?.appendTarget;
 
+        if( settings.mixMode?.insertAfterTag instanceof Node )
+            _s.mixMode.insertAfterTag = settings.mixMode.insertAfterTag;
+
         if ( _s.dropdown.includeSelectedTags === undefined )
             _s.dropdown.includeSelectedTags = _s.duplicates;
 
@@ -480,13 +483,16 @@ Tagify.prototype = {
     },
 
     insertAfterTag( tagElm, newNode ){
+        const fromSettings = !newNode
+
         newNode = newNode || this.settings.mixMode.insertAfterTag;
 
         if( !tagElm || !tagElm.parentNode || !newNode ) return
 
         newNode = typeof newNode == 'string'
             ? document.createTextNode(newNode)
-            : newNode
+            // a Node is in one place only: each tag gets its own copy of the setting's
+            : fromSettings ? newNode.cloneNode(true) : newNode
 
         tagElm.parentNode.insertBefore(newNode, tagElm.nextSibling)
         return newNode
@@ -1244,6 +1250,10 @@ Tagify.prototype = {
             fragment = skipDOM ? document.createDocumentFragment() : null,
             tagsDataSet = [];
 
+        // the text replaces the whole content: the tags from before are not duplicates of its tags
+        if( !skipDOM )
+            this.value = []
+
         s = s.split(mixTagsInterpolator[0]).map((s1, i) => {
             var s2 = s1.split(mixTagsInterpolator[1]),
                 preInterpolated = s2[0],
@@ -1765,19 +1775,21 @@ Tagify.prototype = {
             ? (node.nodeType === DOCUMENT_FRAGMENT_NODE ? Array.prototype.slice.call(node.childNodes) : [node])
             : []
 
-        if( hasSavedSelection ){
+        // the caret of a focused field is saved only when the list opens: without it, the caret of the moment
+        const hasCaret = !hasSavedSelection && this.DOM.input.contains(window.getSelection().anchorNode)
+
+        if( hasCaret )
+            this.setStateSelection()
+
+        if( hasSavedSelection || hasCaret ){
             this.injectAtCaret(node)
         }
         else{
+            const lastChild = this.DOM.input.lastChild
+
             this.DOM.input.focus()
-            const selection = this.setStateSelection()
-
-            if( selection?.range ){
-                selection.range.setStart(this.DOM.input, selection.range.endOffset)
-                selection.range.setEnd(this.DOM.input, selection.range.endOffset)
-            }
-
-            this.DOM.input.appendChild(node)
+            // the content ends with a <br> (MIX-MODE.md): the end of the text is before it
+            this.DOM.input.insertBefore(node, lastChild?.nodeName == 'BR' ? lastChild : null)
 
             this.updateValueByDOMTags() // updates internal "this.value"
             this.update() // updates original input/textarea
@@ -1790,12 +1802,9 @@ Tagify.prototype = {
             this.setStateSelection()
         }
 
-        const tagsPayload = addedTags?.length
-            ? addedTags
-            : insertedNodes.filter(node => node.nodeType === 1)
-
-        if( tagsPayload?.length )
-            this.trigger('add', {tags: tagsPayload})
+        addedTags?.forEach(({tagElm, tagData}) =>
+            this.trigger('add', {tag:tagElm, index:this.getTagIdx(tagData), data:tagData})
+        )
     },
 
     /**
@@ -1818,12 +1827,13 @@ Tagify.prototype = {
         // tries to replace a taged textNode with a tagElm, and if not able,
         // insert the new tag to the END if "addTags" was called from outside
         if( !this.replaceTextWithNode(tagElm) ){
-            this.DOM.input.appendChild(tagElm)
+            const lastChild = this.DOM.input.lastChild
+
+            // the content ends with a <br> (MIX-MODE.md): the end of the text is before it
+            this.DOM.input.insertBefore(tagElm, lastChild?.nodeName == 'BR' ? lastChild : null)
         }
 
         setTimeout(()=> tagElm.classList.add(this.settings.classNames.tagNoAnimation), 300)
-
-        this.update()
 
         if( !createdFromDelimiters ) {
             var elm = this.insertAfterTag(tagElm) || tagElm;
@@ -1836,11 +1846,13 @@ Tagify.prototype = {
         else if( tagElm.nextSibling )
             window.getSelection().collapse(tagElm.nextSibling, createdFromDelimiters.length)
 
+        this.update()
+
         this.state.tag = null
 
         this.postProcessNewTagNode(tagElm, newTag.tagData)
 
-        this.trigger('add', {tag: newTag, data:tagData})
+        this.trigger('add', {tag:tagElm, index:this.getTagIdx(newTag.tagData), data:newTag.tagData})
 
         return tagElm
     },

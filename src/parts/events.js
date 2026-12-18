@@ -1386,7 +1386,8 @@ export default {
 
                 record.removedNodes.forEach(removedNode => {
                     // when trying to delete a tag which is in a new line and there's nothing else there (caret is after the tag)
-                    if( removedNode && removedNode.nodeName == 'BR' && isNodeTag.call(this, lastInputChild)){
+                    // (the <br> followed that tag: a content replaced as a whole, by parseMixTags, has no previous sibling)
+                    if( removedNode && removedNode.nodeName == 'BR' && isNodeTag.call(this, lastInputChild) && record.previousSibling == lastInputChild ){
                         this.removeTags(lastInputChild)
                         this.fixFirefoxLastTagNoCaret()
                     }

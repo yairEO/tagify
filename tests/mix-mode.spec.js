@@ -295,8 +295,6 @@ test.describe('methods', () => {
 
     for (const [textarea, html, settings, times, s, tags, text] of reparsed)
         test(`parseMixTags() on ${textarea} replaces the content, and fires no "add", "remove" or "change"`, async ({ mount }) => {
-            test.fail(true, '`parseMixTags()` adds the new tags to `tagify.value` without emptying it: the tags from before stay in it, and a tag already in it is written as raw text')
-
             const t = await mount(`<textarea>${html}</textarea>`, (el, settings) => new Tagify(el, { mode: 'mix', ...settings }), settings)
 
             await t.run((tagify, [s, times]) => { for (let i = 0; i < times; i++) tagify.parseMixTags(s) }, [s, times])
@@ -421,8 +419,6 @@ test.describe('settings', () => {
         })
 
     test('`mixMode.insertAfterTag` given as a Node is what follows a tag made of a suggestion', async ({ mount, page }) => {
-        test.fail(true, 'the tag element is inserted, but `tagify.value` stays empty, no `add` fires and nothing follows the tag')
-
         const t = await mount('<textarea></textarea>',
             el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['abc'], dropdown: { enabled: 1 }, mixMode: { insertAfterTag: document.createTextNode('--') } }))
 
@@ -449,8 +445,6 @@ test.describe('settings', () => {
 
     for (const [given, tags, field] of followedByNode)
         test(`\`mixMode.insertAfterTag\` given as a Node follows ${given} added with addTags()`, async ({ mount }) => {
-            test.fail(true, '`addTags()` throws a TypeError in `insertAfterTag`: the merge of the settings copied the Node into a plain object, which `insertBefore` refuses')
-
             const t = await mount('<textarea>hello</textarea>',
                 el => new Tagify(el, { mode: 'mix', pattern: /@/, mixMode: { insertAfterTag: document.createTextNode('--') } }))
 
@@ -949,8 +943,6 @@ test.describe('removing tags', () => {
 
 test.describe('addTags()', () => {
     test('adds the tag at the caret of the focused field, and fires "add" once', async ({ mount }) => {
-        test.fail(true, '`addTags` throws `IndexSizeError` (`appendMixTags`, tagify.js:1694) and leaves `x` in `tagify.value` without a tag element')
-
         const t = await mount('<textarea>hello world</textarea>', el => new Tagify(el, { mode: 'mix' }))
 
         await t.caret({ text: 'hello ' })
@@ -974,8 +966,8 @@ test.describe('addTags()', () => {
     ]
 
     for (const [method, text, caret, field] of atCaret)
-        test(`${method} adds the tag at the caret of the focused field (${JSON.stringify(caret)} of "${text}"), and the typing goes on after it`, async ({ mount, page }) => {
-            test.fail(true, 'with no saved caret `appendMixTags` reads the caret offset as an index among the children of the input: it throws `IndexSizeError` when the offset is larger than their number, and otherwise appends the tag after the trailing `<br>`, on a new line, with `Z` typed before the no-break space')
+        test(`${method} adds the tag at the caret of the focused field (${JSON.stringify(caret)} of "${text}"), and the typing goes on after it`, async ({ mount, page, browserName }) => {
+            test.fail(browserName == 'chromium' && caret == 'start', 'Chromium types `Z` between the tag and the no-break space: the zero-width space that the MutationObserver puts before the first tag comes after the caret was placed')
 
             const t = await mount(`<textarea>${text}</textarea>`, el => new Tagify(el, { mode: 'mix' }))
 
@@ -998,13 +990,10 @@ test.describe('addTags()', () => {
 
         await t.expectTags('x')
         await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"x"}]] world'))
-        // in mix mode addTags() fires it with `detail.tags`, so the recorded event has no `data`
         expect(await t.events('add')).toHaveLength(1)
     })
 
     test('#709 adds a tag at the end of a field that never had the focus', async ({ mount }) => {
-        test.fail(true, 'the tag is appended after the trailing `<br>`, so a line break precedes it: the field is `hello\\n[[…]]`')
-
         const t = await mount('<textarea>hello</textarea>', el => new Tagify(el, { mode: 'mix' }))
 
         await t.run(tagify => { tagify.addTags([{ id: 'query.aa', title: 'query.aa', value: 'query.aa' }]) })
@@ -1025,8 +1014,6 @@ test.describe('addTags()', () => {
 
     for (const [given, tags, typed, field] of neverFocused)
         test(`adds ${given} right after the text of a field that never had the focus${typed ? ', and the typing goes on after them' : ''}`, async ({ mount, page }) => {
-            test.fail(true, 'the tags are appended after the trailing `<br>`, on a new line; `Z` is typed before them, and a tag given with a `prefix` is written to the field before the no-break space after it is inserted')
-
             const t = await mount('<textarea>hello</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/ }))
 
             await t.run((tagify, tags) => { tagify.addTags(tags) }, tags)
@@ -1972,8 +1959,7 @@ test.describe('Enter after a typed value', () => {
         await t.settled(tagify => { tagify.addTags(['kenny']) })
 
         await t.expectTags('kenny')
-        // the space after the tag reaches the field with the next change
-        await expect(t.original).toHaveValue(fieldValue('hi [[{"value":"kenny","prefix":"@"}]]'))
+        await expect(t.original).toHaveValue(fieldValue('hi [[{"value":"kenny","prefix":"@"}]]\u00a0'))
     })
 
     test('makes a line break each time it is pressed', async ({ mount, page }) => {
