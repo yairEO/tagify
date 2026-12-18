@@ -453,6 +453,18 @@ test.describe('settings', () => {
             await t.expectTags(...tags.map(tag => tag.value ?? tag))
             await expect(t.original).toHaveValue(fieldValue(field))
         })
+
+    test('insertAfterTag() inserts the very node it is given after the tag, not a copy, and returns it', async ({ mount }) => {
+        const t = await mount('<textarea>hello [[a]]</textarea>',
+            el => new Tagify(el, { mode: 'mix', mixMode: { insertAfterTag: document.createTextNode('--') } }))
+
+        expect(await t.run(tagify => {
+            const given = document.createTextNode('!')
+            const tag = tagify.getTagElms()[0]
+
+            return tagify.insertAfterTag(tag, given) === given && tag.nextSibling === given
+        })).toBe(true)
+    })
 })
 
 test.describe('choosing a suggestion', () => {
