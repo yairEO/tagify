@@ -69,6 +69,7 @@ Run on 2026-12-17 in Playwright's Chromium, Firefox and WebKit, on `origin/next`
 | The test of patch 03 | passes in the three engines; fails in the three when `insertAfterTag()` always copies |
 | `transformTag` upper-casing the value, a suggestion chosen with Enter and `addTags(['bart'])`, on the branch, in Chromium | `e.detail.data.value` of the two `add` events is `HOMER` and `BART` |
 | "injectAtCaret() puts a tag at the caret of the focused field, and fires no "add"", added after the proof | fails on `origin/next`'s `src/` with `IndexSizeError` in the three engines; on the branch 30 passed (10 times in each engine) and 10 passed against the bundle |
+| 12 user edits around a tag that ends the text (2026-12-18), with a probe in `onInputDOMChange` that records each time the condition of 2021 (without `record.previousSibling`) holds, run with that condition and with the narrowed one, in the three engines: a tag alone on a new line with the caret after it and Backspace (the case its comment names), Delete, Backspace twice, Backspace before the tag; a tag at the end of a line with Backspace, Enter then Backspace once and twice, Enter then undo; select all then Backspace or cut; text after a tag on its own line removed with Backspace; two lines of tags with Backspace | the condition of 2021 holds in none of the 72 runs, and every result is the same under both conditions: since #1482, `onKeydown` removes a tag next to the caret before the browser edits the content. So no user edit tried reaches the branch, only `parseMixTags()` did, and no test can pin the narrowing; "#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag" pins the outcome of the case it was written for |
 | `pnpm run test:fix` at `53e4f26e`, with the 12 titles of task 3.1 and 10 repeats | `The fix is proven`: 1,080 runs of the 27 tests of the titles, then 5,339 passed and 85 skipped in the three engines and against the bundle |
 
 Every added test fails today. Every part of the patch is pinned by a test that fails without it.
@@ -92,7 +93,6 @@ Every added test fails today. Every part of the patch is pinned by a test that f
 
 - **Desktop browsers and mobile**: everything ran in Playwright's builds.
 - **A Node other than a Text node** as `insertAfterTag` (an element): read, not tested. `cloneNode(true)` copies its children, not its listeners.
-- **The user's deletion of a line break after a last tag** (the branch of `onInputDOMChange` narrowed in section 5): no test reaches that branch. With the branch removed, `mix-mode`, `recipes`, `api`, `events`, `keyboard` and `remove-tags` pass in the three engines (1,598 passed). The review suspects a deletion whose record has an empty text node between the tag and the `<br>`, which the narrowed condition would no longer handle. That the browser's record of that deletion has the tag as `previousSibling` is reasoned, not run.
 - **The React wrapper**: not run.
 
 ## Release notes
