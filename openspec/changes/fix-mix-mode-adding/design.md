@@ -67,6 +67,9 @@ Run on 2026-12-17 in Playwright's Chromium, Firefox and WebKit, on `origin/next`
 | `reference/01-fix.patch` with one part broken on purpose, the tests matching `given as a Node\|parseMixTags\(\)` in the three engines | without the copy of the Node: "…follows each of two tags added with addTags()" fails (3); without the condition in `onInputDOMChange`: the `duplicates: true` row (3) and the "twice" row in WebKit fail; without emptying `value`: the 3 `parseMixTags()` rows and the FAQ row fail (12) |
 | A review of the diff by an agent that did not write it, by reading, with `.agents/skills/tagify-review/SKILL.md` | no defect in the code; 3 README sentences and 2 release-notes sentences that claimed too much (corrected); one rule no test pinned, that a node given as the second argument of `insertAfterTag()` is not copied (patch 03 adds the test); the rest under "Left out" |
 | The test of patch 03 | passes in the three engines; fails in the three when `insertAfterTag()` always copies |
+| `transformTag` upper-casing the value, a suggestion chosen with Enter and `addTags(['bart'])`, on the branch, in Chromium | `e.detail.data.value` of the two `add` events is `HOMER` and `BART` |
+| "injectAtCaret() puts a tag at the caret of the focused field, and fires no "add"", added after the proof | fails on `origin/next`'s `src/` with `IndexSizeError` in the three engines; on the branch 30 passed (10 times in each engine) and 10 passed against the bundle |
+| `pnpm run test:fix` at `53e4f26e`, with the 12 titles of task 3.1 and 10 repeats | `The fix is proven`: 1,080 runs of the 27 tests of the titles, then 5,339 passed and 85 skipped in the three engines and against the bundle |
 
 Every added test fails today. Every part of the patch is pinned by a test that fails without it.
 
@@ -90,23 +93,24 @@ Every added test fails today. Every part of the patch is pinned by a test that f
 - **Desktop browsers and mobile**: everything ran in Playwright's builds.
 - **A Node other than a Text node** as `insertAfterTag` (an element): read, not tested. `cloneNode(true)` copies its children, not its listeners.
 - **The user's deletion of a line break after a last tag** (the branch of `onInputDOMChange` narrowed in section 5): no test reaches that branch. With the branch removed, `mix-mode`, `recipes`, `api`, `events`, `keyboard` and `remove-tags` pass in the three engines (1,598 passed). The review suspects a deletion whose record has an empty text node between the tag and the `<br>`, which the narrowed condition would no longer handle. That the browser's record of that deletion has the tag as `previousSibling` is reasoned, not run.
-- **`injectAtCaret()` in a focused field without a saved caret** inserts at the caret after the patch (section 1): read, not tested.
 - **The React wrapper**: not run.
 
 ## Release notes
 
-To be confirmed by the maintainer.
+Confirmed by the maintainer on 2026-12-18, after a check of every line against the code, which split the first item, added `injectAtCaret()` to the first fix, and removed three claims that were not true everywhere.
 
 > **Breaking**
-> - In mix mode, the `add` event now fires once for each added tag, with `e.detail.tag` (the tag element), `e.detail.index` and `e.detail.data`, as in the other modes. Before, `addTags()` and `addMixTags()` fired a single `add` with a list in `e.detail.tags`, and for a tag typed after the pattern or chosen from the suggestions `e.detail.tag` was an internal object instead of the element.
-> - `injectAtCaret()` no longer fires `add`. Before, it fired `add` for an element it inserted into a field that had no saved caret position.
+> - **Mix mode: `add` fires once for each tag, with the tag element and its data**, as in normal mode: `e.detail.tag` is the tag element, `e.detail.index` its position in `tagify.value`, and `e.detail.data` its data after `transformTag`. The `onAdd` prop of the React wrapper gets the same event. Before:
+>   - `addTags()` and `addMixTags()` fired a single `add` for all the tags they added, with `e.detail.tags`, a list of `{ tagElm, tagData }` objects, instead of `tag`, `index` and `data`. Read `e.detail.tag` and `e.detail.data` instead.
+>   - For a tag typed after the `pattern` character, chosen from the suggestions, or given to `addTags()` with a `prefix`, `e.detail.tag` was an internal object instead of the element, `e.detail.data` was the data as given (before `transformTag`), and there was no `e.detail.index`.
+> - **`injectAtCaret()` no longer fires `add`.** Before, it fired `add` (with `e.detail.tags`) for an element it inserted into a field without a saved caret position, and nothing otherwise. To add a tag with its event, use `addTags()`.
 >
-> **Fixed**
-> - In mix mode, `addTags()` and `addMixTags()` add the tag at the caret of a focused field. Before, they threw an `IndexSizeError` or put the tag on a new line at the end. A tag given with a `prefix` still goes at the end of the text, unless a value is being typed.
-> - In a mix-mode field that has no caret, `addTags()`, `addMixTags()` and `injectAtCaret()` put the tag at the end of the text, on the same line. Before, a line break came before it (#709).
-> - `mixMode.insertAfterTag` given as a DOM node works: each tag is followed by its own copy of it. Before, adding a tag threw an error.
-> - `parseMixTags()` replaces the tags of the field. Before, the old tags stayed in `tagify.value`, a tag that was already there appeared as raw text, and on a field that had content a tag at the end of the new text was dropped from `tagify.value` and from the textarea.
-> - In mix mode, the textarea gets the space that follows a new tag as soon as the tag is added. Before, for a tag chosen from the suggestions, or added by `addTags()` while a tag was being typed or with a `prefix`, the space reached it with the next change.
+> **Fixed** (all in mix mode)
+> - **`addTags()`, `addMixTags()` and `injectAtCaret()` add at the caret of a focused field.** Before, they used the caret only when Tagify had saved it, for example while the suggestions list was shown; otherwise they threw an `IndexSizeError` (`addTags()` then listed the tag in `tagify.value` without showing it) or put the tag on a new line at the end. A tag given with a `prefix` takes the place of the value being typed after the `pattern` character, if there is one, and otherwise still goes at the end of the text.
+> - **A tag added to a field without a caret, such as one that never had the focus, goes right after the text, on the same line** (#709). That holds for `addTags()`, `addMixTags()` and `injectAtCaret()`, and for a tag given with a `prefix`. Before, a line break came before it.
+> - **`mixMode.insertAfterTag` given as a DOM node works**: each tag is followed by its own copy of the node (`cloneNode(true)`, which does not copy event listeners). Before, adding a tag threw a `TypeError`.
+> - **`parseMixTags()` replaces the tags of the field together with its text.** Before, on a field that already had tags, the old tags stayed in `tagify.value`, and a tag that was already there appeared as raw text (`[[{"value":"a"}]]`) unless `duplicates: true`. On any field that had content, a tag that ended the new text was dropped from `tagify.value` and from the textarea while it still showed. As before, it fires no `add`, `remove` or `change`.
+> - **The textarea gets the `mixMode.insertAfterTag` text after a new tag (a no-break space by default) as soon as the tag is added.** Before, for a tag chosen from the suggestions, or added by `addTags()` while a value was being typed or with a `prefix`, it reached the textarea only with the next change.
 
 ## Answers of the maintainer
 
