@@ -28,6 +28,6 @@ Planned and applied in one session: the fix is one line, proven before it was pl
 ## 4. Proof and pull request
 
 - [x] 4.1 **(orchestrator)** Have the diff reviewed with the brief of `tagify-review`, and work in what it finds. (2026-12-19: no finding new to this change; recorded in `design.md`, "Review". The five tests were seen red without the fix in Chromium.)
-- [ ] 4.2 Run `pnpm run test:fix "#1605"`. Verify: it prints `The fix is proven`, and `pnpm run check:tests` counts as many marks as on `origin/next`.
+- [x] 4.2 Run `pnpm run test:fix "#1605"`. Verify: it prints `The fix is proven`, and `pnpm run check:tests` counts as many marks as on `origin/next`. (2026-12-19, after the rebase onto `origin/next` at 056deb9e: 200 passed in the repeats; then 5,443 passed and 93 skipped; "The fix is proven"; 12 marks, none removed.)
 - [ ] 4.3 **(orchestrator)** Commit, push, open the pull request into `next`, and report its CI run.
 - [ ] 4.4 **(orchestrator)** Archive this change as the last commit of the pull request, once CI is green.
