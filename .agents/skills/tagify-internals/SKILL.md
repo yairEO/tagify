@@ -72,7 +72,7 @@ Code that knows the item passes the item to `addTags()`, not its text. A test ab
 `prepareNewTagNode` refuses a value when `hasMaxTags()` or `validateTag()` says so. Three settings decide what follows, and the first that applies wins:
 
 1. `skipInvalid`, the setting or the third argument of `addTags()`: dropped silently. No element, no `invalid`, nothing goes back to the input.
-2. `createInvalidTags: false`: no element, no `invalid`. The user's text goes back to the input (below).
+2. `createInvalidTags: false`: no element. `invalid` fires from `prepareNewTagNode` with `data` and `message` only, since there is no `tag` and no `index` (#1605). The user's text goes back to the input (below).
 3. Otherwise a refused tag element is shown, `invalid` then `add` fire (decision 55), and it is removed after 1000 ms unless `keepInvalidTags`.
 
 So `skipInvalid` and `createInvalidTags: false` differ on purpose (the maintainer kept both, 2026-12-06): one drops the text, the other keeps the user's text to be corrected.
