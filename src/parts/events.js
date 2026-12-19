@@ -316,7 +316,14 @@ export default {
             switch( e.key ){
                 // remove tag if has focus
                 case 'Backspace': {
-                    if( !_s.readonly && !this.state.editing ) {
+                    // the scope itself has focus (e.g. after a click on its padding): it is not a tag, and
+                    // its next sibling is the original input, which must not receive the keystroke
+                    if( focusedElm === this.DOM.scope ) {
+                        this.DOM.input.focus()
+                        break;
+                    }
+
+                    if( isBelong && !_s.readonly && !this.state.editing ) {
                         this.removeTags(focusedElm);
                         (nextTag ? nextTag : this.DOM.input).focus()
                     }
