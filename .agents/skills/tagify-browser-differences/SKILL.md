@@ -45,7 +45,7 @@ Tagify has no undo of its own: Ctrl+Z and the redo keys run the browser's, and t
 - **What Tagify changes itself is outside the browser's history**: a tag made by Enter or from a suggestion, a tag removed by Backspace or its ×. Replayed after such a change, the earlier steps land in other places per engine, so `onBeforeInput` cancels them (`tagify-internals`, "Undo and redo"). `beforeinput` with `historyUndo` and `historyRedo` fires and can be cancelled in the three engines; Chromium and Firefox fire no `historyRedo` when nothing is left to redo, WebKit fires one anyway.
 - **Chromium and WebKit take away the last `<br>` of a mix field when text is typed right before it**, and their undo puts that same element back; Firefox leaves it. Tagify wants a `<br>` there, so `onInputDOMChange` adds the one that was taken away: undo then only moves it. A new one stayed beside it as an extra line break (#1731).
 - **Trait: WebKit undoes typed text and the Backspace after it in one step**, so nothing seems to happen. Chromium and Firefox undo first the one, then the other.
-- **Defect, decision 52:** in WebKit, about 1 run in 15, undo puts deleted mix-mode tags back in the page but not in `tagify.value`. It shows too rarely for a mark: the tests that reach it are skipped in WebKit (`UNDO_IN_WEBKIT` in `tests/mix-mode.spec.js`).
+- **Defect, decision 52:** in WebKit, about 1 run in 15, undo puts deleted mix-mode tags back in the page but not in `tagify.value`. It shows too rarely for a mark: the tests that reach it are skipped in WebKit (decision 56, `UNDO_IN_WEBKIT` in `tests/mix-mode.spec.js`).
 
 ## Linux CI versus a desktop
 
