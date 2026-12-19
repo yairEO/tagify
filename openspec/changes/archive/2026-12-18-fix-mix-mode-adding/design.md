@@ -118,7 +118,7 @@ Every added test fails today. Every part of the patch is pinned by a test that f
 
 ## Release notes
 
-Changed after the ponytail review of 2026-12-18 (the first fix, and the line on a tag being edited): to be confirmed again. Before that, confirmed by the maintainer on 2026-12-18, after a check of every line against the code, which split the first item, added `injectAtCaret()` to the first fix, and removed three claims that were not true everywhere.
+Confirmed again by the maintainer on 2026-12-19, after the ponytail review changed the first fix and added the line on a tag being edited. First confirmed on 2026-12-18, after a check of every line against the code, which split the first item, added `injectAtCaret()` to the first fix, and removed three claims that were not true everywhere.
 
 > **Breaking**
 > - **Mix mode: `add` fires once for each tag, with the tag element and its data**, as in normal mode: `e.detail.tag` is the tag element, `e.detail.index` its position in `tagify.value`, and `e.detail.data` its data after `transformTag`. The `onAdd` prop of the React wrapper gets the same event. Before:
