@@ -19,8 +19,9 @@ A third mark of #1602 has another cause and stays (`design.md`, "Not part of thi
 `reference/01-fix.patch`:
 
 - A `beforeinput` listener on the input, in every mode (`onBeforeInput`, `src/parts/events.js`), cancels an undo once Tagify has changed the input since the browser's last edit of it, and cancels a redo that has no undo of the same history to give back. The mix-mode work of `onMixTagsBeforeInput` moves into it unchanged.
-- `onInput` notes the input as the browser's edit left it, before Tagify reacts; `this.state.history` holds what the listener knows.
+- `onInput` notes the input as the browser's edit left it, before Tagify reacts; `this.state.history` holds what the listener knows. Both read the input through `historyContent()`, without attributes.
 - The two marks go. The reason of the third names its cause.
+- Two tests, from the review: "after Enter made a tag, undo takes back the text typed next and redo gives it back, and undo stops there" (`tests/keyboard.spec.js`) and "undo takes back text typed right after a chosen suggestion, also once Tagify has changed the classes of the tag" (`tests/mix-mode.spec.js`).
 
 ## Impact
 

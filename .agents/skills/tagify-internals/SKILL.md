@@ -81,6 +81,10 @@ The text goes back only on a **user path**: Enter, Tab and ArrowRight (`onKeydow
 
 Known gaps, not marked: in select mode the text is wiped on every path, because `addTags` calls `removeAllTags()` first (#1589); in mix mode `addMixTags` and `prefixedTextToTag` read `.tagElm` without a check, so `createInvalidTags: false` throws there on a refused value.
 
+## Undo and redo
+
+Tagify has no undo of its own (decisions 57, 58): the keys run the browser's, whose history holds only the browser's edits of the input. `onInput` notes the input as the browser's edit left it (`state.history.edited`), as its first line, before Tagify reacts; `historyContent()` reads it without attributes, which Tagify changes from timers. `onBeforeInput`, the input's `beforeinput` listener in every mode, finds the input changed since when they differ: Tagify changed it, and the browser's earlier steps would replay in the wrong place. It then cancels `historyUndo` until the user edits again, and lets `historyRedo` through only for undos it let through since (`state.history.redos`). A new script change of the input needs nothing more; a change made inside `onInput` before its first line would count as the browser's.
+
 ## Guards
 
 `state.actions.selectOption` (set when a suggestion is chosen: blur and the deferred Enter skip adding), `state.dropdown.visible` (stays truthy for a while after `hide()` removed a drawn list, so a refocus does not reopen it; while shown it holds the query. To ask whether the list is open, read `state.dropdown.query`, which is `null` from `hide()` on: a list shown again in that while once got no listeners), `state.blockChangeEvent`, the `state.hasFocus` age that `onClickScope` compares (a click that focused versus a click on a focused field), `state.composing` (IME), `state.editing`. Durations and how tests wait for them: `tagify-test-timing`. Before you shorten or remove a guard, read part 1 of `openspec/changes/archive/2026-12-11-fix-browser-differences/design.md`: preventing Enter while the list still counts as open lost typed tags.

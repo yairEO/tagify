@@ -63,7 +63,7 @@ export default {
             mousedown        : ['scope', _CB.onMouseDownScope.bind(this)],
             click            : ['scope', _CB.onClickScope.bind(this)],
             dblclick         : _s.mode != 'select' && ['scope', _CB.onDoubleClickScope.bind(this)],
-            beforeinput      : _s.mode == 'mix' && ['input', _CB.onMixTagsBeforeInput.bind(this)],
+            beforeinput      : ['input', _CB.onBeforeInput.bind(this)],
             paste            : ['input', _CB.onPaste.bind(this)],
             drop             : ['input', _CB.onDrop.bind(this)],
             compositionstart : ['input', _CB.onCompositionStart.bind(this)],
@@ -671,6 +671,8 @@ export default {
         },
 
         onInput(e){
+            // the input as the browser's edit left it, before Tagify changes it (see onBeforeInput)
+            this.state.history.edited = this.events.callbacks.historyContent.call(this)
             this.postUpdate() // toggles "tagify--empty" class
 
             var _s = this.settings;
@@ -717,6 +719,44 @@ export default {
             }
 
             this.trigger('input', eventData) // "input" event must be triggered at this point, before the dropdown is shown
+        },
+
+        // The browser's undo history knows only its own edits of the input. Once Tagify has changed the input (emptied it
+        // after adding a tag, replaced typed text with a tag), the steps before that change would replay in the wrong
+        // place ("abcabc"), so undo stops at that change, and redo only gives back what undo took since
+        onBeforeInput(e){
+            var history = this.state.history,
+                content = this.events.callbacks.historyContent.call(this);
+
+            // the input differs from what the browser's last edit left: Tagify changed it since
+            if( content != history.edited ){
+                history.base = content
+                history.redos = 0
+            }
+
+            if( e.inputType == 'historyUndo' ){
+                // WebKit moves even a cancelled step to its redo history, so nothing after it can be redone either
+                if( content == history.base ){
+                    history.redos = 0
+                    return e.preventDefault()
+                }
+                history.redos++
+            }
+            else if( e.inputType == 'historyRedo' ){
+                if( !history.redos ) return e.preventDefault()
+                history.redos--
+            }
+            else
+                history.redos = 0 // a new edit empties the browser's redo history
+
+            if( this.settings.mode == 'mix' )
+                this.events.callbacks.onMixTagsBeforeInput.call(this)
+        },
+
+        // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the
+        // attributes, which Tagify changes from timers without editing anything (`tagNoAnimation`, `flashTag`)
+        historyContent(){
+            return [...this.DOM.input.childNodes].map(node => node.nodeType == 3 ? node.data : node.nodeName + ':' + node.textContent).join('\n')
         },
 
         // notes the tags kept by `keepInvalidTags` before the browser edits the input: they are not in the value, so

@@ -47,6 +47,7 @@ function Tagify( input, settings ){
         actions : {},   // UI actions for state-locking
         mixMode : {},
         dropdown: {},
+        history : {redos: 0}, // what onBeforeInput knows of the browser's undo history of the input
         flaggedTags: {} // in mix-mode, when a string is detetced as potential tag, and the user has chocen to close the suggestions dropdown, keep the record of the tasg here
     }
 
