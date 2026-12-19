@@ -407,6 +407,37 @@ for (const [way, value, settings, arrive, kept, typed] of arrivals)
         await expect(t.input).toHaveText(typed)
     })
 
+// each row: the refused value, the field's value, the settings besides `createInvalidTags: false` (`pattern` as a string,
+// which travels to the page as data), how the value arrives, the tags afterwards and the tag elements added meanwhile, and
+// the value and reason "invalid" gives. The initial value has no row: Tagify binds its listeners after loading it, so no
+// event of the load can be heard
+const refusals = [
+    ['a duplicate typed and confirmed with Enter', 'a', {}, async t => { await t.type('a'); await t.press('Enter') }, ['a'], [], 'a', 'already exists'],
+    ['a value that does not match `pattern`', '', { pattern: '^\\d+$' }, async t => { await t.type('abc'); await t.press('Enter') }, [], [], 'abc', 'pattern mismatch'],
+    ['a value over `maxTags`', 'a', { maxTags: 1 }, async t => { await t.type('b'); await t.press('Enter') }, ['a'], [], 'b', 'number of tags exceeded'],
+    ['a duplicate written to the field from outside', 'a', {}, t => t.original.evaluate(field => { field.value = 'b,b' }), ['b'], ['b'], 'b', 'already exists'],
+    ['a duplicate given to addTags()', 'a', {}, t => t.run(tagify => { tagify.addTags('a', true) }), ['a'], [], 'a', 'already exists'],
+]
+
+for (const [refused, value, settings, give, tags, added, text, message] of refusals)
+    test(`#1605 with \`createInvalidTags: false\` ${refused} fires "invalid" with its reason, and no tag`, async ({ mount, page }) => {
+        // recorded through `callbacks`, so that the test reads the event as an app receives it, `tagify` included
+        const t = await mount(`<input value="${value}">`, (el, settings) => {
+            window.refusals = []
+
+            return new Tagify(el, { ...settings, createInvalidTags: false, callbacks: { invalid: ({ detail }) =>
+                window.refusals.push({ value: detail.data.value, message: detail.message, keys: Object.keys(detail).sort() }) } })
+        }, settings)
+
+        await t.watchTags()
+        await give(t)
+
+        await t.events()                    // let Tagify finish before the events are read
+        await t.expectTags(...tags)
+        expect(await t.addedTags()).toEqual(added)
+        expect(await page.evaluate(() => window.refusals)).toEqual([{ value: text, message, keys: ['data', 'message', 'tagify'] }])
+    })
+
 test.describe('`skipInvalid`', () => {
     test('#1303 with an enforced whitelist, a refused value never becomes a tag element and fires no "invalid"', async ({ mount }) => {
         const t = await mount('<input>', el => new Tagify(el, { skipInvalid: true, enforceWhitelist: true, whitelist: ['a'] }))
