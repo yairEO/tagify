@@ -1,0 +1,102 @@
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 93376a09..5283ee9a 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -63,7 +63,7 @@ export default {
+             mousedown        : ['scope', _CB.onMouseDownScope.bind(this)],
+             click            : ['scope', _CB.onClickScope.bind(this)],
+             dblclick         : _s.mode != 'select' && ['scope', _CB.onDoubleClickScope.bind(this)],
+-            beforeinput      : _s.mode == 'mix' && ['input', _CB.onMixTagsBeforeInput.bind(this)],
++            beforeinput      : ['input', _CB.onBeforeInput.bind(this)],
+             paste            : ['input', _CB.onPaste.bind(this)],
+             drop             : ['input', _CB.onDrop.bind(this)],
+             compositionstart : ['input', _CB.onCompositionStart.bind(this)],
+@@ -671,6 +671,8 @@ export default {
+         },
+ 
+         onInput(e){
++            // the input as the browser's edit left it, before Tagify changes it (see onBeforeInput)
++            this.state.history.edited = this.DOM.input.innerHTML
+             this.postUpdate() // toggles "tagify--empty" class
+ 
+             var _s = this.settings;
+@@ -719,6 +721,34 @@ export default {
+             this.trigger('input', eventData) // "input" event must be triggered at this point, before the dropdown is shown
+         },
+ 
++        // The browser's undo history knows only its own edits of the input. Once Tagify has changed the input (emptied it
++        // after adding a tag, replaced typed text with a tag), the steps before that change would replay in the wrong
++        // place ("abcabc"), so undo stops at that change, and redo only gives back what undo took since
++        onBeforeInput(e){
++            var history = this.state.history,
++                html = this.DOM.input.innerHTML;
++
++            // the input differs from what the browser's last edit left: Tagify changed it since
++            if( html != history.edited ){
++                history.base = html
++                history.redos = 0
++            }
++
++            if( e.inputType == 'historyUndo' ){
++                if( html == history.base ) return e.preventDefault()
++                history.redos++
++            }
++            else if( e.inputType == 'historyRedo' ){
++                if( !history.redos ) return e.preventDefault()
++                history.redos--
++            }
++            else
++                history.redos = 0 // a new edit empties the browser's redo history
++
++            if( this.settings.mode == 'mix' )
++                this.events.callbacks.onMixTagsBeforeInput.call(this)
++        },
++
+         // notes the tags kept by `keepInvalidTags` before the browser edits the input: they are not in the value, so
+         // onMixTagsInput can tell which of them the edit removed only from this list
+         onMixTagsBeforeInput(){
+diff --git a/src/tagify.js b/src/tagify.js
+index e3f96ed3..8f9ee426 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -47,6 +47,7 @@ function Tagify( input, settings ){
+         actions : {},   // UI actions for state-locking
+         mixMode : {},
+         dropdown: {},
++        history : {redos: 0}, // what onBeforeInput knows of the browser's undo history of the input
+         flaggedTags: {} // in mix-mode, when a string is detetced as potential tag, and the user has chocen to close the suggestions dropdown, keep the record of the tasg here
+     }
+ 
+diff --git a/tests/keyboard.spec.js b/tests/keyboard.spec.js
+index 7e79622d..8a7827e5 100644
+--- a/tests/keyboard.spec.js
++++ b/tests/keyboard.spec.js
+@@ -1062,7 +1062,6 @@ test.describe('undo and redo', () => {
+ 
+         test(`after Enter made a tag, undo and ${key} keep the tag and put no text back in the input`, async ({ mount, page, browserName }) => {
+             test.skip(browserName == noRedoIn, `${key} redoes nothing in ${browserName}`)
+-            test.fail(browserName != 'firefox', 'the redo puts the typed text back in the input twice: "abcabc"')
+             const t = await mount('<input value="a">')
+ 
+             await t.input.focus()
+diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
+index 08e894b3..b3652a98 100644
+--- a/tests/mix-mode.spec.js
++++ b/tests/mix-mode.spec.js
+@@ -2124,7 +2124,7 @@ test.describe('undo and redo', () => {
+ 
+         test(`undo, and redo with ${key}, of text typed after a tag change only that text`, async ({ mount, page, browserName }) => {
+             test.skip(browserName == noRedoIn, `${key} redoes nothing in ${browserName}`)
+-            test.fail(browserName != 'firefox', 'the undo leaves a second line break, and the redo puts the text on a new line after the tag')
++            test.fail(browserName != 'firefox', 'the browser adds a line break when it undoes text after a tag at the end, and the redo puts the text after it, on a new line')
+             const t = await mount('<textarea>hello [[kenny]]</textarea>', mix)
+ 
+             await t.caret('end')
+@@ -2141,7 +2141,6 @@ test.describe('undo and redo', () => {
+ 
+         test(`after a suggestion became a tag, undo and then redo with ${key} give back the text and the tag as they were`, async ({ mount, page, browserName }) => {
+             test.skip(browserName == noRedoIn, `${key} redoes nothing in ${browserName}`)
+-            test.fail(true, 'the redo types the replaced "@k" again: before the tag in Chromium and Firefox, on a new line after it in WebKit')
+             const t = await mount('<textarea></textarea>', mix)
+ 
+             await t.caret('end')
