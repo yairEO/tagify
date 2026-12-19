@@ -27,6 +27,8 @@ Give it the evidence, not your conclusion: an agent handed a hypothesis returns 
 
 ## When an applier stalls
 
+A stalled agent sends nothing: it stays "running". When you start an agent in the background, also start a timer for twice the time its work should take, a background command that sleeps and notifies you when it ends. Then read `ListAgents`, and stop and replace an agent still running without a report. A fact checker that hung went unnoticed for 11 hours (#1601).
+
 An applier that answers "waiting on background work" resumes by itself when that work ends: wait for its report. One stopped by the end of the session stays stopped: resume the same agent with SendMessage, so that it keeps its context, and tell it that its running commands were killed.
 
 The Bash tool moves a command to the background after about three minutes, so a test run outlives the call that started it. The brief says: run the three engines and the bundle as separate commands, and wait until each has ended, its exit code in hand, before the next one.
