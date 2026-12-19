@@ -36,8 +36,9 @@ test('#422 #335 Backspace directly after a tag removes it and fires "remove" onc
 - In a table of cases, the failing rows carry the reason and the test starts with `test.fail(!!defect, defect)` (`tests/add-tags.spec.js`, `#208`).
 - When the defect is fixed the test passes, Playwright reports it as "expected to fail, but passed", and the run fails. That is the signal to remove the mark (`tagify-fix-known-defect`).
 - A defect that throws is a mark too: the `page` fixture fails any test that leaves an uncaught page error, whatever it asserts.
+- A defect that shows only in some runs cannot be marked: the mark fails the run whenever the defect does not show. Its test keeps its full assertions and is skipped in the engine where the defect shows, with a reason that names the decision recording it (decision 56, `UNDO_IN_WEBKIT` in `tests/mix-mode.spec.js`).
 
-`test.skip` is for a test that cannot run at all in a project: source-module unit tests under `dist` (`tests/helpers.spec.js`), Backspace outside an editable element in WebKit, which navigates the page away (`tests/readonly.spec.js`). Hard guardrail: a test that comes out differently from the intended behaviour keeps its full assertions and gets a mark; it is never skipped, `fixme`d or weakened to make a run pass, and a test-writing change leaves `src/` untouched.
+`test.skip` is for a test that cannot run at all in a project: source-module unit tests under `dist` (`tests/helpers.spec.js`), Backspace outside an editable element in WebKit, which navigates the page away (`tests/readonly.spec.js`). Hard guardrail: a test that comes out differently from the intended behaviour keeps its full assertions and gets a mark; it is never skipped (except a defect that shows only in some runs, above), `fixme`d or weakened to make a run pass, and a test-writing change leaves `src/` untouched.
 
 Decided, so not a defect: a refused tag is shown for a moment, so it fires `add` as well as `invalid`, in the order `invalid`, `add` (decision 55).
 
