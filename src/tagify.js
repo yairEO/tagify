@@ -1575,6 +1575,8 @@ Tagify.prototype = {
                 this.flashTag( this.getTagElmByValue(tagData.value) )
 
             if( !_s.createInvalidTags ){
+                // no tag element, so no "tag" and no "index": the reason lets the app explain the refusal
+                this.trigger('invalid', {data:tagData, message:tagData.__isValid})
                 aggregatedInvalidInput.push(originalData[_s.tagTextProp] || originalData.value) // the text as it was typed
                 return {aggregatedInvalidInput}
             }
