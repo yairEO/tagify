@@ -22,5 +22,5 @@ Planned and applied by the same session (2026-12-19), so there is no hand-off: t
 
 ## 3. Pull request
 
-- [ ] 3.1 **(orchestrator)** Open it into `next`, with the release-notes line of `proposal.md`, and read its CI run.
-- [ ] 3.2 **(orchestrator)** Archive the change as the last commit, once CI is green.
+- [x] 3.1 **(orchestrator)** Open it into `next`, with the release-notes line of `proposal.md`, and read its CI run. (2026-12-19: #1609; CI green after the rebase, no flaky test: chromium 1,363 passed, firefox 671 + 689, webkit 667 + 677, dist 1,364, fuzz 5.)
+- [x] 3.2 **(orchestrator)** Archive the change as the last commit, once CI is green. (2026-12-19, the last commit of #1609.)
