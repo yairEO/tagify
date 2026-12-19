@@ -136,6 +136,16 @@ Three of the rows of decision 49 lose or expose data, and were reproduced again 
 | 54 | fuzz: in select mode, after a chosen value is cleared with select-all and Backspace, the list opens again and stays open with the focus on `<body>` | A defect, and no test: it depends on timing and cannot be made to happen on demand (see below) |
 | 55 | A refused tag that is shown for a moment fires `add` as well as `invalid`: in normal mode when the `validate` setting refuses it (seen while the test of row 4.15 was written), and in mix mode for a duplicate and for a value outside the whitelist (rows 2.12 and 2.13, where `invalid` comes first) | As today, decided on 2026-12-04: the tag is added for a moment, so `add` is worth firing. The tests of rows 2.12 and 2.13 expect both events; their defect is only that the refused tag stays in the value of the field |
 
+## Undo and redo, decided on 2026-12-19
+
+From the tests of undo and redo (#1602). Tagify has no undo of its own: Control+Z and the redo keys run the browser's.
+
+| # | Finding | Decided |
+|---|---|---|
+| 56 | Decision 52 again: in WebKit, about 1 run in 15, undo puts the deleted tags of a mix field back in the page but not in `tagify.value`. A mark fails the run whenever the defect does not show | A defect that shows only in some runs gets no mark: its tests are skipped in the engine where it shows, with the reason naming the decision (`UNDO_IN_WEBKIT` in `tests/mix-mode.spec.js`), and run in the others |
+| 57 | Undo that brings tags back into a mix field fires no `add`; the field fires `change` on the next blur. Redo that removes them fires `remove` | As today: no `add` on undo. A page that keeps its own list reads `change` |
+| 58 | Undo after Backspace removed a tag brings nothing back, in normal and in mix mode: Tagify, not the browser, removed it | As today: Tagify has no undo of its own. The tests assert that nothing changes |
+
 What the writing of the test of decision 54 showed, in the words of its writer:
 
 - fuzz: `[{"do":"choose","index":0},{"do":"backspace"}]` in select mode (decision 54): the line said that after the text of the chosen value is deleted (ControlOrMeta+a, Backspace) and the field is left with a click outside, the list fires "dropdown:show" again and stays open. The test shows that this depends on timing and cannot be made to happen on demand: without a clock the list stayed open in 5 of 9 Chromium runs, in 1 of 9 WebKit runs and in none of 9 Firefox runs; with `page.clock` paused and any pause between Backspace and the click (0 to 400 ms), "dropdown:show" fires a third time but the list closes again, in all three engines. Probable cause: Backspace calls `dropdown.show('')`, which re-renders the open list from a timer; the click's blur hides the list in between, and the timer then puts it back (as in `deferred 1.6`). No test was written
