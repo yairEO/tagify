@@ -2284,7 +2284,7 @@ test.describe('undo and redo', () => {
 
         test(`undo, and redo with ${key}, of text typed after a tag change only that text`, async ({ mount, page, browserName }) => {
             test.skip(browserName == noRedoIn, `${key} redoes nothing in ${browserName}`)
-            test.fail(browserName != 'firefox', 'the undo leaves a second line break, and the redo puts the text on a new line after the tag')
+            test.fail(browserName != 'firefox', 'the browser adds a line break when it undoes text after a tag at the end, and the redo puts the text after it, on a new line')
             const t = await mount('<textarea>hello [[kenny]]</textarea>', mix)
 
             await t.caret('end')
@@ -2301,7 +2301,6 @@ test.describe('undo and redo', () => {
 
         test(`after a suggestion became a tag, undo and then redo with ${key} give back the text and the tag as they were`, async ({ mount, page, browserName }) => {
             test.skip(browserName == noRedoIn, `${key} redoes nothing in ${browserName}`)
-            test.fail(true, 'the redo types the replaced "@k" again: before the tag in Chromium and Firefox, on a new line after it in WebKit')
             const t = await mount('<textarea></textarea>', mix)
 
             await t.caret('end')
@@ -2322,6 +2321,25 @@ test.describe('undo and redo', () => {
             await expect(t.original).toHaveValue(new RegExp(`^${escapeRegExp('hi [[{"value":"kenny","prefix":"@"}]]')}\\s*$`))
         })
     }
+
+    test('undo takes back text typed right after a chosen suggestion, also once Tagify has changed the classes of the tag', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.insertText('hi @k')
+        await listShown(t)
+        await t.suggestion('kenny').click()
+        await caretAfterTag(t, 'kenny')
+        await expect(t.input).toHaveText(/^hi kenny\s*$/)
+        // typed before the timer of the new tag adds a class to it
+        await page.keyboard.insertText('is')
+        await expect(t.tag('kenny')).toHaveClass(new RegExp(sel.tagNoAnimation.slice(1)))
+
+        await page.keyboard.press(UNDO)
+
+        await expect(t.input).toHaveText(/^hi kenny\s*$/)
+        await t.expectTags('kenny')
+    })
 
     test('after undo brought tags back, a blur fires "change" with the restored field', async ({ mount, page, browserName }) => {
         test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)

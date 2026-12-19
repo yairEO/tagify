@@ -1062,7 +1062,6 @@ test.describe('undo and redo', () => {
 
         test(`after Enter made a tag, undo and ${key} keep the tag and put no text back in the input`, async ({ mount, page, browserName }) => {
             test.skip(browserName == noRedoIn, `${key} redoes nothing in ${browserName}`)
-            test.fail(browserName != 'firefox', 'the redo puts the typed text back in the input twice: "abcabc"')
             const t = await mount('<input value="a">')
 
             await t.input.focus()
@@ -1079,6 +1078,29 @@ test.describe('undo and redo', () => {
             await t.expectTags('a', 'abc')
         })
     }
+
+    test('after Enter made a tag, undo takes back the text typed next and redo gives it back, and undo stops there', async ({ mount, page }) => {
+        const t = await mount('<input value="a">')
+
+        await t.input.focus()
+        await page.keyboard.insertText('abc')
+        await t.press('Enter')
+        await t.expectTags('a', 'abc')
+        await page.keyboard.insertText('def')
+
+        await page.keyboard.press(UNDO)
+        await expect(t.input).toHaveText('')
+        await page.keyboard.press(REDO[0].key)
+        await expect(t.input).toHaveText('def')
+
+        // the second undo reaches the tag made by Enter: neither it nor the redo after it changes anything
+        await page.keyboard.press(UNDO)
+        await page.keyboard.press(UNDO)
+        await page.keyboard.press(REDO[0].key)
+
+        await expect(t.input).toHaveText('')
+        await t.expectTags('a', 'abc')
+    })
 
     test('undo and redo after Backspace removed a tag leave the tags and the input as they are', async ({ mount, page }) => {
         const t = await mount('<input value="a,b">')

@@ -16,7 +16,9 @@ Cancel what would replay stale steps, and let the rest through (maintainer, 2026
 
 `onBeforeInput` compares the input with what the browser's last edit left (`state.history.edited`, written first thing in `onInput`, before Tagify reacts to the edit). When they differ, Tagify changed the input since: that content is the **base**, before which the browser's history is stale, and nothing undone is left to redo.
 
-- `historyUndo` at the base is cancelled. Above it, it is let through and counted.
+The comparison reads `historyContent()`: the text, the tags and the line breaks of the input, without attributes. Tagify changes the classes of tags from timers without an edit (`tagNoAnimation` 300 ms after `prefixedTextToTag`, `flashTag`); compared as `innerHTML`, such a class made the input look changed by Tagify, and undo of text typed right after a chosen suggestion was cancelled (finding of the review, test "undo takes back text typed right after a chosen suggestion…").
+
+- `historyUndo` at the base is cancelled, and so is any redo after it: WebKit moves even a cancelled step to its redo history, and a redo then replayed `abcabc` (seen in the test "after Enter made a tag, undo takes back the text typed next…"). Above the base, undo is let through and counted.
 - `historyRedo` is let through only while the count of undos let through since the base, minus the redos since, is above zero. Chromium and Firefox fire no `historyRedo` when their redo history is empty; WebKit fires one and acts on stale steps, so the count is needed.
 - Any other edit empties the browser's redo history, and the count with it.
 
@@ -35,7 +37,8 @@ The mark of `tests/mix-mode.spec.js`, "undo, and redo with {key}, of text typed 
 
 ## Not verified
 
-- An undo whose result differs in markup from the base (a browser that leaves another node behind) is not recognised as the base, and the next undo reaches the stale steps, as today.
+- An undo whose result differs from the base (a browser that leaves another node behind) is not recognised as the base, and the next undo reaches the stale steps, as today. The `<br>` of the mark kept above is one such case: after a tag made by a typed delimiter (no no-break space after it), text typed after it, and two undos, the second may replay the typing of the tag (suspected by the review, not tried).
+- A change by Tagify inside `onInput` before its first line would count as the browser's: there is none today (the review checked `input.set()` on a delimiter, `prefixedTextToTag`, `fixCaretBetweenTags`, the readonly tags put back, and `onInputDOMChange`, which all run after it).
 - Undo during an IME composition, and undo in a tag being edited, which is not the input and keeps the browser's behaviour.
 - macOS (Command+Z, Command+Shift+Z) and Android keyboards.
 - Internet Explorer's `onInputIE` path does not write `state.history.edited`.
