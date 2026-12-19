@@ -1,6 +1,12 @@
 import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, placeCaretAfterNode, mergeTextNode } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 
+// what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the attributes,
+// which Tagify changes from timers without editing anything (`tagNoAnimation`, `flashTag`)
+function historyContent(input){
+    return [...input.childNodes].map(node => node.nodeType == 3 ? node.data : node.nodeName + ':' + node.textContent).join('\n')
+}
+
 export function triggerChangeEvent(){
     if( this.settings.mixMode.integrated ) return;
 
@@ -672,7 +678,7 @@ export default {
 
         onInput(e){
             // the input as the browser's edit left it, before Tagify changes it (see onBeforeInput)
-            this.state.history.edited = this.events.callbacks.historyContent.call(this)
+            this.state.history.edited = historyContent(this.DOM.input)
             this.postUpdate() // toggles "tagify--empty" class
 
             var _s = this.settings;
@@ -726,7 +732,7 @@ export default {
         // place ("abcabc"), so undo stops at that change, and redo only gives back what undo took since
         onBeforeInput(e){
             var history = this.state.history,
-                content = this.events.callbacks.historyContent.call(this);
+                content = historyContent(this.DOM.input);
 
             // the input differs from what the browser's last edit left: Tagify changed it since
             if( content != history.edited ){
@@ -751,12 +757,6 @@ export default {
 
             if( this.settings.mode == 'mix' )
                 this.events.callbacks.onMixTagsBeforeInput.call(this)
-        },
-
-        // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the
-        // attributes, which Tagify changes from timers without editing anything (`tagNoAnimation`, `flashTag`)
-        historyContent(){
-            return [...this.DOM.input.childNodes].map(node => node.nodeType == 3 ? node.data : node.nodeName + ':' + node.textContent).join('\n')
         },
 
         // notes the tags kept by `keepInvalidTags` before the browser edits the input: they are not in the value, so
