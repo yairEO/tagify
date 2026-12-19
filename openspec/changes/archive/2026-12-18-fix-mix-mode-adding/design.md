@@ -85,6 +85,9 @@ Run on 2026-12-17 in Playwright's Chromium, Firefox and WebKit, on `origin/next`
 | Section 6, the four spec files in the three engines; the whole suite in Chromium | 1,224 passed, 6 skipped; 1,344 passed, 18 skipped |
 | Section 6 with one part broken on purpose: no caret of the moment; no check for a tag; a saved caret taken anywhere | each fails its own tests in the three engines (6 runs each) |
 | `pnpm run test:fix` at `cf3d6451`, after section 6 and its review, with 15 titles and 10 repeats | `The fix is proven`: 1,320 runs of the 33 tests of the titles, then 5,363 passed and 85 skipped in the three engines and against the bundle |
+| `next` moved by 2 commits (tests of the browser's undo and redo, with 3 new marks); the branch rebased onto ca18fefb without a conflict | marks: 15 on `next`, 12 with this change |
+| `pnpm run test:fix` at `25e4093a`, the rebased branch, first run | not proven: the machine slept for about 12 hours during its repeats, and Firefox closed under 2 tests in their setup (`page.goto` and `page.evaluate` of `mount()`: target closed), before they reached Tagify |
+| `pnpm run test:fix` at `25e4093a`, run again | `The fix is proven`: 1,320 runs of the 33 tests of the titles, then 5,423 passed and 93 skipped in the three engines and against the bundle |
 | `pnpm run test:fix` at `53e4f26e`, with the 12 titles of task 3.1 and 10 repeats | `The fix is proven`: 1,080 runs of the 27 tests of the titles, then 5,339 passed and 85 skipped in the three engines and against the bundle |
 
 Every added test fails today. Every part of the patch is pinned by a test that fails without it.
