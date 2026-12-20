@@ -23,7 +23,7 @@ The agent's work ends at an open pull request into `next` with its CI result rep
    Done when `git status --short` lists only untracked files that were there before your work.
 3. **Leave `dist/` alone.** `dist/`, `index.html` and `docs/examples/dist/` are tracked and change only in release commits (the `version` script rebuilds them). `pnpm run test:dist` rewrites them; `git restore dist index.html docs/examples/dist` undoes that. Done when `git diff --stat origin/next -- dist index.html docs/examples/dist` prints nothing.
 4. **Check locally**, with the runs `tagify-testing` names for your kind of change. Done when you hold the counts (passed, skipped) each command printed.
-5. **Open it** with `gh pr create --base next`: the repository's default branch is `master`, so `--base` is required. Title: the commit subject when there is one commit, else `type: Summary` in the same style. Body, short and factual:
+5. **Open it** with `gh pr create --base next`: the repository's default branch is `master`, so `--base` is required. Right before you push, `git fetch origin` and `git rebase origin/next`: `next` moves often, and a pull request that conflicts with it gets no run. A rebase that brought new code into `src/` repeats the runs of step 4. Title: the commit subject when there is one commit, else `type: Summary` in the same style. Body, short and factual:
    - `## What this changes` (or `## What this fixes`): the change, with a table when there are several items; for a change in `src/`, the line "`dist/` is not rebuilt here".
    - `## Why`, when the reason is not obvious from the first section.
    - `## Tests`, when the pull request adds, removes or renames tests: how many were added and removed, then each by its full title, a removed one struck through (`~~title~~`). A renamed test is one removed and one added. Count against `origin/next`, not against your own earlier versions.
@@ -60,6 +60,7 @@ The agent's work ends at an open pull request into `next` with its CI result rep
 | The `fuzz` job failed | a random sequence broke the model; not retried, since a retry draws another sequence | report the shrunk sequence with its `seed` and `path` from the log; the header of `tests/fuzz.spec.js` says how to replay it |
 | Flaky, listed under known noise | normal | name it in the report |
 | Any other flaky test | a finding | report it by name and error; diagnosis is `tagify-test-timing` |
+| No check of this workflow, and `gh pr view <n> --json mergeable` says `CONFLICTING` | GitHub runs no `pull_request` workflow while the pull request conflicts with `next` | rebase onto `origin/next`, push with `--force-with-lease`, and read the new run |
 | No check of this workflow at all | the change touches only files that `paths-ignore` of `tests.yml` lists (documentation, skills, plans) | report that there is no run; nothing is waiting |
 | `DeepScan` reports new issues | a static finding in the diff: a repeated `var` (#1537), a `case` that falls through (#1543) | fix it; where the code is meant that way, say so in the code with the comment the rule knows (`// falls through` before the next `case`), so that nothing has to be dismissed on DeepScan |
 | A cancelled run on `next` | superseded by a later push (`concurrency` in `tests.yml`) | read the later run |
