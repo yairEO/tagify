@@ -15,3 +15,6 @@
 *.PDF	 diff=astextplain
 *.rtf	 diff=astextplain
 *.RTF	 diff=astextplain
+
+# Every fix adds a row at the end of the table "Fixed since": keep both sides' rows instead of a conflict
+openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md merge=union
