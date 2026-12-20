@@ -44,7 +44,7 @@ Decided, so not a defect: a refused tag is shown for a moment, so it fires `add`
 ## Rules of the suite
 
 - Import `test`, `expect` and `sel` from `./support/fixtures`.
-- Give settings to the constructor inside `init`: `mount('<input>', (el, maxTags) => new Tagify(el, { maxTags }), 3)`. `init` and `t.run()` execute in the page and see no variable of the test: pass values through `arg`. Events fired during creation are recorded through the `callbacks` setting inside `init` (`tests/events.spec.js`).
+- Give settings to the constructor inside `init`: `mount('<input>', (el, maxTags) => new Tagify(el, { maxTags }), 3)`. `init` and `t.run()` execute in the page and see no variable of the test: pass values through `arg`. An event that the creation leaves for later, such as the debounced `change`, is recorded through the `callbacks` setting inside `init` (`tests/events.spec.js`). An event fired while the initial value loads reaches no listener, because `callbacks` are bound after the load: a test cannot expect one.
 - Keys go to Tagify's input with `t.type()` and `t.press()`. While a tag is being edited the focus is elsewhere: use `page.keyboard`. Mix-mode tests place the caret with `t.caret()` and then type with `page.keyboard` throughout.
 - `t.expectTags(...)` is the one assertion for "these are the tags": it checks the tag elements, `tagify.value` and the original field together. A refused tag still shown is asserted with `t.invalidTags`. In mix mode the field is not JSON: assert it with `expect(t.original).toHaveValue(…)`.
 - `t.events(...types)` and `t.changes()` answer once settled, so an empty answer means the event did not fire. The events are serialized copies (`data` is the clean tag data): compare with `toEqual`.
