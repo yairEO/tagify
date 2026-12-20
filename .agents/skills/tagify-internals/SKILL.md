@@ -96,7 +96,7 @@ Tagify has no undo of its own (decisions 57, 58): the keys run the browser's, wh
 ## Events
 
 - `EventDispatcher.trigger` hands listeners a copy (`extend`), decided as intended: top-level element properties are put back live, `detail.event` is a plain copy whose methods cannot be called, and `detail.tagify` is the instance (the list element is `e.detail.tagify.DOM.dropdown`). With `isJQueryPlugin` events go through jQuery and `remove` is named `removeTag`.
-- `customBinding()` binds `settings.callbacks` as `this.on(name, fn)` for each name in `customEventsList`; a new event needs its name there (`dblclick` is missing: decision 19 is a mark).
+- `customBinding()` binds `settings.callbacks` as `this.on(name, fn)` for each name in `customEventsList`; a new event needs its name there (`dblclick` is missing: decision 19 is a mark). The constructor calls it after `loadOriginalValues()`, so the `add` and `invalid` events that loading the initial value fires reach no listener. Only an event the load defers would reach one: #1362 (a late `add`) and #1478 (a late `remove`) were that.
 - A refused tag is added, then removed after a delay: `invalid` fires, then `add` (decision 55, intended).
 
 ## Text into HTML
