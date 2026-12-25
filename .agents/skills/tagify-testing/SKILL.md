@@ -14,7 +14,7 @@ Neighbouring subjects: timers, waits, the paused clock and flaky tests are `tagi
 
 ## Writing a test
 
-1. **Find the intended behaviour.** A test asserts what Tagify should do. The source of intent is `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, which overrides `README.md` where they disagree; otherwise the README and the issue. When neither settles it, ask the maintainer and wait for the answer. Done when every assertion you plan can cite a decision number, a README line or an issue.
+1. **Find the intended behaviour.** A test asserts what Tagify should do. The source of intent is `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`, which overrides `README.md` where they disagree; otherwise the README and the issue. When neither settles it, ask the maintainer and wait for the answer. For an issue, test the situation it describes, not only the line it blames: #1565 blamed a missing `bottom`, and with that fixed, a list shown while another field had the focus still opened next to that field. Done when every assertion you plan can cite a decision number, a README line or an issue, and every situation the issue describes has an assertion.
 2. **Look for the test that already exists.** Search the area's spec file for the issue number (`#1482`) and for the behaviour. Same setup: extend that test. Other setup: write a separate one. Done when you have chosen one of the two.
 3. **Write it** by the rules below.
 4. **Prove it.** Done when all of these hold:
@@ -51,6 +51,7 @@ Decided, so not a defect: a refused tag is shown for a moment, so it fires `add`
 - `t.events(...types)` and `t.changes()` answer once settled, so an empty answer means the event did not fire. The events are serialized copies (`data` is the clean tag data): compare with `toEqual`.
 - The tests of a worker share one page, emptied between them (the fixture `page`). A test that calls something a navigation does not undo, such as `page.route()` or `page.clock.install()`, gets its page closed afterwards: `keepsState()` in `fixtures.js` lists those calls. A call of that kind that is not in the list is added to it.
 - Wait for a state, never for a time. Reuse the wait the spec file already has (`listShown`, `listClosed`, `caretAfterTag` in mix mode, `listListens` in select mode, `isFocusInside` in readonly) or the driver's (`t.listReady()`). A helper two spec files need goes into the driver class in `fixtures.js`.
+- The browser makes the sizes a test depends on. For zoom or rounding, zoom the page (`<style>html{ zoom:1.1 }</style>` in the HTML of `mount()`) and try several heights. Sizes set by hand prove only the formula: with them a tolerance of 1 pixel passed, and the browser was off by up to 2.2 (#1565).
 - The same behaviour for several inputs is one loop over a table of cases, introduced by a comment `// each row: …`.
 - A fuzz test lives in `tests/fuzz.spec.js`, carries `{ tag: '@fuzz' }`, and checks the tags against a model after every action. Only `pnpm run test:fuzz` runs it, and never retries it.
 
