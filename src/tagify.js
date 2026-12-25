@@ -662,6 +662,10 @@ Tagify.prototype = {
         delete tagData.__originalData
         delete tagData.__originalHTML
 
+        // a refused tag that the hook kept was left out of the field of mix mode: a valid edit brings it in
+        if( tagData.__isValid === true )
+            delete tagData.__removed
+
         // some scenarrios like in the one in the demos page with textarea that has 2 whitelists, one of the whitelist might be
         // an array of objects with a property defined the same as the `tagTextProp` setting (if used) but another whitelist
         // might be simpler - just an array of primitives.
@@ -2075,14 +2079,17 @@ Tagify.prototype = {
 
             var tagData = getSetTagData(tagElm);
 
-            if( tagElm && tagData && !tagData.readonly ) // make sure it's a tag and not some other node
-                // because the DOM node might be removed by async animation, the state will be updated while
-                // the node might still be in the DOM, so the "update" method should know which nodes to ignore
+            if( tagElm && tagData && !tagData.readonly ){ // make sure it's a tag and not some other node
+                const idx = this.getTagIdx(tagData), // this.getNodeIndex(tagElm); // this.getTagIndexByValue(tagElm.textContent)
+                    // a refused tag, and one emptied by an edit, leave the field of mix mode whatever the hook answers
+                    isLeftOut = (idx < 0 && !_s.keepInvalidTags) || !String(tagData.value).trim()
+
                 elms.push({
                     node: tagElm,
-                    idx: this.getTagIdx(tagData), // this.getNodeIndex(tagElm); // this.getTagIndexByValue(tagElm.textContent)
-                    data: getSetTagData(tagElm, {'__removed':true})
+                    idx,
+                    data: getSetTagData(tagElm, isLeftOut && {'__removed':true})
                 })
+            }
 
             return elms
         }, [])
@@ -2109,6 +2116,11 @@ Tagify.prototype = {
                 // an error in one step does not stop the next ones, so that the value and the tags on screen still agree (#1563)
                 const errors = [],
                       attempt = step => { try { step() } catch(err){ errors.push(err) } }
+
+                // because the DOM node might be removed by async animation, the state will be updated while
+                // the node might still be in the DOM, so the "update" method should know which nodes to ignore.
+                // Not before the hook answers: a tag it keeps stays in the field
+                tagsToRemove.forEach(tag => getSetTagData(tag.node, {'__removed':true}))
 
                 function removeNode( tag ){
                     if( !tag.node.parentNode ) return
