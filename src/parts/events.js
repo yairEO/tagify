@@ -1028,7 +1028,8 @@ export default {
 
             var clipboardData, pastedText;
 
-            if( _s.readonly ) return
+            // in mix mode the tags are inside the input: "onEditTagPaste" has pasted into the tag being edited
+            if( _s.readonly || this.state.editing?.input?.contains(e.target) ) return
 
             // Get pasted data via clipboard API
             clipboardData = e.clipboardData || window.clipboardData
@@ -1046,20 +1047,12 @@ export default {
                         const {startContainer, startOffset} = getCaretRange(this.DOM.scope)
                         const interpolatedText = this.convertPastedTextToMixTags(result, getCharBefore(startContainer, startOffset))
                         const fragment = this.parseMixTags(interpolatedText, { skipDOM: true })
-                        const tagsData = fragment.__tagifyTagsData || []
+                        // read now: injecting the fragment empties it
+                        const addedTags = [...fragment.children]
 
-                        // Inject the fragment (contains text nodes + tag elements)
+                        // Inject the fragment (contains text nodes + tag elements), which also updates "this.value" by the DOM
                         this.injectAtCaret(fragment, getCaretRange(this.DOM.scope))
 
-                        // Update internal state with new tags
-                        // Note: duplicates are already filtered out by parseMixTags based on settings
-                        tagsData.forEach(tagData => this.value.push(tagData))
-
-                        // Get the newly added tag elements and set their data
-                        const addedTags = this.getTagElms().slice(-tagsData.length)
-                        addedTags.forEach((elm, idx) => getSetTagData(elm, tagsData[idx]))
-
-                        this.update()
                         fixCaretBetweenTags(addedTags)
                     }
                     else {
