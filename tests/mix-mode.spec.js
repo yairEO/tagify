@@ -277,7 +277,7 @@ test.describe('methods', () => {
 
     test('parseMixTags() and getMixedTagsAsString() are inverse', async ({ mount }) => {
         const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix' }))
-        const s = 'one [[{"value":"a"}]] two [[{"value":"b"}]] three'
+        const s = 'one [[{"value":"a"}]] two [[{"value":"b"}]] three]] four'
 
         expect(await t.run((tagify, s) => { tagify.parseMixTags(s); return tagify.getMixedTagsAsString() }, s)).toBe(s)
 
@@ -291,6 +291,8 @@ test.describe('methods', () => {
         ['a textarea that holds other tags', 'old [[x]] text', {}, 1, 'new [[{"value":"a"}]] text', ['a'], 'new a text'],
         ['an empty textarea, twice', '', {}, 2, '[[{"value":"a"}]] and [[{"value":"b"}]]', ['a', 'b'], 'a and b'],
         ['a textarea that holds the same text, with `duplicates: true`', '[[a]] and [[b]]', { duplicates: true }, 1, '[[{"value":"a"}]] and [[{"value":"b"}]]', ['a', 'b'], 'a and b'],
+        ['a textarea, with values that differ only in case and `dropdown.caseSensitive`,', '', { dropdown: { caseSensitive: true } }, 1, '[[{"value":"a"}]] and [[{"value":"A"}]]', ['a', 'A'], 'a and A'],
+        ['a textarea, with the text "null",', 'old', {}, 1, 'null', [], 'null'],
     ]
 
     for (const [textarea, html, settings, times, s, tags, text] of reparsed)

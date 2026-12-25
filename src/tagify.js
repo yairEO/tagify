@@ -1271,13 +1271,12 @@ Tagify.prototype = {
      * @param {String} s - Text with interpolated tags
      * @param {Object} [options] - Optional settings
      * @param {Boolean} [options.skipDOM=false] - If true, returns a DocumentFragment instead of updating DOM
-     * @param {Number} [options.room] - How many tags may be made. "maxTags" when not given
+     * @param {Array} [options.refused] - With skipDOM, gets the data of each pasted mention that "maxTags" refuses
      * @returns {String|DocumentFragment} - HTML string (default) or DocumentFragment (if skipDOM=true)
      */
     parseMixTags( s, options ){
-        var {mixTagsInterpolator, duplicates, transformTag, enforceWhitelist, maxTags, tagTextProp} = this.settings,
+        var {mixTagsInterpolator, duplicates, transformTag, enforceWhitelist, maxTags, tagTextProp, dropdown} = this.settings,
             skipDOM = options?.skipDOM,
-            room = options?.room ?? maxTags,
             fragment = skipDOM ? document.createDocumentFragment() : null,
             tagsDataSet = [];
 
@@ -1288,10 +1287,14 @@ Tagify.prototype = {
         s = s.split(mixTagsInterpolator[0]).map((s1, i) => {
             var s2 = s1.split(mixTagsInterpolator[1]),
                 preInterpolated = s2[0],
-                maxTagsReached = tagsDataSet.length == room,
+                textAfter = s2.slice(1).join(mixTagsInterpolator[1]),
+                // a paste adds to the tags of the field
+                maxTagsReached = skipDOM ? this.hasMaxTags() : tagsDataSet.length == maxTags,
                 textProp,
                 tagData,
-                tagElm;
+                tagElm,
+                pastedAs,
+                isDuplicate;
 
             // For fragment mode: handle text before first tag
             if( skipDOM && i == 0 && s1 ){
@@ -1308,12 +1311,17 @@ Tagify.prototype = {
                 tagData = this.normalizeTags(preInterpolated)[0] || {value:preInterpolated}
             }
 
+            // the text of a pasted mention, from "convertPastedTextToMixTags"
+            pastedAs = tagData?.__pastedAs
+            delete tagData?.__pastedAs
+
             transformTag.call(this, tagData)
+            isDuplicate = !duplicates && this.isTagDuplicate(tagData?.value, dropdown.caseSensitive)
 
             if( !maxTagsReached   &&
                 s2.length > 1   &&
                 (!enforceWhitelist || this.isTagWhitelisted(tagData.value))   &&
-                !(!duplicates && this.isTagDuplicate(tagData.value)) ){
+                !isDuplicate ){
 
                 // in case "tagTextProp" setting is set to other than "value" and this tag does not have this prop
                 textProp = tagData[tagTextProp] ? tagTextProp : 'value'
@@ -1321,26 +1329,29 @@ Tagify.prototype = {
 
                 tagElm = this.createTagElem(tagData)
                 tagsDataSet.push( tagData )
+                this.value.push( tagData ) // the next tags are compared with it (#1629)
                 tagElm.classList.add(this.settings.classNames.tagNoAnimation)
 
                 if( skipDOM ){
                     fragment.appendChild(tagElm)
                     // Add text after tag
-                    if( s2[1] ){
-                        fragment.appendChild(document.createTextNode(s2[1]))
+                    if( textAfter ){
+                        fragment.appendChild(document.createTextNode(textAfter))
                     }
                     return ''
                 }
                 else {
-                    this.value.push(tagData)
                     // the result is written as HTML (below), so everything which is not a tag is escaped: it is text, and must stay text
-                    return tagElm.outerHTML + escapeHTML(s2.slice(1).join('')) //+ "&#8288;"  // put a zero-space at the end so the caret won't jump back to the start (when the last input's child element is a tag)
+                    return tagElm.outerHTML + escapeHTML(textAfter) //+ "&#8288;"  // put a zero-space at the end so the caret won't jump back to the start (when the last input's child element is a tag)
                 }
             }
             else if(s1){
                 if( skipDOM ){
-                    // Invalid tag - add back the interpolator and content as text
-                    fragment.appendChild(document.createTextNode(mixTagsInterpolator[0] + s1))
+                    if( pastedAs && maxTagsReached && !isDuplicate )
+                        options.refused.push( tagData )
+
+                    // Invalid tag - add it back as the text that was pasted
+                    fragment.appendChild(document.createTextNode(pastedAs ? pastedAs + textAfter : mixTagsInterpolator[0] + s1))
                     return ''
                 }
                 return escapeHTML(i ? mixTagsInterpolator[0] + s1 : s1)
@@ -1399,16 +1410,13 @@ Tagify.prototype = {
      * that matches items in the whitelist
      * @param {String} text - The pasted text to process
      * @param {String} charBefore - The character before the caret
-     * @param {Number} room - How many tags may still be added
-     * @returns {Object} - `text`: the text with matched items wrapped in mixTagsInterpolator, `refused`: the data of those without room, which stay text
+     * @returns {String} - Text with matched items wrapped in mixTagsInterpolator, each with its text as `__pastedAs`
      */
-    convertPastedTextToMixTags( text, charBefore, room ){
+    convertPastedTextToMixTags( text, charBefore ){
         const { pattern, whitelist, mixTagsInterpolator, tagTextProp } = this.settings
 
-        const refused = []
-
         if( !pattern || !whitelist?.length )
-            return { text, refused }
+            return text
 
         // Extract all possible prefix patterns (e.g., [@, #] from /@|#/)
         const prefixPatterns = pattern.source ? pattern.source.split('|') : [pattern]
@@ -1494,20 +1502,12 @@ Tagify.prototype = {
 
                 if( isValid === true ){
                     const end = afterPrefixIndex + matchedLength,
-                        // refused ones are in the list too, so once it is full it stays full
-                        isRefused = replacements.length >= room
+                        // "parseMixTags" puts this text back when it refuses the tag
+                        __pastedAs = text.slice(startIndex, end),
+                        // Wrap with interpolator
+                        replacement = `${mixTagsInterpolator[0]}${JSON.stringify({ ...tagData, __pastedAs })}${mixTagsInterpolator[1]}`
 
-                    if( isRefused )
-                        refused.push(tagData)
-
-                    replacements.push({
-                        start: startIndex,
-                        end,
-                        replacement: isRefused
-                            ? text.slice(startIndex, end)
-                            // Wrap with interpolator
-                            : `${mixTagsInterpolator[0]}${JSON.stringify(tagData)}${mixTagsInterpolator[1]}`
-                    })
+                    replacements.push({ start: startIndex, end, replacement })
                 }
             }
         }
@@ -1518,7 +1518,7 @@ Tagify.prototype = {
             result = result.slice(0, start) + replacement + result.slice(end)
         })
 
-        return { text: result, refused }
+        return result
     },
 
     /**

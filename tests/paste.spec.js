@@ -425,15 +425,28 @@ test.describe('in mix mode', () => {
 
     // each row: what is pasted, the field, the caret in it, the pasted text, the tags, the field afterwards, the refused
     // values, and extra settings. `maxTags` is 1
-    for (const [what, html, caret, text, tags, field, refused, settings] of [
+    const limited = [
         ['a mention in a full field stays text', 'x [[aa]] ', 'end', 'hi @bb ', ['aa'], 'x [[{"value":"aa"}]] hi @bb', ['bb']],
         ['of three mentions the first becomes a tag', '', 'end', '@aa @BB @cc ', ['aa'], `${aa} @BB @cc`, ['bb', 'cc']],
         ['a mention replaces the selected tag', '[[aa]]', 'all', '@bb ', ['bb'], bb, []],
         ['a refused mention that holds another is refused once', '[[aa]] ', 'end', '@bb @cc ', ['aa'], '[[{"value":"aa"}]] @bb @cc', ['bb @cc'], { whitelist: ['bb @cc', 'cc'] }],
         ['a tag in its source form stays text in a full field', 'x [[aa]] ', 'end', '[[bb]] ', ['aa'], 'x [[{"value":"aa"}]] [[bb]]', []],
         ['with `skipInvalid` a refused mention stays text, without an event', 'x [[aa]] ', 'end', '@bb ', ['aa'], 'x [[{"value":"aa"}]] @bb', [], { skipInvalid: true }],
+        ['of a tag in its source form and a mention, with room for one, the mention stays text', '[[aa]] ', 'end', '[[bb]] @cc ', ['aa', 'bb'], '[[{"value":"aa"}]] [[{"value":"bb"}]] @cc', ['cc'], { maxTags: 2 }],
+    ]
+
+    // the same, without a limit, and with the whole title
+    const unlimited = [
+        ['#1629 a mention repeated in one paste stays as it was pasted', '', 'end', '@aa @AA ', ['aa'], `${aa} @AA`, []],
+        ['#1630 a mention pasted over the same selected tag becomes a tag', 'x [[aa]] y', 'all', 'x @aa y', ['aa'], `x ${aa} y`, []],
+        ['the text after a pasted mention is kept when it holds the end of a source form', '', 'end', '@aa b]] c', ['aa'], `${aa} b]] c`, []],
+    ].map(([title, html, caret, text, tags, field, refused]) => [title, html, caret, text, tags, field, refused, { maxTags: Infinity }])
+
+    for (const [title, html, caret, text, tags, field, refused, settings] of [
+        ...limited.map(([what, ...row]) => [`#1619 pasted with \`pasteAsTags\` and \`maxTags\`: ${what}`, ...row]),
+        ...unlimited,
     ])
-        test(`#1619 pasted with \`pasteAsTags\` and \`maxTags\`: ${what}`, async ({ mount, page }) => {
+        test(title, async ({ mount, page }) => {
             const t = await mount(`<textarea>${html}</textarea>`,
                 (el, settings) => new Tagify(el, { mode: 'mix', pasteAsTags: true, pattern: /@/, whitelist: ['aa', 'bb', 'cc'], maxTags: 1, ...settings }), settings)
 
@@ -451,6 +464,20 @@ test.describe('in mix mode', () => {
             expect((await t.events('invalid')).map(({ data, message }) => [data, message]))
                 .toEqual(refused.map(value => [{ value, prefix: '@' }, 'number of tags exceeded']))
         })
+
+    test('when `transformTag` throws for a pasted mention, the selected text and tags stay', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[aa]] y</textarea>', el => new Tagify(el, {
+            mode: 'mix', pasteAsTags: true, whitelist: ['bb'], transformTag: data => { if (data.value == 'bb') throw Error('no') }
+        }))
+
+        await t.caret('end')
+        await page.keyboard.press('ControlOrMeta+a')
+        await t.paste('@bb ')
+        await t.events()
+
+        await expect(t.input).toContainText(/x\s*aa\s*y/)
+        await expect.poll(() => fieldText(t)).toBe('x [[{"value":"aa"}]] y')
+    })
 
     test('#1619 pasted with `pasteAsTags` over a part of a tag, which stays: a mention beyond `maxTags` stays text', async ({ mount }) => {
         const t = await mount('<textarea>x [[aa]] </textarea>', el => new Tagify(el, { mode: 'mix', pasteAsTags: true, whitelist: ['aa', 'bb'], maxTags: 1 }))
