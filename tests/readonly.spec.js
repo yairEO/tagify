@@ -214,6 +214,34 @@ test('#671 setReadonly(true) ends an edit and keeps the tags from being edited, 
     await t.expectTags('a', 'b', 'c')
 })
 
+for (const lock of ['setReadonly', 'setDisabled'])
+    test(`with \`a11y.focusableTags\`, the keys on a focused tag change nothing after ${lock}(true)`, async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { a11y: { focusableTags: true } }))
+        const tag = t.tag('a')
+
+        await t.run((tagify, lock) => { tagify[lock](true) }, lock)
+
+        await tag.focus()
+        await page.keyboard.press('Enter')
+        await page.keyboard.press('Delete')
+        await page.keyboard.press('Backspace')
+
+        await expect(tag).toBeFocused()
+        expect(await t.events('edit:start', 'remove')).toEqual([])
+        await t.expectTags('a', 'b')
+    })
+
+test('setReadonly(false) on a field that is not locked leaves the focus and the typed text', async ({ mount }) => {
+    const t = await mount('<input value="a">')
+
+    await t.type('b')
+    await t.run(tagify => { tagify.setReadonly(false) })
+
+    await t.expectTags('a')
+    await expect(t.input).toBeFocused()
+    await expect(t.input).toHaveText('b')
+})
+
 test('#1625 in a shadow root, setReadonly(true) ends an edit and saves its text', async ({ mount, page }) => {
     const t = await mount('<div id="host"></div>', () => {
         const root = document.querySelector('#host').attachShadow({ mode: 'open' }),

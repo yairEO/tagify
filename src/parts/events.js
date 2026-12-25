@@ -323,7 +323,8 @@ export default {
 
             if( !this.state.hasFocus && (!isBelong || isReadyOnlyTag) || isInputNode ) return;
 
-            var targetIsRemoveBtn = focusedElm.matches(_s.classNames.tagXSelector);
+            var targetIsRemoveBtn = focusedElm.matches(_s.classNames.tagXSelector),
+                isLocked = _s.readonly || _s.disabled; // its tags still get the focus with "a11y.focusableTags"
 
             switch( e.key ){
                 // remove tag if has focus
@@ -335,7 +336,7 @@ export default {
                     if( focusedElm === this.DOM.scope )
                         e.preventDefault()
 
-                    if( !_s.readonly && !this.state.editing && isBelong ) {
+                    if( !this.state.editing && isBelong ) {
                         // the tag itself or its ×, which stands for it: any other element inside a tag (a custom template) keeps the key
                         let tagElm = targetIsRemoveBtn ? focusedElm.closest(_s.classNames.tagSelector) : isNodeTag.call(this, focusedElm) ? focusedElm : null
                         if( !tagElm ) break
@@ -343,9 +344,9 @@ export default {
                         // the focus may then land on another tag, which is not editable: WebKit would go back a page
                         e.preventDefault()
 
-                        // a read-only tag stays, and so does the focus. So does a select-mode value without user input: only
-                        // the list changes it (decision 40)
-                        if( tagElm.hasAttribute('readonly') || (_s.mode == 'select' && !_s.userInput) ) break
+                        // a read-only tag and the tags of a locked field stay, and so does the focus. So does a select-mode value
+                        // without user input: only the list changes it (decision 40)
+                        if( isLocked || tagElm.hasAttribute('readonly') || (_s.mode == 'select' && !_s.userInput) ) break
 
                         nextTag = tagElm.nextElementSibling
 
@@ -385,7 +386,7 @@ export default {
                     }
 
                     // not a held Enter: its repeats reach the tag that took the focus from a removed one
-                    if( _s.a11y.focusableTags && isNodeTag.call(this, focusedElm) && !e.repeat )
+                    if( _s.a11y.focusableTags && !isLocked && isNodeTag.call(this, focusedElm) && !e.repeat )
                         setTimeout(this.editTag.bind(this), 0, focusedElm)
 
                     break;
