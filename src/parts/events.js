@@ -216,8 +216,11 @@ export default {
                     return
                 }
 
-                this.postUpdate()
-                _s.onChangeAfterBlur && this.triggerChangeEvent()
+                // not while "removeAllTags" takes the focused tag away: the original field still holds the old value (#1626)
+                if( !this.state.isRemovingAll ){
+                    this.postUpdate()
+                    _s.onChangeAfterBlur && this.triggerChangeEvent()
+                }
             }
 
             if( isTargetSelectOption || isTargetAddNewBtn || isTargetXBtn ) {
@@ -291,7 +294,7 @@ export default {
                         text = ''
                 }
 
-                shouldAddTags = text && !this.state.actions.selectOption && _s.addTagOnBlur && _s.addTagOn.includes('blur');
+                shouldAddTags = text && !this.state.isRemovingAll && !this.state.actions.selectOption && _s.addTagOnBlur && _s.addTagOn.includes('blur');
                 // do not add a tag if "selectOption" action was just fired (this means a tag was just added from the dropdown)
                 shouldAddTags && this.addTags(this.input.autocomplete.completed.call(this, text) || text, true, false, true)
             }

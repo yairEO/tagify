@@ -509,6 +509,46 @@ test.describe('loadOriginalValues()', () => {
         })
 })
 
+test.describe('called while a tag is being edited', () => {
+    // each row: the mode, the field, the call, the tags it leaves, what the field then holds, and the native "change" events
+    const cases = [
+        ['normal mode, loadOriginalValues()', '<input value="a,b">', {}, tagify => { tagify.loadOriginalValues('q,r') }, ['q', 'r'], '[{"value":"q"},{"value":"r"}]', []],
+        ['select mode, loadOriginalValues()', '<input value="a">', { mode: 'select' }, tagify => { tagify.loadOriginalValues('q') }, ['q'], '[{"value":"q"}]', []],
+        ['mix mode, loadOriginalValues()', '<textarea>[[a]] w</textarea>', { mode: 'mix' }, tagify => { tagify.loadOriginalValues('[[q]] z') }, ['q'], /^\[\[\{"value":"q"\}\]\] z\s*$/, []],
+        ['mix mode, removeAllTags()', '<textarea>[[a]] w</textarea>', { mode: 'mix' }, tagify => { tagify.removeAllTags() }, [], '', ['']],
+    ]
+
+    for (const [title, html, settings, call, left, field, changes] of cases)
+        test(`#1626 ${title} drops the edit with its typed text`, async ({ mount, page }) => {
+            const t = await mount(html, (el, settings) => new Tagify(el, settings), settings)
+
+            await t.run(tagify => { tagify.editTag(tagify.getTagElms().at(-1)) })
+            await page.keyboard.type('X')
+            await expect(t.tags.last()).toHaveText(/X/)
+            await t.run(call)
+
+            await expect(t.tags).toHaveText(left)
+            expect(await t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(left)
+            await expect(t.original).toHaveValue(field)
+            expect(await t.run(tagify => !!tagify.state.editing)).toBe(false)
+            expect(await t.events('edit:beforeUpdate', 'edit:updated')).toEqual([])
+            expect(await t.changes()).toEqual(changes)
+        })
+
+    test('#1626 loadOriginalValues() does not add the refused text that waits in the input', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { maxTags: 2, createInvalidTags: false }))
+
+        await t.type('c')
+        await t.press('Enter')
+        await expect(t.input).toHaveText('c')
+        await t.run(tagify => { tagify.editTag(tagify.getTagElms()[1]) })
+        await page.keyboard.type('X')
+        await t.run(tagify => { tagify.loadOriginalValues('q') })
+
+        await t.expectTags('q')
+    })
+})
+
 test.describe('removeTags()', () => {
     // each row: the name the method is called by (removeTag is the legacy name)
     for (const name of ['removeTags', 'removeTag'])
