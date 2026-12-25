@@ -14,12 +14,12 @@
 
 ## Found and left alone
 
-All were seen in Chromium, in the page and before this change. Each has another cause, so none is fixed here. In a shadow root the first three now behave as in the page.
+All were seen in the three engines, in the page and before this change. Each has another cause, so none is fixed here. In a shadow root the first three now behave as in the page.
 
-- Enter on a focused tag or × with the list open also adds the highlighted suggestion.
-- In select mode, Enter or Space on the × removes the value and leaves the focus nowhere. Backspace moves it to the input.
-- With `userInput: false`, ArrowDown does not reopen a list that Escape closed. In a shadow root it did until now.
-- With the list open, Backspace in a field of its own inside a tag (a custom template) removes the last tag.
+- Enter on a focused tag or × with the list open also adds the highlighted suggestion (#1634).
+- In select mode, Enter or Space on the × removes the value and leaves the focus nowhere. Backspace moves it to the input (#1635).
+- With `userInput: false`, ArrowDown does not reopen a list that Escape closed. In a shadow root it did until now (#1636).
+- With the list open, Backspace in a field of its own inside a tag (a custom template) removes the last tag (#1633).
 
 ## Not verified
 
