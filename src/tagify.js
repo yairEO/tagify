@@ -2237,10 +2237,19 @@ Tagify.prototype = {
         opts = opts || {}
         this.value = []
 
+        // an edit in progress goes with its tag, and the text typed in it is dropped. Otherwise Chromium's "blur" on the removal
+        // would save the edit in the middle of it (see "replaceTag"), and in the other browsers the edit would never end (#1626)
+        this.state.editing = false
+
+        // for the "focusout" that Chromium fires with that "blur"
+        this.state.isRemovingAll = true
+
         if( this.settings.mode == 'mix' )
             this.DOM.input.innerHTML = ''
         else
             this.removeTagsFromDOM()
+
+        this.state.isRemovingAll = false
 
         this.dropdown.refilter()
         this.dropdown.position()
