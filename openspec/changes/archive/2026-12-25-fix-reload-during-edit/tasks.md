@@ -8,4 +8,4 @@ Planned and applied in one session, so no applier was used.
 - [x] 4. Review with `tagify-review` and with the instructions of `ponytail-review`. (By two agents that did not write the change: no defect in `src/`. They corrected two sentences of this plan and found the cases that `design.md` records.)
 - [x] 5. Run the whole suite in the three engines and on the built bundle. (5,966 passed, 142 skipped, none failed.)
 - [x] 6. Make three of the tests wait for the timers of the edit, the key and Enter. (They were flaky in the first two CI runs; then each passed 120 of 120 times in each of the three engines.)
-- [ ] 7. Open the pull request into `next`, read its CI run, and archive this change in it.
+- [x] 7. Open the pull request into `next` (#1638), read its CI run, and archive this change in it. (CI green, no flaky test in the third run: 5,971 passed, 142 skipped.)
