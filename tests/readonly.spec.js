@@ -398,6 +398,34 @@ test.describe('unlocking gives back what locking took', () => {
             await t.expectTags('a')
         })
 
+    for (const method of ['setReadonly', 'setDisabled'])
+        for (const state of [true, false])
+            test(`#1564 \`tagify.userInput = ${state}\` set after ${method}(true) applies after ${method}(false), and not before`, async ({ mount }) => {
+                const t = await mount('<input value="a">', (el, userInput) => new Tagify(el, { userInput }), !state)
+                const canType = () => t.input.evaluate(input => input.isContentEditable)
+
+                await t.run((tagify, [method, state]) => { tagify[method](true); tagify.userInput = state }, [method, state])
+                expect(await canType()).toBe(false)
+
+                await t.run((tagify, method) => tagify[method](false), method)
+                expect(await canType()).toBe(state)
+                expect(await t.run(tagify => tagify.userInput)).toBe(state)
+            })
+
+    test('#1564 after an unlock, `tagify.userInput` applies at once on a field whose `settings.readonly` the app sets itself', async ({ mount }) => {
+        const t = await mount('<input value="a">')
+
+        await t.run(tagify => {
+            tagify.setReadonly(true)
+            tagify.setReadonly(false)
+            tagify.settings.readonly = true
+            tagify.userInput = false
+        })
+
+        expect(await t.run(tagify => tagify.userInput)).toBe(false)
+        await expectNothingEditable(t)
+    })
+
     test('setReadonly(false) on a field that is not read-only keeps `userInput: false`', async ({ mount }) => {
         const t = await mount('<input value="a">', el => new Tagify(el, { userInput: false, dropdown: { enabled: 0 } }))
 
