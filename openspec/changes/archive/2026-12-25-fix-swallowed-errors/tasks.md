@@ -15,5 +15,5 @@ Planned and applied in one session: the fix is one line in each of two files, so
 
 - [x] 3.1 Have the diff reviewed with `tagify-review`. (2026-12-25: `design.md`, "Review".)
 - [x] 3.2 Run the suite in Chromium against the sources and the built bundle. (2026-12-25: 1,372 passed, 18 skipped; 1,373 passed, 17 skipped.)
-- [ ] 3.3 Open the pull request into `next` and read its CI run, which covers Firefox and WebKit.
-- [ ] 3.4 Archive this change as the last commit of the pull request, once CI is green.
+- [x] 3.3 Open the pull request into `next` and read its CI run, which covers Firefox and WebKit. (#1613; run 51760463334 green: chromium 1,372 passed, firefox 675 + 694, webkit 671 + 682, dist 1,373, fuzz 5; none flaky.)
+- [x] 3.4 Archive this change as the last commit of the pull request, once CI is green. (2026-12-25.)
