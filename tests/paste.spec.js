@@ -401,6 +401,43 @@ test.describe('in mix mode', () => {
             expect(await t.run(tagify => tagify.value.map(tag => tag.prefix))).toEqual(tags.map(() => '@'))
             await expect.poll(() => fieldText(t)).toBe(field)
         })
+
+    // each row: where the caret is, how it gets there, and the values of the tags and the field afterwards
+    for (const [where, caret, tags, field] of [
+        ['before the other tags', 'start', ['bb', 'aa', 'cc'],
+            '[[{"value":"bb","prefix":"@"}]] x [[{"value":"aa"}]] y [[{"value":"cc"}]] z'],
+        ['between two tags', { text: ' y ' }, ['aa', 'bb', 'cc'],
+            'x [[{"value":"aa"}]] y [[{"value":"bb","prefix":"@"}]] [[{"value":"cc"}]] z'],
+        ['after the other tags', 'end', ['aa', 'cc', 'bb'],
+            'x [[{"value":"aa"}]] y [[{"value":"cc"}]] z [[{"value":"bb","prefix":"@"}]]'],
+    ])
+        test(`a mention pasted ${where} with \`pasteAsTags\` becomes a tag there, and the other tags keep their values`, async ({ mount }) => {
+            const t = await mount('<textarea>x [[{"value":"aa"}]] y [[{"value":"cc"}]] z </textarea>',
+                el => new Tagify(el, { mode: 'mix', pasteAsTags: true, pattern: /@/, whitelist: ['aa', 'bb', 'cc'] }))
+
+            await t.caret(caret)
+            await t.paste('@bb ')
+
+            await t.expectTags(...tags)
+            // without the zero-width characters kept around the tags for the caret
+            await expect.poll(() => fieldText(t).then(value => value.replace(/\u200B/g, ''))).toBe(field)
+            expect(await t.events('remove')).toEqual([])
+        })
+
+    test('text pasted into a tag being edited is inserted once, and only in the tag', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[{"value":"ab"}]] y</textarea>', (el, settings) => new Tagify(el, settings), { mode: 'mix' })
+        // the text of the only tag, whatever it reads
+        const text = t.tags.locator(sel.tagText)
+
+        await t.tag('ab').dblclick()
+        await expect(text).toBeFocused()
+        await t.paste('X', text)
+        await expect(text).toHaveText('abX')
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('abX')
+        await expect.poll(() => fieldText(t)).toBe('x [[{"value":"abX"}]] y')
+    })
 })
 
 test.describe('refused pastes', () => {
