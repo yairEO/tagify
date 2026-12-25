@@ -1,0 +1,86 @@
+## MODIFIED Requirements
+
+### Requirement: A paste into a tag being edited inserts plain text at the caret
+Text pasted into a tag that is being edited SHALL be inserted once, in every mode and also inside a shadow root, at the caret as plain text, without markup, and the caret SHALL be after it. When the edit ends, the tag SHALL keep one value: the text it shows, with nothing added where the pasted text meets the text around it.
+
+#### Scenario: Text and markup pasted at the end (#1131)
+- **WHEN** the tag `a` is double-clicked and a paste with the `text/plain` `bold` and the `text/html` `<b>bold</b>` arrives in its text, and then Enter is pressed
+- **THEN** while it is edited the tag's text is `abold` without a child element, and after Enter the only tag is `abold`
+
+#### Scenario: Text pasted at the caret
+- **WHEN** the tag `b` of the field `a,b` is double-clicked, `XY` is pasted into its text, and Enter is pressed
+- **THEN** no tag is in edit mode, and the tags are `a` and `bXY`
+
+#### Scenario: Typing after the paste
+- **WHEN** the tag `a` is double-clicked, `bold` is pasted into its text, `Z` is typed, and Enter is pressed
+- **THEN** the only tag is `aboldZ`
+
+#### Scenario: A paste in the middle of the text
+- **WHEN** the tag `ab` is double-clicked, ArrowLeft is pressed, `X` is pasted, `Z` is typed, and Enter is pressed
+- **THEN** the only tag is `aXZb`
+
+#### Scenario: A template that puts an element before the text
+- **WHEN** a custom `tag` template puts an element before the text inside the editable element, the tag `a` is double-clicked, `bold` is pasted, `Z` is typed, and Enter is pressed
+- **THEN** no error is thrown, and the tag's value is `aboldZ`
+
+#### Scenario: In mix mode
+- **WHEN** a mix-mode field holds `x [[{"value":"ab"}]] y`, the tag `ab` is double-clicked, `X` is pasted at the end of its text, and Enter is pressed
+- **THEN** while it is edited the tag's text is `abX`, and afterwards the field holds `x [[{"value":"abX"}]] y`
+
+#### Scenario: In a shadow root (#1591)
+- **WHEN** the field is inside a shadow root, the tag `ab` is double-clicked, `X` is pasted between `a` and `b`, and the focus leaves the tag
+- **THEN** the only tag is `aXb`
+
+### Requirement: Pasted text stays where it was pasted
+Outside mix mode, text pasted into Tagify's input SHALL go in at the caret and replace what is selected, also inside a shadow root. With `pasteAsTags`, the tags SHALL be made from the whole text of the input after the paste. When the focus moved to another element before `hooks.beforePaste` answered, the pasted text SHALL, with `pasteAsTags`, still become a tag, and the focus SHALL stay where it is.
+
+#### Scenario: Between two typed characters (#1562)
+- **WHEN** `ab` is typed and `X` is pasted between `a` and `b`
+- **THEN** the only tag is `aXb`
+
+#### Scenario: Over a selected character (#1562)
+- **WHEN** `abc` is typed, `b` is selected and `X` is pasted
+- **THEN** the only tag is `aXc`
+
+#### Scenario: Two lines between two typed characters (#1562)
+- **WHEN** `ab` is typed and `X\nY` is pasted between `a` and `b`
+- **THEN** the tags are `aX` and `Yb`
+
+#### Scenario: In a shadow root (#1562)
+- **WHEN** the field is inside a shadow root, `ab` is typed and `X` is pasted after it
+- **THEN** the only tag is `abX`
+
+#### Scenario: A hook that answers after the focus moved
+- **WHEN** `X` is pasted, another field is clicked, and `hooks.beforePaste` answers only then
+- **THEN** the only tag is `X`
+
+#### Scenario: Between two typed characters in a shadow root (#1591)
+- **WHEN** the field is inside a shadow root, `ab` is typed and `X` is pasted between `a` and `b`
+- **THEN** the only tag is `aXb`
+
+#### Scenario: A hook that answers after a button took the focus
+- **WHEN** `ab` is typed, `X` is pasted, a button takes the focus, and `hooks.beforePaste` answers only then, with the field in the page or in a shadow root, and the button in the page or in the same shadow root
+- **THEN** the tags are `ab` and `X`, and the button has the focus
+
+### Requirement: Without `pasteAsTags` pasted text joins the typed text
+With `pasteAsTags: false` outside mix mode, pasted text SHALL join the text around it as if it had been typed: the caret stands after it, text typed next continues it, and the suggestions match the whole text of the input. This SHALL hold inside a shadow root too.
+
+#### Scenario: Typing after the paste (#1562)
+- **WHEN** `pasteAsTags` is `false`, `ab` is typed, `X` is pasted after it, `Z` is typed and Enter is pressed
+- **THEN** the only tag is `abXZ`
+
+#### Scenario: A paste before the typed text (#1562)
+- **WHEN** `pasteAsTags` is `false`, `ab` is typed, `X` is pasted before it, `Z` is typed and Enter is pressed
+- **THEN** the only tag is `XZab`
+
+#### Scenario: A paste over a selected character (#1562)
+- **WHEN** `pasteAsTags` is `false`, `abc` is typed, `b` is selected, `X` is pasted, `Z` is typed and Enter is pressed
+- **THEN** the only tag is `aXZc`
+
+#### Scenario: The suggestions (#1562)
+- **WHEN** `pasteAsTags` is `false`, the whitelist is `apple` and `pear`, `ap` is typed and `p` is pasted
+- **THEN** the only suggestion is `apple`
+
+#### Scenario: In a shadow root (#1591)
+- **WHEN** the field is inside a shadow root, `pasteAsTags` is `false`, `ab` is typed, `X` is pasted after it, between `a` and `b`, or over the selected `b`, and `Z` is typed
+- **THEN** the input holds `abXZ`, `aXZb` or `aXZ`
