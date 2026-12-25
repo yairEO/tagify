@@ -696,20 +696,24 @@ The component works on a copy of it, so several components can share one `settin
 When the `value` prop is given an *Array* that holds the same tags the component already has, nothing is loaded again. Objects are compared by all of their properties,
 in any order, and a *String* by the `value` or the shown text of the tag, together with the data of its item in the *whitelist*.
 
+⚠️ Any other *Array* replaces all the tags, also those the user has added since. An *Array* written inside the JSX, such as `value={['a']}`, is a new one on every render,
+so for a value that should only be there at the start use `defaultValue`.
+
 #### React components as templates
 
 Each of the [`settings.templates`](#dom-templates) may be a React function component. It gets the same arguments as any other template, not a `props` object:
 
 ```jsx
 const Tag = (tagData, tagify) => {
-    const { classNames } = tagify.settings
+    const { classNames, tagTextProp } = tagify.settings
+    const text = tagData[tagTextProp] || tagData.value
 
     return (
         <tag className={classNames.tag} contentEditable={false} tabIndex={-1}>
             <x className={classNames.tagX} role='button' aria-label='remove tag'/>
             <div>
                 {/* Tagify has already escaped this text. As a child, React would escape it a second time */}
-                <span className={classNames.tagText} dangerouslySetInnerHTML={{ __html: tagData.value }}/>
+                <span className={classNames.tagText} dangerouslySetInnerHTML={{ __html: text }}/>
             </div>
         </tag>
     )
@@ -748,7 +752,7 @@ whitelist               | <sub>Array</sub>          | ✔         | Sets the `wh
 className               | <sub>String</sub>         | ✔         | Component's optional class name to be added
 InputMode               | <sub>String</sub>         |           | `"textarea"` will create a `<textarea>` (hidden) element instead of the default `<input>` and automatically make Tagify act as [*"mix mode"*](#mixed-content)
 autoFocus               | <sub>Boolean</sub>        |           | Should the component have focus on mount. Must be unique, per-page.
-children                | <sub>String/Array</sub>   |           | Initial value, when neither `value` nor `defaultValue` is given. In `<MixedTags>`, one *String*
+children                | <sub>String/Array</sub>   |           | Initial value, when neither `value` nor `defaultValue` is given. In `<MixedTags>` they are joined into one text
 onChange                | <sub>Function</sub>       |           | See [*events* section](#events)
 onInput                 | <sub>Function</sub>       |           | See [*events* section](#events)
 onAdd                   | <sub>Function</sub>       |           | See [*events* section](#events)
@@ -1141,7 +1145,7 @@ Name                       | Parameters                                         
 `dropdown.toggle`          | `Boolean`                                                                               | Toggles dropdown show/hide. the boolean parameter will force-show
 `updateValueByDOMTags`     |                                                                                         | Iterate tag DOM nodes and re-build  the `tagify.value` array (call this if tags get sorted manually)
 `parseTemplate`            | `String`/`Function` <sub>(template name or function)</sub>, `Array` <sub>(data)</sub>   | converts a template string (by selecting one from the `settings.templates` by name or supplying a template function which returns a String) into a DOM node
-`setReadonly`              | `Boolean`                                                                               | Toggles "readonly" mode on/off. Turning it off gives back the `userInput` and `dropdown.enabled` the field had before it was locked; a field that is also disabled stays disabled
+`setReadonly`              | `Boolean`                                                                               | Toggles "readonly" mode on/off. Turning it off gives back the `userInput` and `dropdown.enabled` the field had before it was locked; a field that is also disabled stays disabled. A `tagify.userInput` set while the field is locked applies once it is unlocked, and reads `false` until then
 `setDisabled`              | `Boolean`                                                                               | Toggles "disabled" mode on/off, as `setReadonly` does. <kbd>Tab</kbd> skips the input of a disabled field
 `getPersistedData`         | `String`                                                                                | Get data for the specific instance by parameter
 `setPersistedData`         | `*`, `String`                                                                           | Set data for the specific instance. Must supply a second parameter which will be the key to save the data in the localstorage (under the tagify namespace)

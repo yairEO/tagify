@@ -8,8 +8,8 @@ const noop = _ => _
 
 const toText = x => typeof x == 'string' ? x : JSON.stringify(x)
 
-// what React does not draw, as in {condition && 'text'}
-const isDrawn = x => x != null && typeof x != 'boolean'
+// `children` may also hold what is not a value: {condition && 'text'}, or an element
+const isValue = x => x != null && typeof x != 'boolean' && !isValidElement(x)
 
 // the data of a tag as text, in which the order of the properties does not matter. Tagify keeps every `value` as a String
 const toComparable = (tagify, tag) => JSON.stringify({ ...tagify.getCleanValue([tag])[0], value: tag.value + '' }, (_, x) =>
@@ -30,7 +30,7 @@ function isCurrentValue(tagify, value) {
     return value.length == tagify.value.length && value.every((item, i) => {
         const tag = tagify.value[i]
 
-        if (!isDrawn(item)) return false
+        if (!isValue(item)) return false
         // an Object is all the data of a tag. A String only names one, whose data is that of the whitelist item, if there is one
         const data = typeof item == 'object' ? item : whitelist?.find(x => x && typeof x == 'object' && isNamed(x, item))
 
@@ -96,7 +96,7 @@ const TagifyWrapper = ({
     settings = {},
     InputMode = "input",
     autoFocus,
-    className = "",
+    className,
     whitelist,
     tagifyRef,
     placeholder = "",
@@ -107,7 +107,13 @@ const TagifyWrapper = ({
     const inputElmRef = useRef()
     const tagify = useRef()
     const lastClassNameRef = useRef()
-    const _children = Array.isArray(children) ? children.filter(isDrawn) : isDrawn(children) ? children : undefined
+    const lastValueRef = useRef(value)
+    const lastTagsRef = useRef()
+    const _className = className || ''
+    const isMixMode = InputMode == "textarea" || settings.mode == "mix"
+    const childrenList = [children].flat(Infinity).filter(isValue)
+    // in mix-mode the children are pieces of one text: Hello {name}
+    const _children = isMixMode ? childrenList.join('') : Array.isArray(children) ? childrenList : childrenList[0]
     const _value = defaultValue || (value ?? defaultValue ?? _children)
     const _userInput = userInput ?? settings.userInput ?? true
 
@@ -115,7 +121,7 @@ const TagifyWrapper = ({
         ref: inputElmRef,
         name,
         defaultValue: toText(_value),
-        className,
+        className: _className,
         readOnly,
         disabled,
         autoFocus,
@@ -145,7 +151,26 @@ const TagifyWrapper = ({
         if( whitelist && whitelist.length )
             _settings.whitelist = whitelist
 
+        // React may run this again later on the same element (StrictMode, <Activity>), which has the props of the first render
+        Object.assign(inputElmRef.current, {
+            className: _className,
+            placeholder: placeholder || '',
+            readOnly: !!readOnly,
+            disabled: !!disabled,
+        })
+
+        // the text of the field may lack some of the data of the tags, which "transformTag" has already changed
+        const lastTags = lastTagsRef.current
+
+        if (lastTags) {
+            inputElmRef.current.value = lastTags.length ? JSON.stringify(lastTags) : ''
+            _settings.transformTag = noop
+        }
+
         const t = new Tagify(inputElmRef.current, _settings)
+
+        if (lastTags)
+            t.settings.transformTag = settings.transformTag || noop
 
         // Bridge Tagify instance with parent component
         if (tagifyRef) {
@@ -154,10 +179,14 @@ const TagifyWrapper = ({
 
         tagify.current = t
 
+        loading && t.loading(true)
         setFocus()
 
         // cleanup
         return () => {
+            // the next instance is a new one, which the effects below must not treat as updated
+            mountedRef.current = false
+            lastTagsRef.current = t.settings.mode != 'mix' && t.getCleanValue()
             t.destroy()
         }
     }, [])
@@ -201,30 +230,30 @@ const TagifyWrapper = ({
     }, [whitelist])
 
     useEffect(() => {
-        if (mountedRef.current) {
-            inputElmRef.current.name = name ?? ''
-        }
+        inputElmRef.current.name = name || ''
     }, [name])
 
     useEffect(() => {
-        if (mountedRef.current && !isCurrentValue(tagify.current, value)) {
+        // not "mountedRef": the prop may have changed while <Activity> kept the component hidden, without its effects
+        if (value !== lastValueRef.current && !isCurrentValue(tagify.current, value)) {
             tagify.current.loadOriginalValues(value)
         }
+        lastValueRef.current = value
     }, [value])
 
     useEffect(() => {
         if (mountedRef.current) {
             // compare last `className` prop with current `className` prop and find
             // which clases should be added and which should be removed:
-            const { added, removed } = compareStrings(lastClassNameRef.current, className);
+            const { added, removed } = compareStrings(lastClassNameRef.current, _className);
 
             added.filter(String).forEach(cls => tagify.current.toggleClass(cls, true))
             removed.filter(String).forEach(cls => tagify.current.toggleClass(cls, false))
 
         }
         // save current `className` prop for next change iteration
-        lastClassNameRef.current = className
-    }, [className])
+        lastClassNameRef.current = _className
+    }, [_className])
 
     useEffect(() => {
         if (mountedRef.current) {
@@ -252,7 +281,7 @@ const TagifyWrapper = ({
 
     useEffect(() => {
         if (mountedRef.current) {
-            tagify.current.setPlaceholder(placeholder)
+            tagify.current.setPlaceholder(placeholder || '')
         }
     }, [placeholder])
 
