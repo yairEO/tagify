@@ -1056,21 +1056,21 @@ export default {
                     range = undefined
 
                 if( this.settings.mode == 'mix' ){
-                    let refused = []
+                    const refused = [] // the mentions beyond "maxTags"
 
                     // Auto-convert pasted pattern-prefixed text to tags if pasteAsTags is enabled
                     if( this.settings.pasteAsTags ){
                         const charBefore = range ? getCharBefore(range.startContainer, range.startOffset) : '',
-                            // the paste replaces the selected tags, which makes room for others. A tag selected in part stays
+                            // the selected tags. One selected in part stays
                             replacedIds = this.getTagElms()
                                 .filter(elm => range?.intersectsNode(elm) && !elm.contains(range.startContainer) && !elm.contains(range.endContainer))
-                                .map(elm => getSetTagData(elm).__tagId),
-                            room = Math.max(0, _s.maxTags - this.value.filter(({__tagId}) => !replacedIds.includes(__tagId)).length),
-                            converted = this.convertPastedTextToMixTags(result, charBefore, room)
+                                .map(elm => getSetTagData(elm).__tagId)
 
-                        refused = converted.refused
+                        // the paste replaces them: they do not count against "maxTags", and are no duplicates (#1630)
+                        this.value = this.value.filter(({__tagId}) => !replacedIds.includes(__tagId))
+
                         // a fragment of text nodes and tag elements
-                        result = this.parseMixTags(converted.text, { skipDOM: true, room })
+                        result = this.parseMixTags(this.convertPastedTextToMixTags(result, charBefore), { skipDOM: true, refused })
                     }
 
                     if( range && !hasFocus ){
