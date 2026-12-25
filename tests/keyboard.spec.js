@@ -1009,6 +1009,65 @@ test.describe('accessibility', () => {
             expect(await t.events('add', 'edit:start')).toEqual([])
         })
 
+    // a field with the tags `a`, `b` and `c`, focusable, inside a shadow root
+    const mountInShadowRoot = (mount, settings) => mount('<div id="host"></div>', (el, settings) => {
+        const root = document.querySelector('#host').attachShadow({ mode: 'open' }),
+            input = document.createElement('input')
+
+        input.value = 'a,b,c'
+        // the styles of the page do not reach into a shadow root
+        root.append(document.querySelector('link[rel=stylesheet]').cloneNode(), input)
+
+        return new Tagify(input, { a11y: { focusableTags: true }, ...settings })
+    }, settings)
+
+    for (const [on, key] of [['tag', 'Backspace'], ['× button', 'Backspace'], ['× button', 'Enter'], ['× button', 'Space']])
+        test(`#1625 in a shadow root, with \`a11y.focusableTags\`, ${key} on the focused ${on} removes the tag and focuses the next`, async ({ mount, page }) => {
+            const t = await mountInShadowRoot(mount)
+
+            await (on == 'tag' ? t.tag('b') : t.tag('b').locator(sel.tagX)).focus()
+            await page.keyboard.press(key)
+
+            await t.expectTags('a', 'c')
+            await expect(t.tag('c')).toBeFocused()
+        })
+
+    test('#1625 in a shadow root, with `a11y.focusableTags`, Enter on a focused tag edits it', async ({ mount, page }) => {
+        const t = await mountInShadowRoot(mount)
+
+        await t.tag('a').focus()
+        await page.keyboard.press('Enter')
+
+        await expect(t.tag('a').locator(sel.tagText)).toBeFocused()
+        expect(await t.events('edit:start')).toHaveLength(1)
+    })
+
+    test('#1625 in a shadow root, with the list open, Backspace on a focused tag removes that tag only', async ({ mount, page }) => {
+        const t = await mountInShadowRoot(mount, { whitelist: ['x', 'y'], dropdown: { enabled: 0 } })
+
+        await t.input.focus()
+        await t.listReady()
+        await t.tag('a').focus()
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags('b', 'c')
+        expect(await t.events('remove')).toHaveLength(1)
+    })
+
+    test('with `a11y.focusableTags`, the list open and no hide transition, Backspace on the focused × button of the last tag removes that tag only', async ({ mount, page }) => {
+        const t = await mount('<style>.tagify{ --tag-hide-transition:0s }</style><input value="a,b,c">', el => new Tagify(el, { a11y: { focusableTags: true }, whitelist: ['x', 'y'], dropdown: { enabled: 0 } }))
+
+        await t.input.focus()
+        await t.listReady()
+        await t.press('Shift+Tab')
+        await expect(t.tag('c').locator(sel.tagX)).toBeFocused()
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags('a', 'b')
+        await expect(t.input).toBeFocused()
+        expect(await t.events('remove')).toHaveLength(1)
+    })
+
     test('Backspace in a field of its own inside a tag deletes a character there and removes no tag', async ({ mount, page }) => {
         const t = await mount('<input value="a,b">', el => new Tagify(el, { a11y: { focusableTags: true } }))
         // a field that a custom tag template could hold
