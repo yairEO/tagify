@@ -156,7 +156,7 @@ test('#794 with `duplicates`, the X of the last of two equal tags removes that o
 })
 
 // `originalInputValueFormat` runs inside the removal, when the field is written: an app's error there stands for any error
-test('#1563 an error thrown while tags are removed rejects the promise of removeTags()', async ({ mount }) => {
+test('#1563 an error thrown while tags are removed rejects the promise of removeTags(), and the tags still leave the screen and the value', async ({ mount }) => {
     const t = await mount('<input value="a,b,c">', el => new Tagify(el, {
         originalInputValueFormat: tags => {
             if (window.failing) throw new Error('format failed')
@@ -168,6 +168,32 @@ test('#1563 an error thrown while tags are removed rejects the promise of remove
         window.failing = true
         return tagify.removeTags(['a', 'b']).then(() => 'resolved', error => error.message)
     })).toBe('format failed')
+    await expect(t.tags).toHaveText(['c'])
+    expect(await t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['c'])
+    expect(await t.events('remove')).toHaveLength(2)
+
+    // the field could not be written: the next update does it
+    await t.run(tagify => { window.failing = false; tagify.update() })
+    await t.expectTags('c')
+})
+
+test('#1563 when the removal of each of several tags fails, all of them leave the screen and fire "remove", the first error rejects and the next is logged', async ({ mount }) => {
+    const t = await mount('<input value="a,b,c">')
+
+    expect(await t.run(async tagify => {
+        const { warn } = console
+        const warnings = []
+        let count = 0
+
+        // stands for any error after a tag element was removed
+        tagify.dropdown.refilter = () => { throw new Error(`refilter failed ${++count}`) }
+        console.warn = (prefix, error) => warnings.push(error.message)
+        try { return { rejected: await tagify.removeTags(['a', 'b']).then(() => 'resolved', error => error.message), warnings } }
+        finally { console.warn = warn }
+    })).toEqual({ rejected: 'refilter failed 1', warnings: ['refilter failed 2'] })
+
+    await t.expectTags('c')
+    expect((await t.events('remove')).map(event => event.data.value)).toEqual(['a', 'b'])
 })
 
 test('#1563 an error thrown while a tag is removed with its X button reaches the page as an unhandled rejection', async ({ mount, page }) => {
@@ -192,16 +218,97 @@ test('#1563 an error thrown while a tag is removed with its X button reaches the
     await expect.poll(() => page.evaluate(() => window.unhandled)).toEqual(['format failed'])
 })
 
+test('#1563 removeTags() removes a tag that is being edited, as any other', async ({ mount }) => {
+    const t = await mount('<input value="a,b,c">')
+
+    await t.run(tagify => { tagify.editTag(tagify.getTagElms()[0]) })
+    await expect.poll(() => t.run(tagify => !!tagify.state.editing)).toBe(true)
+
+    expect(await t.run(tagify => tagify.removeTags(['a', 'b']).then(() => 'resolved', error => error.message))).toBe('resolved')
+    await t.expectTags('c')
+    expect((await t.events('remove')).map(event => event.data.value)).toEqual(['a', 'b'])
+    expect(await t.run(tagify => !!tagify.state.editing)).toBe(false)
+})
+
+for (const [how, options, act] of [
+    ['the X button', {}, async t => { await t.tags.locator(sel.tagX).click() }],
+    ['Backspace on the focused value', {}, async (t, page) => { await t.tags.focus(); await page.keyboard.press('Backspace') }],
+    ['Backspace in the text of the value', { enforceWhitelist: true }, async (t, page) => {
+        await t.tags.locator(sel.tagText).click()
+        await page.keyboard.press('Backspace')
+    }],
+])
+    test(`#1563 in select mode, the input gets the focus after ${how} removed the value, also when the removal had an error`, async ({ mount, page }) => {
+        const t = await mount('<input value="a">', (el, options) => {
+            window.unhandled = []
+            window.addEventListener('unhandledrejection', event => {
+                event.preventDefault()
+                window.unhandled.push(event.reason.message)
+            })
+
+            return new Tagify(el, {
+                mode: 'select',
+                whitelist: ['a', 'b'],
+                ...options,
+            })
+        }, options)
+
+        // stands for any error after the tag element was removed
+        await t.run(tagify => { tagify.dropdown.refilter = () => { throw new Error('refilter failed') } })
+        await act(t, page)
+
+        await expect(t.tags).toHaveCount(0)
+        await expect(t.input).toBeFocused()
+        await expect.poll(() => page.evaluate(() => window.unhandled)).toEqual(['refilter failed'])
+    })
+
 test.describe('the `beforeRemoveTag` hook', () => {
-    test('#1563 that rejects cancels the removal, and the promise of removeTags() still resolves', async ({ mount }) => {
-        const t = await mount('<input value="a,b">', el => new Tagify(el, {
-            hooks: { beforeRemoveTag: () => Promise.reject(new Error('no')) },
+    test('#1563 may return the promise of a library, without `finally()`: in select mode the value goes and the input gets the focus', async ({ mount }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, {
+            mode: 'select',
+            whitelist: ['a', 'b'],
+            hooks: { beforeRemoveTag: () => ({ then: resolve => { resolve() } }) },
         }))
 
-        expect(await t.run(tagify => tagify.removeTags('a').then(() => 'resolved', () => 'rejected'))).toBe('resolved')
+        await t.tags.locator(sel.tagX).click()
+
+        await t.expectTags()
+        await expect(t.input).toBeFocused()
+    })
+
+    test('#1563 that returns no promise, such as `false`, removes nothing', async ({ mount }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { hooks: { beforeRemoveTag: () => false } }))
+
+        expect(await t.run(tagify => {
+            try { tagify.removeTags('a') }
+            catch (error) { return error.name }
+        })).toBe('TypeError')
         await t.expectTags('a', 'b')
         expect(await t.events('remove')).toEqual([])
     })
+
+    // each row: what the hook rejects with, and the warnings it gives
+    for (const [title, reason, warnings] of [
+        ['nothing', '', []],
+        ['a text', '"no"', []],
+        ['an error', 'new TypeError("bug in the hook")', ['bug in the hook']],
+    ])
+        test(`#1563 that rejects with ${title} cancels the removal, the promise of removeTags() resolves, and ${warnings.length ? 'the error is logged' : 'nothing is logged'}`, async ({ mount }) => {
+            const t = await mount('<input value="a,b">', (el, reason) => new Tagify(el, {
+                hooks: { beforeRemoveTag: () => Promise.reject(new Function(`return ${reason}`)()) },
+            }), reason)
+
+            expect(await t.run(async tagify => {
+                const { warn } = console
+                const warnings = []
+
+                console.warn = (prefix, text, error) => warnings.push(error.message)
+                try { return { promise: await tagify.removeTags('a').then(() => 'resolved', () => 'rejected'), warnings } }
+                finally { console.warn = warn }
+            })).toEqual({ promise: 'resolved', warnings })
+            await t.expectTags('a', 'b')
+            expect(await t.events('remove')).toEqual([])
+        })
 
     for (const outcome of ['reject', 'resolve'])
         test(`#418 the tag stays while the promise of the hook is pending, and after it is settled with ${outcome}`, async ({ mount, page }) => {

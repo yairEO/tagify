@@ -351,7 +351,7 @@ export default {
                         var removing = this.removeTags(tagElm);
 
                         // in select mode the next element is the input, which is hidden until the value is removed (#1322)
-                        _s.mode == 'select' ? removing?.then(() => this.DOM.input.focus()) : (nextTag ? nextTag : this.DOM.input).focus()
+                        _s.mode == 'select' ? removing?.finally(() => this.DOM.input.focus()) : (nextTag ? nextTag : this.DOM.input).focus()
                     }
 
                     break;
@@ -971,7 +971,7 @@ export default {
                 // on the click, not when the × gets the focus: with `a11y.focusableTags` Tab and Shift+Tab stop on it.
                 // In select mode the input is hidden until the value is removed (#1322)
                 if( _s.mode != 'mix' && _s.focusInputOnRemove )
-                    _s.mode == 'select' ? removing?.then(() => this.DOM.input.focus()) : this.DOM.input.focus()
+                    _s.mode == 'select' ? removing?.finally(() => this.DOM.input.focus()) : this.DOM.input.focus()
                 return
             }
 
@@ -1297,7 +1297,7 @@ export default {
                     // the list's own Backspace handler, on window, would remove the value a second time
                     e.stopPropagation()
                     this.state.editing = false
-                    this.removeTags(tagElm)?.then(() => this.DOM.input.focus())
+                    this.removeTags(tagElm)?.finally(() => this.DOM.input.focus())
                 }
 
                 return

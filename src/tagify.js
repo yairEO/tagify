@@ -2069,35 +2069,47 @@ Tagify.prototype = {
         if( !tagsToRemove.length )
             return;
 
-        return _s.hooks.beforeRemoveTag(tagsToRemove, {tagify:this})
+        const removing = _s.hooks.beforeRemoveTag(tagsToRemove, {tagify:this})
             .then(() => {
+                // an error in one step does not stop the next ones, so that the value and the tags on screen still agree (#1563)
+                const errors = [],
+                      attempt = step => { try { step() } catch(err){ errors.push(err) } }
+
                 function removeNode( tag ){
                     if( !tag.node.parentNode ) return
 
+                    // Chromium fires "blur" inside `removeChild`, and its handler would replace the edited tag (see "replaceTag")
+                    if( this.state.editing && this.state.editing.scope == tag.node )
+                        this.state.editing = false
+
                     tag.node.parentNode.removeChild(tag.node)
 
-                    // in mix mode the field is written from the DOM, which held the refused tag until now
-                    if( silent && _s.mode == 'mix' )
-                        this.update()
+                    try {
+                        // in mix mode the field is written from the DOM, which held the refused tag until now
+                        if( silent && _s.mode == 'mix' )
+                            this.update()
 
-                    if( !silent ){
-                        // this.removeValueById(tagData.__uid)
-                        this.dropdown.refilter()
-                        this.dropdown.position()
-                        this.DOM.input.normalize() // best-practice when in mix-mode (safe to do always anyways)
+                        if( !silent ){
+                            // this.removeValueById(tagData.__uid)
+                            this.dropdown.refilter()
+                            this.dropdown.position()
+                            this.DOM.input.normalize() // best-practice when in mix-mode (safe to do always anyways)
 
-                        // check if any of the current tags which might have been marked as "duplicate" should be un-marked
-                        if( _s.keepInvalidTags )
-                            this.reCheckInvalidTags()
+                            // check if any of the current tags which might have been marked as "duplicate" should be un-marked
+                            if( _s.keepInvalidTags )
+                                this.reCheckInvalidTags()
 
-                        // below code is unfinished. it should iterate all currently invalid edited tags, which their edits have not
-                        // changed the value yet, and should re-trigger the check, but since nothing has changed, it does not work...
-                        // this.getTagElms(_s.classNames.tagEditing).forEach( this.events.callbacks.onEditTagBlur.bind )
-
-                            this.trigger('remove', { tag:tag.node, index:tag.idx, data:tag.data })
+                            // below code is unfinished. it should iterate all currently invalid edited tags, which their edits have not
+                            // changed the value yet, and should re-trigger the check, but since nothing has changed, it does not work...
+                            // this.getTagElms(_s.classNames.tagEditing).forEach( this.events.callbacks.onEditTagBlur.bind )
+                        }
                     }
-                    else if( _s.keepInvalidTags )
+                    finally { // the tag is gone, so its event fires also after an error (#1563)
+                        if( !silent )
+                            this.trigger('remove', { tag:tag.node, index:tag.idx, data:tag.data })
+                        else if( _s.keepInvalidTags )
                             this.trigger('remove', { tag:tag.node, index:tag.idx })
+                    }
                 }
 
                 function animation( tag ){
@@ -2112,7 +2124,7 @@ Tagify.prototype = {
                 // update state regardless of animation
                 if( !silent ){
                     this.removeTagsFromValue(tagsToRemove.map(tag => tag.node))
-                    this.update() // update the original input with the current value
+                    attempt(() => this.update()) // update the original input with the current value
 
                     if( _s.mode == 'select' && _s.userInput )
                         this.setContentEditable(true);
@@ -2123,8 +2135,18 @@ Tagify.prototype = {
                 if( tranDuration && tranDuration > 10 && tagsToRemove.length == 1 )
                     animation.call(this, tagsToRemove[0])
                 else
-                    tagsToRemove.forEach(removeNode.bind(this))
-            }, () => {}) // a hook that rejects cancels the removal. An error of the removal itself is not caught here (#1563)
+                    tagsToRemove.forEach(tag => attempt(() => removeNode.call(this, tag)))
+
+                // the first error rejects the promise, and the others are not lost
+                errors.slice(1).forEach(err => logger.warn(err))
+                if( errors.length ) throw errors[0]
+            }, reason => {
+                // a hook that rejects cancels the removal. An error may also be a bug in the hook, so it is not hidden (#1563)
+                if( reason instanceof Error ) logger.warn('The "beforeRemoveTag" hook failed, so no tag is removed:', reason)
+            })
+
+        // the hook may return a promise of a library, which can lack `finally()`
+        return Promise.resolve(removing)
     },
 
     removeTagsFromDOM(){
