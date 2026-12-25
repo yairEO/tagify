@@ -1152,6 +1152,27 @@ test.describe('on() and off()', () => {
     })
 })
 
+test('#1563 trigger() of an event that cannot be made warns with the cause, fires nothing and throws nothing', async ({ mount }) => {
+    const t = await mount('<input>')
+
+    const { fired, warnings } = await t.run(tagify => {
+        const { warn } = console
+        const warnings = []
+        let fired = 0
+
+        // read in the page: what the browsers print of an error differs
+        console.warn = (prefix, error) => warnings.push([prefix, error.message])
+        tagify.on('add', () => fired++)
+        try { tagify.trigger('add', null) }
+        finally { console.warn = warn }
+
+        return { fired, warnings }
+    })
+
+    expect(fired).toBe(0)
+    expect(warnings).toEqual([['[Tagify]:', expect.stringContaining('null')]])
+})
+
 test('#1096 works under a Content-Security-Policy without "unsafe-eval"', async ({ page, bundle }) => {
     // mount() cannot be used: it runs `init` through `new Function`. The page and its script are answered here, with the
     // policy in the header of the page
