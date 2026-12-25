@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, placeCaretAfterNode, mergeTextNode } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, placeCaretAfterNode, mergeTextNode, getCaretRange } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 
 // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the attributes,
@@ -1043,13 +1043,13 @@ export default {
                 if( this.settings.mode == 'mix' ){
                     // Auto-convert pasted pattern-prefixed text to tags if pasteAsTags is enabled
                     if( this.settings.pasteAsTags ){
-                        const {startContainer, startOffset} = window.getSelection().getRangeAt(0)
+                        const {startContainer, startOffset} = getCaretRange(this.DOM.scope)
                         const interpolatedText = this.convertPastedTextToMixTags(result, getCharBefore(startContainer, startOffset))
                         const fragment = this.parseMixTags(interpolatedText, { skipDOM: true })
                         const tagsData = fragment.__tagifyTagsData || []
 
                         // Inject the fragment (contains text nodes + tag elements)
-                        this.injectAtCaret(fragment, window.getSelection().getRangeAt(0))
+                        this.injectAtCaret(fragment, getCaretRange(this.DOM.scope))
 
                         // Update internal state with new tags
                         // Note: duplicates are already filtered out by parseMixTags based on settings
@@ -1063,16 +1063,20 @@ export default {
                         fixCaretBetweenTags(addedTags)
                     }
                     else {
-                        this.injectAtCaret(result, window.getSelection().getRangeAt(0))
+                        this.injectAtCaret(result, getCaretRange(this.DOM.scope))
                     }
 
                     this.events.callbacks.onMixTagsInput.call(this, e);
                 }
 
                 else {
-                    let textNode = document.createTextNode(result)
+                    let textNode = document.createTextNode(result),
+                        hasFocus = this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement)
 
-                    this.injectAtCaret(textNode, window.getSelection().getRangeAt(0))
+                    // when the focus left while "beforePaste" was waiting, the pasted text alone becomes the tag: placing the caret
+                    // would take the focus back, and WebKit may have no selection at all
+                    if( hasFocus || !this.settings.pasteAsTags )
+                        this.injectAtCaret(textNode, getCaretRange(this.DOM.scope))
 
                     // not so when the focus left the input while "beforePaste" was waiting
                     let isInjected = this.DOM.input.contains(textNode),
@@ -1163,7 +1167,7 @@ export default {
             // nothing is pasted into a select-mode value with `enforceWhitelist` (#880)
             if( this.settings.mode == 'select' && this.settings.enforceWhitelist ) return
 
-            mergeTextNode(injectAtCaret(pastedText), tagElm)
+            mergeTextNode(injectAtCaret(pastedText, getCaretRange(this.DOM.scope)), tagElm)
         },
 
         onEditTagClick( tagElm, e) {
