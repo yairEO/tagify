@@ -7,7 +7,7 @@ A key event that leaves a shadow root has the host as its `target` once it was h
 - `onEditTagkeydown`, for Enter and Tab, in a timer.
 - `onKeydown`, for Escape, after the promise of the `beforeKeyDown` hook. With the default hook the callback still runs during the event, so only a hook that answers later is affected.
 
-`blur()` on the host takes the focus from the element inside it in Chromium and WebKit, but not in Firefox.
+`blur()` on the host takes the focus from the element inside it in Chromium and WebKit, but not in Firefox. In those two it takes the focus from whatever has it inside the host by then, also another field.
 
 ## Decisions
 
