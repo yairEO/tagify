@@ -11,31 +11,14 @@ const toText = x => typeof x == 'string' ? x : JSON.stringify(x)
 // `children` may also hold what is not a value: {condition && 'text'}, or an element
 const isValue = x => x != null && typeof x != 'boolean' && !isValidElement(x)
 
-// the data of a tag as text, in which the order of the properties does not matter. Tagify keeps every `value` as a String
-const toComparable = (tagify, tag) => JSON.stringify({ ...tagify.getCleanValue([tag])[0], value: tag.value + '' }, (_, x) =>
-    x && typeof x == 'object' && !Array.isArray(x)
-        ? Object.fromEntries(Object.keys(x).sort().map(key => [key, x[key]]))
-        : x
-)
+const isSame = (a, b) => toText(a) == toText(b)
 
 // if the `value` prop is what the Tagify instance already holds
 function isCurrentValue(tagify, value) {
-    if (toText(value) == tagify.getInputValue()) return true
-    // in mix-mode the text around the tags counts too
-    if (!Array.isArray(value) || tagify.settings.mode == 'mix') return false
-
-    const { whitelist, tagTextProp } = tagify.settings
-    const isNamed = (tag, name) => tag.value + '' === name + '' || tag[tagTextProp] === name
-
-    return value.length == tagify.value.length && value.every((item, i) => {
-        const tag = tagify.value[i]
-
-        if (!isValue(item)) return false
-        // an Object is all the data of a tag. A String only names one, whose data is that of the whitelist item, if there is one
-        const data = typeof item == 'object' ? item : whitelist?.find(x => x && typeof x == 'object' && isNamed(x, item))
-
-        return data ? toComparable(tagify, data) == toComparable(tagify, tag) : isNamed(tag, item)
-    })
+    return isSame(value, tagify.getInputValue())
+        // a String may get more data from a whitelist of Objects, which may have changed since: such a value is loaded again
+        || Array.isArray(value) && !(tagify.settings.whitelist?.[0] instanceof Object)
+            && isSame(value.map(x => typeof x == 'object' ? x : { value: x + '' }), tagify.getCleanValue())
 }
 
 // a template may be a React component, which only its result tells. It is called while React renders, so it can use hooks,

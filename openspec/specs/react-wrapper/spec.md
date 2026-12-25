@@ -73,15 +73,15 @@ When the `name` prop changes, the original field SHALL get the new name.
 - **THEN** the form submits the field as `two`
 
 ### Requirement: Equal tags are not loaded again
-Outside mix mode, when the `value` prop becomes an array that holds the current tags in their order, the tag elements SHALL stay. An object is equal when all its properties are, in any order; a string or a number is equal when it is the `value` or the shown text of the tag, and the tag has the data of the whitelist item of that name, if there is one.
+Outside mix mode, when the `value` prop becomes an array that holds the current tags in their order, the tag elements SHALL stay. An object is equal when it has the same properties in the same order; a string or a number is equal to a tag that has that `value` and no other data. With a whitelist of objects, an array of strings SHALL be loaded again, since its tags may get other data from it.
 
 #### Scenario: a new array with the same strings
 - **WHEN** `value` is `['a', 'b']` and the parent renders again with another array `['a', 'b']`
 - **THEN** the tag elements are the same ones as before
 
 #### Scenario: the whitelist arrives later
-- **WHEN** `value` is `['1']`, `tagTextProp` is `name`, and the parent renders again with another `['1']` and the whitelist `[{ value: '1', name: 'Ann' }]`
-- **THEN** the tag shows `Ann`
+- **WHEN** `value` is `['a']`, and the parent renders again with another `['a']` and the whitelist `[{ value: 'a', id: 1 }]`
+- **THEN** the tag has `id: 1`
 
 #### Scenario: another property
 - **WHEN** `value` changes from `[{ value: 'a', id: 1 }]` to `[{ value: 'a', id: 2 }]`

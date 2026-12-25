@@ -8,7 +8,7 @@
 2. Mounting wrote `userInput`, `mode`, `whitelist` and the converted templates into the app's own `settings` object, so components that share one changed each other.
 3. `children` were lost, although the README documents them.
 4. A changed `name` prop did nothing, although the README marks it updatable.
-5. The `value` prop was compared as text with the field, so an equal array of strings, an empty array, or objects with their properties in another order were loaded again on every render that made a new array.
+5. The `value` prop was compared as text with the field, so an equal array of strings, an empty array, or any array with `originalInputValueFormat` was loaded again on every render that made a new array.
 6. The prop `userInput` defaulted to `true` and always replaced `settings.userInput`.
 7. When React ran the effects of a mounted component again, the new Tagify was treated as an updated one: `settings.whitelist` was emptied, a `readOnly` field became editable, and tags the user had added were replaced by `value`. StrictMode does this in development, and `<Activity>` (React 19.2) in production.
 8. `loading`, when set from the start, and a `className` that changed from or to nothing, did nothing.
