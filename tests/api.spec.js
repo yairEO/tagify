@@ -541,6 +541,7 @@ test.describe('called while a tag is being edited', () => {
 
         await t.type('c')
         await t.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1) // Enter adds, and is refused, from a timer
         await expect(t.input).toHaveText('c')
         await t.run(tagify => { tagify.editTag(tagify.getTagElms()[1]) })
         await page.keyboard.type('X')
