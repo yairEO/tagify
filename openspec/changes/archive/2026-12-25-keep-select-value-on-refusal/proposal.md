@@ -17,7 +17,7 @@ No mark is removed: none recorded this. Fifteen tests are added to `tests/select
 
 ## Breaking changes
 
-A correct program can observe it. Proposed line for the release notes, not confirmed by the maintainer yet:
+A correct program can observe it. Line for the release notes, which the maintainer left to this change on 2026-12-25:
 
 - In select mode, a value refused with `createInvalidTags: false` or `skipInvalid: true` no longer clears the selected value.
 
