@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: A template can be a React component
-A function in `settings.templates` SHALL be called with the arguments and the `this` of any Tagify template. When it returns a React element, its static markup SHALL be used, otherwise what it returned. It MAY use hooks.
+A function in `settings.templates` SHALL be called with the arguments and the `this` of any Tagify template. When it returns a React element, its static markup SHALL be used, otherwise the string it returned. When it returns `null` or `false`, nothing SHALL be drawn. It MAY use hooks.
 
 #### Scenario: a component with a hook
 - **WHEN** `templates.tag` calls `useState` and returns a React element
@@ -11,6 +11,10 @@ A function in `settings.templates` SHALL be called with the arguments and the `t
 - **WHEN** `templates.tag` returns an HTML string
 - **THEN** the tag is drawn from that string
 
+#### Scenario: nothing
+- **WHEN** `templates.dropdownFooter` returns `null`
+- **THEN** the list is drawn without a footer
+
 ### Requirement: The `settings` object of the app is not changed
 Mounting `<Tags>` or `<MixedTags>` SHALL leave the `settings` object and its `templates` as they were.
 
@@ -19,7 +23,7 @@ Mounting `<Tags>` or `<MixedTags>` SHALL leave the `settings` object and its `te
 - **THEN** the second is not in mix mode and has no whitelist
 
 ### Requirement: `children` are the initial value of last resort
-The initial value SHALL be `defaultValue` or `value` when one of them is given, else `children`.
+The initial value SHALL be `defaultValue` or `value` when one of them is given, else `children`, without `null`, booleans and React elements. In mix mode a list of children SHALL be one text.
 
 #### Scenario: only children
 - **WHEN** `<Tags>a,b</Tags>` is mounted
@@ -28,6 +32,32 @@ The initial value SHALL be `defaultValue` or `value` when one of them is given, 
 #### Scenario: children and a value
 - **WHEN** `<Tags value={['v']}>a</Tags>` is mounted
 - **THEN** the only tag is `v`
+
+#### Scenario: a condition that is false
+- **WHEN** `<Tags>{false}</Tags>` is mounted
+- **THEN** there is no tag
+
+#### Scenario: text and a value in mix mode
+- **WHEN** `<MixedTags>Hello {'Bob'}</MixedTags>` is mounted
+- **THEN** its text is `Hello Bob`
+
+### Requirement: `className` and `loading` follow their props
+A changed `className` SHALL change the classes of the field, also from none and to none. `loading` SHALL apply from the start and when it changes.
+
+#### Scenario: a class that is added later
+- **WHEN** `className` changes from not given to `x`, and back
+- **THEN** the field gets the class `x`, and loses it
+
+#### Scenario: loading from the start
+- **WHEN** `<Tags loading />` is mounted
+- **THEN** the field is shown as loading
+
+### Requirement: Effects that run again lose nothing
+When React runs the effects of a mounted component again (StrictMode, `<Activity>`), the field SHALL keep its tags, `settings.whitelist`, its lock and the current props.
+
+#### Scenario: StrictMode
+- **WHEN** a field with `settings.whitelist` and a `readOnly` field are mounted in StrictMode
+- **THEN** the first keeps its whitelist, and nothing in the second is editable
 
 ### Requirement: A changed `name` renames the field
 When the `name` prop changes, the original field SHALL get the new name.

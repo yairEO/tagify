@@ -97,15 +97,21 @@ test.describe('templates', () => {
             const Tag = (tagData, tagify) => {
                 const { classNames } = tagify.settings
 
+                const text = tagData[tagify.settings.tagTextProp] || tagData.value
+
                 return h('tag', { className: classNames.tag, contentEditable: false, tabIndex: -1 },
                     h('x', { className: classNames.tagX, role: 'button', 'aria-label': 'remove tag' }),
-                    h('div', null, h('span', { className: classNames.tagText, dangerouslySetInnerHTML: { __html: tagData.value } })))
+                    h('div', null, h('span', { className: classNames.tagText, dangerouslySetInnerHTML: { __html: text } })))
             }
 
-            show(h(Tags, { tagifyRef: refs[0], settings: { templates: { tag: Tag } }, value: ['R&D', '<b>x</b>'] }))
+            show([
+                h(Tags, { key: 1, tagifyRef: refs[0], settings: { templates: { tag: Tag } }, value: ['R&D', '<b>x</b>'] }),
+                h(Tags, { key: 2, tagifyRef: refs[1], settings: { tagTextProp: 'name', templates: { tag: Tag } }, value: [{ value: '1', name: 'Ann' }] }),
+            ])
         })
 
         await t.expectTags('R&D', '<b>x</b>')
+        await expect(t.other(1).tags).toHaveText(['Ann'])
 
         await t.tag('R&D').locator(sel.tagX).click()
         await t.expectTags('<b>x</b>')
@@ -161,6 +167,107 @@ test.describe('the initial value', () => {
         await expect(t.tags).toHaveText(['a'])
         await expect(t.input).toHaveText(/hello\s*a\s*there/)
     })
+
+    // each row: the children, as JSX gives them, and the text
+    for (const [children, text] of [
+        [['Hello ', 'Bob', false, 1], 'Hello Bob1'],
+        [[false, null], ''],
+        [['a ', ['b', 'c']], 'a bc'],
+    ])
+        test(`#1564 the children ${JSON.stringify(children)} of <MixedTags> are the text "${text}"`, async ({ page }) => {
+            const t = await mountReact(page, ({ show, MixedTags, refs }, children) =>
+                show(h(MixedTags, { tagifyRef: refs[0] }, ...children)), children)
+
+            expect(await t.run(tagify => tagify.DOM.input.textContent.trim())).toBe(text)
+        })
+
+    test('#1564 an element among the children is left out', async ({ page }) => {
+        const t = await mountReact(page, ({ show, Tags, refs }) => {
+            const App = () => h(Tags, { tagifyRef: refs[0] }, 'a', h('b', null, 'x'))
+            show(h(App))
+        })
+
+        await t.expectTags('a')
+    })
+})
+
+test.describe('in StrictMode, which runs the effects of a new component twice', () => {
+    test('#1564 the field keeps its settings, its lock and its tags', async ({ page }) => {
+        const t = await mountReact(page, ({ show, Tags, refs }) => show(h(React.StrictMode, null,
+            h(Tags, { tagifyRef: refs[0], settings: { whitelist: ['x', 'y'] }, value: 'a', name: 'one', className: 'mine' }),
+            h(Tags, { tagifyRef: refs[1], readOnly: true, value: 'b' }))))
+
+        await t.expectTags('a')
+        await t.other(1).expectTags('b')
+        await expect(t.original).toHaveAttribute('name', 'one')
+        expect(await t.run(tagify => tagify.settings.whitelist)).toEqual(['x', 'y'])
+        expect(await t.other(1).input.evaluate(input => input.isContentEditable)).toBe(false)
+        await expect(page.locator(sel.namespace)).toHaveCount(2)
+    })
+
+    // each row: the setting, and how the tags of `value={[{ value: 'a', id: 1 }]}` read
+    for (const [setting, tag] of [
+        ['originalInputValueFormat', { value: 'a', id: 1 }],
+        ['transformTag', { value: '#a', id: 1 }],
+    ])
+        test(`#1564 the tags keep their data with the setting ${setting}`, async ({ page }) => {
+            const t = await mountReact(page, ({ show, Tags, refs }, setting) => {
+                const settings = { [setting]: {
+                    originalInputValueFormat: tags => tags.map(tag => tag.value).join(),
+                    transformTag: tag => { tag.value = '#' + tag.value },
+                }[setting] }
+
+                show(h(React.StrictMode, null, h(Tags, { tagifyRef: refs[0], settings, value: [{ value: 'a', id: 1 }] })))
+            }, setting)
+
+            expect(await t.run(tagify => tagify.getCleanValue())).toEqual([tag])
+
+            // the setting still applies to the next tag
+            await t.run(tagify => { tagify.addTags('b') })
+            await expect(t.tags.nth(1)).toHaveText(setting == 'transformTag' ? '#b' : 'b')
+        })
+
+    test('#1564 `settings.callbacks` hear no "add" for the tags that were there', async ({ page }) => {
+        const t = await mountReact(page, ({ show, Tags, refs }) => {
+            window.added = 0
+            show(h(React.StrictMode, null, h(Tags, { tagifyRef: refs[0], settings: { callbacks: { add: () => added++ } }, value: ['a', 'b'] })))
+        })
+
+        await t.expectTags('a', 'b')
+        expect(await page.evaluate(() => added)).toBe(0)
+    })
+
+    test('#1564 the field keeps the focus of `autoFocus`', async ({ page }) => {
+        const t = await mountReact(page, ({ show, Tags, refs }) => show(h(React.StrictMode, null, h(Tags, { tagifyRef: refs[0], autoFocus: true }))))
+
+        await expect(t.input).toBeFocused()
+        await t.type('a')
+        await t.press('Enter')
+        await t.expectTags('a')
+    })
+})
+
+test('#1564 the `loading` prop applies from the start, and when it changes', async ({ page }) => {
+    const render = ({ show, Tags, refs }, loading) => show(h(Tags, { tagifyRef: refs[0], loading }))
+    const isLoading = new RegExp(sel.scopeLoading.slice(1))
+    const t = await mountReact(page, render, true)
+
+    await expect(t.scope).toHaveClass(isLoading)
+
+    await rerender(t, render, false)
+    await expect(t.scope).not.toHaveClass(isLoading)
+})
+
+test('#1564 a `readOnly` field stays locked when the `userInput` prop changes, which applies once it is unlocked', async ({ page }) => {
+    const render = ({ show, Tags, refs }, [readOnly, userInput]) => show(h(Tags, { tagifyRef: refs[0], readOnly, userInput }))
+    const t = await mountReact(page, render, [true, false])
+    const canType = () => t.input.evaluate(input => input.isContentEditable)
+
+    await rerender(t, render, [true, true])
+    expect(await canType()).toBe(false)
+
+    await rerender(t, render, [false, true])
+    expect(await canType()).toBe(true)
 })
 
 test('#1564 a changed `name` prop renames the field', async ({ page }) => {
@@ -186,6 +293,19 @@ test('#1564 a changed `className` prop changes the classes, also from none and t
 
     await rerender(t, render)
     await expect(t.scope).not.toHaveClass(/\b[xy]\b/)
+})
+
+test('#1564 `className`, `placeholder` and `name` that are false give nothing, and a class can follow', async ({ page }) => {
+    const render = ({ show, Tags, refs }, className) => show(h(Tags, { tagifyRef: refs[0], className, placeholder: false, name: false }))
+    const t = await mountReact(page, render, false)
+
+    expect(await page.evaluate(() => [...new FormData(document.forms[0]).keys()])).toEqual([])
+
+    await expect(t.scope).not.toHaveClass(/false/)
+    await expect(t.input).not.toHaveAttribute('data-placeholder', 'false')
+
+    await rerender(t, render, 'x')
+    await expect(t.scope).toHaveClass(/ x/)
 })
 
 test.describe('a changed `value` prop', () => {
