@@ -374,6 +374,142 @@ test('with `editTags: { keepInvalid: false }` an edit into a blacklisted value f
     await expect(editing(t)).toHaveCount(0)
 })
 
+test.describe('with `tagTextProp`, an edited text that is refused', () => {
+    const names = (el, settings) => new Tagify(el, { tagTextProp: 'name', whitelist: [{ value: '1', name: 'Ann' }, { value: '2', name: 'Bob' }], ...settings })
+    const ANN = `<input value='[{"value":"1","name":"Ann"}]'>`
+
+    // the names in `tagify.value`, and those the original field submits
+    const saved = t => t.run(tagify => [tagify.value, JSON.parse(tagify.DOM.originalInput.value || '[]')].map(tags => tags.map(tag => `${tag.value} ${tag.name}`)))
+
+    // each row: the settings that refuse "Annz", and the reason `invalid` gives
+    for (const [settings, message] of [
+        [{ blacklist: ['Annz'] }, 'not allowed'],
+        [{ pattern: '^(Ann|1)$' }, 'pattern mismatch'],
+        [{ enforceWhitelist: true }, 'not allowed'],
+    ])
+        test(`#1624 fires "invalid", stays in edit mode, and leaves the tag in the value, with \`${Object.keys(settings)[0]}\``, async ({ mount, page }) => {
+            const t = await mount(ANN, names, settings)
+
+            await retype(t, 'Ann', 'Annz')
+            await page.keyboard.press('Enter')
+
+            await expect.poll(async () => (await t.events('invalid')).map(event => [event.data.name, event.message])).toEqual([['Annz', message]])
+            expect(await saved(t)).toEqual([['1 Ann'], ['1 Ann']])
+            await expect(editing(t)).toHaveText('Annz')
+            expect(await t.events('edit:beforeUpdate', 'edit:updated')).toEqual([])
+        })
+
+    test('#1624 goes back with `editTags: { keepInvalid: false }`, and the next valid edit is saved', async ({ mount, page }) => {
+        const t = await mount(ANN, names, { blacklist: ['Annz'], editTags: { keepInvalid: false } })
+
+        await retype(t, 'Ann', 'Annz')
+        await page.keyboard.press('Enter')
+
+        await expect(t.tags).toHaveText(['Ann'])
+        await expect(t.invalidTags).toHaveCount(0)
+        expect(await t.events('invalid')).toHaveLength(1)
+        expect(await saved(t)).toEqual([['1 Ann'], ['1 Ann']])
+
+        await retype(t, 'Ann', 'Anna')
+        await page.keyboard.press('Enter')
+
+        await expect.poll(() => t.run(tagify => tagify.getCleanValue())).toEqual([{ value: '1', name: 'Anna' }])
+    })
+
+    test('#1624 is kept with its name by `keepInvalidTags`, and saved once it is no duplicate any more', async ({ mount, page }) => {
+        const t = await mount(`<input value='[{"value":"1","name":"Ann"},{"value":"bob","name":"Robert"}]'>`, names, { blacklist: ['Annz'], keepInvalidTags: true, editTags: { keepInvalid: false } })
+
+        // refused twice in a row
+        await retype(t, 'Ann', 'Annz')
+        await page.keyboard.press('Enter')
+        await expect(t.invalidTags).toHaveText(['Annz'])
+        await retype(t, 'Annz', 'bob')
+        await page.keyboard.press('Enter')
+
+        await expect(t.invalidTags).toHaveText(['bob'])
+        expect(await saved(t)).toEqual([['bob Robert'], ['bob Robert']])
+
+        await t.run(tagify => { tagify.removeTags('bob') })
+
+        await expect(t.invalidTags).toHaveCount(0)
+        await expect(t.tags).toHaveText(['bob'])
+        expect(await saved(t)).toEqual([['1 bob'], ['1 bob']])
+    })
+
+    // each row: the mode, and the initial value of its field
+    for (const [mode, field] of [
+        [undefined, `<input value='[{"value":"1","name":"Ann"},{"value":"2","name":"Bob"}]'>`],
+        ['mix', '<textarea>[[{"value":"1","name":"Ann"}]] and [[{"value":"2","name":"Bob"}]]</textarea>'],
+    ])
+        test(`#1624 is not submitted while its edit stays open and another tag is edited, in ${mode || 'normal'} mode`, async ({ mount, page }) => {
+            const t = await mount(field, names, { ...(mode && { mode }), blacklist: ['Annz', 'Annzz'] })
+
+            // the caret is at the end of a tag that goes into edit mode
+            await t.tag('Ann').dblclick()
+            await page.keyboard.type('z')
+            await page.keyboard.press('Enter')
+            await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+            await expect(t.original).toHaveValue(/"Ann".*"Bob"/)
+            await t.tag('Bob').dblclick()
+            await page.keyboard.type('by')
+            await page.keyboard.press('Enter')
+
+            await expect.poll(() => t.run(tagify => tagify.value.map(tag => tag.name))).toEqual(['Ann', 'Bobby'])
+            await expect(t.original).toHaveValue(/"Ann".*"Bobby"/)
+            await expect(editing(t)).toHaveText('Annz')
+
+            // and can still be corrected. Not tried in mix mode, where Enter also splits the text of the tag
+            if (mode) return
+
+            await editing(t).locator(sel.tagText).click()
+            await page.keyboard.press('End')
+            await page.keyboard.type('z')
+            await page.keyboard.press('Enter')
+            await expect.poll(async () => (await t.events('invalid')).length).toBe(2)
+            await expect(t.original).toHaveValue(/"Ann".*"Bobby"/)
+
+            await editing(t).locator(sel.tagText).click()
+            await page.keyboard.press('End')
+            await page.keyboard.type('y')
+            await page.keyboard.press('Enter')
+            await expect(t.original).toHaveValue(/"Annzzy".*"Bobby"/)
+            await expect(editing(t)).toHaveCount(0)
+        })
+
+    test('#1624 is not looked for in a duplicate that was refused when it was added: it becomes valid by its `value`', async ({ mount }) => {
+        const t = await mount('<input>', names, { keepInvalidTags: true, pattern: '^[0-9]$' })
+
+        await t.run(tagify => { tagify.addTags([{ value: '1', name: 'Ann' }, { value: '1', name: 'Ann' }]) })
+        await expect(t.invalidTags).toHaveCount(1)
+        await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[0]) })
+
+        await expect(t.invalidTags).toHaveCount(0)
+        expect(await t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['1'])
+    })
+
+    test('#1624 a `validate` that needs the `value` gets the whole tag, and the edit it allows is saved', async ({ mount, page }) => {
+        const t = await mount(ANN, el => new Tagify(el, { tagTextProp: 'name', validate: tagData => tagData.value == '1' }))
+
+        await retype(t, 'Ann', 'Anna')
+        await page.keyboard.press('Enter')
+
+        await expect(editing(t)).toHaveCount(0)
+        await expect(t.invalidTags).toHaveCount(0)
+        expect(await saved(t)).toEqual([['1 Anna'], ['1 Anna']])
+    })
+
+    test('#1624 an edit whose `value`, set by `transformTag`, is a duplicate is refused too', async ({ mount, page }) => {
+        const t = await mount(`<input value='[{"value":"id-ann","name":"Ann"},{"value":"id-bob","name":"Bob"}]'>`, el =>
+            new Tagify(el, { tagTextProp: 'name', transformTag: tagData => { tagData.value = 'id-' + tagData.name.toLowerCase() } }))
+
+        await retype(t, 'Ann', 'Bob')
+        await page.keyboard.press('Enter')
+
+        await expect.poll(async () => (await t.events('invalid')).map(event => event.message)).toEqual(['already exists'])
+        expect(await saved(t)).toEqual([['id-ann Ann', 'id-bob Bob'], ['id-ann Ann', 'id-bob Bob']])
+    })
+})
+
 test('#972 #839 #196 #1288 a tag can be edited when `maxTags` is reached', async ({ mount, page }) => {
     const t = await mount(FIELD, el => new Tagify(el, { maxTags: 2 }))
 
@@ -689,6 +825,22 @@ test.describe('addEmptyTag()', () => {
 
         await expect(t.tags).toHaveCount(0)
         await expect.poll(() => t.run(tagify => tagify.value)).toEqual([])
+    })
+
+    test('#1624 a refused text in the empty tag saves nothing, and the text can be corrected', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, { blacklist: ['bad'] }))
+
+        await t.run(tagify => { tagify.addEmptyTag() })
+        await page.keyboard.type('bad')
+        await page.keyboard.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await expect(t.original).toHaveValue('[{"value":"a"}]')
+
+        await editing(t).locator(sel.tagText).click()
+        await page.keyboard.press('End')
+        await page.keyboard.type('ge')
+        await page.keyboard.press('Enter')
+        await t.expectTags('a', 'badge')
     })
 
     test('#1312 a click on the empty tag itself removes it and closes the suggestions', async ({ mount }) => {

@@ -77,7 +77,7 @@ Tagify.prototype = {
     helpers: {sameStr, removeCollectionProp, omit, isObject, parseHTML, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag},
 
     customEventsList : ['change', 'add', 'remove', 'invalid', 'input', 'paste', 'click', 'dblclick', 'keydown', 'focus', 'blur', 'edit:input', 'edit:beforeUpdate', 'edit:updated', 'edit:start', 'edit:keydown', 'dropdown:show', 'dropdown:hide', 'dropdown:select', 'dropdown:updated', 'dropdown:noMatch', 'dropdown:scroll'],
-    dataProps: ['__isValid', '__removed', '__originalData', '__originalHTML', '__tagId'], // internal-uasge props
+    dataProps: ['__isValid', '__removed', '__originalData', '__originalHTML', '__preInvalidData', '__tagId'], // internal-uasge props
 
     trim(text){
         return this.settings.trim && text && typeof text == "string" ? text.trim() : text
@@ -587,6 +587,7 @@ Tagify.prototype = {
         this.events.callbacks.onEditTagFocus.call(this, tagElm)
 
         editableElm.addEventListener('click'            , _CB.onEditTagClick.bind(this, tagElm))
+        editableElm.addEventListener('focus'            , _CB.onEditTagFocus.bind(this, tagElm)) // back in an edit that a refusal left open
         editableElm.addEventListener('blur'             , _CB.onEditTagBlur.bind(this, this.getTagTextNode(tagElm)))
         editableElm.addEventListener('input'            , _CB.onEditTagInput.bind(this, editableElm))
         editableElm.addEventListener('paste'            , _CB.onEditTagPaste.bind(this, editableElm))
@@ -745,7 +746,9 @@ Tagify.prototype = {
 
         [].forEach.call(this.getTagElms(), node => {
             if ([...node.classList].some(cls => skipNodesWithClassNames.includes(cls))) return;
-            this.value.push( getSetTagData(node) )
+
+            const tagData = getSetTagData(node)
+            tagData.value !== '' && this.value.push(tagData) // the tag of `addEmptyTag()` has no value until its text is allowed
         })
 
         this.update()
@@ -1068,12 +1071,11 @@ Tagify.prototype = {
      * validate a tag object BEFORE the actual tag will be created & appeneded
      * @param  {String} s
      * @param  {String} uid      [unique ID, to not inclue own tag when cheking for duplicates]
+     * @param  {String} prop     [the property to check. "value" when there is one, else the text of the tag]
      * @return {Boolean/String}  ["true" if validation has passed, String for a fail]
      */
-    validateTag( tagData ){
+    validateTag( tagData, prop = "value" in tagData ? "value" : this.settings.tagTextProp ){
         var _s = this.settings,
-            // when validating a tag in edit-mode, need to take "tagTextProp" into consideration
-            prop = "value" in tagData ? "value" : _s.tagTextProp,
             v = this.trim(tagData[prop] + "");
 
         // check for definitive empty value
@@ -1095,6 +1097,16 @@ Tagify.prototype = {
             return _s.validate(tagData)
 
         return true
+    },
+
+    /**
+     * validate a tag whose text was edited: with `tagTextProp` the text is not the `value`, and both are checked (#1624)
+     */
+    validateEditedTag( tagData ){
+        var isValid = this.validateTag(tagData),
+            { tagTextProp } = this.settings
+
+        return isValid === true && tagTextProp != 'value' ? this.validateTag(tagData, tagTextProp) : isValid
     },
 
     getInvalidTagAttrs(tagData, validation){
@@ -1611,7 +1623,7 @@ Tagify.prototype = {
                 // mark, for a brief moment, the tag (this this one) which THIS CURRENT tag is a duplcate of
                 this.flashTag( this.getTagElmByValue(tagData.value) )
 
-            if( !_s.createInvalidTags ){
+            if( !_s.createInvalidTags || options.keepSelected ){
                 // no tag element, so no "tag" and no "index": the reason lets the app explain the refusal
                 this.trigger('invalid', {data:tagData, message:tagData.__isValid})
                 _s.mode == 'select' && this.toggleScopeValidation(tagData.__isValid) // pasted text was not checked before
@@ -1712,9 +1724,10 @@ Tagify.prototype = {
      * @param {Boolean}      clearInput  [flag if the input's value should be cleared after adding tags]
      * @param {Boolean}      skipInvalid [do not add, mark & remove invalid tags]
      * @param {Boolean}      keepInvalidInput [internal: with "createInvalidTags: false", the user's refused value goes back to the input]
+     * @param {Boolean}      keepSelected [internal: in select mode, a refused value makes no tag, so the selected one stays]
      * @return {Array} Array of DOM elements (tags)
      */
-    addTags( tagsItems, clearInput, skipInvalid, keepInvalidInput ){
+    addTags( tagsItems, clearInput, skipInvalid, keepInvalidInput, keepSelected ){
         var tagElems = [],
             _s = this.settings,
             aggregatedInvalidInput = [],
@@ -1740,6 +1753,7 @@ Tagify.prototype = {
         tagsItems.forEach(tagData => {
             const newTagNode = this.prepareNewTagNode(tagData, {
                 skipInvalid: skipInvalid || _s.skipInvalid,
+                keepSelected,
                 replacesValue: _s.mode == 'select' && !tagElems.length
             });
 
@@ -2045,7 +2059,8 @@ Tagify.prototype = {
         this.getTagElms(_s.classNames.tagNotAllowed).forEach((tagElm, i) => {
             var tagData = getSetTagData(tagElm),
                 hasMaxTags = this.hasMaxTags(),
-                tagValidation = this.validateTag(tagData),
+                editedData = tagData.__preInvalidData, // only a kept tag whose edit was refused has it
+                tagValidation = editedData ? this.validateEditedTag(tagData) : this.validateTag(tagData),
                 isValid = tagValidation === true && !hasMaxTags;
 
             if( _s.mode == 'select' )
@@ -2053,9 +2068,7 @@ Tagify.prototype = {
 
             // if the tag has become valid
             if( isValid ){
-                tagData = tagData.__preInvalidData
-                    ? tagData.__preInvalidData
-                    : { value:tagData.value }
+                tagData = editedData || { value:tagData.value }
 
                 return this.replaceTag(tagElm, tagData)
             }
