@@ -13,6 +13,8 @@ async function mountReact(page, init, arg) {
     await page.addStyleTag({ url: '/src/tagify.css' })
 
     await page.evaluate(async () => {
+        await window.loadReact()
+
         const { default: Tags, MixedTags } = await import('/src/react.tagify.js')
         const root = ReactDOM.createRoot(document.getElementById('root'))
         const refs = [{ current: null }, { current: null }]
@@ -244,6 +246,43 @@ test.describe('in StrictMode, which runs the effects of a new component twice', 
         await t.type('a')
         await t.press('Enter')
         await t.expectTags('a')
+    })
+})
+
+test.describe('in <Activity>, which runs the effects again, also in production', () => {
+    // hides the component without its effects and shows it again, which runs them again: with the props `hidden` in between
+    async function hideAndShow(page, props, hidden, act = () => {}) {
+        const render = ({ show, Tags, refs }, [mode, props]) => show(h(React.Activity, { mode }, h(Tags, { tagifyRef: refs[0], ...props })))
+        const t = await mountReact(page, render, ['visible', props])
+
+        await t.run(act)
+        await t.settled(() => {})
+        await t.run(tagify => { window.first = tagify })
+        await rerender(t, render, ['hidden', props])
+        await rerender(t, render, ['hidden', hidden])
+        await rerender(t, render, ['visible', hidden])
+
+        // otherwise nothing ran again, and the test says nothing
+        expect(await t.run(tagify => tagify != window.first)).toBe(true)
+        return t
+    }
+
+    test('the field keeps the whitelist, and a tag the user added', async ({ page }) => {
+        const props = { settings: { whitelist: ['x', 'y'] }, value: 'a' }
+        const t = await hideAndShow(page, props, props, tagify => { tagify.addTags('b') })
+
+        await t.expectTags('a', 'b')
+        expect(await t.run(tagify => tagify.settings.whitelist)).toEqual(['x', 'y'])
+    })
+
+    test('the field gets the props that changed while it was hidden', async ({ page }) => {
+        const t = await hideAndShow(page, { value: 'a', name: 'one' }, { value: 'b', name: 'two', className: 'late', placeholder: 'late', readOnly: true })
+
+        await t.expectTags('b')
+        await expect(t.original).toHaveAttribute('name', 'two')
+        await expect(t.scope).toHaveClass(/ late/)
+        await expect(t.input).toHaveAttribute('data-placeholder', 'late')
+        expect(await t.input.evaluate(input => input.isContentEditable)).toBe(false)
     })
 })
 
