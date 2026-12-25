@@ -208,21 +208,6 @@ test.describe('pasting as tags', () => {
         await t.expectTags('X')
     })
 
-    test('a button keeps the focus when it took it before `hooks.beforePaste` answers, and the text becomes a tag', async ({ mount, page }) => {
-        const t = await mount('<input><button>other</button>', el => new Tagify(el, {
-            hooks: { beforePaste: () => new Promise(resolve => { window.answer = resolve }) },
-        }))
-
-        await t.type('ab')
-        await t.paste('X')
-        await page.getByRole('button', { name: 'other' }).focus()
-        await t.expectTags('ab')
-        await page.evaluate(() => { window.answer() })
-
-        await t.expectTags('ab', 'X')
-        await expect(page.getByRole('button', { name: 'other' })).toBeFocused()
-    })
-
     test('#1562 in a shadow root, text typed and then pasted becomes one tag', async ({ mount }) => {
         const t = await mount('<div id="host"></div>', inShadowRoot)
 
@@ -611,31 +596,102 @@ test.describe('in a shadow root', () => {
         await text.blur()
         await t.expectTags('aXb')
     })
+})
 
-    // each row: where the button is that takes the focus, and its selector
-    for (const [where, button] of [
-        ['in the page', '#outside'],
-        ['in the same shadow root', '#inside'],
-    ])
-        test(`#1591 a button ${where} keeps the focus when it took it before \`hooks.beforePaste\` answers`, async ({ mount, page }) => {
-            const t = await mount('<div id="host"></div><button id="outside">outside</button>', () => {
-                const root = document.querySelector('#host').attachShadow({ mode: 'open' })
+test.describe('when `hooks.beforePaste` answers late', () => {
+    // an `init` that creates a field, in the page or in a shadow root, whose hook waits for `window.answer()`
+    const waitingField = (el, { inShadowRoot, settings }) => {
+        if (inShadowRoot) {
+            const root = document.querySelector('#host').attachShadow({ mode: 'open' })
 
-                root.append(document.querySelector('link[rel=stylesheet]').cloneNode(), document.createElement('input'), document.createElement('button'))
-                root.querySelector('button').id = 'inside'
+            // the styles of the page do not reach into a shadow root
+            root.append(document.querySelector('link[rel=stylesheet]').cloneNode(), el)
+        }
 
-                return new Tagify(root.querySelector('input'), {
-                    hooks: { beforePaste: () => new Promise(resolve => { window.answer = resolve }) },
+        return new Tagify(el, { ...settings, hooks: { beforePaste: () => new Promise(resolve => { window.answer = resolve }) } })
+    }
+
+    const answer = page => page.evaluate(() => { window.answer() })
+
+    // each row: how it is said in the title, the settings, what is pasted between "a" and "b", and the tags, the text of the
+    // input and (in mix mode) the field afterwards. Outside mix mode the blur has made the tag "ab" of the typed text
+    const modes = [
+        ['becomes a tag', {}, 'X', ['ab', 'X'], ''],
+        ['stays in the input with `pasteAsTags: false`', { pasteAsTags: false }, 'X', ['ab'], 'X'],
+        ['goes to the caret in mix mode', { mode: 'mix' }, 'X', [], 'aXb', 'aXb'],
+        ['becomes a tag at the caret in mix mode with `pasteAsTags`', { mode: 'mix', pasteAsTags: true, mixTagsAllowedAfter: null, whitelist: ['bb'] }, '@bb', ['bb'], 'abbb', 'a[[{"value":"bb","prefix":"@"}]]b'],
+    ]
+
+    for (const inShadowRoot of [false, true])
+        for (const other of ['button', 'text field'])
+            for (const [what, settings, pasted, tags, text, field] of modes)
+                test(`the text ${what}, and a ${other} keeps the focus it took meanwhile, ${inShadowRoot ? 'with the field in a shadow root' : 'in the page'}`, async ({ mount, page }) => {
+                    const t = await mount(`${settings.mode == 'mix' ? '<textarea></textarea>' : '<input>'}<div id="host"></div><button id="button">button</button><input id="text">`,
+                        waitingField, { inShadowRoot, settings })
+                    const taker = page.locator(other == 'button' ? '#button' : '#text')
+
+                    await t.type('ab')
+                    await page.keyboard.press('ArrowLeft')
+                    await t.paste(pasted)
+                    await taker.focus()
+                    await t.events()            // let Tagify finish with the blur
+                    await answer(page)
+
+                    await expect(t.input).toHaveText(text)
+                    await t.expectTags(...tags)
+                    if (field) await expect.poll(() => fieldText(t)).toBe(field)
+                    await expect(taker).toBeFocused()
                 })
-            })
 
-            await t.type('ab')
-            await t.paste('X')
-            await page.locator(button).focus()
-            await t.expectTags('ab')
-            await page.evaluate(() => { window.answer() })
+    test('while the focus stays, the text goes to the caret, and typing goes on after it', async ({ mount, page }) => {
+        const t = await mount('<input>', waitingField, { settings: { pasteAsTags: false } })
 
-            await t.expectTags('ab', 'X')
-            await expect(page.locator(button)).toBeFocused()
-        })
+        await t.type('ab')
+        await t.paste('X')
+        await page.keyboard.type('c')
+        await answer(page)
+        await t.events()                // let Tagify finish with the paste before the next key
+        await page.keyboard.type('d')
+
+        await expect(t.input).toHaveText('abcXd')
+    })
+
+    test('a tag that is being edited meanwhile keeps the focus', async ({ mount, page }) => {
+        const t = await mount('<input value="tag">', waitingField, { settings: { pasteAsTags: false } })
+        const text = t.tags.locator(sel.tagText)
+
+        await t.paste('X')
+        await t.tag('tag').dblclick()
+        await expect(text).toBeFocused()
+        await answer(page)
+
+        await expect(t.input).toHaveText('X')
+        await expect(text).toBeFocused()
+    })
+
+    test('text that lands in an empty field without the focus replaces the placeholder', async ({ mount, page }) => {
+        const t = await mount('<input placeholder="Add a tag"><button id="button">button</button>', waitingField, { settings: { pasteAsTags: false } })
+
+        await t.paste('X')
+        await page.locator('#button').focus()
+        await expect(t.scope).toHaveClass(new RegExp(`(^| )${sel.empty.slice(1)}( |$)`))
+        await answer(page)
+
+        await expect(t.input).toHaveText('X')
+        await expect(t.scope).not.toHaveClass(new RegExp(`(^| )${sel.empty.slice(1)}( |$)`))
+    })
+
+    test('in mix mode without the focus, a mention before the pasted text opens no list', async ({ mount, page }) => {
+        const t = await mount('<textarea>hi @bb</textarea><button id="button">button</button>', waitingField, { settings: { mode: 'mix', whitelist: ['bb', 'bbb'], dropdown: { enabled: 0 } } })
+
+        await t.caret({ text: '@bb' })
+        await t.paste('X')
+        await page.locator('#button').focus()
+        await answer(page)
+
+        await expect(t.input).toHaveText('hi @bbX')
+        await t.events()
+        await expect(t.suggestions).toHaveCount(0)
+        expect(await t.events('dropdown:show')).toEqual([])
+    })
 })
