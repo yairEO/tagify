@@ -30,10 +30,11 @@ Apply every check to every changed function. Each names the bug that taught it.
 - **Callers.** Every caller of a changed function, found by search, still gets what it relied on; a fix of shared code is in the shared function, not in one caller.
 - **Code that never ran.** When the change switches on a path that was dead, every line behind it runs for the first time, also the lines the diff leaves alone: review them as new code, in each mode and in integrated mix mode. Restoring persisted data had been off since 4.31.4, and the three defects the review of #1596 found were all behind it, one in a line the diff did not touch.
 - **Untrusted data.** A change that reaches templates, attributes or `innerHTML` keeps tag data and whitelist items escaped (`tagify-internals`, "Text into HTML").
+- **Worth its lines.** For every branch the change adds, name the use that needs it: an issue, a README line, or code an app would plausibly write. A branch without one is a finding, and its fix is to delete it. Your own findings meet the same bar: where the rare case only does what it did before the change, report it as "record, do not code". The comparison of the `value` prop grew from 4 lines to 25 on such cases, and the maintainer had it cut to 6 (#1616).
 - **Tests that can fail.** Each new test goes red on the code before the fix, or with the fix taken out (`tagify-testing`, step 4). A test that passes either way pins nothing new: say which.
 
 ## The report
 
 For each finding: `file:line`, the input or situation, and the wrong result, marked **verified** (by reading or a snippet) or **suspected**. Every check gets a finding or the word "none". Under 500 words, no summary of the change.
 
-The review is complete when every check has an answer for every changed function. The author then fixes each verified finding with a test that goes red without the fix, and records the review in the change's `tasks.md`.
+The review is complete when every check has an answer for every changed function. The author then fixes each verified finding, except those to record, with a test that goes red without the fix, and records the review in the change's `tasks.md`.
