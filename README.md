@@ -691,6 +691,40 @@ const tagifyRef = useRef()
 #### Updating the component's state
 
 The `settings` prop is **only used once** in the initialization process, please do not update it afterwards.
+The component works on a copy of it, so several components can share one `settings` object.
+
+When the `value` prop is given an *Array* that holds the same tags the component already has, nothing is loaded again. Objects are compared by all of their properties,
+in any order, and a *String* by the `value` or the shown text of the tag, together with the data of its item in the *whitelist*.
+
+#### React components as templates
+
+Each of the [`settings.templates`](#dom-templates) may be a React function component. It gets the same arguments as any other template, not a `props` object:
+
+```jsx
+const Tag = (tagData, tagify) => {
+    const { classNames } = tagify.settings
+
+    return (
+        <tag className={classNames.tag} contentEditable={false} tabIndex={-1}>
+            <x className={classNames.tagX} role='button' aria-label='remove tag'/>
+            <div>
+                {/* Tagify has already escaped this text. As a child, React would escape it a second time */}
+                <span className={classNames.tagText} dangerouslySetInnerHTML={{ __html: tagData.value }}/>
+            </div>
+        </tag>
+    )
+}
+
+const settings = { templates: { tag: Tag } }
+
+<Tags settings={settings} />
+```
+
+The output is static HTML: effects and event handlers do not run, and the context of your app is not available. Only use `dangerouslySetInnerHTML` for the properties
+which are [already escaped](#example-of-overriding-the-tag-template), and print any other as a child or as an attribute. An escaped one shows its escaping in an attribute, such as `title`.
+
+`getAttributes` returns a *String*, which a component cannot use, so write the attributes you need yourself. Tagify reads these: `readOnly` on a `tag` which cannot be removed or edited,
+and `value={item.value}` on a `dropdownItem`.
 
 ---
 <details>
@@ -705,14 +739,16 @@ value                   | <sub>String/Array</sub>   | ✔         | Initial valu
 defaultValue            | <sub>String/Array</sub>   |           | Same as `value` prop
 placeholder             | <sub>String</sub>         | ✔         | placeholder text for the component
 readOnly                | <sub>Boolean</sub>        | ✔         | Toggles `readonly` state. With capital `O`.
+disabled                | <sub>Boolean</sub>        | ✔         | Toggles `disabled` state
+userInput               | <sub>Boolean</sub>        | ✔         | If the user can type. When not given, `settings.userInput` applies
 tagifyRef               | <sub>Object</sub>         |           | `useRef` hook refference for the component inner instance of vanilla *Tagify* (for methods access)
 showDropdown            | <sub>Boolean/String</sub> | ✔         | if `true` shows the suggestions dropdown. if assigned a String, show the dropdown pre-filtered.
 loading                 | <sub>Boolean</sub>        | ✔         | Toggles `loading` state for the whole component
 whitelist               | <sub>Array</sub>          | ✔         | Sets the `whitelist` which is the basis for the suggestions dropdown & autocomplete
-className               | <sub>String</sub>         |           | Component's optional class name to be added
+className               | <sub>String</sub>         | ✔         | Component's optional class name to be added
 InputMode               | <sub>String</sub>         |           | `"textarea"` will create a `<textarea>` (hidden) element instead of the default `<input>` and automatically make Tagify act as [*"mix mode"*](#mixed-content)
 autoFocus               | <sub>Boolean</sub>        |           | Should the component have focus on mount. Must be unique, per-page.
-children                | <sub>String/Array</sub>   |           | `value`/`defaultValue` props are prefered
+children                | <sub>String/Array</sub>   |           | Initial value, when neither `value` nor `defaultValue` is given. In `<MixedTags>`, one *String*
 onChange                | <sub>Function</sub>       |           | See [*events* section](#events)
 onInput                 | <sub>Function</sub>       |           | See [*events* section](#events)
 onAdd                   | <sub>Function</sub>       |           | See [*events* section](#events)

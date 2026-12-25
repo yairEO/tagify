@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Tagify React test harness</title>
+        <!-- the browser builds of React 18, which set the globals React, ReactDOM and ReactDOMServer. React 19 has none -->
+        <script src="/node_modules/react/umd/react.development.js"></script>
+        <script src="/node_modules/react-dom/umd/react-dom.development.js"></script>
+        <script src="/node_modules/react-dom/umd/react-dom-server-legacy.browser.development.js"></script>
+        <!-- what src/react.tagify.js imports, taken from those globals, so that no test needs a bundler -->
+        <script type="importmap">
+            { "imports": { "react": "/tests/support/react/react.js", "react-dom/server": "/tests/support/react/react-dom-server.js" } }
+        </script>
+    </head>
+    <body><form><div id="root"></div></form></body>
+</html>
