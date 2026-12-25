@@ -693,8 +693,8 @@ const tagifyRef = useRef()
 The `settings` prop is **only used once** in the initialization process, please do not update it afterwards.
 The component works on a copy of it, so several components can share one `settings` object.
 
-When the `value` prop is given an *Array* that holds the same tags the component already has, nothing is loaded again. Objects are compared by all of their properties,
-in any order, and a *String* by the `value` or the shown text of the tag, together with the data of its item in the *whitelist*.
+When the `value` prop is given an *Array* that holds the same tags the component already has, nothing is loaded again. *Strings* are always loaded again
+when the *whitelist* holds Objects, because their tags may get other data from it.
 
 ⚠️ Any other *Array* replaces all the tags, also those the user has added since. An *Array* written inside the JSX, such as `value={['a']}`, is a new one on every render,
 so for a value that should only be there at the start use `defaultValue`.

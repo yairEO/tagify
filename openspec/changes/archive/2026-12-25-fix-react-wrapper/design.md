@@ -8,8 +8,9 @@
 
 **Settings.** The mount effect works on a copy of `settings` and of `settings.templates`. Tagify copies the rest itself (`extend`).
 
-**`value`.** An array is the current value when each item matches the tag at its place: an object by all its data, whatever the order of its properties; a string or a number names a tag by its `value` or its `tagTextProp`, and when a whitelist item has that name, the tag must have the data of that item, so that a whitelist that arrives later is still applied. Text equal to the field's is the current value, as before. Another text, and any other value in mix mode, is loaded, as before. Text needs no more than that, because the effect only runs when the text changes.
-Rejected: `normalizeTags()` on the prop. It resolves strings through `filterListItems()`, which leaves out whitelist items that are already tags, so `['a']` did not match its own tag, and which overwrites `state.dropdown.suggestions` of an open list.
+**`value`.** The prop is the current value when its text is that of the field, as before, or when it is an array whose text, with each string written as `{ value }`, is that of the tags. A whitelist of objects turns the second comparison off: a string may get other data from it, also from a whitelist that arrives later.
+Shrunk on 2026-12-25, after the archive, on the maintainer's word. The first version, about 25 lines, also ignored the order of properties, took a number for the `value` of an object, and matched strings to their whitelist items. Those arrays are now loaded again with every new array, as on `next`, and so are strings with a `tagTextProp` other than `value`.
+Rejected: `normalizeTags()` on the prop. It resolves strings through `filterListItems()`, which leaves out whitelist items that are already tags, and which overwrites `state.dropdown.suggestions` of an open list.
 
 **`userInput`.** The prop, else `settings.userInput`, else `true`, at mount and on every change.
 
@@ -30,7 +31,7 @@ The eight questions were asked and not answered; by the maintainer's standing ru
 1. Call component templates as `(tagData, tagify)` and drop the old shape: yes.
 2. A README example of a component as a template: yes.
 3. A changed `name` renames the field: yes.
-4. Compare `value` by the full tag data, in any property order; mix mode by text: yes.
+4. Compare `value` by the full tag data, in any property order; mix mode by text: yes. (Changed by the maintainer on 2026-12-25: without the property order.)
 5. `children` only when neither `value` nor `defaultValue` is given: yes.
 6. Apply the prop `userInput` only when it is given: yes.
 7. Correct the README table of props: yes.
@@ -44,7 +45,7 @@ React 19.3.1, production build, in Chromium, outside of the repository: `tests/r
 
 ## Review (2026-12-25)
 
-An agent that did not write the change applied the checks of `tagify-review`, by reading and in Node. Fixed, each with a test: strings ignored a whitelist that arrived later; a template that gave `null` or `false` printed that word; `{condition && 'a'}` as `children` became the tag `false`; objects with a number as `value` were always loaded again; `className` did not change from or to nothing. The README named too few attributes and did not mention escaped text in attributes.
+An agent that did not write the change applied the checks of `tagify-review`, by reading and in Node. Fixed, each with a test: strings ignored a whitelist that arrived later; a template that gave `null` or `false` printed that word; `{condition && 'a'}` as `children` became the tag `false`; `className` did not change from or to nothing. The README named too few attributes and did not mention escaped text in attributes.
 
 Left as it is:
 
