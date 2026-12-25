@@ -346,30 +346,29 @@ export function placeCaretAfterNode( node ){
 }
 
 /**
- * the selected range, also inside a shadow root, where Chromium and WebKit let the window's selection end at the host (#1591)
+ * a copy of the selected range, which stays in its place when the selection changes. Also inside a shadow root, where Chromium
+ * and WebKit let the window's selection end at the host (#1591)
  * @param {HTMLElement} scope [the <tags> element]
- * @returns {Range} throws when nothing is selected, as "getRangeAt" does
+ * @returns {Range|undefined} undefined when nothing is selected
  */
 export function getCaretRange( scope ){
     const selection = window.getSelection(),
-        range = selection.getRangeAt(0),
-        root = scope.getRootNode()
+        root = scope.getRootNode(),
+        // only Chromium has "getSelection" on a shadow root
+        source = root.getSelection ? root.getSelection() : selection,
+        range = source.rangeCount ? source.getRangeAt(0).cloneRange() : undefined
 
-    // a caret left in the input after the focus moved on is not used: placing it again would take the focus back
-    if( scope.contains(range.startContainer) || !(root instanceof ShadowRoot) || !scope.contains(root.activeElement) )
-        return range
-
-    // only Chromium has "getSelection" on a shadow root
-    if( root.getSelection ) return root.getSelection().getRangeAt(0)
+    if( scope.contains(range?.startContainer) ) return range
 
     // WebKit. Safari 17 takes only the root itself, not the later "{ shadowRoots }"
-    const composed = selection.getComposedRanges?.(root)[0]
-    if( !composed ) return range
+    const composed = root instanceof ShadowRoot && selection.getComposedRanges?.(root)[0]
 
-    const composedRange = document.createRange()
-    composedRange.setStart(composed.startContainer, composed.startOffset)
-    composedRange.setEnd(composed.endContainer, composed.endOffset)
-    return composedRange
+    if( composed && range ){
+        range.setStart(composed.startContainer, composed.startOffset)
+        range.setEnd(composed.endContainer, composed.endOffset)
+    }
+
+    return range
 }
 
 /**

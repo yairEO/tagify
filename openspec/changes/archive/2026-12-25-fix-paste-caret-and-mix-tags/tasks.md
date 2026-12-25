@@ -15,6 +15,7 @@ Recorded on 2026-12-25, after the work, by the session that did it. No applier w
 - [x] 2.2 Fix both in `onPaste`, with four tests. Verified: the four fail in Chromium without the fix and pass with it.
 - [x] 2.3 Have it reviewed. Verified: no important findings.
 - [x] 2.4 Review the combined version with the instructions of `ponytail-review`, and work in what holds (`design.md`, "Review"). Verified: the new test fails without `getCaretRange()` in `onPaste`, and the paste of a mention in five setups gives the same field, content and events with and without the removed code.
+- [x] 2.5 Save the caret at the moment of the paste, with 20 tests of a late `hooks.beforePaste` in place of the three of 1.3 and 1.4. Verified: 12 of the 16 in the table fail in Chromium on the version before, and all pass with it. The review of the first form led to the other four.
 
 ## 3. Records
 

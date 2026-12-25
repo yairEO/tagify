@@ -1035,42 +1035,54 @@ export default {
             clipboardData = e.clipboardData || window.clipboardData
             pastedText = clipboardData.getData('Text')
 
+            // the caret for when the focus is elsewhere once "beforePaste" answers
+            var range = getCaretRange(this.DOM.scope)
+
             _s.hooks.beforePaste(e, {tagify:this, pastedText, clipboardData})
                 .then(result => {
                     if( result === undefined )
                         result = pastedText;
 
             if( result ){
+                // when the focus has left the input, also for a tag being edited, placing the caret would take it back
+                let hasFocus = this.DOM.scope.getRootNode().activeElement == this.DOM.input
+
+                if( hasFocus )
+                    range = getCaretRange(this.DOM.scope)
+
+                if( !this.DOM.input.contains(range?.startContainer) )
+                    range = undefined
+
                 if( this.settings.mode == 'mix' ){
                     // Auto-convert pasted pattern-prefixed text to tags if pasteAsTags is enabled
                     if( this.settings.pasteAsTags ){
-                        const {startContainer, startOffset} = getCaretRange(this.DOM.scope)
-                        const interpolatedText = this.convertPastedTextToMixTags(result, getCharBefore(startContainer, startOffset))
-                        const fragment = this.parseMixTags(interpolatedText, { skipDOM: true })
+                        const charBefore = range ? getCharBefore(range.startContainer, range.startOffset) : ''
 
-                        // Inject the fragment (contains text nodes + tag elements), which also updates "this.value" by the DOM
-                        this.injectAtCaret(fragment, getCaretRange(this.DOM.scope))
+                        // a fragment of text nodes and tag elements
+                        result = this.parseMixTags(this.convertPastedTextToMixTags(result, charBefore), { skipDOM: true })
+                    }
+
+                    if( range && !hasFocus ){
+                        injectAtCaret(result, range)
+                        fixCaretBetweenTags(this.getTagElms())
+                        this.updateValueByDOMTags()
                     }
                     else {
-                        this.injectAtCaret(result, getCaretRange(this.DOM.scope))
+                        this.injectAtCaret(result, range)
+                        this.events.callbacks.onMixTagsInput.call(this, e);
                     }
-
-                    this.events.callbacks.onMixTagsInput.call(this, e);
                 }
 
                 else {
-                    let textNode = document.createTextNode(result),
-                        hasFocus = this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement)
+                    let textNode = document.createTextNode(result)
 
-                    // when the focus left while "beforePaste" was waiting, the pasted text alone becomes the tag: placing the caret
-                    // would take the focus back, and WebKit may have no selection at all
-                    if( hasFocus || !this.settings.pasteAsTags )
-                        this.injectAtCaret(textNode, getCaretRange(this.DOM.scope))
+                    if( range )
+                        injectAtCaret(textNode, range)
+                    else
+                        this.DOM.input.append(textNode)
 
-                    // not so when the focus left the input while "beforePaste" was waiting
-                    let isInjected = this.DOM.input.contains(textNode),
-                        // the pasted text with the typed text around it
-                        fullText = isInjected ? this.input.raw.call(this) : this.state.inputText + result
+                    // the pasted text with the typed text around it
+                    let fullText = this.input.raw.call(this)
 
                     if( this.settings.pasteAsTags ){
                         // a line break ends a tag, as a delimiter does: "addTags" then splits each line by the delimiters
@@ -1082,11 +1094,13 @@ export default {
 
                         tagsElems = this.addTags(lines, clearInput, skipInvalid, keepInvalidInput)
                     }
-                    else {
-                        isInjected && mergeTextNode(textNode, this.DOM.input)
+                    else if( hasFocus ){
+                        mergeTextNode(textNode, this.DOM.input)
                         this.state.inputText = fullText
                         this.dropdown.show(fullText)
                     }
+                    else
+                        this.input.set.call(this, fullText)
                 }
             }
 

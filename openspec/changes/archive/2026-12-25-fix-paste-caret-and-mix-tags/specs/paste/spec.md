@@ -32,7 +32,7 @@ Text pasted into a tag that is being edited SHALL be inserted once, in every mod
 - **THEN** the only tag is `aXb`
 
 ### Requirement: Pasted text stays where it was pasted
-Outside mix mode, text pasted into Tagify's input SHALL go in at the caret and replace what is selected, also inside a shadow root. With `pasteAsTags`, the tags SHALL be made from the whole text of the input after the paste. When the focus moved to another element before `hooks.beforePaste` answered, the pasted text SHALL, with `pasteAsTags`, still become a tag, and the focus SHALL stay where it is.
+Outside mix mode, text pasted into Tagify's input SHALL go in at the caret and replace what is selected, also inside a shadow root. With `pasteAsTags`, the tags SHALL be made from the whole text of the input after the paste. When the focus moved to another element before `hooks.beforePaste` answered, the pasted text SHALL still go in where it was pasted, and the focus SHALL stay where it is.
 
 #### Scenario: Between two typed characters (#1562)
 - **WHEN** `ab` is typed and `X` is pasted between `a` and `b`
@@ -58,12 +58,12 @@ Outside mix mode, text pasted into Tagify's input SHALL go in at the caret and r
 - **WHEN** the field is inside a shadow root, `ab` is typed and `X` is pasted between `a` and `b`
 - **THEN** the only tag is `aXb`
 
-#### Scenario: A hook that answers after a button took the focus
-- **WHEN** `ab` is typed, `X` is pasted, a button takes the focus, and `hooks.beforePaste` answers only then, with the field in the page or in a shadow root, and the button in the page or in the same shadow root
-- **THEN** the tags are `ab` and `X`, and the button has the focus
+#### Scenario: A hook that answers after another element took the focus
+- **WHEN** `ab` is typed, `X` is pasted, a button or another text field takes the focus, and `hooks.beforePaste` answers only then, with the field in the page or in a shadow root
+- **THEN** the tags are `ab` and `X`, and the button or the other field has the focus
 
 ### Requirement: Without `pasteAsTags` pasted text joins the typed text
-With `pasteAsTags: false` outside mix mode, pasted text SHALL join the text around it as if it had been typed: the caret stands after it, text typed next continues it, and the suggestions match the whole text of the input. This SHALL hold inside a shadow root too.
+With `pasteAsTags: false` outside mix mode, pasted text SHALL join the text around it as if it had been typed: the caret stands after it, text typed next continues it, and the suggestions match the whole text of the input. This SHALL hold inside a shadow root too. When the focus moved to another element before `hooks.beforePaste` answered, the text SHALL stay in the input.
 
 #### Scenario: Typing after the paste (#1562)
 - **WHEN** `pasteAsTags` is `false`, `ab` is typed, `X` is pasted after it, `Z` is typed and Enter is pressed
@@ -84,3 +84,11 @@ With `pasteAsTags: false` outside mix mode, pasted text SHALL join the text arou
 #### Scenario: In a shadow root (#1591)
 - **WHEN** the field is inside a shadow root, `pasteAsTags` is `false`, `ab` is typed, `X` is pasted after it, between `a` and `b`, or over the selected `b`, and `Z` is typed
 - **THEN** the input holds `abXZ`, `aXZb` or `aXZ`
+
+#### Scenario: A hook that answers after the focus moved, without `pasteAsTags`
+- **WHEN** `pasteAsTags` is `false`, `ab` is typed, `X` is pasted, a button or another text field takes the focus, and `hooks.beforePaste` answers only then
+- **THEN** the only tag is `ab`, the input holds `X`, and the button or the other field has the focus
+
+#### Scenario: Text typed before the hook answers
+- **WHEN** `pasteAsTags` is `false`, `ab` is typed, `X` is pasted after it, `c` is typed, and `hooks.beforePaste` answers only then
+- **THEN** the input holds `abcX`, and text typed next comes after `X`
