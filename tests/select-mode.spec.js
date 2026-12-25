@@ -1137,3 +1137,181 @@ test.describe('the findings of the fuzz run', () => {
         await t.expectTags()
     })
 })
+
+test.describe('a refused value with `createInvalidTags: false`', () => {
+    const refusing = (el, settings) => new Tagify(el, { mode: 'select', createInvalidTags: false, enforceWhitelist: true, whitelist: ['x'], ...settings })
+
+    // each row: how the refused value arrives in an empty field, and what the input holds after `Z` is typed next
+    // (null when the input has not the focus)
+    const arrivals = [
+        ['confirmed with Enter', async t => {
+            await t.type('zz')
+            // while the list still counts as open, Enter acts as a typed delimiter
+            await expect.poll(() => t.run(tagify => !!tagify.state.dropdown.visible)).toBe(false)
+            await t.press('Enter')
+        }, 'zzZ'],
+        ['when the focus leaves the field', async t => { await t.type('zz'); await t.page.locator('#outside').click() }, null],
+        ['pasted', t => t.paste('zz'), 'zzZ'],
+        ['followed by a delimiter, selected', t => t.type('zz,'), 'Z'],
+    ]
+
+    for (const [way, arrive, typed] of arrivals)
+        test(`#1589 a refused value stays in the input of an empty field: ${way}`, async ({ mount, page }) => {
+            const t = await mount('<input><button id="outside">outside</button>', refusing)
+
+            await t.input.click()
+            await t.listReady()
+            await arrive(t)
+
+            await expect.poll(async () => (await t.events('invalid')).map(event => event.data.value)).toEqual(['zz'])
+            await t.expectTags()
+            await expect(t.input).toHaveText('zz')
+            await expect(t.scope).toHaveClass(new RegExp(sel.tagInvalid.slice(1)))
+            await expect(t.scope).toHaveAttribute('title', 'not allowed')
+            if (typed == null) return
+
+            await page.keyboard.type('Z')
+            await expect(t.input).toHaveText(typed)
+        })
+
+    test('#1589 a value refused by a `validate` that gives no reason keeps the field marked as invalid, without a title', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { mode: 'select', createInvalidTags: false, validate: () => false }))
+
+        await t.paste('zz')
+
+        expect(await t.events('invalid')).toHaveLength(1)
+        await expect(t.input).toHaveText('zz')
+        await expect(t.scope).toHaveClass(new RegExp(sel.tagInvalid.slice(1)))
+        await expect(t.scope).toHaveAttribute('title', '')
+    })
+
+    test('#1589 the refused text can be corrected, and the corrected value is selected', async ({ mount, page }) => {
+        const t = await mount('<input>', refusing)
+
+        await t.type('xx')
+        await expect.poll(() => t.run(tagify => !!tagify.state.dropdown.visible)).toBe(false)
+        await t.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await expect(t.input).toHaveText('xx')
+        await page.keyboard.press('Backspace')
+        await t.press('Enter')
+
+        await t.expectTags('x')
+        await expect(t.input).toHaveText('')
+    })
+
+    // each row: the setting that refuses the value without creating a tag
+    for (const setting of ['createInvalidTags', 'skipInvalid'])
+        test(`#1589 a value refused with \`${setting}\` leaves the selected one in place, and the hidden input empty`, async ({ mount }) => {
+            const t = await mount('<input value="x">', refusing, { skipInvalid: setting == 'skipInvalid' })
+
+            await t.run(tagify => { tagify.addTags('zz', true, false, true) })
+
+            expect(await t.changes()).toEqual([])
+            expect(await t.events('remove', 'add')).toEqual([])
+            await t.expectTags('x')
+            await expect(t.input).toHaveText('')
+        })
+
+    test('#1589 a refused suggestion leaves the selected value in place, with its text as it was before the list was filtered', async ({ mount, page }) => {
+        const t = await mount('<input value="apple">', refusing, { enforceWhitelist: false, whitelist: ['apple', 'banana', 'cherry'], blacklist: ['banana'] })
+
+        await valueText(t).click()
+        await t.listReady()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('ban')
+        await t.suggestion('banana').click()
+
+        await expect.poll(async () => (await t.events('invalid')).map(event => event.data.value)).toEqual(['banana'])
+        await t.expectTags('apple')
+        await expect(t.input).toHaveText('')
+        expect(await t.changes()).toEqual([])
+        await expect.poll(() => t.scope.evaluate(scope => scope.contains(document.activeElement))).toBe(true)
+
+        // the value can still be changed
+        await valueText(t).click()
+        await t.suggestion('cherry').click()
+        await t.expectTags('cherry')
+    })
+
+    test('#1589 text typed after a choice, and refused when the focus leaves the field, leaves the value and its text in place', async ({ mount, page }) => {
+        const t = await mount('<input><button id="outside">outside</button>', refusing, { enforceWhitelist: false, whitelist: ['apple', 'banana'], blacklist: ['applezz'] })
+
+        await t.input.click()
+        await t.suggestion('apple').click()
+        // after a choice the text of the value takes the focus, from a timer, and typing waits for the guard of the choice to end
+        await expect(valueText(t)).toBeFocused()
+        await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
+        await caretAtEndOfValue(t)
+        await page.keyboard.type('zz')
+        await expect(valueText(t)).toHaveText('applezz')
+        await page.locator('#outside').click()
+
+        await expect.poll(async () => (await t.events('invalid')).map(event => event.data.value)).toEqual(['applezz'])
+        await t.expectTags('apple')
+        expect(await t.changes()).toEqual(['[{"value":"apple"}]'])
+    })
+
+    test('#1589 text typed in the selected value, and refused when the focus leaves the field, leaves the value and its text in place', async ({ mount, page }) => {
+        const t = await mount('<input value="apple"><button id="outside">outside</button>', refusing, { enforceWhitelist: false, whitelist: ['apple', 'banana'], blacklist: ['applezz'] })
+
+        await valueText(t).click()
+        await caretAtEndOfValue(t)
+        await page.keyboard.type('zz')
+        await expect(valueText(t)).toHaveText('applezz')
+        await page.locator('#outside').click()
+
+        await expect.poll(async () => (await t.events('invalid')).length).toBeGreaterThan(0)
+        await t.expectTags('apple')
+        await expect(t.tags).not.toHaveClass(new RegExp(sel.tagInvalid.slice(1)))
+        expect(await t.changes()).toEqual([])
+    })
+
+    test('#1589 a refused suggestion keeps what a custom template shows in the text of the value', async ({ mount }) => {
+        const t = await mount('<input value="apple">', el => new Tagify(el, {
+            mode: 'select', userInput: false, createInvalidTags: false, whitelist: ['apple', 'banana'], blacklist: ['banana'],
+            templates: { tag(tagData) {
+                return `<tag class="${this.settings.classNames.tag}"><div><span class="${this.settings.classNames.tagText}"><b>${tagData.value}</b> <small>fruit</small></span></div></tag>`
+            } },
+        }))
+
+        await t.scope.click()
+        await t.suggestion('banana').click()
+
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await expect(valueText(t).locator('b')).toHaveText('apple')
+        await expect(valueText(t).locator('small')).toHaveText('fruit')
+    })
+
+    test('choosing an empty option clears the value', async ({ mount }) => {
+        const t = await mount('<input value="a">', select, { whitelist: [{ value: '', label: 'None' }, { value: 'a', label: 'A' }], dropdown: { mapValueTo: 'label' } })
+
+        await valueText(t).click()
+        await t.suggestion('None').click()
+
+        await t.expectTags()
+        expect(await t.changes()).toEqual([''])
+    })
+
+    test('#1589 a `validate` that throws leaves the selected value in place', async ({ mount }) => {
+        const t = await mount('<input value="apple">', el => new Tagify(el, {
+            mode: 'select', validate: tagData => { if (tagData.value == 'bad') throw new Error('no answer'); return true },
+        }))
+
+        expect(await t.run(tagify => { try { tagify.addTags('bad') } catch (error) { return error.message } })).toBe('no answer')
+
+        await t.run(tagify => { tagify.update() })
+        await t.expectTags('apple')
+        expect(await t.changes()).toEqual([])
+    })
+
+    test('#1589 the selected value can be chosen again, also with `maxTags: 1`', async ({ mount }) => {
+        const t = await mount('<input value="x">', refusing, { maxTags: 1 })
+
+        await t.run(tagify => { tagify.addTags('x', true) })
+
+        await t.expectTags('x')
+        expect(await t.events('invalid')).toEqual([])
+        expect(await t.events('add')).toHaveLength(1)
+    })
+})
