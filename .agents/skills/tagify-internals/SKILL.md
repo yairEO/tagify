@@ -12,6 +12,7 @@ A **mark** is a `test.fail(...)` in `tests/` that records a known defect; a **gu
 - A behaviour that looks wrong may be a known defect with a decided target, or intended. Check first: `grep -n "test.fail(" tests/*.spec.js`, then `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md` (its "Fixed since" lists what is already repaired). To fix a marked defect, follow `tagify-fix-known-defect`.
 - The README is the API reference: a change of behaviour or of a default updates it in the same pull request.
 - Edit `src/` only. `dist/`, `index.html` and `docs/examples/dist/` are written by the build, which the release (`version` script) runs; pull requests leave them alone (`tagify-ci-and-prs`). `src/tagify.css` is native CSS with nesting, shipped as-is, ASCII-only (see `rollup.config.mjs`).
+- Before you change `src/react.tagify.js`, read [REACT.md](REACT.md).
 
 ## The three modes
 

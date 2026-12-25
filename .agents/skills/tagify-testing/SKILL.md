@@ -62,15 +62,16 @@ The suite was written from rows that `openspec/changes/archive/2026-12-05-overha
 
 ## Choosing the run
 
-Run the smallest command that proves the change (durations on the maintainer's machine):
+Run the smallest command that proves the change: only the spec files that can notice it. CI runs everything on the push (durations on the maintainer's machine):
 
 | Command | Proves | Time |
 |---|---|---|
 | `pnpm exec playwright test tests/<area>.spec.js` | one file, Chromium | seconds |
 | the same with `--project=chromium --project=firefox --project=webkit` | one file, three engines | about 40 s for `paste.spec.js` |
+| `tests/react.spec.js` in the three engines | any change that is only in `src/react.tagify.js`, a fix included: no other test loads it | about 40 s |
 | `pnpm test` | the suite, Chromium, `src/` | about 1.3 min |
 | `pnpm run test:browsers` | the suite, three engines | about 5.5 min |
 | `pnpm run test:dist` | the built bundle and the example pages | about 1.5 min |
-| `pnpm run test:fix "<title>" …` | a fix: the tests of those titles 10 times, then everything above, and it restores the built files. A run that was cut off resumes with `--from=repeat` or `--from=all`; its first line names the commit, so an old output file shows itself | about 6 min, plus the repeats |
+| `pnpm run test:fix "<title>" …` | a fix in `src/tagify.js` or `src/parts/`, which every test loads: the tests of those titles 10 times, then everything above, and it restores the built files. A run that was cut off resumes with `--from=repeat` or `--from=all`; its first line names the commit, so an old output file shows itself | about 6 min, plus the repeats |
 
 One run at a time per machine: two at once overload the browsers, and the failures they cause look like regressions. `pnpm run test:dist` runs the build, which rewrites tracked files: afterwards restore them with `git restore dist index.html docs/examples/dist`. A run failed only if its summary says `failed`.
