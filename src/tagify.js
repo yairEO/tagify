@@ -104,6 +104,12 @@ Tagify.prototype = {
     },
 
     set userInput( state ){
+        // a locked field stays locked, and gets the value once it is unlocked (setReadonly)
+        if( (this.settings.readonly || this.settings.disabled) && this.unlockedSettings ){
+            this.unlockedSettings.userInput = !!state
+            return
+        }
+
         this.settings.userInput = !!state
         this.setContentEditable(!!state)
     },
@@ -1120,6 +1126,7 @@ Tagify.prototype = {
         else if( !isLocked && wasLocked && this.unlockedSettings ){
             _s.userInput = this.unlockedSettings.userInput
             _s.dropdown.enabled = this.unlockedSettings.dropdownEnabled
+            this.unlockedSettings = null
         }
 
         // a call that neither adds the first lock nor lifts the last one changes nothing
