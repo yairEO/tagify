@@ -14,7 +14,7 @@ Planned and applied in one session, so no applier was used.
 
 ## 2. Fix
 
-- [x] 2.1 Fix the six defects in `src/react.tagify.js`. Verify: `tests/react.spec.js` passes in Chromium, Firefox and WebKit. (96 passed.)
+- [x] 2.1 Fix the six defects in `src/react.tagify.js`. Verify: `tests/react.spec.js` passes in Chromium, Firefox and WebKit. (117 passed, with the tests the review added.)
 
 ## 3. Records
 
@@ -23,7 +23,7 @@ Planned and applied in one session, so no applier was used.
 ## 4. Proof and pull request
 
 - [x] 4.1 **(orchestrator)** Have the diff reviewed with the brief of `tagify-review`, and work in what it finds. (2026-12-25: 11 findings; `design.md`, "Review".)
-- [ ] 4.2 Run `pnpm run test:fix "#1564" "README: a React component"`. Verify: it prints `The fix is proven`.
+- [x] 4.2 Run `pnpm run test:fix "#1564" "README: a React component"`. Verify: it prints `The fix is proven`. (2026-12-25: 1,170 passed and 390 skipped in the repeats. The first run of all tests had 5,567 passed and one failure, the Firefox test `#514 in mix mode, typing fires no "change", …`: closing its page timed out. It then passed 40 of 40, and a second run of all tests, resumed with `--from=all`, had 5,568 passed and 132 skipped: "The fix is proven".)
 - [ ] 4.3 **(orchestrator)** Commit, push, open the pull request into `next`, and report its CI run.
 - [ ] 4.4 **(maintainer)** Confirm the lines for the release notes in `proposal.md`.
 - [ ] 4.5 **(orchestrator)** Archive this change as the last commit of the pull request, once CI is green.
