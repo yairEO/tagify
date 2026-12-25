@@ -15,7 +15,7 @@ When a value is loaded, `maxTags` is compared as before, so `maxTags: null` stay
 
 ## Not verified
 
-- Firefox and WebKit, which run only in CI.
+- Nothing. Firefox and WebKit pass in the CI run of #1631.
 
 ## Review
 
