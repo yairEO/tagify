@@ -421,6 +421,53 @@ test.describe('in mix mode', () => {
             expect(await t.events('remove')).toEqual([])
         })
 
+    const [aa, bb] = ['aa', 'bb'].map(value => `[[{"value":"${value}","prefix":"@"}]]`)
+
+    // each row: what is pasted, the field, the caret in it, the pasted text, the tags, the field afterwards, the refused
+    // values, and extra settings. `maxTags` is 1
+    for (const [what, html, caret, text, tags, field, refused, settings] of [
+        ['a mention in a full field stays text', 'x [[aa]] ', 'end', 'hi @bb ', ['aa'], 'x [[{"value":"aa"}]] hi @bb', ['bb']],
+        ['of three mentions the first becomes a tag', '', 'end', '@aa @BB @cc ', ['aa'], `${aa} @BB @cc`, ['bb', 'cc']],
+        ['a mention replaces the selected tag', '[[aa]]', 'all', '@bb ', ['bb'], bb, []],
+        ['a refused mention that holds another is refused once', '[[aa]] ', 'end', '@bb @cc ', ['aa'], '[[{"value":"aa"}]] @bb @cc', ['bb @cc'], { whitelist: ['bb @cc', 'cc'] }],
+        ['a tag in its source form stays text in a full field', 'x [[aa]] ', 'end', '[[bb]] ', ['aa'], 'x [[{"value":"aa"}]] [[bb]]', []],
+        ['with `skipInvalid` a refused mention stays text, without an event', 'x [[aa]] ', 'end', '@bb ', ['aa'], 'x [[{"value":"aa"}]] @bb', [], { skipInvalid: true }],
+    ])
+        test(`#1619 pasted with \`pasteAsTags\` and \`maxTags\`: ${what}`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${html}</textarea>`,
+                (el, settings) => new Tagify(el, { mode: 'mix', pasteAsTags: true, pattern: /@/, whitelist: ['aa', 'bb', 'cc'], maxTags: 1, ...settings }), settings)
+
+            if (caret == 'all') {
+                await t.caret('end')
+                await page.keyboard.press('ControlOrMeta+a')
+            }
+            else
+                await t.caret(caret)
+
+            await t.paste(text)
+
+            await t.expectTags(...tags)
+            await expect.poll(() => fieldText(t).then(value => value.replace(/\u200B/g, '').trim())).toBe(field)
+            expect((await t.events('invalid')).map(({ data, message }) => [data, message]))
+                .toEqual(refused.map(value => [{ value, prefix: '@' }, 'number of tags exceeded']))
+        })
+
+    test('#1619 pasted with `pasteAsTags` over a part of a tag, which stays: a mention beyond `maxTags` stays text', async ({ mount }) => {
+        const t = await mount('<textarea>x [[aa]] </textarea>', el => new Tagify(el, { mode: 'mix', pasteAsTags: true, whitelist: ['aa', 'bb'], maxTags: 1 }))
+
+        await t.input.focus()
+        await t.run(tagify => {
+            const text = tagify.getTagTextNode(tagify.getTagElms()[0]).firstChild
+
+            getSelection().setBaseAndExtent(tagify.DOM.input.firstChild, 2, text, 1)
+        })
+        await t.paste('@bb ')
+
+        expect((await t.events('invalid')).map(({ data }) => data.value)).toEqual(['bb'])
+        expect(await t.run(tagify => tagify.value.map(({ value }) => value))).toEqual(['aa'])
+        await expect(t.input).toContainText('@bb')
+    })
+
     test('text pasted into a tag being edited is inserted once, and only in the tag', async ({ mount, page }) => {
         const t = await mount('<textarea>x [[{"value":"ab"}]] y</textarea>', (el, settings) => new Tagify(el, settings), { mode: 'mix' })
         // the text of the only tag, whatever it reads

@@ -1271,11 +1271,13 @@ Tagify.prototype = {
      * @param {String} s - Text with interpolated tags
      * @param {Object} [options] - Optional settings
      * @param {Boolean} [options.skipDOM=false] - If true, returns a DocumentFragment instead of updating DOM
+     * @param {Number} [options.room] - How many tags may be made. "maxTags" when not given
      * @returns {String|DocumentFragment} - HTML string (default) or DocumentFragment (if skipDOM=true)
      */
     parseMixTags( s, options ){
         var {mixTagsInterpolator, duplicates, transformTag, enforceWhitelist, maxTags, tagTextProp} = this.settings,
             skipDOM = options?.skipDOM,
+            room = options?.room ?? maxTags,
             fragment = skipDOM ? document.createDocumentFragment() : null,
             tagsDataSet = [];
 
@@ -1286,7 +1288,7 @@ Tagify.prototype = {
         s = s.split(mixTagsInterpolator[0]).map((s1, i) => {
             var s2 = s1.split(mixTagsInterpolator[1]),
                 preInterpolated = s2[0],
-                maxTagsReached = tagsDataSet.length == maxTags,
+                maxTagsReached = tagsDataSet.length == room,
                 textProp,
                 tagData,
                 tagElm;
@@ -1397,13 +1399,16 @@ Tagify.prototype = {
      * that matches items in the whitelist
      * @param {String} text - The pasted text to process
      * @param {String} charBefore - The character before the caret
-     * @returns {String} - Text with matched items wrapped in mixTagsInterpolator
+     * @param {Number} room - How many tags may still be added
+     * @returns {Object} - `text`: the text with matched items wrapped in mixTagsInterpolator, `refused`: the data of those without room, which stay text
      */
-    convertPastedTextToMixTags( text, charBefore ){
+    convertPastedTextToMixTags( text, charBefore, room ){
         const { pattern, whitelist, mixTagsInterpolator, tagTextProp } = this.settings
 
+        const refused = []
+
         if( !pattern || !whitelist?.length )
-            return text
+            return { text, refused }
 
         // Extract all possible prefix patterns (e.g., [@, #] from /@|#/)
         const prefixPatterns = pattern.source ? pattern.source.split('|') : [pattern]
@@ -1488,13 +1493,20 @@ Tagify.prototype = {
                 const isValid = this.validateTag(tagData)
 
                 if( isValid === true ){
-                    // Wrap with interpolator
-                    const replacement = `${mixTagsInterpolator[0]}${JSON.stringify(tagData)}${mixTagsInterpolator[1]}`
+                    const end = afterPrefixIndex + matchedLength,
+                        // refused ones are in the list too, so once it is full it stays full
+                        isRefused = replacements.length >= room
+
+                    if( isRefused )
+                        refused.push(tagData)
 
                     replacements.push({
                         start: startIndex,
-                        end: afterPrefixIndex + matchedLength,
-                        replacement
+                        end,
+                        replacement: isRefused
+                            ? text.slice(startIndex, end)
+                            // Wrap with interpolator
+                            : `${mixTagsInterpolator[0]}${JSON.stringify(tagData)}${mixTagsInterpolator[1]}`
                     })
                 }
             }
@@ -1506,7 +1518,7 @@ Tagify.prototype = {
             result = result.slice(0, start) + replacement + result.slice(end)
         })
 
-        return result
+        return { text: result, refused }
     },
 
     /**
