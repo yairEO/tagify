@@ -1114,9 +1114,10 @@ Tagify.prototype = {
     setReadonly( toggle, attrribute ){
         var _s = this.settings,
             wasLocked = _s.readonly || _s.disabled,
+            focusedElm = this.DOM.scope.getRootNode().activeElement, // inside a shadow root, "document.activeElement" is its host
             isLocked;
 
-        this.DOM.scope.contains(document.activeElement) && document.activeElement.blur() // exit possible edit-mode
+        this.DOM.scope.contains(focusedElm) && focusedElm.blur() // exit possible edit-mode
         _s[attrribute || 'readonly'] = toggle
         this.DOM.scope[(toggle ? 'set' : 'remove') + 'Attribute'](attrribute || 'readonly', true)
         isLocked = _s.readonly || _s.disabled
