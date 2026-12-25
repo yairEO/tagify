@@ -12,7 +12,7 @@ It worked when the new tests "#1620 …" in `tests/edit-tags.spec.js` and `tests
 
 ## Breaking changes
 
-None. Outside a shadow root nothing changes. In Chromium and WebKit one thing does: when a late `beforeKeyDown` hook answers after the focus moved to another field in the same shadow root, Escape no longer takes the focus from that field.
+None. Outside a shadow root nothing changes. In Chromium and WebKit one thing does: when the focus moved to another field in the same shadow root before the key acts (a late `beforeKeyDown` hook for Escape, an `edit:keydown` listener that focuses the field for Enter and Tab), the key no longer takes the focus from that field.
 
 ## Capabilities
 
