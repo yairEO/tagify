@@ -7,7 +7,7 @@ Defines how a field becomes read-only or disabled (by attribute, setting or meth
 ## Requirements
 
 ### Requirement: Unlocking gives back what locking took
-A field locked by an attribute, the setting `readonly: true`, `setReadonly(true)` or `setDisabled(true)` SHALL have `userInput` off. When the last lock is lifted, `userInput` and `dropdown.enabled` SHALL be what they were just before the lock, a `tagify.userInput = …` included. Unlocking SHALL NOT throw without a `dropdown` setting (#1498, defect 26).
+A field locked by an attribute, the setting `readonly: true`, `setReadonly(true)` or `setDisabled(true)` SHALL have `userInput` off. When the last lock is lifted, `userInput` and `dropdown.enabled` SHALL be what they were just before the lock, a `tagify.userInput = …` included, except for a `userInput` set while the field was locked, which applies then. Unlocking SHALL NOT throw without a `dropdown` setting (#1498, defect 26).
 
 #### Scenario: A field created read-only without a dropdown setting
 - **WHEN** a field with the `readonly` attribute and the whitelist `abc` is unlocked with `setReadonly(false)`, and `a` then `b` are typed
@@ -55,3 +55,14 @@ The setting `required: true` SHALL give Tagify's element the `required` attribut
 #### Scenario: An emptied select field
 - **WHEN** a select field created with `required: true` and without the attribute is emptied
 - **THEN** Tagify's element has the class `tagify--invalid` and the title `empty`, and the original field has no `required` attribute
+
+### Requirement: `tagify.userInput` does not unlock a locked field
+`tagify.userInput = …` on a read-only or disabled field SHALL leave it locked, and SHALL apply once the last lock is lifted.
+
+#### Scenario: switched on while locked
+- **WHEN** a field with `userInput: false` is locked with `setReadonly(true)`, and `tagify.userInput = true` is set
+- **THEN** nothing in it is editable, and the user can type after `setReadonly(false)`
+
+#### Scenario: switched off while locked
+- **WHEN** a field is locked with `setReadonly(true)`, and `tagify.userInput = false` is set
+- **THEN** the user cannot type after `setReadonly(false)` either
