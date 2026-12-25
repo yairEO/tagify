@@ -214,6 +214,27 @@ test('#671 setReadonly(true) ends an edit and keeps the tags from being edited, 
     await t.expectTags('a', 'b', 'c')
 })
 
+test('#1625 in a shadow root, setReadonly(true) ends an edit and saves its text', async ({ mount, page }) => {
+    const t = await mount('<div id="host"></div>', () => {
+        const root = document.querySelector('#host').attachShadow({ mode: 'open' }),
+            input = document.createElement('input')
+
+        input.value = 'a,b'
+        // the styles of the page do not reach into a shadow root
+        root.append(document.querySelector('link[rel=stylesheet]').cloneNode(), input)
+
+        return new Tagify(input)
+    })
+
+    await t.tag('b').dblclick()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('c')
+    await t.run(tagify => { tagify.setReadonly(true) })
+
+    await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+    await t.expectTags('a', 'c')
+})
+
 test('#1328 setReadonly(true) and setDisabled(true) leave the focus where it is', async ({ mount, page }) => {
     const t = await mount('<input value="a"><input id="other">')
     const other = page.locator('#other')
