@@ -1278,6 +1278,7 @@ export default {
             if( !hasChanged ){
                 this.state.editing = false
                 tagElm.parentNode.replaceChild(tagData.__originalHTML, tagElm)
+                tagElm.__tagifyReplacedBy = tagData.__originalHTML // see "removeTags"
                 _s.a11y.focusableTags && tagData.__originalHTML.focus()
                 return
             }
@@ -1390,10 +1391,12 @@ export default {
                     this.state.editing = false
                     var hasValueToRevertTo = !!tagElm.__tagifyTagData.__originalData.value
 
-                    if( hasValueToRevertTo )
+                    if( hasValueToRevertTo ){
                         // revert the tag to how it was before editing
                         // replace current tag with original one (pre-edited one)
                         tagElm.parentNode.replaceChild(tagElm.__tagifyTagData.__originalHTML, tagElm)
+                        tagElm.__tagifyReplacedBy = tagElm.__tagifyTagData.__originalHTML // see "removeTags"
+                    }
                     else
                         tagElm.remove()
 
