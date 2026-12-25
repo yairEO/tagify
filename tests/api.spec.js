@@ -525,6 +525,7 @@ test.describe('called while a tag is being edited', () => {
             await t.run(tagify => { tagify.editTag(tagify.getTagElms().at(-1)) })
             await page.keyboard.type('X')
             await expect(t.tags.last()).toHaveText(/X/)
+            await t.forgetEvents() // waits for the timers of the edit and the key, which write the field in mix mode
             await t.run(call)
 
             await expect(t.tags).toHaveText(left)
