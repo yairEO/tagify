@@ -730,6 +730,7 @@ Tagify.prototype = {
 
         // update DOM
         tagElm.parentNode.replaceChild(newTagElm, tagElm)
+        tagElm.__tagifyReplacedBy = newTagElm // see "removeTags"
         this.updateValueByDOMTags()
         return newTagElm
     },
@@ -2130,6 +2131,10 @@ Tagify.prototype = {
             this.input.set.call(this)
         }
 
+        const isSilentCall = silent,
+              // Tagify takes back a refused tag by itself, but not once an edit corrected it
+              isTakenBack = silent && tagsToRemove[0]?.node.classList.contains(_s.classNames.tagNotAllowed)
+
         // if only a single tag is to be removed.
         // skip "select" mode because invalid tags are actually set to `this.value`
         if( tagsToRemove.length == 1 && _s.mode != 'select' ){
@@ -2145,6 +2150,24 @@ Tagify.prototype = {
                 // an error in one step does not stop the next ones, so that the value and the tags on screen still agree (#1563)
                 const errors = [],
                       attempt = step => { try { step() } catch(err){ errors.push(err) } }
+
+                // an edit that ended meanwhile put another element in the place of the tag (#1627)
+                tagsToRemove.forEach(tag => {
+                    let node = tag.node
+
+                    while( node.__tagifyReplacedBy )
+                        node = node.__tagifyReplacedBy
+
+                    if( node == tag.node ) return
+
+                    if( !node.classList.contains(_s.classNames.tagNotAllowed) ){
+                        if( isTakenBack ) return
+                        silent = isSilentCall
+                    }
+
+                    tag.node = node
+                    tag.data = getSetTagData(node)
+                })
 
                 // because the DOM node might be removed by async animation, the state will be updated while
                 // the node might still be in the DOM, so the "update" method should know which nodes to ignore.
@@ -2207,8 +2230,10 @@ Tagify.prototype = {
                 }
 
                 // "removeNode" should be called AFTER "removeTagsFromValue" has been called,
-                // so the "remove" event is triggered after the tag is removed from the DOM
-                if( tranDuration && tranDuration > 10 && tagsToRemove.length == 1 )
+                // so the "remove" event is triggered after the tag is removed from the DOM.
+                // A tag that is being edited goes at once: an edit that ends during the transition would bring it back (#1627).
+                // Not a refused tag that is taken back: there the end of the edit saves the correction
+                if( tranDuration && tranDuration > 10 && tagsToRemove.length == 1 && (isTakenBack || this.state.editing?.scope != tagsToRemove[0].node) )
                     animation.call(this, tagsToRemove[0])
                 else
                     tagsToRemove.forEach(tag => attempt(() => removeNode.call(this, tag)))
