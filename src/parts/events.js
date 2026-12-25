@@ -1056,12 +1056,21 @@ export default {
                     range = undefined
 
                 if( this.settings.mode == 'mix' ){
+                    let refused = []
+
                     // Auto-convert pasted pattern-prefixed text to tags if pasteAsTags is enabled
                     if( this.settings.pasteAsTags ){
-                        const charBefore = range ? getCharBefore(range.startContainer, range.startOffset) : ''
+                        const charBefore = range ? getCharBefore(range.startContainer, range.startOffset) : '',
+                            // the paste replaces the selected tags, which makes room for others. A tag selected in part stays
+                            replacedIds = this.getTagElms()
+                                .filter(elm => range?.intersectsNode(elm) && !elm.contains(range.startContainer) && !elm.contains(range.endContainer))
+                                .map(elm => getSetTagData(elm).__tagId),
+                            room = Math.max(0, _s.maxTags - this.value.filter(({__tagId}) => !replacedIds.includes(__tagId)).length),
+                            converted = this.convertPastedTextToMixTags(result, charBefore, room)
 
+                        refused = converted.refused
                         // a fragment of text nodes and tag elements
-                        result = this.parseMixTags(this.convertPastedTextToMixTags(result, charBefore), { skipDOM: true })
+                        result = this.parseMixTags(converted.text, { skipDOM: true, room })
                     }
 
                     if( range && !hasFocus ){
@@ -1074,6 +1083,10 @@ export default {
                         this.injectAtCaret(result, range)
                         this.events.callbacks.onMixTagsInput.call(this, e);
                     }
+
+                    // after the text is in: a listener may move the caret or change the tags
+                    if( !_s.skipInvalid )
+                        refused.forEach(data => this.trigger('invalid', { data, message: this.TEXTS.exceed }))
                 }
 
                 else {
