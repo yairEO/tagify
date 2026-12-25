@@ -232,9 +232,10 @@ function isNodeBelongsToThisTagifyInstance(node) {
 * Get the caret position relative to the viewport
 * https://stackoverflow.com/q/58985076/104380
 *
-* @returns {object} left, top distance in pixels
+* @param {HTMLElement} scope [the <tags> element]
+* @returns {object} left, top, bottom distance in pixels, or undefined when the caret is not inside "scope"
 */
-export function getCaretGlobalPosition(){
+export function getCaretGlobalPosition( scope ){
    const sel = document.getSelection()
 
    if( sel.rangeCount ){
@@ -243,19 +244,22 @@ export function getCaretGlobalPosition(){
        const offset = r.startOffset
        let rect,  r2;
 
-       if (offset > 0) {
+       // shortcut: in a shadow root Chromium and WebKit report the host, so no caret is found; use "getCaretRange" once #1614 is merged
+       if( !scope.contains(node) ) return
+
+       // the character before the caret or, at the start of a text, the one after it
+       if( offset > 0 || node.length ){
+           const start = Math.max(offset - 1, 0)
            r2 = document.createRange()
-           r2.setStart(node, offset - 1)
-           r2.setEnd(node, offset)
+           r2.setStart(node, start)
+           r2.setEnd(node, start + 1)
            rect = r2.getBoundingClientRect()
-           return {left:rect.right, top:rect.top, bottom:rect.bottom}
+           return {left:offset > 0 ? rect.right : rect.left, top:rect.top, bottom:rect.bottom}
        }
 
        if( node.getBoundingClientRect )
            return node.getBoundingClientRect()
    }
-
-   return {left:-9999, top:-9999}
 }
 
 /**

@@ -307,8 +307,11 @@ export default {
 
         if( !this.state.dropdown.visible ) return
 
+        // no caret in the field to be placed next to
+        if( positionTo == 'text' && !(rect = getCaretGlobalPosition(this.DOM.scope)) )
+            positionTo = 'all'
+
         if( positionTo == 'text' ){
-            rect   = getCaretGlobalPosition()
             bottom = rect.bottom
             top    = rect.top
             left   = rect.left

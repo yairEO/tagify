@@ -1557,6 +1557,47 @@ test.describe('where the list is placed', () => {
         expect(await t.events('dropdown:show')).toHaveLength(1)
     })
 
+    // each row: where the selection of the page is, when it is not in the field
+    for (const [what, select] of [
+        ['no selection in the page', () => getSelection().removeAllRanges()],
+        ['other text of the page selected', () => getSelection().selectAllChildren(document.querySelector('p'))],
+    ]) {
+        test(`#1565 with \`position: 'text'\` and ${what}, a list shown by code is placed at the field`, async ({ mount, page }) => {
+            const t = await mount('<input><p style="margin:200px">some text</p>', fruit, { whitelist: ['a', 'b'], dropdown: { enabled: 0, position: 'text' } })
+
+            await page.evaluate(select)
+            await t.run(tagify => { tagify.dropdown.show() })
+            await t.listReady()
+
+            await expect(t.dropdown).toHaveAttribute('position', 'all')
+            await expect.poll(async () => {
+                const { dropdown, scope } = await boxes(page)
+
+                return Math.max(Math.abs(dropdown.left - scope.left), Math.abs(dropdown.top - scope.bottom))
+            }).toBeLessThanOrEqual(3)
+        })
+    }
+
+    test('#1565 with `position: \'text\'` and the caret at the start of the typed text, the list is placed there', async ({ mount }) => {
+        const t = await mount('<input>', fruit, { whitelist: ['apple'], dropdown: { enabled: 1, position: 'text' } })
+
+        await t.type('ap')
+        await t.listReady()
+
+        const distance = await t.run(tagify => {
+            const range = document.createRange()
+
+            range.selectNodeContents(tagify.DOM.input.firstChild)
+            getSelection().collapse(tagify.DOM.input.firstChild, 0)
+            tagify.dropdown.position()
+
+            return tagify.DOM.dropdown.getBoundingClientRect().left - range.getBoundingClientRect().left
+        })
+
+        await expect(t.dropdown).toHaveAttribute('position', 'text')
+        expect(Math.abs(distance)).toBeLessThanOrEqual(1)
+    })
+
     test('#1421 in mix mode, the list of a field at the right edge of the viewport does not extend past it', async ({ mount, page }) => {
         const t = await mount('<style>.tagify.right{ margin-left:auto; width:100px }</style><textarea class="right"></textarea>', el => new Tagify(el, {
             mode: 'mix',
@@ -2282,6 +2323,60 @@ test('#382 scrolling the list fires "dropdown:scroll" with the scrolled percenta
     expect(end).toBeGreaterThanOrEqual(99)
     expect(end).toBeLessThanOrEqual(101)
 })
+
+test('#1565 "dropdown:scroll" gives 100 at the end of a list with thick borders, and 0 once the list is too short to scroll', async ({ mount, page }) => {
+    const whitelist = Array.from({ length: 10 }, (_, i) => `item${i + 1}`)
+    // no transition: the list has its full height at once
+    const t = await mount('<style>.tagify__dropdown .tagify__dropdown__wrapper{ border-width:10px; max-height:200px; transition:none }</style><input>', (el, whitelist) => {
+        window.percentages = []
+
+        // `t.events()` drops `detail.percentage`
+        return new Tagify(el, { whitelist, dropdown: { enabled: 0 } })
+            .on('dropdown:scroll', e => window.percentages.push(e.detail.percentage))
+    }, whitelist)
+    const percentages = () => page.evaluate(() => window.percentages)
+
+    await t.input.click()
+    await expect(t.suggestions).toHaveCount(10)
+    await t.listReady()
+
+    await t.run(tagify => { tagify.DOM.dropdown.content.scrollTop = tagify.DOM.dropdown.content.scrollHeight })
+    await expect.poll(percentages).toEqual([100])
+
+    // one suggestion is left, so the browser scrolls the list back to its start
+    await t.type('item10')
+    await expect(t.suggestions).toHaveCount(1)
+    await expect.poll(async () => (await percentages()).at(-1)).toBe(0)
+})
+
+// several heights, since how the browser rounds the sizes of a zoomed list depends on the fraction each leaves
+for (const zoom of [.5, 1.1]) {
+    test(`#1565 "dropdown:scroll" gives 100 at the end of the list in a page zoomed to ${zoom}`, async ({ mount }) => {
+        const t = await mount(`<style>html{ zoom:${zoom} } .tagify__dropdown .tagify__dropdown__wrapper{ transition:none }</style><input>`, fruit,
+            { whitelist: Array.from({ length: 10 }, (_, i) => `item${i + 1}`), dropdown: { enabled: 0 } })
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveCount(10)
+        await t.listReady()
+
+        const percentages = await t.run(tagify => {
+            const { content } = tagify.DOM.dropdown
+            let percentage
+
+            tagify.on('dropdown:scroll', e => { percentage = e.detail.percentage })
+
+            return [200, 200.3, 200.7, 201, 201.4, 202].map(height => {
+                content.style.maxHeight = height + 'px'
+                content.scrollTop = content.scrollHeight
+                content.dispatchEvent(new Event('scroll'))
+
+                return percentage
+            })
+        })
+
+        expect(percentages).toEqual([100, 100, 100, 100, 100, 100])
+    })
+}
 
 // `dropdown.hide()` counts the list as closed only 100 ms later, so that the focus coming back does not open it again.
 // The clock moves only by runFor(): the second list is then shown within that time on any machine
