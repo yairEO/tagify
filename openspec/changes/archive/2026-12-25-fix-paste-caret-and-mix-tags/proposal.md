@@ -24,7 +24,7 @@ It worked when the 34 tests added to `tests/paste.spec.js` pass in Chromium, Fir
 
 ## Breaking changes
 
-A correct program can observe three of these, so they need a line in the release notes. The maintainer has not confirmed the wording:
+A correct program can observe three of these, so they need a line in the release notes. The maintainer confirmed them on 2026-12-25:
 
 - In mix mode, a paste into a tag being edited no longer calls `hooks.beforePaste` and no longer fires `paste`. The other modes already did neither, and the README row of `paste` says "not while editing a tag".
 - In mix mode with `pasteAsTags: true`, a pasted mention now fires `input`, as pasted text without a mention does, and no longer fires a `remove` for a tag that is still there.

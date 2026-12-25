@@ -38,17 +38,17 @@ The maintainer then asked how good the fixes are. A run of a late answer in ever
 
 ## Not fixed here
 
-- In mix mode, a mention pasted with `pasteAsTags` ignores `maxTags`: with `maxTags: 1` and one tag, a second is added. `origin/next` does the same.
+- In mix mode, a mention pasted with `pasteAsTags` ignores `maxTags`: with `maxTags: 1` and one tag, a second is added. `origin/next` does the same (#1619).
 - After a late answer without the focus: a second pending paste at the same caret goes in before the first; what a program inserts next in mix mode goes in before the pasted text; and with `allowCaretBetweenTags` and `addTagOnBlur: false` the text goes to the end when the blur moved the input. Nothing is lost in any of them.
 - After a late answer without the focus, in mix mode with `pasteAsTags`: a tag that lands right after a line break and before text makes `onInputDOMChange()` place the caret in the field. It does so for every such tag, whatever added it.
 - In select mode with `pasteAsTags: false`, when the blur has selected the typed text, the text of a late answer goes into the input, which is hidden until the value is removed.
 - In mix mode, a paste that found no caret in the input and is answered after the focus left still takes the focus. ASSUMPTION: only a paste event sent by a program, or a Safari before 17 in a shadow root, gets there.
+- In Firefox, inside a shadow root, Enter does not end the edit of a tag: `onEditTagkeydown` reads `e.target` in a timer, when it is the host (#1620). The test of this change ends the edit with a blur.
 - Other code reads `window.getSelection()` as before, for example the arrow keys in mix mode, and may miss the caret in a shadow root.
 
 ## Not verified
 
 - A real Safari: WebKit was tested only as Playwright's build on Linux. ASSUMPTION: Safari 17 behaves the same; check by pasting into a field in a shadow root there.
-- In Firefox, inside a shadow root, Enter did not end the edit of a tag (CI run 51760652470). ASSUMPTION: `onEditTagkeydown` reads `e.target` in a timer, when the event already points at the host; check with a test that only edits and presses Enter. The test of this change ends the edit with a blur.
 
 ## Open Questions
 
