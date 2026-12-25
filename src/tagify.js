@@ -2124,8 +2124,7 @@ Tagify.prototype = {
                     animation.call(this, tagsToRemove[0])
                 else
                     tagsToRemove.forEach(removeNode.bind(this))
-            })
-            .catch(reason => {})
+            }, () => {}) // a hook that rejects cancels the removal. An error of the removal itself is not caught here (#1563)
     },
 
     removeTagsFromDOM(){

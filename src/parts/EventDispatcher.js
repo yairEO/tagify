@@ -93,7 +93,7 @@ export default function EventDispatcher( instance ){
                 }
                 catch(err){ logger.warn(err) }
 
-                target.dispatchEvent(e);
+                e && target.dispatchEvent(e) // there is no event when making it failed, which was logged above (#1563)
             }
         }
     }
