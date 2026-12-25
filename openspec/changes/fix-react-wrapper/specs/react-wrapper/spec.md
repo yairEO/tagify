@@ -1,0 +1,59 @@
+## ADDED Requirements
+
+### Requirement: A template can be a React component
+A function in `settings.templates` SHALL be called with the arguments and the `this` of any Tagify template. When it returns a React element, its static markup SHALL be used, otherwise what it returned. It MAY use hooks.
+
+#### Scenario: a component with a hook
+- **WHEN** `templates.tag` calls `useState` and returns a React element
+- **THEN** the tag is drawn from the markup of that element
+
+#### Scenario: a string
+- **WHEN** `templates.tag` returns an HTML string
+- **THEN** the tag is drawn from that string
+
+### Requirement: The `settings` object of the app is not changed
+Mounting `<Tags>` or `<MixedTags>` SHALL leave the `settings` object and its `templates` as they were.
+
+#### Scenario: two components share one object
+- **WHEN** a `<MixedTags>` with a `whitelist` prop and then a `<Tags>` are mounted with the same `settings`
+- **THEN** the second is not in mix mode and has no whitelist
+
+### Requirement: `children` are the initial value of last resort
+The initial value SHALL be `defaultValue` or `value` when one of them is given, else `children`.
+
+#### Scenario: only children
+- **WHEN** `<Tags>a,b</Tags>` is mounted
+- **THEN** the tags are `a` and `b`
+
+#### Scenario: children and a value
+- **WHEN** `<Tags value={['v']}>a</Tags>` is mounted
+- **THEN** the only tag is `v`
+
+### Requirement: A changed `name` renames the field
+When the `name` prop changes, the original field SHALL get the new name.
+
+#### Scenario: a renamed field in a form
+- **WHEN** `name` changes from `one` to `two`
+- **THEN** the form submits the field as `two`
+
+### Requirement: Equal tags are not loaded again
+Outside mix mode, when the `value` prop becomes an array that holds the current tags in their order, the tag elements SHALL stay. An object is equal when all its properties are, in any order; a string or a number is equal when it is the `value` or the shown text of the tag, and the tag has the data of the whitelist item of that name, if there is one.
+
+#### Scenario: a new array with the same strings
+- **WHEN** `value` is `['a', 'b']` and the parent renders again with another array `['a', 'b']`
+- **THEN** the tag elements are the same ones as before
+
+#### Scenario: the whitelist arrives later
+- **WHEN** `value` is `['1']`, `tagTextProp` is `name`, and the parent renders again with another `['1']` and the whitelist `[{ value: '1', name: 'Ann' }]`
+- **THEN** the tag shows `Ann`
+
+#### Scenario: another property
+- **WHEN** `value` changes from `[{ value: 'a', id: 1 }]` to `[{ value: 'a', id: 2 }]`
+- **THEN** the tag has `id: 2`
+
+### Requirement: `settings.userInput` applies without the prop
+When the `userInput` prop is not given, `settings.userInput` SHALL decide if the user can type, and the user can when neither is given.
+
+#### Scenario: only the setting
+- **WHEN** `settings.userInput` is `false` and there is no `userInput` prop
+- **THEN** the user cannot type

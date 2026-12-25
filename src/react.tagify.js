@@ -1,25 +1,55 @@
 'use client';
 
-import {memo, useMemo, useEffect, useRef, useCallback, createElement} from 'react';
+import {memo, useMemo, useEffect, useRef, useCallback, createElement, isValidElement} from 'react';
 import {renderToStaticMarkup} from "react-dom/server"
 import Tagify from "./tagify.js"
 
 const noop = _ => _
 
-const isSameDeep = (a,b) => {
-    const trans = x => typeof x == 'string' ? x : JSON.stringify(x)
-    return trans(a) == trans(b)
+const toText = x => typeof x == 'string' ? x : JSON.stringify(x)
+
+// what React does not draw, as in {condition && 'text'}
+const isDrawn = x => x != null && typeof x != 'boolean'
+
+// the data of a tag as text, in which the order of the properties does not matter. Tagify keeps every `value` as a String
+const toComparable = (tagify, tag) => JSON.stringify({ ...tagify.getCleanValue([tag])[0], value: tag.value + '' }, (_, x) =>
+    x && typeof x == 'object' && !Array.isArray(x)
+        ? Object.fromEntries(Object.keys(x).sort().map(key => [key, x[key]]))
+        : x
+)
+
+// if the `value` prop is what the Tagify instance already holds
+function isCurrentValue(tagify, value) {
+    if (toText(value) == tagify.getInputValue()) return true
+    // in mix-mode the text around the tags counts too
+    if (!Array.isArray(value) || tagify.settings.mode == 'mix') return false
+
+    const { whitelist, tagTextProp } = tagify.settings
+    const isNamed = (tag, name) => tag.value + '' === name + '' || tag[tagTextProp] === name
+
+    return value.length == tagify.value.length && value.every((item, i) => {
+        const tag = tagify.value[i]
+
+        if (!isDrawn(item)) return false
+        // an Object is all the data of a tag. A String only names one, whose data is that of the whitelist item, if there is one
+        const data = typeof item == 'object' ? item : whitelist?.find(x => x && typeof x == 'object' && isNamed(x, item))
+
+        return data ? toComparable(tagify, data) == toComparable(tagify, tag) : isNamed(tag, item)
+    })
 }
 
-// if a template is a React component, it should be outputed as a String (and not as a React component)
-function templatesToString(templates) {
-    if (templates) {
-        for (let templateName in templates) {
-            let Template = templates[templateName]
-            let isReactComp = String(Template).includes("jsxRuntime")
-            if (isReactComp)
-                templates[templateName] = (...props) => renderToStaticMarkup(createElement(Template, { props }))
+// a template may be a React component, which only its result tells. It is called while React renders, so it can use hooks,
+// and as Tagify calls any template: with the same arguments and `this`. Tagify needs the output as a String
+function templateToString(Template) {
+    return function (...args) {
+        let output
+        const Component = () => {
+            output = Template.apply(this, args)
+            return isValidElement(output) ? output : null
         }
+        const markup = renderToStaticMarkup(createElement(Component))
+
+        return isValidElement(output) ? markup : output || ''
     }
 }
 
@@ -61,12 +91,12 @@ const TagifyWrapper = ({
     onDropdownUpdated = noop,
     readOnly,
     disabled,
-    userInput = true,
+    userInput,
     children,
     settings = {},
     InputMode = "input",
     autoFocus,
-    className,
+    className = "",
     whitelist,
     tagifyRef,
     placeholder = "",
@@ -77,12 +107,14 @@ const TagifyWrapper = ({
     const inputElmRef = useRef()
     const tagify = useRef()
     const lastClassNameRef = useRef()
-    const _value = defaultValue || value
+    const _children = Array.isArray(children) ? children.filter(isDrawn) : isDrawn(children) ? children : undefined
+    const _value = defaultValue || (value ?? defaultValue ?? _children)
+    const _userInput = userInput ?? settings.userInput ?? true
 
     const inputAttrs = useMemo(() => ({
         ref: inputElmRef,
         name,
-        defaultValue: children || typeof _value == 'string' ? _value : JSON.stringify(_value),
+        defaultValue: toText(_value),
         className,
         readOnly,
         disabled,
@@ -95,18 +127,25 @@ const TagifyWrapper = ({
     }, [tagify])
 
     useEffect(() => {
-        templatesToString(settings.templates)
+        // a copy, because other components may share the same settings object
+        const _settings = { ...settings, userInput: _userInput }
 
-        settings.userInput = userInput
+        if (settings.templates) {
+            _settings.templates = { ...settings.templates }
+
+            for (const name in _settings.templates)
+                if (typeof _settings.templates[name] == 'function')
+                    _settings.templates[name] = templateToString(_settings.templates[name])
+        }
 
         if (InputMode == "textarea")
-            settings.mode = "mix"
+            _settings.mode = "mix"
 
         // "whitelist" prop takes precedence
         if( whitelist && whitelist.length )
-            settings.whitelist = whitelist
+            _settings.whitelist = whitelist
 
-        const t = new Tagify(inputElmRef.current, settings)
+        const t = new Tagify(inputElmRef.current, _settings)
 
         // Bridge Tagify instance with parent component
         if (tagifyRef) {
@@ -162,9 +201,13 @@ const TagifyWrapper = ({
     }, [whitelist])
 
     useEffect(() => {
-        const currentValue = tagify.current.getInputValue()
+        if (mountedRef.current) {
+            inputElmRef.current.name = name ?? ''
+        }
+    }, [name])
 
-        if (mountedRef.current && !isSameDeep(value, currentValue)) {
+    useEffect(() => {
+        if (mountedRef.current && !isCurrentValue(tagify.current, value)) {
             tagify.current.loadOriginalValues(value)
         }
     }, [value])
@@ -203,9 +246,9 @@ const TagifyWrapper = ({
 
     useEffect(() => {
         if (mountedRef.current) {
-            tagify.current.userInput = userInput
+            tagify.current.userInput = _userInput
         }
-    }, [userInput])
+    }, [_userInput])
 
     useEffect(() => {
         if (mountedRef.current) {

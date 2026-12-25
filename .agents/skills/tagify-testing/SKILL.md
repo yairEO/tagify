@@ -7,6 +7,7 @@ The environment documents itself; read it there:
 
 - `tests/support/fixtures.js`: `mount()` and the driver `t` it returns. Every helper is explained in its comments: read the file completely before the first test.
 - `playwright.config.js`: the projects. `package.json`: the `test*` scripts that choose between them.
+- `tests/react.spec.js`: the React wrapper has its own `mountReact()`, at the top of that file, and its page in `tests/support/react/`.
 - `tests/<area>.spec.js`: the tests already there are the examples to follow, and its top holds the area's local helpers.
 
 Neighbouring subjects: timers, waits, the paused clock and flaky tests are `tagify-test-timing`; behaviour that differs per engine or OS is `tagify-browser-differences`; fixing a defect and removing its mark is `tagify-fix-known-defect`; how `src/` works is `tagify-internals`; CI and pull requests are `tagify-ci-and-prs`.

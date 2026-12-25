@@ -35,7 +35,7 @@ const escapeRegExp = string => String(string).replace(/[.*+?^${}()|[\]\\]/g, '\\
 
 // what mount() returns: the locators and actions tests need, so that no test has to know Tagify's markup.
 // `index` is which instance of the page it drives: 0 unless `init` created several (see mount() and other())
-class TagifyDriver {
+export class TagifyDriver {
     constructor(page, index = 0) {
         const mine = `[data-test-instance="${index}"]`
 
