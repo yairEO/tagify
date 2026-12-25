@@ -376,6 +376,71 @@ test.describe('the `beforeRemoveTag` hook', () => {
             },
         ])
     })
+
+    for (const [title, value, settings] of [
+        ['a tag', 'a', {}],
+        ['a refused tag that `keepInvalidTags` keeps', 'zzz', { enforceWhitelist: true, whitelist: ['a'], keepInvalidTags: true }],
+    ])
+        test(`in mix mode, ${title} stays in the field while the hook waits, and after it rejected`, async ({ mount, page }) => {
+            const t = await mount('<textarea>x </textarea>', (el, settings) => new Tagify(el, {
+                mode: 'mix',
+                ...settings,
+                hooks: { beforeRemoveTag: () => new Promise((resolve, reject) => { window.reject = reject }) },
+            }), settings)
+            const isInField = async () => {
+                await t.run(tagify => { tagify.update() })
+                await expect(t.tags).toHaveText([value])
+                expect(await t.original.inputValue()).toContain(`"value":"${value}"`)
+            }
+
+            await t.run((tagify, value) => { tagify.addTags([value]) }, value)
+            await t.tag(value).locator(sel.tagX).click()
+            await expect.poll(() => page.evaluate(() => !!window.reject)).toBe(true)
+            await isInField()
+
+            await page.evaluate(() => { window.reject() })
+            await isInField()
+        })
+
+    test('in mix mode, a refused tag that a rejecting hook keeps on screen is written to the field only once an edit makes it valid', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[{"value":"a"}]] y</textarea>', el => new Tagify(el, {
+            mode: 'mix',
+            blacklist: ['zzz'],
+            hooks: { beforeRemoveTag: () => { window.asked = true; return Promise.reject() } },
+        }))
+
+        await t.run(tagify => { tagify.addTags(['zzz']) })
+        await expect.poll(() => page.evaluate(() => window.asked)).toBe(true) // it is taken back after a second
+        await t.run(tagify => { tagify.update() })
+
+        await expect(t.tags).toHaveText(['a', 'zzz'])
+        await expect(t.original).toHaveValue(/^x \[\[\{"value":"a"\}\]\] y\s*$/)
+
+        await t.tag('zzz').dblclick()
+        await expect.poll(() => t.run(tagify => !!tagify.state.editing)).toBe(true)
+        await page.keyboard.press('b')
+        await page.keyboard.press('Enter')
+
+        await expect(t.original).toHaveValue(/\[\[\{"value":"zzzb"\}\]\]/)
+    })
+
+    test('in mix mode, a tag emptied while editing that a rejecting hook keeps on screen is not written to the field', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[{"value":"a"}]] y</textarea>', el => new Tagify(el, {
+            mode: 'mix',
+            hooks: { beforeRemoveTag: () => { window.asked = true; return Promise.reject() } },
+        }))
+
+        await t.tag('a').dblclick()
+        await expect.poll(() => t.run(tagify => !!tagify.state.editing)).toBe(true)
+        await page.keyboard.press('End')
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press('Enter')
+        await expect.poll(() => page.evaluate(() => window.asked)).toBe(true)
+        await t.run(tagify => { tagify.update() })
+
+        await expect(t.tags).toHaveCount(1)
+        await expect(t.original).toHaveValue(/^x\s+y\s*$/)
+    })
 })
 
 test.describe('removeTags()', () => {
