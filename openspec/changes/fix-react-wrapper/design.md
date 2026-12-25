@@ -69,4 +69,4 @@ Left as it is, when effects run again: what the app set on the instance itself t
 
 ## Open Questions
 
-- The lines for the release notes in `proposal.md`.
+None.
