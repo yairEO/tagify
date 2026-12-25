@@ -1343,11 +1343,8 @@ Tagify.prototype = {
             return ''
         }).join('')
 
-        // Fragment mode: return the fragment with tags data attached
-        if( skipDOM ){
-            fragment.__tagifyTagsData = tagsDataSet
+        if( skipDOM )
             return fragment
-        }
 
         // DOM mode: update the input element
         this.DOM.input.innerHTML = s

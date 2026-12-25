@@ -1047,13 +1047,9 @@ export default {
                         const {startContainer, startOffset} = getCaretRange(this.DOM.scope)
                         const interpolatedText = this.convertPastedTextToMixTags(result, getCharBefore(startContainer, startOffset))
                         const fragment = this.parseMixTags(interpolatedText, { skipDOM: true })
-                        // read now: injecting the fragment empties it
-                        const addedTags = [...fragment.children]
 
                         // Inject the fragment (contains text nodes + tag elements), which also updates "this.value" by the DOM
                         this.injectAtCaret(fragment, getCaretRange(this.DOM.scope))
-
-                        fixCaretBetweenTags(addedTags)
                     }
                     else {
                         this.injectAtCaret(result, getCaretRange(this.DOM.scope))

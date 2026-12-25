@@ -580,6 +580,20 @@ test.describe('in a shadow root', () => {
         await t.expectTags('aXb')
     })
 
+    test('#1591 in mix mode, a mention pasted with `pasteAsTags` becomes a tag after a space, and stays text after a letter', async ({ mount, page }) => {
+        const t = await mount('<div id="host"></div>', inShadowRoot, { mode: 'mix', pasteAsTags: true, whitelist: ['bb'] })
+
+        await t.type('a')
+        await t.paste('@bb')
+        await t.events()                // let Tagify finish with the paste before the next key
+        await expect(t.input).toHaveText('a@bb')
+        await t.expectTags()
+
+        await page.keyboard.type(' ')
+        await t.paste('@bb')
+        await t.expectTags('bb')
+    })
+
     test('#1591 text pasted into a tag being edited stays in the tag', async ({ mount, page }) => {
         const t = await mount('<div id="host"></div>', inShadowRoot)
         // the text of the only tag, whatever it reads

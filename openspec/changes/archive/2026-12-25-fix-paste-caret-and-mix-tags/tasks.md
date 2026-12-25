@@ -14,6 +14,7 @@ Recorded on 2026-12-25, after the work, by the session that did it. No applier w
 - [x] 2.1 Reproduce both defects on the sources of `origin/next`, outside a shadow root. Verified: the tag `aa` became `bb`, and `ab` became `abXX`.
 - [x] 2.2 Fix both in `onPaste`, with four tests. Verified: the four fail in Chromium without the fix and pass with it.
 - [x] 2.3 Have it reviewed. Verified: no important findings.
+- [x] 2.4 Review the combined version with the instructions of `ponytail-review`, and work in what holds (`design.md`, "Review"). Verified: the new test fails without `getCaretRange()` in `onPaste`, and the paste of a mention in five setups gives the same field, content and events with and without the removed code.
 
 ## 3. Records
 
