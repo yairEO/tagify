@@ -29,6 +29,29 @@ test('an edit confirmed with Enter saves the text and fires "edit:beforeUpdate" 
     expect(await t.changes()).toHaveLength(1)
 })
 
+// the event's target is read late: once a key was handled, it is the host of the shadow root (#1620)
+for (const key of ['Enter', 'Tab']) {
+    test(`#1620 in a shadow root, ${key} ends the edit of a tag and saves its text`, async ({ mount, page }) => {
+        const t = await mount('<div id="host"></div>', () => {
+            const root = document.querySelector('#host').attachShadow({ mode: 'open' }),
+                input = document.createElement('input')
+
+            input.value = 'a,b'
+            // the styles of the page do not reach into a shadow root
+            root.append(document.querySelector('link[rel=stylesheet]').cloneNode(), input)
+
+            return new Tagify(input)
+        })
+
+        await retype(t, 'b', 'c')
+        await page.keyboard.press(key)
+
+        await t.expectTags('a', 'c')
+        await expect(editing(t)).toHaveCount(0)
+        expect(await editEvents(t)).toEqual(['edit:start', 'edit:beforeUpdate', 'edit:updated'])
+    })
+}
+
 test('#289 #155 an edit confirmed with Enter gives both update events the new value and the index of the tag', async ({ mount, page }) => {
     const t = await mount('<input value="tag1,tag2">', el => {
         const tagify = new Tagify(el)

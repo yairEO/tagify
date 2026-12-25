@@ -1,0 +1,8 @@
+# Tasks
+
+Planned and applied in one session, so no applier was used.
+
+- [x] 1. Add the tests "#1620 …", and see them fail in Firefox without the fix. (The three failed in Firefox and passed in Chromium and WebKit.)
+- [x] 2. Read the target early in `onEditTagkeydown` and `onKeydown`. Add the row to "Fixed since" in `decisions.md` and the trait to `tagify-browser-differences`.
+- [x] 3. Review with `tagify-review` and `/code-review`, and work in what they find. (`/code-review`, by an agent that did not write the change: no findings.)
+- [ ] 4. Open the pull request into `next`, read its CI run, and archive this change in it.
