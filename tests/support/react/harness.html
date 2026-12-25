@@ -3,11 +3,38 @@
     <head>
         <meta charset="utf-8">
         <title>Tagify React test harness</title>
-        <!-- the browser builds of React 18, which set the globals React, ReactDOM and ReactDOMServer. React 19 has none -->
-        <script src="/node_modules/react/umd/react.development.js"></script>
-        <script src="/node_modules/react-dom/umd/react-dom.development.js"></script>
-        <script src="/node_modules/react-dom/umd/react-dom-server-legacy.browser.development.js"></script>
-        <!-- what src/react.tagify.js imports, taken from those globals, so that no test needs a bundler -->
+        <!-- sets the globals React, ReactDOM and ReactDOMServer. The builds of React are CommonJS, so this loads them with a
+             small require(), and no test needs a bundler. The development builds, because only they have StrictMode run the
+             effects twice -->
+        <script>
+            // mountReact() calls this. It uses fetch(), because a synchronous request gets no answer in Playwright's WebKit
+            window.loadReact = async () => {
+                const files = {
+                    'react': 'react/cjs/react.development.js',
+                    'react-dom': 'react-dom/cjs/react-dom.development.js',
+                    'react-dom/client': 'react-dom/cjs/react-dom-client.development.js',
+                    'react-dom/server': 'react-dom/cjs/react-dom-server-legacy.browser.development.js',
+                    'scheduler': 'scheduler/cjs/scheduler.development.js',
+                }
+                const loaded = {}
+                const sources = Object.fromEntries(await Promise.all(Object.entries(files).map(async ([name, file]) =>
+                    [name, await (await fetch('/node_modules/' + file)).text()])))
+
+                const require = name => {
+                    if (!loaded[name]) {
+                        const module = loaded[name] = { exports: {} }
+                        new Function('require', 'module', 'exports', 'process', sources[name])(require, module, module.exports, { env: { NODE_ENV: 'development' } })
+                    }
+
+                    return loaded[name].exports
+                }
+
+                window.React = require('react')
+                window.ReactDOM = { ...require('react-dom'), ...require('react-dom/client') }
+                window.ReactDOMServer = require('react-dom/server')
+            }
+        </script>
+        <!-- what src/react.tagify.js imports, taken from those globals -->
         <script type="importmap">
             { "imports": { "react": "/tests/support/react/react.js", "react-dom/server": "/tests/support/react/react-dom-server.js" } }
         </script>
