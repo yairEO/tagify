@@ -26,7 +26,7 @@ No mark is removed: none recorded these.
 
 ## Breaking changes
 
-Lines for the release notes, not yet confirmed by the maintainer:
+Lines for the release notes, confirmed by the maintainer on 2026-12-25:
 
 - React: a component given as a template is now called as `(tagData, tagify)`, like any other template. It used to get one object, `{ props: [tagData, tagify] }`.
 - React: `settings.userInput: false` now applies when the prop `userInput` is not given.
