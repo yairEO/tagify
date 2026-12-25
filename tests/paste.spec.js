@@ -38,6 +38,17 @@ const selectText = (t, start, end) => t.run((tagify, [start, end]) => {
     getSelection().setBaseAndExtent(tagify.DOM.input.firstChild, start, tagify.DOM.input.firstChild, end)
 }, [start, end])
 
+// an `init` that creates Tagify inside the shadow root of `<div id="host">`
+const inShadowRoot = (el, settings) => {
+    const root = document.querySelector('#host').attachShadow({ mode: 'open' })
+    const field = document.createElement(settings?.mode == 'mix' ? 'textarea' : 'input')
+
+    // the styles of the page do not reach into a shadow root
+    root.append(document.querySelector('link[rel=stylesheet]').cloneNode(), field)
+
+    return new Tagify(field, settings)
+}
+
 test('pasting text with delimiters adds one tag per part and fires "paste" once', async ({ mount }) => {
     const t = await mount(FIELD)
 
@@ -197,15 +208,23 @@ test.describe('pasting as tags', () => {
         await t.expectTags('X')
     })
 
+    test('a button keeps the focus when it took it before `hooks.beforePaste` answers, and the text becomes a tag', async ({ mount, page }) => {
+        const t = await mount('<input><button>other</button>', el => new Tagify(el, {
+            hooks: { beforePaste: () => new Promise(resolve => { window.answer = resolve }) },
+        }))
+
+        await t.type('ab')
+        await t.paste('X')
+        await page.getByRole('button', { name: 'other' }).focus()
+        await t.expectTags('ab')
+        await page.evaluate(() => { window.answer() })
+
+        await t.expectTags('ab', 'X')
+        await expect(page.getByRole('button', { name: 'other' })).toBeFocused()
+    })
+
     test('#1562 in a shadow root, text typed and then pasted becomes one tag', async ({ mount }) => {
-        const t = await mount('<div id="host"></div>', () => {
-            const root = document.querySelector('#host').attachShadow({ mode: 'open' })
-
-            // the styles of the page do not reach into a shadow root
-            root.append(document.querySelector('link[rel=stylesheet]').cloneNode(), document.createElement('input'))
-
-            return new Tagify(root.querySelector('input'))
-        })
+        const t = await mount('<div id="host"></div>', inShadowRoot)
 
         await t.type('ab')
         await t.paste('X')
@@ -491,4 +510,81 @@ test('#1429 in select mode, a pasted whitelisted value becomes the selected tag,
     await t.expectTags('foo')
     expect(await t.events('paste')).toHaveLength(1)
     expect(await pastedTexts(t)).toEqual(['foo'])
+})
+
+test.describe('in a shadow root', () => {
+    // each row: how it is said in the title, the settings, the keys pressed after "ab" is typed, and the text after "X" is
+    // pasted and "Z" is typed
+    for (const [name, settings, keys, text] of [
+        ['after the typed text, with `pasteAsTags: false`', { pasteAsTags: false }, [], 'abXZ'],
+        ['between two typed characters, with `pasteAsTags: false`', { pasteAsTags: false }, ['ArrowLeft'], 'aXZb'],
+        ['over a selected character, with `pasteAsTags: false`', { pasteAsTags: false }, ['Shift+ArrowLeft'], 'aXZ'],
+        ['between two typed characters in mix mode', { mode: 'mix' }, ['ArrowLeft'], 'aXZb'],
+    ])
+        test(`#1591 text pasted ${name} is inserted there, and typing goes on after it`, async ({ mount, page }) => {
+            const t = await mount('<div id="host"></div>', inShadowRoot, settings)
+
+            await t.type('ab')
+            for (const key of keys) await page.keyboard.press(key)
+            await t.paste('X')
+            await t.events()                // let Tagify finish with the paste before the next key
+            await page.keyboard.type('Z')
+
+            await expect(t.input).toHaveText(text)
+        })
+
+    test('#1591 text pasted between two typed characters becomes one tag with them', async ({ mount, page }) => {
+        const t = await mount('<div id="host"></div>', inShadowRoot)
+
+        await t.type('ab')
+        await page.keyboard.press('ArrowLeft')
+        await t.paste('X')
+
+        await t.expectTags('aXb')
+    })
+
+    test('#1591 text pasted into a tag being edited stays in the tag', async ({ mount, page }) => {
+        const t = await mount('<div id="host"></div>', inShadowRoot)
+        // the text of the only tag, whatever it reads
+        const text = t.tags.locator(sel.tagText)
+
+        await t.type('ab')
+        await t.press('Enter')
+        await t.tag('ab').dblclick()
+        await expect(text).toBeFocused()
+        await page.keyboard.press('End')
+        await page.keyboard.press('ArrowLeft')
+        await t.paste('X', text)
+
+        await expect(text).toHaveText('aXb')
+        await text.blur()
+        await t.expectTags('aXb')
+    })
+
+    // each row: where the button is that takes the focus, and its selector
+    for (const [where, button] of [
+        ['in the page', '#outside'],
+        ['in the same shadow root', '#inside'],
+    ])
+        test(`#1591 a button ${where} keeps the focus when it took it before \`hooks.beforePaste\` answers`, async ({ mount, page }) => {
+            const t = await mount('<div id="host"></div><button id="outside">outside</button>', () => {
+                const root = document.querySelector('#host').attachShadow({ mode: 'open' })
+
+                root.append(document.querySelector('link[rel=stylesheet]').cloneNode(), document.createElement('input'), document.createElement('button'))
+                root.querySelector('button').id = 'inside'
+
+                return new Tagify(root.querySelector('input'), {
+                    hooks: { beforePaste: () => new Promise(resolve => { window.answer = resolve }) },
+                })
+            })
+
+            await t.type('ab')
+            await t.paste('X')
+            await page.locator(button).focus()
+            await t.expectTags('ab')
+            await page.evaluate(() => { window.answer() })
+
+            await t.expectTags('ab', 'X')
+            await expect(page.locator(button)).toBeFocused()
+        })
 })
