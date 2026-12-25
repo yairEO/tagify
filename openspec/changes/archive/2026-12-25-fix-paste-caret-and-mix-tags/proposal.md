@@ -20,7 +20,7 @@ The issue reports only `pasteAsTags: false` of case 1. Its other forms were foun
 - A paste into a tag being edited is inserted once, in every mode.
 - When the focus left the field before `hooks.beforePaste` answered, the pasted text still goes in where it was pasted, and the focus stays where it is, in every mode, in or outside a shadow root.
 
-It worked when the 31 tests added to `tests/paste.spec.js` pass in Chromium, Firefox and WebKit. No mark is removed: none recorded these defects.
+It worked when the 34 tests added to `tests/paste.spec.js` pass in Chromium, Firefox and WebKit. No mark is removed: none recorded these defects.
 
 ## Breaking changes
 
@@ -43,6 +43,6 @@ None.
 
 ## Impact
 
-- **Source**: `src/parts/events.js` (`onPaste`, `onEditTagPaste`), `src/parts/helpers.js` (`getCaretRange`, `placeCaretAfterNode`). `dist/` is rebuilt at the next release as usual.
+- **Source**: `src/parts/events.js` (`onPaste`, `onEditTagPaste`), `src/parts/helpers.js` (`getCaretRange`, `placeCaretAfterNode`), `src/tagify.js` (`addTags`, `parseMixTags`). `dist/` is rebuilt at the next release as usual.
 - **README**: unchanged; its row of `paste` was already right, and it describes none of the other corrected behaviours.
 - **Issues**: resolves #1591.

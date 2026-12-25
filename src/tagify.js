@@ -1753,7 +1753,10 @@ Tagify.prototype = {
                 : String(_s._delimiters).match(_s.delimiters)?.[0]
 
             this.input.set.call(this, keepInvalidInput ? aggregatedInvalidInput.join(delimiter) : '')
-            this.setRangeAtStartEnd(false, this.DOM.input)
+
+            // the caret stays in a tag that is being edited
+            if( !this.state.editing )
+                this.setRangeAtStartEnd(false, this.DOM.input)
         }
 
         // hydrate the suggestions list

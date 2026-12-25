@@ -38,6 +38,9 @@ const selectText = (t, start, end) => t.run((tagify, [start, end]) => {
     getSelection().setBaseAndExtent(tagify.DOM.input.firstChild, start, tagify.DOM.input.firstChild, end)
 }, [start, end])
 
+// the class of a field without a tag and without text
+const isEmpty = new RegExp(`(^| )${sel.empty.slice(1)}( |$)`)
+
 // an `init` that creates Tagify inside the shadow root of `<div id="host">`
 const inShadowRoot = (el, settings) => {
     const root = document.querySelector('#host').attachShadow({ mode: 'open' })
@@ -286,6 +289,15 @@ test.describe('with `pasteAsTags: false`', () => {
 
         await t.press('Enter')
         await t.expectTags('a', 'b')
+    })
+
+    test('text pasted into an empty field takes away its class "empty"', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { pasteAsTags: false }))
+
+        await expect(t.scope).toHaveClass(isEmpty)
+        await t.paste('X')
+
+        await expect(t.scope).not.toHaveClass(isEmpty)
     })
 
     // each case: how it is said in the title, and the `dropdown` setting (none: the default `enabled: 2`)
@@ -656,17 +668,38 @@ test.describe('when `hooks.beforePaste` answers late', () => {
         await expect(t.input).toHaveText('abcXd')
     })
 
-    test('a tag that is being edited meanwhile keeps the focus', async ({ mount, page }) => {
-        const t = await mount('<input value="tag">', waitingField, { settings: { pasteAsTags: false } })
-        const text = t.tags.locator(sel.tagText)
+    // each row: the settings, and the tags and the text of the input afterwards
+    for (const [settings, tags, text] of [
+        [{ pasteAsTags: false }, ['tag'], 'X'],
+        [{ pasteAsTags: true }, ['tag', 'X'], ''],
+    ])
+        test(`a tag that is being edited meanwhile keeps the caret, with \`pasteAsTags: ${settings.pasteAsTags}\``, async ({ mount, page }) => {
+            const t = await mount('<input value="tag">', waitingField, { settings })
+            const edited = t.tags.first().locator(sel.tagText)
 
-        await t.paste('X')
-        await t.tag('tag').dblclick()
-        await expect(text).toBeFocused()
+            await t.paste('X')
+            await t.tag('tag').dblclick()
+            await expect(edited).toBeFocused()
+            await page.keyboard.press('End')
+            await answer(page)
+            await expect(t.input).toHaveText(text)
+            await t.expectTags(...tags)
+            await page.keyboard.type('Z')
+
+            await expect(edited).toHaveText('tagZ')
+            await expect(edited).toBeFocused()
+        })
+
+    test('with `createInvalidTags: false`, a refused text goes back to the input, and a button keeps the focus', async ({ mount, page }) => {
+        const t = await mount('<input value="a"><button id="button">button</button>', waitingField, { settings: { createInvalidTags: false } })
+
+        await t.paste('a')
+        await page.locator('#button').focus()
         await answer(page)
 
-        await expect(t.input).toHaveText('X')
-        await expect(text).toBeFocused()
+        await expect(t.input).toHaveText('a')
+        await t.expectTags('a')
+        await expect(page.locator('#button')).toBeFocused()
     })
 
     test('text that lands in an empty field without the focus replaces the placeholder', async ({ mount, page }) => {
@@ -674,11 +707,11 @@ test.describe('when `hooks.beforePaste` answers late', () => {
 
         await t.paste('X')
         await page.locator('#button').focus()
-        await expect(t.scope).toHaveClass(new RegExp(`(^| )${sel.empty.slice(1)}( |$)`))
+        await expect(t.scope).toHaveClass(isEmpty)
         await answer(page)
 
         await expect(t.input).toHaveText('X')
-        await expect(t.scope).not.toHaveClass(new RegExp(`(^| )${sel.empty.slice(1)}( |$)`))
+        await expect(t.scope).not.toHaveClass(isEmpty)
     })
 
     test('in mix mode without the focus, a mention before the pasted text opens no list', async ({ mount, page }) => {

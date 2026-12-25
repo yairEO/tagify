@@ -34,12 +34,14 @@ On 2026-12-25, asked where the two mix-mode fixes should go: into pull request #
 
 A review with the instructions of `ponytail-review` followed on the combined version. It led to two removals, code that repeated what `onMixTagsInput` does and the data that `parseMixTags()` attached to its fragment for the removed step, and to a test of a mention pasted in a shadow root.
 
-The maintainer then asked how good the fixes are. A run of a late answer in every mode showed the two faults of decision 2, which this file had listed as not fixed, and decisions 2 and 4 were made. `/code-review` on that version had nine findings: six are fixed (the caret after text typed meanwhile, the order of two pastes while the focus stays, a tag being edited, the placeholder, the outdated suggestion, the list of a mention) and three are below.
+The maintainer then asked how good the fixes are. A run of a late answer in every mode showed the two faults of decision 2, which this file had listed as not fixed, and decisions 2 and 4 were made. `/code-review` on that version had nine findings: six are fixed (the caret after text typed meanwhile, the order of two pastes while the focus stays, a tag being edited, the placeholder, the outdated suggestion, the list of a mention) and three are below. A second run had five: three are fixed (the caret of an edited tag with `pasteAsTags`, the class of an empty field after an ordinary paste, which the first form had broken, and a stale `state.tag`) and two are below.
 
 ## Not fixed here
 
 - In mix mode, a mention pasted with `pasteAsTags` ignores `maxTags`: with `maxTags: 1` and one tag, a second is added. `origin/next` does the same.
 - After a late answer without the focus: a second pending paste at the same caret goes in before the first; what a program inserts next in mix mode goes in before the pasted text; and with `allowCaretBetweenTags` and `addTagOnBlur: false` the text goes to the end when the blur moved the input. Nothing is lost in any of them.
+- After a late answer without the focus, in mix mode with `pasteAsTags`: a tag that lands right after a line break and before text makes `onInputDOMChange()` place the caret in the field. It does so for every such tag, whatever added it.
+- In select mode with `pasteAsTags: false`, when the blur has selected the typed text, the text of a late answer goes into the input, which is hidden until the value is removed.
 - In mix mode, a paste that found no caret in the input and is answered after the focus left still takes the focus. ASSUMPTION: only a paste event sent by a program, or a Safari before 17 in a shadow root, gets there.
 - Other code reads `window.getSelection()` as before, for example the arrow keys in mix mode, and may miss the caret in a shadow root.
 

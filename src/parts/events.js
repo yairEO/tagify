@@ -1066,6 +1066,7 @@ export default {
                         injectAtCaret(result, range)
                         fixCaretBetweenTags(this.getTagElms())
                         this.updateValueByDOMTags()
+                        this.state.tag = null // the mention being typed before the paste
                     }
                     else {
                         this.injectAtCaret(result, range)
@@ -1097,6 +1098,7 @@ export default {
                     else if( hasFocus ){
                         mergeTextNode(textNode, this.DOM.input)
                         this.state.inputText = fullText
+                        this.postUpdate() // the field is not empty now
                         this.dropdown.show(fullText)
                     }
                     else
