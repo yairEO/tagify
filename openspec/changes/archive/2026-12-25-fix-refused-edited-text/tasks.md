@@ -8,4 +8,6 @@ Planned and applied in one session, so no applier was used.
 - [x] 4. The README rows, the sentences of `tagify-internals`, and the row of "Fixed since" in `decisions.md`.
 - [x] 5. Review with `/code-review`, with `tagify-review` by an agent that did not write the change, and with `ponytail-review`. Work in what holds. (`design.md`, "Review".)
 - [x] 6. Run the whole suite in the three browsers, the built bundle and the fuzz tests, on the latest `next`. (6,011 passed, 142 skipped.)
-- [ ] 7. Open the pull request into `next`, read its CI run, and archive this change in it.
+- [x] 7. Open the pull request into `next` (#1637).
+- [x] 8. Have the last fixes reviewed by an agent that did not write them, and work in what holds. (Three faults, `design.md`, "Review".)
+- [x] 9. Read the CI run and archive this change. (CI on f8e6393 green, no flaky test: 6,019 passed, 142 skipped.)

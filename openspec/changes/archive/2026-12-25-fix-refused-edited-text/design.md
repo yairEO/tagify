@@ -30,11 +30,11 @@ Both were recommended to the maintainer, who then asked for the fix:
 ## Known gaps, not changed
 
 - In select mode with the default `createInvalidTags: true`, a refused suggestion that is **picked** still takes the place of the selected value, and is submitted.
-- With `keepInvalidTags`, a duplicate refused when it was **added** keeps only its `value` when it becomes valid: its text and other properties are lost.
+- With `keepInvalidTags`, a duplicate refused when it was **added** keeps only its `value` when it becomes valid: its text and other properties are lost (#1642).
 - A `transformTag` that decorates the text (`@Bob`) has the decorated text checked against the whitelist, as it has for the `value` without `tagTextProp`.
 - `pattern` is not checked in mix mode, as before.
-- In mix mode, Enter in a tag whose edit is refused also puts a line break into its text, and correcting that edit later can save extra spaces (`Annzz  y`). The same without `tagTextProp`.
-- In select mode, Escape after typing over the value logs an error of `replaceChild` (an old fault: the blur renders the value first). The value is right.
+- In mix mode, Enter in a tag whose edit is refused also puts a line break into its text, and correcting that edit later can save extra spaces (`Annzz  y`). The same without `tagTextProp`, in Chromium only (#1641).
+- In select mode in Chromium, Escape after typing over the value logs an error of `replaceChild`, and saves the typed text when it is allowed (#1639). A refused text no longer replaces the value there.
 
 ## Review (2026-12-25)
 
@@ -51,7 +51,7 @@ The author read the fixes of these once more, and found that a refused text in t
 
 An agent that did not write the change reviewed the last fixes after the pull request opened, and ran them in Chromium. Fixed, with a test each: an `invalid` listener that removes the selected value made the refused edit throw; after Tab a select field still counted as focused; a kept refused tag lost its own `class` and `title`.
 
-Not changed: with a custom `tag` template whose root is a `<div>` or `<span>`, `extend()` turns the element saved for Escape into a plain object, so Escape cannot bring the tag back. A refused edit in select mode does not use that element.
+Not changed: with a custom `tag` template whose root is a `<div>` or `<span>`, `extend()` turns the element saved for Escape into a plain object, so Escape cannot bring the tag back (#1640). A refused edit in select mode does not use that element.
 
 ## Not verified
 
