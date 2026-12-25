@@ -8,13 +8,15 @@ Inside a shadow root, with `a11y.focusableTags`, the keys on a focused tag or on
 
 - The keys act on the element that has the focus inside the shadow root, as they do in the page.
 - `setReadonly(true)` ends an open edit in a shadow root and saves its text, as it does in the page.
+- In a read-only or disabled field no key on a focused tag edits or removes it. In the page Enter edited it, and in a disabled field Backspace and Delete removed it, and this change would have brought that into the shadow root.
+- `setReadonly(false)` and `setDisabled(false)` on a field that is not locked no longer take its focus. In the page they did, which added half-typed text as a tag.
 - Backspace on the × of the last tag, with the list open and no hide transition, removes that tag only. It removed the tag before it too, also in the page.
 
 It worked when the tests that this change adds to `tests/keyboard.spec.js` and `tests/readonly.spec.js` pass in the three engines, and fail without the fix. No mark is removed: none recorded this.
 
 ## Breaking changes
 
-None in the page. In a shadow root, ArrowDown no longer reopens the closed list of a field with `userInput: false`: it did so only because the input was not recognised, and it does not in the page.
+None in the page, where only faults go away. In a shadow root, ArrowDown no longer reopens the closed list of a field with `userInput: false`: it did so only because the input was not recognised, and it does not in the page.
 
 ## Capabilities
 
