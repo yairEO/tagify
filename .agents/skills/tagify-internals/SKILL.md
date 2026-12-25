@@ -18,7 +18,7 @@ A **mark** is a `test.fail(...)` in `tests/` that records a known defect; a **gu
 
 Normal and select mode keep tags as siblings of the input span inside `<tags>` (`appendTag` inserts before `DOM.input`). Mix mode keeps them inside the contenteditable `DOM.input`, among text nodes. The paths split in `applySettings`, `addTags`, `loadOriginalValues`, `getInputValue`, `removeTags`, `onKeydown`, `onInput`, `onFocusBlur`; `repositionScopeInput` does nothing in mix mode. Before you change a mix-mode path, read [MIX-MODE.md](MIX-MODE.md).
 
-Select mode: `addTags` empties the field and calls `selectTag`, which `replaceTag`s the last tag and sets `value[0]`, valid or not. The tag's text is contenteditable and a click on it enters edit mode (without `edit:start`), so the user can type to filter the list. A choice made then clears `state.editing` and goes through `addTags`, as in an empty field: it fires `add`, not the `edit:*` events (decision 18). While a value is selected the input is `display: none`, so code that moves the focus in select mode targets the value's text (`getTagTextNode`), not `DOM.input`.
+Select mode: `addTags` empties the field, once a new value has an element to show, and calls `selectTag`, which `replaceTag`s the last tag and sets `value[0]`, valid or not. The tag's text is contenteditable and a click on it enters edit mode (without `edit:start`), so the user can type to filter the list. A choice made then clears `state.editing` and goes through `addTags`, as in an empty field: it fires `add`, not the `edit:*` events (decision 18). While a value is selected the input is `display: none`, so code that moves the focus in select mode targets the value's text (`getTagTextNode`), not `DOM.input`.
 
 ## Three copies of the tags
 
@@ -80,7 +80,9 @@ So `skipInvalid` and `createInvalidTags: false` differ on purpose (the maintaine
 
 The text goes back only on a **user path**: Enter, Tab and ArrowRight (`onKeydown`), a typed delimiter (`onInput`, which also selects the text, so that typing on replaces it), the blur (`onFocusBlur`), a paste (`onPaste`), Enter in the list and a chosen suggestion (`suggestions.js`). Each passes the internal fourth argument of `addTags()`, `keepInvalidInput`, which the README leaves out. The initial value and an outside change of the field (`loadOriginalValues`), `dropdown.selectAll()` and calls from user code drop the text. A new path where the user adds tags passes it too. What goes back is the text as typed, `originalData[tagTextProp] || originalData.value`, from before `transformTag`. `prepareNewTagNode` returns it to `addTags`: the refactoring that created that function (2c12c02, 2024) once left the array behind, and the text was lost until 2026-12-06.
 
-Known gaps, not marked: in select mode the text is wiped on every path, because `addTags` calls `removeAllTags()` first (#1589); in mix mode `addMixTags` and `prefixedTextToTag` read `.tagElm` without a check, so `createInvalidTags: false` throws there on a refused value.
+In select mode a value refused without an element leaves the selected value in place, and its text goes back only to an empty field: the input is hidden while a value is selected (#1589). `addTags` calls `removeAllTags()` only once it has an element to show, so `prepareNewTagNode` empties `value` while it validates (`replacesValue`): the new value takes the place of the selected one, and is no duplicate of it. On a user path the value is then rendered again, since the user may have typed in its text. An empty option normalizes to no value, and clears the field.
+
+Known gap, not marked: in mix mode `addMixTags` and `prefixedTextToTag` read `.tagElm` without a check, so `createInvalidTags: false` throws there on a refused value.
 
 ## Undo and redo
 

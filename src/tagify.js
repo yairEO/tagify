@@ -449,7 +449,7 @@ Tagify.prototype = {
             isValid = true
 
         this.toggleClass(this.settings.classNames.tagInvalid, !isValid)
-        this.DOM.scope.title = isValid ? '' : validation
+        this.DOM.scope.title = isValid ? '' : validation || '' // "validate" may give no reason
     },
 
     toggleFocusClass( force ){
@@ -1565,7 +1565,19 @@ Tagify.prototype = {
         tagData = Object.assign({}, originalData)
         _s.transformTag.call(this, tagData)
 
-        tagData.__isValid = this.hasMaxTags() || this.validateTag(tagData)
+        // a value that takes the place of the selected one is validated as if none was selected
+        const currentValue = this.value
+
+        if( options.replacesValue )
+            this.value = []
+
+        try{
+            tagData.__isValid = this.hasMaxTags() || this.validateTag(tagData)
+        }
+        finally{ // also when "validate" throws, or the field would submit nothing while it shows the value
+            if( options.replacesValue )
+                this.value = currentValue
+        }
 
         if( tagData.__isValid !== true ){
             if( options.skipInvalid )
@@ -1582,6 +1594,7 @@ Tagify.prototype = {
             if( !_s.createInvalidTags ){
                 // no tag element, so no "tag" and no "index": the reason lets the app explain the refusal
                 this.trigger('invalid', {data:tagData, message:tagData.__isValid})
+                _s.mode == 'select' && this.toggleScopeValidation(tagData.__isValid) // pasted text was not checked before
                 aggregatedInvalidInput.push(originalData[_s.tagTextProp] || originalData.value) // the text as it was typed
                 return {aggregatedInvalidInput}
             }
@@ -1695,18 +1708,20 @@ Tagify.prototype = {
         // converts Array/String/Object to an Array of Objects
         tagsItems = this.normalizeTags(tagsItems)
 
-        switch( _s.mode ){
-            case 'mix': return this.addMixTags(tagsItems)
-            case 'select': {
-                clearInput = false
-                this.removeAllTags()
-            }
-        }
+        if( _s.mode == 'mix' )
+            return this.addMixTags(tagsItems)
+
+        // an empty option, such as "None", clears the field
+        if( _s.mode == 'select' && !tagsItems.length )
+            this.removeAllTags()
 
         this.DOM.input.removeAttribute('style')
 
         tagsItems.forEach(tagData => {
-            const newTagNode = this.prepareNewTagNode(tagData, {skipInvalid: skipInvalid || _s.skipInvalid});
+            const newTagNode = this.prepareNewTagNode(tagData, {
+                skipInvalid: skipInvalid || _s.skipInvalid,
+                replacesValue: _s.mode == 'select' && !tagElems.length
+            });
 
             if( !newTagNode) return;
 
@@ -1718,6 +1733,12 @@ Tagify.prototype = {
             const tagElm = newTagNode.tagElm;
 
             tagData = newTagNode.tagData
+
+            // only now, when there is a tag to show: a value refused without one leaves the selected value in place (#1589)
+            if( _s.mode == 'select' && !tagElems.length ){
+                clearInput = false // "removeAllTags" clears it
+                this.removeAllTags()
+            }
 
             tagElems.push(tagElm)
 
@@ -1750,14 +1771,21 @@ Tagify.prototype = {
             // several refused values are joined by one of the delimiters: the setting can be a pattern of them, such as ",| "
             let delimiter = typeof _s.delimiters == 'string'
                 ? _s.delimiters // not a valid RegExp, so it is used as text
-                : String(_s._delimiters).match(_s.delimiters)?.[0]
+                : String(_s._delimiters).match(_s.delimiters)?.[0],
+                // in select mode the input is hidden while a value is selected: no text goes back to it, nor the caret
+                isInputHidden = _s.mode == 'select' && this.value.length
 
-            this.input.set.call(this, keepInvalidInput ? aggregatedInvalidInput.join(delimiter) : '')
+            this.input.set.call(this, keepInvalidInput && !isInputHidden ? aggregatedInvalidInput.join(delimiter) : '')
 
             // the caret stays in a tag that is being edited
-            if( !this.state.editing )
+            if( !isInputHidden && !this.state.editing )
                 this.setRangeAtStartEnd(false, this.DOM.input)
         }
+
+        // the user's value was refused and the selected one stays: its text may have been typed over (#1589). It is shown
+        // again also with `editTags.keepInvalid`: the field shows the value it holds
+        if( _s.mode == 'select' && keepInvalidInput && !tagElems.length && this.value.length )
+            this.replaceTag(this.getTagElms()[0], {...this.value[0]})
 
         // hydrate the suggestions list
         this.dropdown.refilter()
@@ -2227,7 +2255,8 @@ Tagify.prototype = {
         this.toggleClass(classNames.empty, !hasValue)
 
         // specifically the "select mode" might have the "invalid" classname set when the field is changed, so it must be toggled on add/remove/edit
-        if( _s.mode == 'select' ){
+        // but not while a refused text waits in the input to be corrected
+        if( _s.mode == 'select' && (_s.createInvalidTags || !this.input.raw.call(this)) ){
             this.toggleScopeValidation(this.value?.[0]?.__isValid)
         }
     },
