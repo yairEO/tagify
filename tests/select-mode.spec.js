@@ -1315,3 +1315,66 @@ test.describe('a refused value with `createInvalidTags: false`', () => {
         expect(await t.events('add')).toHaveLength(1)
     })
 })
+
+test.describe('text typed over the selected value and refused', () => {
+    const people = (el, settings) => new Tagify(el, { mode: 'select', tagTextProp: 'name', whitelist: [{ value: '1', name: 'Ann' }, { value: '2', name: 'Bob' }], blacklist: ['Annz'], ...settings })
+    const typeAtEnd = async (t, text) => {
+        await caretAtEndOfValue(t)
+        await t.page.keyboard.type(text)
+        await expect(valueText(t)).toHaveText('Ann' + text)
+    }
+    const expectAnn = async t => {
+        await expect.poll(async () => (await t.events('invalid')).map(event => event.data.name ?? event.data.value)).toEqual(['Annz'])
+        await expect(t.tags).toHaveText(['Ann'])
+        await expect(t.invalidTags).toHaveCount(0)
+        await expect(t.scope.locator(sel.tagInvalid)).toHaveCount(0)
+    }
+
+    test('#1624 leaves the selected value in place, fires "invalid" once, and leaves the focus where the user put it', async ({ mount, page }) => {
+        const t = await mount(`<input value='[{"value":"1","name":"Ann"}]'><input id="outside">`, people, { a11y: { focusableTags: true } })
+
+        await valueText(t).click()
+        await typeAtEnd(t, 'z')
+        await page.locator('#outside').click()
+
+        await expectAnn(t)
+        await expect(page.locator('#outside')).toBeFocused()
+        expect(await t.events('edit:beforeUpdate', 'edit:updated')).toEqual([])
+        expect(await t.changes()).toEqual([])
+        await expect(t.original).toHaveValue('[{"value":"1","name":"Ann"}]')
+    })
+
+    test('#1624 stays open for correction when the value was refused before the edit too', async ({ mount, page }) => {
+        const t = await mount('<input><button id="outside">outside</button>', people, { tagTextProp: 'value', whitelist: [], pattern: '^[0-9]+$' })
+
+        await t.type('Ann')
+        await page.locator('#outside').click()
+        await expect(t.invalidTags).toHaveText(['Ann'])
+        await valueText(t).click()
+        await typeAtEnd(t, 'z')
+        await page.locator('#outside').click()
+
+        await expect.poll(async () => (await t.events('invalid')).map(event => event.data.value)).toEqual(['Annz'])
+        await expect(valueText(t)).toHaveText('Annz')
+    })
+
+    // each row: the setting, and what the original field holds. The text has the focus after a choice, but is not in edit mode
+    for (const [title, settings, field] of [
+        ['with `tagTextProp`', {}, '[{"value":"1","name":"Ann"}]'],
+        ['without `tagTextProp`', { tagTextProp: 'value', whitelist: ['Ann', 'Bob'] }, '[{"value":"Ann"}]'],
+    ])
+        test(`#1624 right after a choice leaves the chosen value in place, ${title}`, async ({ mount, page }) => {
+            const t = await mount('<input><button id="outside">outside</button>', people, settings)
+
+            await t.input.click()
+            await page.locator(sel.dropdownItem).first().click()
+            await expect(valueText(t)).toBeFocused()
+            await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
+            await typeAtEnd(t, 'z')
+            await page.locator('#outside').click()
+
+            await expectAnn(t)
+            expect(await t.changes()).toEqual([field])
+            await expect(t.original).toHaveValue(field)
+        })
+})

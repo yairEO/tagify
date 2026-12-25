@@ -7,6 +7,9 @@ function historyContent(input){
     return [...input.childNodes].map(node => node.nodeType == 3 ? node.data : node.nodeName + ':' + node.textContent).join('\n')
 }
 
+// a tag that `replaceTag()` made has no `__isValid`, and is allowed
+const isAllowed = tagData => (tagData.__isValid ?? true) === true
+
 export function triggerChangeEvent(){
     if( this.settings.mixMode.integrated ) return;
 
@@ -296,7 +299,8 @@ export default {
 
                 shouldAddTags = text && !this.state.isRemovingAll && !this.state.actions.selectOption && _s.addTagOnBlur && _s.addTagOn.includes('blur');
                 // do not add a tag if "selectOption" action was just fired (this means a tag was just added from the dropdown)
-                shouldAddTags && this.addTags(this.input.autocomplete.completed.call(this, text) || text, true, false, true)
+                shouldAddTags && this.addTags(this.input.autocomplete.completed.call(this, text) || text, true, false, true,
+                    _s.mode == 'select' && this.value.length && isAllowed(this.value[0])) // its text was typed over (#1624)
             }
 
             // when clicking a tag, do not consider this is a "blur" event
@@ -1296,30 +1300,43 @@ export default {
             _s.transformTag.call(this, newTagData, originalData)
 
             // MUST re-validate after tag transformation
-            // only validate the "tagTextProp" because is the only thing that metters for validating an edited tag.
             // -- Scenarios: --
             // 1. max 3 tags allowd. there are 4 tags, one has invalid input and is edited to a valid one, and now should be marked as "not allowed" because limit of tags has reached
             // 2. max 3 tags allowed. there are 3 tags, one is edited, and so max-tags vaildation should be OK
-            isValid = hasMaxTags && originalData.__isValid !== true ? hasMaxTags : this.validateTag(newTagData)
+            isValid = hasMaxTags && originalData.__isValid !== true ? hasMaxTags : this.validateEditedTag(newTagData)
+            newTagData.__isValid = isValid // the text alone was checked before
+
+            if( _s.keepInvalidTags ){
+                // cleaup any previous leftovers if the tag was invalid
+                delete newTagData.title
+                delete newTagData["aria-invalid"]
+                delete newTagData.__preInvalidData
+                delete newTagData.class
+            }
 
             if( isValid !== true ){
                 this.trigger("invalid", { data:newTagData, tag:tagElm, message:isValid })
 
-                // do nothing if invalid, stay in edit-mode until corrected or reverted by presssing esc
-                if( _s.editTags.keepInvalid ) return
+                // a select field shows the value it holds: the selected one comes back (#1624)
+                if( _s.mode == 'select' && isAllowed(originalData) ){
+                    this.replaceTag(tagElm, originalData)
+                    this.dropdown.hide()
+                    return
+                }
+
+                // stay in edit-mode until corrected or reverted by presssing esc. Until then the data of the tag is what it was:
+                // typing wrote the refused text into it, and the next change of another tag would save that
+                if( _s.editTags.keepInvalid ){
+                    getSetTagData(tagElm, originalData)
+                    this.updateValueByDOMTags()
+                    return
+                }
 
                 if( _s.keepInvalidTags )
-                    newTagData.__isValid = isValid
+                    newTagData.__preInvalidData = extend({}, newTagData, {__isValid: true}) // for when it becomes valid
                 else
                     // revert back if not specified to keep
                     newTagData = originalData
-            }
-
-            else if( _s.keepInvalidTags ){
-                // cleaup any previous leftovers if the tag was invalid
-                delete newTagData.title
-                delete newTagData["aria-invalid"]
-                delete newTagData.class
             }
 
             // tagElm.classList.toggle(_s.classNames.tagInvalid, true)
