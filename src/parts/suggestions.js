@@ -191,7 +191,7 @@ export default {
                             case 'Backspace' : {
                                 // without user input the keyboard does not remove a select-mode value (decision 40)
                                 // a focused tag is removed by the window's own handler (onWindowKeyDown)
-                                if( isMixMode || this.state.editing.scope || (isSelectMode && !_s.userInput) || isNodeTag.call(this, document.activeElement) ) return;
+                                if( isMixMode || this.state.editing.scope || (isSelectMode && !_s.userInput) || isNodeTag.call(this, this.DOM.scope.getRootNode().activeElement) ) return;
 
                                 if( text == "" || text.charCodeAt(0) == 8203 ){
                                     // the tag before the input, which can stand between tags, as in the input's own handler

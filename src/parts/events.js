@@ -313,7 +313,7 @@ export default {
 
         onWindowKeyDown(e){
             var _s = this.settings,
-                focusedElm = document.activeElement,
+                focusedElm = this.DOM.scope.getRootNode().activeElement || document.activeElement,
                 withinTag = isWithinNodeTag.call(this, focusedElm),
                 isBelong = withinTag && this.DOM.scope.contains(focusedElm),
                 isInputNode = focusedElm === this.DOM.input,
@@ -323,7 +323,7 @@ export default {
 
             if( !this.state.hasFocus && (!isBelong || isReadyOnlyTag) || isInputNode ) return;
 
-            var targetIsRemoveBtn = e.target.matches(_s.classNames.tagXSelector);
+            var targetIsRemoveBtn = focusedElm.matches(_s.classNames.tagXSelector);
 
             switch( e.key ){
                 // remove tag if has focus
@@ -348,6 +348,13 @@ export default {
                         if( tagElm.hasAttribute('readonly') || (_s.mode == 'select' && !_s.userInput) ) break
 
                         nextTag = tagElm.nextElementSibling
+
+                        // the input gets the focus: an open list would take the same key as Backspace in the empty input, and remove
+                        // one more tag, when the removed one leaves without a transition. The list closes by itself when the focus
+                        // leaves a tag, but not when it leaves a ×
+                        if( targetIsRemoveBtn && !isNodeTag.call(this, nextTag) )
+                            this.dropdown.hide()
+
                         var removing = this.removeTags(tagElm);
 
                         // in select mode the next element is the input, which is hidden until the value is removed (#1322)
@@ -362,8 +369,8 @@ export default {
                 case ' ': {
                     if( targetIsRemoveBtn ) {
                         e.preventDefault()
-                        nextTag = e.target.parentNode.nextElementSibling
-                        this.removeTags( e.target.parentNode );
+                        nextTag = focusedElm.parentNode.nextElementSibling
+                        this.removeTags( focusedElm.parentNode );
                         (nextTag ? nextTag : this.DOM.input).focus()
                     }
                     break;
@@ -371,8 +378,8 @@ export default {
 
                 case 'Enter': {
                     if( targetIsRemoveBtn ) {
-                        nextTag = e.target.parentNode.nextElementSibling
-                        this.removeTags( e.target.parentNode );
+                        nextTag = focusedElm.parentNode.nextElementSibling
+                        this.removeTags( focusedElm.parentNode );
                         (nextTag ? nextTag : this.DOM.input).focus()
                         return
                     }
