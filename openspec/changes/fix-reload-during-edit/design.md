@@ -25,6 +25,7 @@ The old and the new code were run side by side in the three engines, in 10 setup
 - `loadOriginalValues()` without a value reads the original field, and in mix mode the text typed in a tag is written there while typing. That call therefore loads the typed text, as before.
 - A `blur` listener that takes the edited tag away, or calls one of the two methods, during the removal in Chromium ends the guard early, or leaves it on after the error it already caused. No known use.
 - Escape throws when an `edit:keydown` listener reloaded the field during that key, as before.
+- In mix mode a key is followed by a timer of 10 ms that writes the field without a `change`. When one of the two methods is called before it fires, that write takes the place of theirs: the field gets a line break at its end, and `removeAllTags()` fires no `change` and no `remove`. The same without an edit, and before this change, in the three engines.
 
 ## Not verified
 
