@@ -29,7 +29,7 @@ test('an edit confirmed with Enter saves the text and fires "edit:beforeUpdate" 
     expect(await t.changes()).toHaveLength(1)
 })
 
-// the event's target is read late: once a key was handled, it is the host of the shadow root (#1620)
+// Firefox kept the tag in edit mode, with the old value saved, until the focus left it
 for (const key of ['Enter', 'Tab']) {
     test(`#1620 in a shadow root, ${key} ends the edit of a tag and saves its text`, async ({ mount, page }) => {
         const t = await mount('<div id="host"></div>', () => {
