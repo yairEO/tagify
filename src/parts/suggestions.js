@@ -241,8 +241,10 @@ export default {
             },
 
             onScroll(e){
-                var elm = e.target,
-                    pos = elm.scrollTop / (elm.scrollHeight - elm.parentNode.clientHeight) * 100;
+                var {scrollTop, scrollHeight, clientHeight} = e.target,
+                    end = scrollHeight - clientHeight,
+                    // 0/0 when a scrolled list was filtered to fit. On a zoomed screen the rounded sizes are up to 2.2px apart at the end
+                    pos = scrollTop <= 0 ? 0 : end - scrollTop < 3 ? 100 : scrollTop / end * 100;
 
                 this.trigger("dropdown:scroll", {percentage:Math.round(pos)})
             },
