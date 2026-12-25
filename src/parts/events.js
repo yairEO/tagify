@@ -1306,7 +1306,7 @@ export default {
             isValid = hasMaxTags && originalData.__isValid !== true ? hasMaxTags : this.validateEditedTag(newTagData)
             newTagData.__isValid = isValid // the text alone was checked before
 
-            if( _s.keepInvalidTags ){
+            if( _s.keepInvalidTags && (isValid === true || !isAllowed(originalData)) ){
                 // cleaup any previous leftovers if the tag was invalid
                 delete newTagData.title
                 delete newTagData["aria-invalid"]
@@ -1319,7 +1319,12 @@ export default {
 
                 // a select field shows the value it holds: the selected one comes back (#1624)
                 if( _s.mode == 'select' && isAllowed(originalData) ){
-                    this.replaceTag(tagElm, originalData)
+                    tagElm.parentNode && this.replaceTag(tagElm, originalData) // a listener of "invalid" may have removed it
+
+                    // "focusout" does not reach the field once the tag is replaced, so what it does is done here
+                    if( !this.DOM.scope.contains(e.relatedTarget) )
+                        this.toggleFocusClass(this.state.hasFocus = false)
+
                     this.dropdown.hide()
                     return
                 }

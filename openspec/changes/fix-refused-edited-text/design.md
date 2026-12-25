@@ -49,6 +49,8 @@ Both were recommended to the maintainer, who then asked for the fix:
 
 The author read the fixes of these once more, and found that a refused text in the tag of `addEmptyTag()` would save an empty value. Fixed in `updateValueByDOMTags()`, with a test.
 
+An agent that did not write the change reviewed the last fixes after the pull request opened, and ran them in Chromium. Fixed, with a test each: an `invalid` listener that removes the selected value made the refused edit throw; after Tab a select field still counted as focused; a kept refused tag lost its own `class` and `title`.
+
 Not changed: with a custom `tag` template whose root is a `<div>` or `<span>`, `extend()` turns the element saved for Escape into a plain object, so Escape cannot bring the tag back. A refused edit in select mode does not use that element.
 
 ## Not verified
