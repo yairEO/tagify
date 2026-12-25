@@ -417,12 +417,13 @@ test.describe('with `tagTextProp`, an edited text that is refused', () => {
     })
 
     test('#1624 is kept with its name by `keepInvalidTags`, and saved once it is no duplicate any more', async ({ mount, page }) => {
-        const t = await mount(`<input value='[{"value":"1","name":"Ann"},{"value":"bob","name":"Robert"}]'>`, names, { blacklist: ['Annz'], keepInvalidTags: true, editTags: { keepInvalid: false } })
+        const t = await mount(`<input value='[{"value":"1","name":"Ann","class":"vip"},{"value":"bob","name":"Robert"}]'>`, names, { blacklist: ['Annz'], keepInvalidTags: true, editTags: { keepInvalid: false } })
 
         // refused twice in a row
         await retype(t, 'Ann', 'Annz')
         await page.keyboard.press('Enter')
         await expect(t.invalidTags).toHaveText(['Annz'])
+        await expect(t.invalidTags).toHaveClass(/vip/)
         await retype(t, 'Annz', 'bob')
         await page.keyboard.press('Enter')
 

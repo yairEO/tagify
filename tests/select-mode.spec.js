@@ -1330,18 +1330,33 @@ test.describe('text typed over the selected value and refused', () => {
         await expect(t.scope.locator(sel.tagInvalid)).toHaveCount(0)
     }
 
-    test('#1624 leaves the selected value in place, fires "invalid" once, and leaves the focus where the user put it', async ({ mount, page }) => {
-        const t = await mount(`<input value='[{"value":"1","name":"Ann"}]'><input id="outside">`, people, { a11y: { focusableTags: true } })
+    // each row: how the user goes to the next field
+    for (const how of ['a click', 'Tab'])
+        test(`#1624 leaves the selected value in place, fires "invalid" once, and leaves the focus where the user put it with ${how}`, async ({ mount, page }) => {
+            const t = await mount(`<input value='[{"value":"1","name":"Ann"}]'><input id="outside">`, people, { a11y: { focusableTags: true } })
 
+            await valueText(t).click()
+            await typeAtEnd(t, 'z')
+            how == 'Tab' ? await page.keyboard.press('Tab') : await page.locator('#outside').click()
+
+            await expectAnn(t)
+            await expect(page.locator('#outside')).toBeFocused()
+            await expect(t.scope).not.toHaveClass(/tagify--focus/)
+            expect(await t.events('edit:beforeUpdate', 'edit:updated')).toEqual([])
+            expect(await t.changes()).toEqual([])
+            await expect(t.original).toHaveValue('[{"value":"1","name":"Ann"}]')
+        })
+
+    test('#1624 is no error when a listener of "invalid" removes the value', async ({ mount, page }) => {
+        const t = await mount('<input value="Ann"><button id="outside">outside</button>', people, { tagTextProp: 'value' })
+
+        await t.run(tagify => { tagify.on('invalid', () => tagify.removeAllTags()) })
         await valueText(t).click()
         await typeAtEnd(t, 'z')
         await page.locator('#outside').click()
 
-        await expectAnn(t)
-        await expect(page.locator('#outside')).toBeFocused()
-        expect(await t.events('edit:beforeUpdate', 'edit:updated')).toEqual([])
-        expect(await t.changes()).toEqual([])
-        await expect(t.original).toHaveValue('[{"value":"1","name":"Ann"}]')
+        // the `page` fixture fails the test on an uncaught error
+        await t.expectTags()
     })
 
     test('#1624 stays open for correction when the value was refused before the edit too', async ({ mount, page }) => {
