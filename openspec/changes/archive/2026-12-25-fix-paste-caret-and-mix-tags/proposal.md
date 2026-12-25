@@ -19,13 +19,14 @@ The issue reports only `pasteAsTags: false` of case 1. Its other forms were foun
 - A paste into a tag being edited is inserted once, in every mode.
 - When the focus left the field before `hooks.beforePaste` answered, a paste that becomes a tag outside mix mode leaves the focus where it is, in or outside a shadow root.
 
-It worked when the 13 tests added to `tests/paste.spec.js` pass in Chromium, Firefox and WebKit. No mark is removed: none recorded these defects.
+It worked when the 14 tests added to `tests/paste.spec.js` pass in Chromium, Firefox and WebKit. No mark is removed: none recorded these defects.
 
 ## Breaking changes
 
-A correct program can observe two of these, so they need a line in the release notes. The maintainer has not confirmed the wording:
+A correct program can observe three of these, so they need a line in the release notes. The maintainer has not confirmed the wording:
 
 - In mix mode, a paste into a tag being edited no longer calls `hooks.beforePaste` and no longer fires `paste`. The other modes already did neither, and the README row of `paste` says "not while editing a tag".
+- In mix mode with `pasteAsTags: true`, a pasted mention now fires `input`, as pasted text without a mention does, and no longer fires a `remove` for a tag that is still there.
 - When the focus moves to a button before `hooks.beforePaste` answers, the pasted text still becomes a tag, but the field no longer takes the focus back.
 
 ## Capabilities
