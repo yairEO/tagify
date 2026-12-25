@@ -764,6 +764,23 @@ test.describe('the arrow keys, Backspace and Escape', () => {
         expect(await t.events('blur')).toHaveLength(1)
     })
 
+    test('#1620 in a shadow root, with a `beforeKeyDown` hook that answers later, Escape leaves the field', async ({ mount }) => {
+        const t = await mount('<div id="host"></div>', () => {
+            const root = document.querySelector('#host').attachShadow({ mode: 'open' })
+
+            // the styles of the page do not reach into a shadow root
+            root.append(document.querySelector('link[rel=stylesheet]').cloneNode(), document.createElement('input'))
+
+            return new Tagify(root.querySelector('input'), { hooks: { beforeKeyDown: () => new Promise(resolve => setTimeout(resolve, 50)) } })
+        })
+
+        await t.type('a')
+        await t.press('Escape')
+
+        await t.expectTags('a')
+        await expect(t.input).not.toBeFocused()
+    })
+
     test('#539 Enter during an IME composition adds no tag; after it, Enter adds the composed text', async ({ mount, page }) => {
         const t = await mount('<input>')
         const dispatch = (type, init) => t.input.evaluate((input, [type, init]) =>

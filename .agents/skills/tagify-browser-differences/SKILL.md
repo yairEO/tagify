@@ -19,6 +19,7 @@ A mark's condition is as narrow as the evidence. Playwright's WebKit for Windows
 - **The caret of a tag entering edit mode can sit at the start**, so typed text lands in front (marks in `tests/edit-tags.spec.js`).
 - **Timers run late**, which widens every window of `tagify-test-timing`.
 - **The selection stays in Tagify's input when another field is clicked.** A test of what happens when a paste does not reach the input (a late `beforePaste` answer after the focus moved) can therefore fail only in Chromium and WebKit (#1562).
+- **`blur()` on the host of a shadow root does not take the focus from the element inside it**, as it does in Chromium and WebKit. After an event, `e.target` is that host: code that acts in a timer or a promise reads the target first (#1620).
 - **Trait: Playwright's Firefox can crash the page** (`Error: Page crashed`) when a locator assertion waits on elements of the suggestions list while it is open: `toHaveText`, `toHaveClass`, an aria snapshot. Routes that held: `toHaveCount` first, attribute assertions, or reading through `t.run()`. Comments in `tests/recipes.spec.js` and `tests/templates.spec.js` mark the places.
 - **Trait: a synthetic `paste` event ignores `clipboardData`.** `t.paste()` already carries the text the way Firefox reads it.
 - Firefox logs deprecation warnings of its own: a test that asserts a clean console filters them (see `consoleProblems` in `tests/select-mode.spec.js`).

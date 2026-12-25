@@ -409,8 +409,10 @@ export default {
                 e.preventDefault()
             }
 
-            // read the text now: Firefox runs the promise callback below after the key's own action, a deleted character included
-            var text = e.target.textContent,
+            // read the target now: after the event, in a shadow root, "e.target" is the host (#1620). And its text: Firefox runs
+            // the promise callback below after the key's own action, a deleted character included
+            var target = e.target,
+                text = target.textContent,
                 s = this.trim(text),
                 // and the node before the caret, when the caret is between two children of an element (#1482)
                 selection = window.getSelection(),
@@ -609,7 +611,7 @@ export default {
                         case 'Esc' :
                         case 'Escape' :
                             if( this.state.dropdown.visible ) return
-                            e.target.blur()
+                            target.blur()
                             break;
 
                         case 'Down' :
@@ -1338,12 +1340,13 @@ export default {
 
                     e.preventDefault()
 
-                    var EDITED_TAG_BLUR_DELAY = 0;
+                    var EDITED_TAG_BLUR_DELAY = 0,
+                        target = e.target // in the timer, in a shadow root, "e.target" is the host, which Firefox does not blur (#1620)
 
                     // a setTimeout is used so when editing (in "select" mode) while the dropdown is shown and a suggestion is highlighted
                     // and ENTER key is pressed down - the `dropdown.hide` method won't be invoked immediately and unbind the dropdown's
                     // KEYDOWN "ENTER" before it has time to call the handler and select the suggestion.
-                    setTimeout(() => e.target.blur(), EDITED_TAG_BLUR_DELAY)
+                    setTimeout(() => target.blur(), EDITED_TAG_BLUR_DELAY)
                 }
             }
         },
