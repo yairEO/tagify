@@ -1,0 +1,46 @@
+# Proposal
+
+**Recorded after the code.** This change was written on 2026-12-25, when the two commits it describes were already in pull request #1614 with green CI. It records what was done and why; it did not guide the work.
+
+## Why
+
+Pasted text was lost, or damaged a tag, in three cases:
+
+1. **Inside a shadow root, in Chromium and WebKit** (#1591), a paste did not find the caret. With `pasteAsTags: false` and in mix mode the text was lost; with `pasteAsTags: true` it went after the typed text wherever the caret was; pasted into a tag being edited, it landed in the page, outside the shadow root.
+2. **In mix mode with `pasteAsTags: true`**, a mention pasted before another tag replaced that tag's data: the field was saved with the pasted value twice, and the other value was lost.
+3. **In mix mode**, text pasted into a tag being edited was inserted twice.
+
+The issue reports only `pasteAsTags: false` of case 1. Its other forms were found while fixing it, cases 2 and 3 while reviewing the fix.
+
+## What Changes
+
+- A paste reads the caret from the shadow root the field is in, and inserts there in every mode.
+- A mention pasted in mix mode becomes a tag at the caret, and the other tags keep their data.
+- A paste into a tag being edited is inserted once, in every mode.
+- When the focus left the field before `hooks.beforePaste` answered, a paste that becomes a tag outside mix mode leaves the focus where it is, in or outside a shadow root.
+
+It worked when the 13 tests added to `tests/paste.spec.js` pass in Chromium, Firefox and WebKit. No mark is removed: none recorded these defects.
+
+## Breaking changes
+
+A correct program can observe two of these, so they need a line in the release notes. The maintainer has not confirmed the wording:
+
+- In mix mode, a paste into a tag being edited no longer calls `hooks.beforePaste` and no longer fires `paste`. The other modes already did neither, and the README row of `paste` says "not while editing a tag".
+- When the focus moves to a button before `hooks.beforePaste` answers, the pasted text still becomes a tag, but the field no longer takes the focus back.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `paste`: the caret inside a shadow root, the focus after a late `hooks.beforePaste`, and one insertion into a tag being edited.
+- `mix-mode`: pasted text and mentions go in at the caret, and the other tags are kept.
+
+## Impact
+
+- **Source**: `src/parts/events.js` (`onPaste`, `onEditTagPaste`), `src/parts/helpers.js` (`getCaretRange`, `placeCaretAfterNode`). `dist/` is rebuilt at the next release as usual.
+- **README**: unchanged; its row of `paste` was already right, and it describes none of the other corrected behaviours.
+- **Issues**: resolves #1591.
