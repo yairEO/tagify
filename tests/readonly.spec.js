@@ -231,6 +231,17 @@ for (const lock of ['setReadonly', 'setDisabled'])
         await t.expectTags('a', 'b')
     })
 
+// a field created read-only has no focus listeners yet: with the focus kept, its list would ignore the keys
+test('setReadonly(false) on an empty focused field that was created read-only takes its focus', async ({ mount }) => {
+    const t = await mount('<input readonly>')
+
+    await t.input.focus()
+    await expect(t.input).toBeFocused()
+    await t.run(tagify => { tagify.setReadonly(false) })
+
+    await expect(t.input).not.toBeFocused()
+})
+
 test('setReadonly(false) on a field that is not locked leaves the focus and the typed text', async ({ mount }) => {
     const t = await mount('<input value="a">')
 

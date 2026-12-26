@@ -100,3 +100,10 @@ With the suggestions list open, Backspace on a focused tag or on its × SHALL re
 #### Scenario: The × of the last tag, without a hide transition
 - **WHEN** a field with `--tag-hide-transition: 0s` holds `a`, `b` and `c`, its list is open, Shift+Tab moves the focus from the input to the × of `c`, and Backspace is pressed
 - **THEN** the tags are `a` and `b`, `remove` fires once, and the input has the focus
+
+### Requirement: Enter edits a focused tag only when it can be edited
+With `a11y.focusableTags`, Enter on a focused tag SHALL NOT edit it with `editTags: false`, with `userInput: false`, or when the tag is read-only, as a double-click does not.
+
+#### Scenario: Tags that cannot be edited
+- **WHEN** the tag `a` is focused and Enter is pressed, in a field with `editTags: false`, in one with `userInput: false`, and in one where `a` has `readonly: true`
+- **THEN** no `edit:start` fires and the tag keeps the focus
