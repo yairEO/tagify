@@ -17,24 +17,26 @@ A fix changes `src/` until the test passes. The assertions of the test change on
 
 4. **Fix the cause, minimally.** Find where the wrong state is produced (`tagify-internals`), and change that place alone. The maintainer reviews every change of behaviour in a library that many projects depend on: a fix that also tidies, renames or refactors is a fix they have to read twice. Then search `src/` for every line that relies on what you changed (a value, a place in the DOM, what a function does), and check each one: moving the list out of the body (#1569) left `hide()` still looking for it there. Done when the listed tests pass in Chromium and each of those lines is adapted or needs no change.
 
-5. **Prove it**, once, on the code as it will be pushed. A fix that is only in `src/react.tagify.js` is proven by `tests/react.spec.js` in the three engines. Any other: `pnpm run test:fix "<title>" …`, with titles that together match every test whose mark you removed (`"#829" "#262"`). It stops at the first failure; read that by the step it names:
+5. **Have it reviewed** with `tagify-review`, by an agent that did not write the fix, however small the fix is. `/code-review` does not replace it: on #1623 it found nothing, and the check on late hooks named the case the plan had wrong. A later change in `src/`, a fix of a finding included, comes back to this step. Done when every check has an answer, every verified finding is fixed or recorded, and the review covers the code as it will be pushed.
+
+6. **Prove it**, once, on the code as it will be pushed. A fix that is only in `src/react.tagify.js` is proven by `tests/react.spec.js` in the three engines. Any other: `pnpm run test:fix "<title>" …`, with titles that together match every test whose mark you removed (`"#829" "#262"`). It stops at the first failure; read that by the step it names:
    - **The tests of the title, 10 times.** Where one engine always fails, keep the mark with its condition narrowed to that engine (`tagify-browser-differences`). A failure now and then is a wait the test lacks: under its mark it never had to pass (`tagify-test-timing`).
    - **All tests.** A marked test that "passed unexpectedly" is a sibling the fix also repaired: remove that mark and add it to your list. A test that newly fails is a behaviour your fix changed and another test pins: the fix is too wide.
 
    Done when it prints `The fix is proven` and the count of marks that `pnpm run check:tests` prints dropped by exactly the number of `test.fail` calls you removed.
 
-6. **Record it.**
-   - Add a row to the table "Fixed since" of `decisions.md`: the date, the rows or issue numbers, and what changed.
+7. **Record it.**
+   - The record of a fix is its own OpenSpec change, archived in the same pull request: its `proposal.md` names the issue numbers, the rows of `decisions.md` it repairs, and what changed. The table "Fixed since" of `decisions.md` is closed: each fix added a row at its end, so every merge put the next pull request in conflict.
    - Where the README describes the behaviour, make it say what the code now does.
    - Search `.agents/skills/` for the functions you changed and for the defect, and correct each sentence that describes the code before the fix.
-   - Search the open issues for the symptom (`gh issue list --search "<words>"`) and try each match on the fix. Name those it resolves in the "Fixed since" row and in the pull request: the fix of #1480 also resolved half of #1397, which stayed open without a word.
+   - Search the open issues for the symptom (`gh issue list --search "<words>"`) and try each match on the fix. Name those it resolves in `proposal.md` and in the pull request: the fix of #1480 also resolved half of #1397, which stayed open without a word.
    - A fix that changes what a correct program observes (an event that no longer fires, another default, another order) is a breaking change: give the pull request a line for the release notes.
 
-7. **Commit the fix together with the removal of its marks**, one defect per commit, and open the pull request as `tagify-ci-and-prs` says.
+8. **Commit the fix together with the removal of its marks**, one defect per commit, and open the pull request as `tagify-ci-and-prs` says.
 
 ## When the fix cannot reach the decided behaviour
 
-Sometimes the code allows a correct behaviour that differs from the decided one. Backspace on the focused frame in select mode was decided as "nothing changes"; the minimal fix made it remove the value cleanly, as the `backspace` setting does in every open list. Then: keep the fix, change the test to the behaviour reached, describe the difference in the "Fixed since" row and at the top of the pull request, and ask the maintainer to confirm. The maintainer decides; the pull request makes the difference impossible to miss.
+Sometimes the code allows a correct behaviour that differs from the decided one. Backspace on the focused frame in select mode was decided as "nothing changes"; the minimal fix made it remove the value cleanly, as the `backspace` setting does in every open list. Then: keep the fix, change the test to the behaviour reached, describe the difference in `proposal.md` and at the top of the pull request, and ask the maintainer to confirm while it is a draft. Once confirmed, correct the target in the same pull request: the decision in `decisions.md`, or the row of `scenarios.md` when the decision covers several rows. The maintainer decides; the pull request makes the difference impossible to miss.
 
 ## When a marked test starts to pass and nobody fixed it
 

@@ -23,14 +23,17 @@ The agent's work ends at an open pull request into `next` with its CI result rep
    Done when `git status --short` lists only untracked files that were there before your work.
 3. **Leave `dist/` alone.** `dist/`, `index.html` and `docs/examples/dist/` are tracked and change only in release commits (the `version` script rebuilds them). `pnpm run test:dist` rewrites them; `git restore dist index.html docs/examples/dist` undoes that. Done when `git diff --stat origin/next -- dist index.html docs/examples/dist` prints nothing.
 4. **Check locally**, with the runs `tagify-testing` names for your kind of change. Done when you hold the counts (passed, skipped) each command printed.
-5. **Open it** with `gh pr create --base next`: the repository's default branch is `master`, so `--base` is required. Right before you push, `git fetch origin` and `git rebase origin/next`: `next` moves often, and a pull request that conflicts with it gets no run. A rebase that brought new code into `src/` repeats the runs of step 4. Title: the commit subject when there is one commit, else `type: Summary` in the same style. Body, short and factual:
+5. **Open it as a draft** with `gh pr create --draft --base next`: the repository's default branch is `master`, so `--base` is required. Right before you push, `git fetch origin` and `git rebase origin/next`: `next` moves often, and a pull request that conflicts with it gets no run. A rebase that brought new code into `src/` repeats the runs of step 4. Title: the commit subject when there is one commit, else `type: Summary` in the same style. Body, short and factual:
    - `## What this changes` (or `## What this fixes`): the change, with a table when there are several items; for a change in `src/`, the line "`dist/` is not rebuilt here".
    - `## Why`, when the reason is not obvious from the first section.
    - `## Tests`, when the pull request adds, removes or renames tests: how many were added and removed, then each by its full title, a removed one struck through (`~~title~~`). A renamed test is one removed and one added. `pnpm run list:tests` prints this section, counted against `origin/next`.
    - `## Checked before opening`: one bullet per command with its real numbers, e.g. `three browsers against the sources: 2,933 passed, 64 skipped`.
 
    Done when `gh pr view <n> --json baseRefName` says `next`.
-6. **Read its run** (next section) and report the pull request's URL with the counts. Done when the report gives passed and flaky counts for every test job.
+6. **Read its run** (next section). Done when you hold the passed and flaky counts of every test job.
+7. **Mark it ready** with `gh pr ready <n>` once the run is green, or `paths-ignore` leaves the change without one. A change in `src/` also needs a review (`tagify-review`) that covers its last commit there, and a change with a plan needs it archived (`tagify-openspec`). Ask the maintainer every open question, `(maintainer)` tasks included, while it is a draft. Ready tells the maintainer that the work is finished: four pull requests called ready before their reviews were done had 13 more faults (#1631, #1632, #1637, #1643). Then report the URL with the counts, and name each review that ran. Done when `gh api repos/yairEO/tagify/pulls/<n> --jq .draft` says `false` and the report is sent.
+
+In a Claude Code cloud session `gh pr` answers 403. Open the draft with `gh api repos/yairEO/tagify/pulls -F draft=true -f base=next -f head=<branch> -f title=… -F body=@<file>`, and mark it ready with `gh api -X POST repos/yairEO/tagify/pulls/<n>/ccr/ready_for_review`.
 
 ## Reading a finished run
 

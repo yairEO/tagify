@@ -144,6 +144,8 @@ What the writing of the test of decision 54 showed, in the words of its writer:
 
 Defects of this file that were fixed afterwards. Their tests lost the expected-failure mark, and the column "Today" of their rows in `scenarios.md` describes Tagify before the fix.
 
+Closed on 2026-12-26: later fixes are recorded in their own changes in `openspec/changes/archive/`.
+
 | Fixed on | Rows | What changed |
 |---|---|---|
 | 2026-12-04 | deferred 1.12 | Backspace while the frame of the field has the focus no longer reaches the original field. In normal mode it does nothing. In select mode the focused frame opens the suggestions, and Backspace then removes the value, as the `backspace` setting does in any open list with nothing typed: the row expected "unchanged" there, and its test now expects the clean removal |
