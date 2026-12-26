@@ -725,7 +725,7 @@ export default {
             // this.setRangeAtStartEnd(false, this.DOM.input); // fix caret position
 
             // if delimiters detected, add tags
-            if( value.search(_s.delimiters) != -1 ){
+            if( _s.delimiters && value.search(_s.delimiters) != -1 ){
                 this.input.set.call(this) // before "addTags", which puts a refused value back ("createInvalidTags: false")
                 this.addTags(value, true, false, true)
                 // typing on replaces the refused value, or it would join the next one. Not when a listener of "add" moved the focus away
