@@ -1065,3 +1065,17 @@ for (const { key, noRedoIn } of REDO)
         await expect(t.tags.nth(1)).toHaveClass(hasClass(sel.tagInvalid))
         await expect(editing(t)).toHaveCount(1)
     })
+
+test('a click in the input, during an edit that changed nothing, leaves the list open and usable', async ({ mount, page }) => {
+    const t = await mount('<input value="a">', el => new Tagify(el, { whitelist: ['b', 'c'], dropdown: { enabled: 0 } }))
+
+    await t.tag('a').dblclick()
+    await t.listReady()
+    await t.input.click()
+
+    await expect(t.input).toBeFocused()
+    expect(await t.events('dropdown:hide')).toEqual([])
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(t.tags).toHaveCount(2)
+})

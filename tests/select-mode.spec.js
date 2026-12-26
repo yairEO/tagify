@@ -409,6 +409,114 @@ test.describe('leaving the field', () => {
     })
 })
 
+test.describe('keys pressed in another field, after the text of the value was edited', () => {
+    const mountAnn = async (mount, settings) => {
+        const t = await mount('<input value="Ann"><input id="next">', select, { whitelist: ['Ann', 'Bob'], ...settings })
+
+        // a field before Tagify, which WebKit focuses when Tab does not go on from the field
+        await t.page.evaluate(() => document.body.insertAdjacentHTML('afterbegin', '<input id="previous">'))
+        await valueText(t).click()
+        await t.listReady()
+        await caretAtEndOfValue(t)
+        return t
+    }
+
+    // presses the keys that choose another option while Tagify has the focus
+    const expectNothingChanges = async (t, value) => {
+        await expect(t.page.locator('#next')).toBeFocused()
+        await t.forgetEvents()
+        for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await t.page.keyboard.press(key)
+
+        await t.expectTags(value)
+        expect(await t.events()).toEqual([])
+    }
+
+    // each row: what is typed at the end of the text before Tab, and the value it leaves
+    for (const [typed, value] of [['', 'Ann'], ['x', 'Annx']])
+        test(`#1649 change nothing after Tab, with ${typed ? 'a text typed' : 'nothing typed'} in the value`, async ({ mount, page }) => {
+            const t = await mountAnn(mount)
+
+            await page.keyboard.type(typed)
+            await page.keyboard.press('Tab')
+
+            await expect(t.scope).not.toHaveClass(new RegExp(sel.focus.slice(1)))
+            await expectNothingChanges(t, value)
+        })
+
+    // each row: the mode, how the text is edited, and the other field
+    for (const [mode, click, next] of [['select', 'click', '<input id="next">'], [null, 'dblclick', '<div id="next" contenteditable>text</div>']])
+        test(`#1649 change nothing after Enter, when a listener of "change" focuses that field, in ${mode ?? 'normal'} mode`, async ({ mount, page }) => {
+            const t = await mount('<input value="Ann">' + next, select, { mode, whitelist: ['Ann', 'Bob'], dropdown: { enabled: 0 } })
+
+            await t.run(tagify => { tagify.on('change', () => document.querySelector('#next').focus()) })
+            await valueText(t)[click]()
+            await t.listReady()
+            await caretAtEndOfValue(t)
+            await page.keyboard.type('x')
+            await page.keyboard.press('Enter')
+
+            await expectNothingChanges(t, 'Annx')
+        })
+
+    // each row: the text typed, and the value it leaves: "Annz" is refused
+    for (const [typed, value] of [['x', 'Annx'], ['z', 'Ann']])
+        test(`#1649 Tab after Enter goes on from the field, with a text that is ${typed == 'z' ? 'refused' : 'saved'}`, async ({ mount, page }) => {
+            const t = await mountAnn(mount, { blacklist: ['Annz'] })
+
+            await page.keyboard.type(typed)
+            await page.keyboard.press('Enter')
+            await t.expectTags(value)
+            await page.keyboard.press('Tab')
+
+            await expect(page.locator('#next')).toBeFocused()
+        })
+
+    test('#1649 a script that focuses another field during the edit closes the list', async ({ mount, page }) => {
+        const t = await mountAnn(mount)
+
+        await expect(t.dropdown).toBeVisible()
+        await page.evaluate(() => document.querySelector('#next').focus())
+
+        await expect(t.dropdown).toHaveCount(0)
+        await expectNothingChanges(t, 'Ann')
+    })
+})
+
+test('Shift+Tab from a field in the header of the list goes to the field before Tagify, and closes the list', async ({ mount, page }) => {
+    const t = await mount('<input value="Ann">', el => new Tagify(el, {
+        mode: 'select',
+        whitelist: ['Ann', 'Bob'],
+        templates: { dropdownHeader: () => '<header><input id="search"></header>' },
+    }))
+
+    await page.evaluate(() => document.body.insertAdjacentHTML('afterbegin', '<input id="previous">'))
+    await valueText(t).click()
+    await t.listReady()
+    await page.evaluate(() => document.querySelector('#search').focus())
+    await expect(page.locator('#search')).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+
+    await expect(page.locator('#previous')).toBeFocused()
+    await expect(t.dropdown).toHaveCount(0)
+})
+
+test('in a modal dialog that can be focused, ArrowDown after a value is chosen with a click opens the list again', async ({ mount, page }) => {
+    const t = await mount('<dialog tabindex="0"><input></dialog>', (el, whitelist) => {
+        el.closest('dialog').showModal()
+        return new Tagify(el, { mode: 'select', whitelist })
+    }, ['Ann', 'Bob'])
+
+    await t.input.click()
+    await t.listReady()
+    await t.suggestion('Ann').click()
+    await t.expectTags('Ann')
+    await expect(t.dropdown).toHaveCount(0)
+    await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
+    await page.keyboard.press('ArrowDown')
+
+    await expect(t.dropdown).toBeVisible()
+})
+
 test.describe('clearing and changing the value with Backspace', () => {
     test('with `backspace: "edit"`, Backspace in the empty field while the list is open throws nothing', async ({ mount }) => {
         const t = await mount('<input>', select, { backspace: 'edit', whitelist: ['a', 'b'] })
