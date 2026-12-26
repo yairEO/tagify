@@ -223,6 +223,15 @@ export function isWithinNodeTag(node){
     return isNodeBelongsToThisTagifyInstance.call(this, node) && node?.closest(this.settings.classNames.tagSelector)
 }
 
+// is the element inside a tag, as a field of a custom template or the × is? Not the text of the tag being edited, nor that of a
+// select-mode value, which stands for the input. A refused edit stays open while the focus is elsewhere
+export function isFieldInTag(node){
+    const {mode, classNames} = this.settings,
+          isTypedText = () => node.matches(classNames.tagTextSelector) && (mode == 'select' || this.state.editing.scope?.contains(node))
+
+    return this.getTagElms().some(tag => tag != node && tag.contains(node)) && !isTypedText()
+}
+
 function isNodeBelongsToThisTagifyInstance(node) {
     let closestTagifyNode = node?.closest?.(this.settings.classNames.namespaceSelector)
     return closestTagifyNode === this.DOM.scope
