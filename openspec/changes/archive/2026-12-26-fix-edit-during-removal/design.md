@@ -15,6 +15,7 @@ The removal wins over the edit. The user asked for it, and a tag still being edi
 - `replaceTag()` and the two places that put the clone back leave `__tagifyReplacedBy` on the old element. Once the hook agrees, `removeTags()` follows it to the element that is shown, and the `remove` event carries that element and its data.
 - A refused tag that an edit made valid has to leave `value` too, so the removal is no longer `silent` for it.
 - A refused tag removed by a `silent` call is not followed to a valid one. That is how `postProcessNewTagNode()` takes a refused tag back, and a tag the user corrected meanwhile is no longer refused.
+- A removal that is asked for after the edit, with the old element of the tag, does not follow to a valid one either: an app may keep the element that `invalid` gave it and remove it later, and the user has corrected the tag since.
 - A tag that is being edited when the hook agrees is removed without the transition, unless it is such a refused tag: there the end of the edit saves the correction, as before.
 
 Rejected:
@@ -26,6 +27,7 @@ Rejected:
 ## Recorded, not coded
 
 - An edit that starts during the hide transition would still bring the tag back, as before. A double-click on the shrinking tag starts none in the three browsers, so only a call of `editTag()` can.
+- A refused tag that Tagify takes back stays when its edit is cancelled during the hide transition, as before: the clone is put back after the removal chose its element. It is not in `value`.
 - When the tag is still being edited as the hook agrees, `remove` gives the data from before that edit, unless the edit began before the removal was asked for: then it gives the text typed so far.
 - The `remove` event gives the index that the tag had when its removal was asked for, so `-1` for a refused tag that was corrected meanwhile.
 - In select mode in Chromium, Escape after typing in the value throws in `replaceChild` and saves the typed text, with or without a hook, as before (#1639). Firefox and WebKit restore the value.

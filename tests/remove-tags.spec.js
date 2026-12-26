@@ -457,12 +457,13 @@ test.describe('the `beforeRemoveTag` hook', () => {
     // the edit is over: the tag shows no editable text
     const editEnded = t => expect(t.tags.locator('[contenteditable]')).toHaveCount(0)
 
-    // each row: how the edit ends, its keys, the mode, and the text the tag then has
-    for (const [title, keys, mode, text] of [
-        ['confirmed without a change', ['Enter'], null, 'a'],
-        ['confirmed with a new text', ['c', 'Enter'], null, 'ac'],
-        ['cancelled with Escape', ['c', 'Escape'], null, 'a'],
-        ['confirmed with a new text, in mix mode', ['c', 'Enter'], 'mix', 'ac'],
+    // each row: how the edit ends, the keys of each edit, the mode, and the text the tag then has
+    for (const [title, edits, mode, text] of [
+        ['confirmed without a change', [['Enter']], null, 'a'],
+        ['confirmed with a new text', [['c', 'Enter']], null, 'ac'],
+        ['cancelled with Escape', [['c', 'Escape']], null, 'a'],
+        ['twice, with two new texts', [['c', 'Enter'], ['d', 'Enter']], null, 'acd'],
+        ['confirmed with a new text, in mix mode', [['c', 'Enter']], 'mix', 'ac'],
     ])
         test(`#1627 a tag edited while the hook waits is removed once the hook agrees: ${title}`, async ({ mount, page }) => {
             const t = await mount(mode ? '<textarea>[[{"value":"a"}]] [[{"value":"b"}]]</textarea>' : '<input value="a,b">', (el, mode) => new Tagify(el, {
@@ -471,9 +472,11 @@ test.describe('the `beforeRemoveTag` hook', () => {
             }), mode)
 
             await startRemoval(t, page, 'a')
-            await startEdit(t, page, 'a')
-            for (const key of keys) await page.keyboard.press(key)
-            await editEnded(t)
+            for (const keys of edits) {
+                await startEdit(t, page, await t.tags.first().innerText())
+                for (const key of keys) await page.keyboard.press(key)
+                await editEnded(t)
+            }
             await t.expectTags(text, 'b')
 
             await page.evaluate(() => { window.agree() })
@@ -549,6 +552,20 @@ test.describe('the `beforeRemoveTag` hook', () => {
         await expect(t.tags.last()).toContainClass('tagify__tag--hide') // it is taken back after a second
         await page.keyboard.press('Enter')
 
+        await t.expectTags('a', 'zzzb')
+    })
+
+    test('#1627 `removeTags()` with the old element of a refused tag, called after an edit corrected it, leaves the tag', async ({ mount, page }) => {
+        const t = await mount('<input value="a,zzz">', el => new Tagify(el, { keepInvalidTags: true, blacklist: ['zzz'] }))
+
+        await t.run(tagify => { window.oldElement = tagify.getTagElms()[1] })
+        await startEdit(t, page, 'zzz')
+        await page.keyboard.press('b')
+        await page.keyboard.press('Enter')
+        await t.expectTags('a', 'zzzb')
+
+        await t.run(tagify => tagify.removeTags(window.oldElement))
+        await t.settled(() => {})
         await t.expectTags('a', 'zzzb')
     })
 

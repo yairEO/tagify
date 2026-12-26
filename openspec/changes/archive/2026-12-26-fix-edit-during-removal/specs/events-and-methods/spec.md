@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: An edit does not stop an agreed removal
-A tag that `removeTags()` was asked to remove SHALL be removed once the `beforeRemoveTag` hook resolves, also when the user edited it before that, whatever its new text and however the edit ended. `remove` SHALL fire once, with the data that the last edit left. This SHALL hold for an edit that is still open when the hook resolves. A refused tag that Tagify takes back by itself SHALL stay when the user corrected it before the hook resolved, and SHALL go when the edit was cancelled.
+A tag that `removeTags()` was asked to remove SHALL be removed once the `beforeRemoveTag` hook resolves, also when the user edited it before that, whatever its new text and however the edit ended. `remove` SHALL fire once, with the data that the last edit left. This SHALL hold for an edit that is still open when the hook resolves. A refused tag that Tagify takes back by itself SHALL stay when the user corrected it before the hook resolved, and SHALL go when the edit was cancelled. `removeTags()` called with the old element of a refused tag, after an edit made the tag valid, SHALL leave the tag.
 
 #### Scenario: Confirmed without a change
 - **WHEN** the field holds the tags `a` and `b`, the × of `a` is clicked, `a` is double-clicked, Enter is pressed, and the hook then resolves
