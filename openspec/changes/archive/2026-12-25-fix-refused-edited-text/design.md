@@ -16,7 +16,7 @@ In select mode a refused edit that stays open (`editTags.keepInvalid`) is read a
 - **While a refused edit stays open, the element holds the data from before it.** Typing writes the text into that data, and `updateValueByDOMTags()` and mix mode save what they find there. Before this change the same tag was dropped with `tagTextProp`; keeping it without this would submit the refused text.
 - **The focus coming back to an edit that a refusal left open sets `state.editing` again.** Editing another tag had cleared it, so the corrected text was never validated or saved.
 - **A refused edit that is kept stores its data in `__preInvalidData`**, which `reCheckInvalidTags()` already looked for and nothing stored. Only such a tag has its text checked again: one refused when it was added is still judged by its `value`.
-- **In select mode `onEditTagBlur` brings the value back**, and `onFocusBlur` tells `addTags()` to make no refused tag of a text typed over the value (`keepSelected`). Both are needed: the second is the text typed right after a choice. The value is rendered again from its data with `replaceTag()`, without `edit:*` events and without taking the focus. A value that was refused itself has nothing to go back to, so its edit stays open.
+- **In select mode `onEditTagBlur` brings the value back**, and `onFocusBlur` tells `addTags()` to make no refused tag of a text typed over the value (`keepSelected`). Both are needed: the second is the text typed right after a choice. The value is rendered again from its data with `replaceTag()`, without `edit:*` events, without taking the focus, and before `invalid` fires, so that a listener can remove it or move the focus. A value that was refused itself has nothing to go back to, so its edit stays open.
 
 Rejected: having `validateTag()` check the text of every tag. Adding a tag has only ever checked its `value`, and a `pattern` for values would refuse the names.
 
@@ -50,6 +50,10 @@ Both were recommended to the maintainer, who then asked for the fix:
 The author read the fixes of these once more, and found that a refused text in the tag of `addEmptyTag()` would save an empty value. Fixed in `updateValueByDOMTags()`, with a test.
 
 An agent that did not write the change reviewed the last fixes after the pull request opened, and ran them in Chromium. Fixed, with a test each: an `invalid` listener that removes the selected value made the refused edit throw; after Tab a select field still counted as focused; a kept refused tag lost its own `class` and `title`.
+
+Another such agent reviewed those three fixes on 2026-12-26, in Chromium. Fixed, with a test each: a listener of `invalid` that emptied a select field and focused it left a field that did not know it had the focus; a listener that called `removeTags()` had no effect; and a second refusal in a row still lost the `class` and `title`. For the first two the selected value now comes back before `invalid` fires. Older, not changed: after a select edit that is accepted or unchanged, Tab leaves the field counting as focused (#1649).
+
+Two more such reviews read the fixes of those. They found that the restored `class` and `title` replaced what `transformTag` had set, that a tag refused when it was added lost its own, and two tests that did not always fail without the fix. All are corrected.
 
 Not changed: with a custom `tag` template whose root is a `<div>` or `<span>`, `extend()` turns the element saved for Escape into a plain object, so Escape cannot bring the tag back (#1640). A refused edit in select mode does not use that element.
 

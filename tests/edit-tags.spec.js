@@ -427,7 +427,9 @@ test.describe('with `tagTextProp`, an edited text that is refused', () => {
         await retype(t, 'Annz', 'bob')
         await page.keyboard.press('Enter')
 
+        await expect(editing(t)).toHaveCount(0)
         await expect(t.invalidTags).toHaveText(['bob'])
+        await expect(t.invalidTags).toHaveClass(/vip/)
         expect(await saved(t)).toEqual([['bob Robert'], ['bob Robert']])
 
         await t.run(tagify => { tagify.removeTags('bob') })
@@ -476,6 +478,17 @@ test.describe('with `tagTextProp`, an edited text that is refused', () => {
             await expect(t.original).toHaveValue(/"Annzzy".*"Bobby"/)
             await expect(editing(t)).toHaveCount(0)
         })
+
+    test('#1624 keeps the `class` of a tag that was refused when it was added too', async ({ mount, page }) => {
+        const t = await mount('<input value=\'[{"value":"bad","class":"vip"}]\'>', el => new Tagify(el, { blacklist: ['bad', 'worse'], keepInvalidTags: true, editTags: { keepInvalid: false } }))
+
+        await retype(t, 'bad', 'worse')
+        await page.keyboard.press('Enter')
+
+        await expect(editing(t)).toHaveCount(0)
+        await expect(t.invalidTags).toHaveText(['worse'])
+        await expect(t.invalidTags).toHaveClass(/vip/)
+    })
 
     test('#1624 is not looked for in a duplicate that was refused when it was added: it becomes valid by its `value`', async ({ mount }) => {
         const t = await mount('<input>', names, { keepInvalidTags: true, pattern: '^[0-9]$' })
