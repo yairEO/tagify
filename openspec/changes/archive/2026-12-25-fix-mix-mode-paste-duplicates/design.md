@@ -40,8 +40,13 @@ Second round, on the final code (2026-12-26): `tagify-review` by an agent that d
 - 5, fixed: whitelist data with nested arrays was put in the field as broken JSON (decision 3). The first round rated this 3, thinking only of values that hold `]]`.
 - 5, fixed: the requirement about the text after a tag promised more than the code does. It names `]]` only now.
 - 3, reassessed and recorded: `transformTag` now runs for a mention that `maxTags` refuses too, so `invalid` carries the changed data, as with `addTags()`.
-- 2, reassessed and recorded: with `dropdown.caseSensitive: true`, loading `[[a]] [[A]]` as plain values finds the whitelist item of the first only. On `next` the second was not a tag at all.
+- 2, reassessed and recorded: with `dropdown.caseSensitive: true`, `[[a]] [[A]]` as plain values finds the whitelist item of the first only: `filterListItems()` ignores the case when it leaves out the chosen items. On load the second was not a tag at all before; in a paste it had its data, but only text written by hand holds plain values.
 - 1, dropped: with `duplicates: true`, a source form pasted twice does not lose its whitelist data.
+
+`/code-review` once more, on those fixes:
+
+- 5, fixed: a mention between brackets, `[@aa]`, where `mixTagsAllowedAfter` allows `[`, was lost and left the key in the field. On `next` it leaves broken JSON. A separator stands around the key now.
+- 4, fixed: a `transformTag` that changes nested data of a pasted mention changed the whitelist item too. The data is a deep copy again.
 
 Older, the same on `next`, and not changed here: a `[[` at the end of a text is lost on load and paste; a saved tag whose data holds nested arrays breaks on load; a pasted `@AA` becomes the item `aa` with `dropdown.caseSensitive: true`.
 

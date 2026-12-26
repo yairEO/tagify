@@ -440,6 +440,7 @@ test.describe('in mix mode', () => {
         ['#1629 a mention repeated in one paste stays as it was pasted', '', 'end', '@aa @AA ', ['aa'], `${aa} @AA`, []],
         ['#1630 a mention pasted over the same selected tag becomes a tag', 'x [[aa]] y', 'all', 'x @aa y', ['aa'], `x ${aa} y`, []],
         ['the text after a pasted mention is kept when it holds the end of a source form', '', 'end', '@aa b]] c', ['aa'], `${aa} b]] c`, []],
+        ['a mention pasted between brackets becomes a tag between them', '', 'end', 'x [@aa] y', ['aa'], `x [${aa}] y`, [], { mixTagsAllowedAfter: null }],
         ['a pasted mention keeps whitelist data that holds nested arrays', '', 'end', '@dd ', ['dd'], '[[{"value":"dd","area":[[0,0],[5,5]],"prefix":"@"}]]', [], { whitelist: [{ value: 'dd', area: [[0, 0], [5, 5]] }] }],
     ].map(([title, html, caret, text, tags, field, refused, settings]) => [title, html, caret, text, tags, field, refused, { maxTags: Infinity, ...settings }])
 
@@ -465,6 +466,17 @@ test.describe('in mix mode', () => {
             expect((await t.events('invalid')).map(({ data, message }) => [data, message]))
                 .toEqual(refused.map(value => [{ value, prefix: '@' }, 'number of tags exceeded']))
         })
+
+    test('a `transformTag` that changes nested data of a pasted mention leaves the whitelist as it is', async ({ mount }) => {
+        const t = await mount('<textarea></textarea>', el => new Tagify(el, {
+            mode: 'mix', pasteAsTags: true, whitelist: [{ value: 'aa', meta: { n: 0 } }], transformTag: data => { data.meta && data.meta.n++ }
+        }))
+
+        await t.paste('@aa ')
+
+        await t.expectTags('aa')
+        expect(await t.run(tagify => [tagify.value[0].meta.n, tagify.settings.whitelist[0].meta.n])).toEqual([1, 0])
+    })
 
     test('when `transformTag` throws for the second of two pasted mentions, the selected text and tags stay, also in the value', async ({ mount, page }) => {
         const t = await mount('<textarea>x [[aa]] y</textarea>', el => new Tagify(el, {
