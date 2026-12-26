@@ -729,8 +729,8 @@ Tagify.prototype = {
             this.state.editing = false
 
         // update DOM
+        tagElm.__tagifyReplacedBy = newTagElm // see "removeTags" and "onFocusBlur"
         tagElm.parentNode.replaceChild(newTagElm, tagElm)
-        tagElm.__tagifyReplacedBy = newTagElm // see "removeTags"
         this.updateValueByDOMTags()
         return newTagElm
     },

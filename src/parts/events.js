@@ -302,7 +302,8 @@ export default {
                 if( _s.mode == 'select' ) {
                     if( this.value.length ) {
                         let firstTagNode = this.getTagElms()[0];
-                        text = this.trim(firstTagNode.textContent)
+                        // Chromium fires "focusout" while a focused tag is replaced: the text typed in it is dropped (#1639)
+                        text = firstTagNode.__tagifyReplacedBy ? '' : this.trim(firstTagNode.textContent)
                     }
 
                     // if nothing has changed (same display value), do not add a tag
@@ -1418,8 +1419,8 @@ export default {
                     if( hasValueToRevertTo ){
                         // revert the tag to how it was before editing
                         // replace current tag with original one (pre-edited one)
-                        tagElm.parentNode.replaceChild(tagElm.__tagifyTagData.__originalHTML, tagElm)
-                        tagElm.__tagifyReplacedBy = tagElm.__tagifyTagData.__originalHTML // see "removeTags"
+                        tagElm.__tagifyReplacedBy = tagElm.__tagifyTagData.__originalHTML // see "removeTags" and "onFocusBlur"
+                        tagElm.parentNode.replaceChild(tagElm.__tagifyReplacedBy, tagElm)
                     }
                     else
                         tagElm.remove()

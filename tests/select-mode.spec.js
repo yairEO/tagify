@@ -482,6 +482,38 @@ test.describe('keys pressed in another field, after the text of the value was ed
     })
 })
 
+test.describe('text typed over the selected value, which Chromium blurs while its tag is replaced', () => {
+    const typeInAnn = async (mount, page) => {
+        const t = await mount('<input value="Ann">', select, { whitelist: ['Ann', 'Bob'] })
+
+        await valueText(t).click()
+        await t.listReady()
+        await caretAtEndOfValue(t)
+        await page.keyboard.type('z')
+        await expect(valueText(t)).toHaveText('Annz')
+        await t.forgetEvents()
+        return t
+    }
+
+    test('#1639 is dropped by Escape', async ({ mount, page }) => {
+        const t = await typeInAnn(mount, page)
+
+        await page.keyboard.press('Escape')
+
+        await t.expectTags('Ann')
+        expect(await t.events('add', 'change')).toEqual([])
+    })
+
+    test('#1639 is dropped by replaceTag(), which sets the new value', async ({ mount, page }) => {
+        const t = await typeInAnn(mount, page)
+
+        await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[0], { value: 'Bob' }) })
+
+        await t.expectTags('Bob')
+        expect(await t.events('add')).toEqual([])
+    })
+})
+
 test('Shift+Tab from a field in the header of the list goes to the field before Tagify, and closes the list', async ({ mount, page }) => {
     const t = await mount('<input value="Ann">', el => new Tagify(el, {
         mode: 'select',
