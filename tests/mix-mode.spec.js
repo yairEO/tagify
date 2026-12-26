@@ -326,6 +326,20 @@ test.describe('methods', () => {
             await expect(t.original).toHaveValue(fieldValue(s, { zws: true }))
         })
 
+    // each row: the issue, what is text, and the saved text, whose only tag is "aa"
+    const textAround = [
+        ['#1654', 'a `]]` before the first tag', 'see array[0]] here [[{"value":"aa"}]] y'],
+        ['#1647', 'a `[[` right before a tag, and at the end,', 'x [[[[{"value":"aa"}]] array[['],
+    ]
+
+    for (const [issue, what, s] of textAround)
+        test(`${issue} ${what} stays text when the value is loaded`, async ({ mount }) => {
+            const t = await mount(`<textarea>${s}</textarea>`, el => new Tagify(el, { mode: 'mix' }))
+
+            await t.expectTags('aa')
+            await expect(t.original).toHaveValue(fieldValue(s, { zws: true }))
+        })
+
     // each row: the interpolators, the text, the values of its tags, and the field afterwards. The delimiter "," does not cut a tag
     const noTagData = [
         [['[[', ']]'], 'a [[null]] [[true]] [["homer"]] [[1]] b', ['null', 'true', '"homer"', '1'],

@@ -1320,8 +1320,11 @@ Tagify.prototype = {
                 mention = options?.mentions?.get(preInterpolated),
                 isDuplicate;
 
-            // For fragment mode: handle text before first tag
-            if( skipDOM && i == 0 && s1 ){
+            // the text before the first tag
+            if( i == 0 ){
+                if( !skipDOM )
+                    return escapeHTML(s1)
+
                 addText(s1)
                 return ''
             }
@@ -1362,7 +1365,7 @@ Tagify.prototype = {
                     return tagElm.outerHTML + escapeHTML(textAfter) //+ "&#8288;"  // put a zero-space at the end so the caret won't jump back to the start (when the last input's child element is a tag)
                 }
             }
-            else if(s1){
+            else {
                 if( skipDOM ){
                     if( mention && maxTagsReached && !isDuplicate )
                         options.refused.push( tagData )
@@ -1371,10 +1374,8 @@ Tagify.prototype = {
                     addText(mention ? mention.text + textAfter : mixTagsInterpolator[0] + s1)
                     return ''
                 }
-                return escapeHTML(i ? mixTagsInterpolator[0] + s1 : s1)
+                return escapeHTML(mixTagsInterpolator[0] + s1)
             }
-
-            return ''
         }).join('')
 
         if( skipDOM )
