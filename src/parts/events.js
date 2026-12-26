@@ -929,9 +929,12 @@ export default {
             // the dropdown must be shown only after this event has been triggered, so an implementer could
             // dynamically change the whitelist.
             this.state.mixMode.isListPending = showSuggestions
+            const lastUpdate = this.debouncedUpdateTimeout
             setTimeout(()=>{
                 this.state.mixMode.isListPending = false
-                this.update({withoutChangeEvent:true})
+                // a later update has saved this key already, and this one would cancel its "change" and "remove" (#1644)
+                if( this.debouncedUpdateTimeout == lastUpdate )
+                    this.update({withoutChangeEvent:true})
                 this.trigger('input', extend({}, this.state.tag, {textContent:this.DOM.input.textContent}))
 
                 if( this.state.tag || lastTag )
