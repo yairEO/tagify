@@ -326,6 +326,22 @@ test.describe('methods', () => {
             await expect(t.original).toHaveValue(fieldValue(s, { zws: true }))
         })
 
+    // each row: the interpolators, the text, the values of its tags, and the field afterwards. The delimiter "," does not cut a tag
+    const noTagData = [
+        [['[[', ']]'], 'a [[null]] [[true]] [["homer"]] [[1]] b', ['null', 'true', '"homer"', '1'],
+            'a [[{"value":"null","id":7}]] [[{"value":"true"}]] [[{"value":"\\"homer\\""}]] [[{"value":"1"}]] b'],
+        [['{{', '}}'], '{{[1,2]}} {{a, b}} c', ['[1,2]', 'a, b'], '{{{"value":"[1,2]"}}} {{{"value":"a, b"}}} c'],
+    ]
+
+    for (const [mixTagsInterpolator, s, tags, field] of noTagData)
+        test(`#1657 the text "${s}" is loaded with tags of the same text`, async ({ mount }) => {
+            const t = await mount(`<textarea>${s}</textarea>`,
+                (el, mixTagsInterpolator) => new Tagify(el, { mode: 'mix', mixTagsInterpolator, delimiters: ',', whitelist: [{ value: 'null', id: 7 }] }), mixTagsInterpolator)
+
+            await t.expectTags(...tags)
+            await expect(t.original).toHaveValue(fieldValue(field, { zws: true }))
+        })
+
     test('removeAllTags() clears the text too, and fires one "change"', async ({ mount }) => {
         const t = await mount('<textarea>hello [[a]] and [[b]] end</textarea>', el => new Tagify(el, { mode: 'mix' }))
 
