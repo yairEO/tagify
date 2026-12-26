@@ -193,6 +193,18 @@ export default {
                 isFocused = e.type == 'focusin',
                 lostFocus = e.type == 'focusout';
 
+            // the user went on to the input: a refused edit stays open, but a chosen suggestion is not for its tag (#1670).
+            // Back in that tag, its "focus" listener sets the state again (see `editTag`)
+            if( isFocused && e.target === this.DOM.input && this.state.editing ){
+                const tagElm = this.state.editing.scope
+
+                this.state.editing = false
+
+                // Firefox leaves the caret in the tag when no click places it, and in mix mode the typing would go on there
+                if( tagElm.contains(getCaretRange(this.DOM.scope)?.startContainer) )
+                    placeCaretAfterNode(tagElm)
+            }
+
             // a click on the padding or the edge focuses `<tags>` itself, which hands the focus on to the input at once
             if( e.target === this.DOM.scope && _s.focusable && _s.mode != 'select' && _s.mode != 'mix' ){
                 isFocused && this.DOM.input.focus()
@@ -457,6 +469,7 @@ export default {
                 text = target.textContent,
                 s = this.trim(text),
                 isInField = isFieldInTag.call(this, target),
+                isInEdit = this.state.editing?.input?.contains(target),
                 // and the node before the caret, when the caret is between two children of an element (#1482)
                 selection = window.getSelection(),
                 nodeBeforeCaret = selection.isCollapsed && selection.anchorNode?.nodeType == 1 ? selection.anchorNode.childNodes[selection.anchorOffset - 1] : null;
@@ -501,7 +514,7 @@ export default {
 
                             case 'Delete':
                             case 'Backspace' : {
-                                if( this.state.editing ) return
+                                if( isInEdit || this.state.editing ) return
 
                                 var sel = document.getSelection(),
                                     deleteKeyTagDetected = e.key == 'Delete' && sel.anchorOffset == (sel.anchorNode.length || 0),
@@ -516,7 +529,7 @@ export default {
                                     firstTextNodeBeforeTag;
 
                                 if( _s.backspace == 'edit' && isCaretAfterTag ){
-                                    tagBeforeCaret = sel.anchorNode.nodeType == 1 ? null : sel.anchorNode.previousElementSibling;
+                                    tagBeforeCaret = sel.anchorNode.nodeType == 1 ? (nodeBeforeCaret?.classList?.contains(_s.classNames.tagEditing) ? nodeBeforeCaret : null) : sel.anchorNode.previousElementSibling;
                                     setTimeout(this.editTag.bind(this), 0, tagBeforeCaret); // timeout is needed to the last cahacrter in the edited tag won't get deleted
                                     e.preventDefault() // needed so the tag elm won't get deleted
                                     return;
@@ -623,6 +636,7 @@ export default {
                                 if( listHandlesEnter ) return
                                 this.state.tag = null // what was typed after the pattern stays text
                                 this.state.mixMode.matchedPatternCount = 0 // the new line has none yet
+                                if( isInEdit ) return // Enter ends the edit of a tag: a line break there stays in a refused one (#1641)
                                 // https://stackoverflow.com/a/72279112/104380
                                 let selection = window.getSelection();
                                 let range = selection.getRangeAt(0);

@@ -560,6 +560,13 @@ Tagify.prototype = {
             isValid = true,
             isSelectMode = _s.mode == 'select'
 
+        // a refused edit is still open: go on with it. Started again, Escape would bring back the refused text (#1670)
+        if( tagElm.classList.contains(_s.classNames.tagEditing) ){
+            editableElm.focus()
+            this.setRangeAtStartEnd(false, editableElm)
+            return this
+        }
+
         // select mode is a bit different as clicking the tagify's content once will get into edit-mode if a value
         // is already selected, and there cannot be a dropdown already open at this point.
         !isSelectMode && this.dropdown.hide()
