@@ -6,5 +6,7 @@ Planned and applied in one session, so no applier was used.
 - [x] 1.2 Fix `parseMixTags()`. Verify: they pass in Chromium, Firefox and WebKit.
 - [x] 1.3 Update the skill `tagify-internals`.
 - [x] 1.4 Have the diff reviewed with `/code-review`, the ponytail review and `tagify-review`, the last by an agent that did not write the change. (2026-12-26: `design.md`, "Review".)
-- [ ] 1.5 Run the suite in the three engines, against the build, and the fuzz tests.
-- [ ] 1.6 Open the pull request into `next`, and read its CI run.
+- [x] 1.5 Run the suite in the three engines, against the build, and the fuzz tests. (2026-12-26, on CI: chromium 1,596 passed, firefox 786 + 807, webkit 782 + 795, dist 1,547, fuzz 5; none flaky.)
+- [x] 1.6 Open the pull request into `next`, and read its CI run. (#1662.)
+
+The line for the release notes is in the description of #1662, for the maintainer to confirm or change with the merge. Not confirmed when this change was archived.
