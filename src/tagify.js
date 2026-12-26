@@ -1521,13 +1521,15 @@ Tagify.prototype = {
      * @returns {String} - Text with a key in the place of each matched item, wrapped in mixTagsInterpolator
      */
     convertPastedTextToMixTags( text, charBefore, mentions ){
-        const { pattern, whitelist, mixTagsInterpolator, tagTextProp } = this.settings
+        const { pattern, whitelist, mixTagsInterpolator, tagTextProp, dropdown } = this.settings
 
         if( !pattern || !whitelist?.length )
             return text
 
         // Extract all possible prefix patterns (e.g., [@, #] from /@|#/)
         const prefixPatterns = pattern.source ? pattern.source.split('|') : [pattern]
+
+        const matchKey = value => dropdown.caseSensitive ? value : value.toLowerCase()
 
         // Build a mapping of prefix -> whitelist items
         const prefixWhitelistMap = {}
@@ -1551,7 +1553,7 @@ Tagify.prototype = {
                 return {
                     originalItem: item,
                     value: textValue,
-                    searchValue: textValue.toLowerCase()
+                    searchValue: matchKey(textValue)
                 }
             })
             // Sort by length (longest first) for greedy matching
@@ -1584,10 +1586,10 @@ Tagify.prototype = {
                 const itemValue = item.value
                 const itemLength = itemValue.length
 
-                // Extract the same length from text after prefix (case-insensitive comparison)
+                // Extract the same length from text after prefix
                 const textSegment = textAfterPrefix.slice(0, itemLength)
 
-                if( textSegment.toLowerCase() === item.searchValue ){
+                if( matchKey(textSegment) === item.searchValue ){
                     // Check if this match ends at a valid boundary or end of text
                     const charAfterMatch = textAfterPrefix[itemLength]
 
