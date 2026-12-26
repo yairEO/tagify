@@ -321,10 +321,14 @@ export default {
                 isBelong = withinTag && this.DOM.scope.contains(focusedElm),
                 isInputNode = focusedElm === this.DOM.input,
                 isReadyOnlyTag = isBelong && focusedElm.hasAttribute('readonly'),
+                // "hasFocus" may still be set: after an edit that Enter ended, a listener may focus another field (#1649).
+                // Not any element: <body>, or a box around the field, gets the focus when the focused element is gone
+                isInOtherField = focusedElm.matches('input, textarea, select, button, [contenteditable]')
+                    && !this.DOM.scope.contains(focusedElm) && !this.DOM.dropdown?.contains(focusedElm),
                 tagText = this.DOM.scope.querySelector(this.settings.classNames.tagTextSelector),
                 nextTag;
 
-            if( !this.state.hasFocus && (!isBelong || isReadyOnlyTag) || isInputNode ) return;
+            if( !this.state.hasFocus && (!isBelong || isReadyOnlyTag) || isInputNode || isInOtherField ) return;
 
             var targetIsRemoveBtn = focusedElm.matches(_s.classNames.tagXSelector),
                 isLocked = _s.readonly || _s.disabled; // its tags still get the focus with "a11y.focusableTags"
@@ -1245,6 +1249,13 @@ export default {
             if( !this.state.editing )
                 return;
 
+            // the end of the edit replaces the tag, and then "focusout" does not reach the field: what it does is done here (#1649).
+            // Not after Enter, which moves the focus to no other element: Tab then goes on from the field
+            if( e.relatedTarget && !this.DOM.scope.contains(e.relatedTarget) && !this.DOM.dropdown?.contains(e.relatedTarget) ){
+                this.state.hasFocus = false
+                this.dropdown.hide()
+            }
+
             if( !this.state.hasFocus )
                 this.toggleFocusClass()
 
@@ -1320,11 +1331,6 @@ export default {
 
                 if( isSelected ){
                     tagElm = this.replaceTag(tagElm, originalData)
-
-                    // "focusout" does not reach the field once the tag is replaced, so what it does is done here
-                    if( !this.DOM.scope.contains(e.relatedTarget) )
-                        this.toggleFocusClass(this.state.hasFocus = false)
-
                     this.dropdown.hide()
                 }
 

@@ -1009,6 +1009,31 @@ test.describe('accessibility', () => {
             expect(await t.events('add', 'edit:start')).toEqual([])
         })
 
+    test('the list takes keys again after a suggestion was chosen with a slow click, during an edit, and a `suggestionClick` hook that waits', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, {
+            whitelist: ['b', 'c', 'd'],
+            dropdown: { enabled: 0 },
+            hooks: { suggestionClick: () => new Promise(resolve => setTimeout(resolve)) },
+        }))
+
+        await t.tag('a').dblclick()
+        await t.listReady()
+        await t.suggestion('b').hover()
+        await page.mouse.down()
+        await t.expectTags('a', 'b')
+        await expect(t.dropdown).toHaveCount(0)
+        await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible || tagify.state.actions.selectOption)).toBeFalsy()
+        await page.mouse.up()
+        await page.mouse.move(0, 0) // a pointer over the list that opens would highlight another suggestion
+
+        await t.forgetEvents()
+        await page.keyboard.press('ArrowDown')
+        await t.listReady()
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('Enter')
+        await expect(t.tags).toHaveCount(3)
+    })
+
     // a field with the tags `a`, `b` and `c`, focusable, inside a shadow root
     const mountInShadowRoot = (mount, settings) => mount('<div id="host"></div>', (el, settings) => {
         const root = document.querySelector('#host').attachShadow({ mode: 'open' }),
