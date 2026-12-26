@@ -263,6 +263,62 @@ export function getCaretGlobalPosition( scope ){
 }
 
 /**
+ * in mix-mode, splits a text at its tags. The data of a tag may hold the interpolators itself, as nested arrays do ("[[")
+ * @param {String} s - ex. 'a [[{"value":"b"}]] c'
+ * @param {Array} interpolators - the setting "mixTagsInterpolator"
+ * @returns {Array} the text before the first tag, then for each tag its content and the text after it: [['a '], ['{"value":"b"}', ' c']]
+ */
+export function splitMixText( s, [start, end] ){
+    var parts = [],
+        textStart = 0,
+        brokenTags = 0,
+        i = 0,
+        addText = text => text.split(start).forEach((part, n) => {
+            if( n || !parts.length )
+                parts.push(part.split(end))
+            else
+                parts.at(-1).push(part)
+        })
+
+    // shortcut: after 100 broken tags the rest is split as before, since reading each to the end of the text froze the page. Read all in one pass if real texts hold more
+    while( brokenTags < 100 && (i = s.indexOf(start + '{', i)) > -1 ){
+        const json = getTagJSON(s.slice(i + start.length), end)
+
+        if( json ){
+            addText(s.slice(textStart, i))
+            parts.push([json])
+            i = textStart = i + start.length + json.length + end.length
+        }
+        else {
+            i++
+            brokenTags++
+        }
+    }
+
+    addText(s.slice(textStart))
+
+    return parts
+}
+
+// the JSON object at the start of a text, if "end" follows it. Not a regular expression, which overflows the stack on a very long string
+function getTagJSON( s, end ){
+    for( let i = 0, depth = 0, inString; i < s.length; i++ ){
+        if( s[i] == '\\' ) i++
+        else if( s[i] == '"' ) inString = !inString
+        else if( inString ) continue
+        else if( s[i] == '{' ) depth++
+        else if( s[i] == '}' && !--depth ){
+            if( !s.startsWith(end, i + 1) ) return
+
+            try{
+                JSON.parse(s = s.slice(0, i + 1)) // broken data may reach over the tags after it
+                return s
+            } catch(err){ return }
+        }
+    }
+}
+
+/**
  * Injects content (either string or node) at the current the current (or specificed) caret position
  * @param {content} string/node
  * @param {range} Object (optional, a range other than the current window selection)
