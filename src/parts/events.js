@@ -1296,6 +1296,13 @@ export default {
                 }
             )
 
+            // a kept tag whose last edit was refused: what the refusal wrote into its data is no part of this edit
+            if( originalData.__preInvalidData )
+                ['title', 'class', 'aria-invalid', '__preInvalidData'].forEach(prop => {
+                    const own = originalData.__preInvalidData[prop]
+                    own ? newTagData[prop] = own : delete newTagData[prop]
+                })
+
             // pass through optional transformer defined in settings
             _s.transformTag.call(this, newTagData, originalData)
 
@@ -1306,28 +1313,24 @@ export default {
             isValid = hasMaxTags && originalData.__isValid !== true ? hasMaxTags : this.validateEditedTag(newTagData)
             newTagData.__isValid = isValid // the text alone was checked before
 
-            if( _s.keepInvalidTags && (isValid === true || !isAllowed(originalData)) ){
-                // cleaup any previous leftovers if the tag was invalid
-                delete newTagData.title
-                delete newTagData["aria-invalid"]
-                delete newTagData.__preInvalidData
-                delete newTagData.class
-            }
-
             if( isValid !== true ){
-                this.trigger("invalid", { data:newTagData, tag:tagElm, message:isValid })
+                // a select field shows the value it holds: the selected one comes back (#1624). Before the event, so that its
+                // listeners find the field as it will be, and can remove the value or move the focus
+                const isSelected = _s.mode == 'select' && isAllowed(originalData)
 
-                // a select field shows the value it holds: the selected one comes back (#1624)
-                if( _s.mode == 'select' && isAllowed(originalData) ){
-                    tagElm.parentNode && this.replaceTag(tagElm, originalData) // a listener of "invalid" may have removed it
+                if( isSelected ){
+                    tagElm = this.replaceTag(tagElm, originalData)
 
                     // "focusout" does not reach the field once the tag is replaced, so what it does is done here
                     if( !this.DOM.scope.contains(e.relatedTarget) )
                         this.toggleFocusClass(this.state.hasFocus = false)
 
                     this.dropdown.hide()
-                    return
                 }
+
+                this.trigger("invalid", { data:newTagData, tag:tagElm, message:isValid })
+
+                if( isSelected ) return
 
                 // stay in edit-mode until corrected or reverted by presssing esc. Until then the data of the tag is what it was:
                 // typing wrote the refused text into it, and the next change of another tag would save that
@@ -1342,6 +1345,13 @@ export default {
                 else
                     // revert back if not specified to keep
                     newTagData = originalData
+            }
+
+            else if( _s.keepInvalidTags ){
+                // cleaup any previous leftovers if the tag was invalid
+                delete newTagData.title
+                delete newTagData["aria-invalid"]
+                delete newTagData.class
             }
 
             // tagElm.classList.toggle(_s.classNames.tagInvalid, true)

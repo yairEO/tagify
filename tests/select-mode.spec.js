@@ -1347,17 +1347,34 @@ test.describe('text typed over the selected value and refused', () => {
             await expect(t.original).toHaveValue('[{"value":"1","name":"Ann"}]')
         })
 
-    test('#1624 is no error when a listener of "invalid" removes the value', async ({ mount, page }) => {
-        const t = await mount('<input value="Ann"><button id="outside">outside</button>', people, { tagTextProp: 'value' })
+    // each row: what the listener calls
+    for (const method of ['removeAllTags', 'removeTags'])
+        test(`#1624 lets a listener of "invalid" remove the value with ${method}() and focus the input`, async ({ mount, page }) => {
+            const t = await mount('<input value="Ann">', people, { tagTextProp: 'value', whitelist: ['Ann', 'Bob'] })
 
-        await t.run(tagify => { tagify.on('invalid', () => tagify.removeAllTags()) })
-        await valueText(t).click()
-        await typeAtEnd(t, 'z')
-        await page.locator('#outside').click()
+            await t.run((tagify, method) => {
+                const focus = () => tagify.DOM.input.focus()
 
-        // the `page` fixture fails the test on an uncaught error
-        await t.expectTags()
-    })
+                // the input is hidden until the value is removed, which removeTags() does later
+                tagify.on('invalid', () => {
+                    const removing = tagify[method]()
+                    method == 'removeTags' ? removing.then(focus) : focus()
+                })
+            }, method)
+            await valueText(t).click()
+            await typeAtEnd(t, 'z')
+            await page.keyboard.press('Enter')
+            await t.expectTags()
+
+            // the field knows that it has the focus: the list reacts to the keys
+            await expect(t.input).toBeFocused()
+            await page.keyboard.type('B')
+            await expect(t.suggestion('Bob')).toBeVisible()
+            await t.listReady()
+            await page.keyboard.press('ArrowDown')
+            await page.keyboard.press('Enter')
+            await t.expectTags('Bob')
+        })
 
     test('#1624 stays open for correction when the value was refused before the edit too', async ({ mount, page }) => {
         const t = await mount('<input><button id="outside">outside</button>', people, { tagTextProp: 'value', whitelist: [], pattern: '^[0-9]+$' })
