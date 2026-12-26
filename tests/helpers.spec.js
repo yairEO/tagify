@@ -341,6 +341,14 @@ test('parseHTML() gives the first element of the markup, outside the document', 
     await expect.poll(() => page.evaluate(() => window.__xss)).toBeUndefined()
 })
 
+// without its limit this takes minutes: every broken tag is read to the end of the text
+test('#1646 splitMixText() does not freeze the page on a long text of broken tags', async ({ page }) => {
+    const parts = await page.evaluate(() => import('/src/parts/helpers.js').then(({ splitMixText }) =>
+        splitMixText('[[{"'.repeat(250000), ['[[', ']]']).length))
+
+    expect(parts).toBe(250001)
+})
+
 test('logger.log() and logger.warn() print with the prefix "[Tagify]:", and print nothing when `window.TAGIFY_DEBUG` is false', async ({ page }) => {
     // each row: the value of window.TAGIFY_DEBUG ('unset': not set at all), and whether the logger prints
     const cases = [
