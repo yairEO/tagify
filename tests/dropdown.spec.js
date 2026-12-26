@@ -1168,6 +1168,34 @@ test.describe('what the list holds', () => {
         await expect(t.suggestion('b')).not.toHaveClass(selected)
     })
 
+    // a field with the tag "aa", and a whitelist whose items differ only in case
+    const twoCases = (el, dropdown) => new Tagify(el, {
+        whitelist: [{ value: 'aa', id: 1 }, { value: 'AA', id: 2 }],
+        dropdown: { enabled: 0, caseSensitive: true, fuzzySearch: false, ...dropdown },
+    })
+
+    test('#1658 with `caseSensitive`, an item that differs from a tag only in case is listed, and added with its data', async ({ mount }) => {
+        const t = await mount('<input value="aa">', twoCases)
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveText(['AA'])
+
+        await t.type('AA')
+        await t.press('Enter')
+
+        await t.expectTags('aa', 'AA')
+        expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'aa', id: 1 }, { value: 'AA', id: 2 }])
+    })
+
+    test('#1658 with `caseSensitive` and `includeSelectedTags`, only the item of the case of the tag is marked as selected', async ({ mount }) => {
+        const t = await mount('<input value="aa">', twoCases, { includeSelectedTags: true })
+
+        await t.input.click()
+
+        await expect(t.suggestions).toHaveText(['aa', 'AA'])
+        await expect(t.dropdown.locator(sel.dropdownItemSelected)).toHaveText(['aa'])
+    })
+
     // each row: how the list is opened, and the `enabled` it needs
     const openings = [
         ['on focus', 0, t => t.input.click()],

@@ -70,7 +70,7 @@ export default {
         var _s = this.settings;
 
         return `<div ${this.getAttributes(item)}
-                    class='${_s.classNames.dropdownItem} ${this.isTagDuplicate(item.value) ? _s.classNames.dropdownItemSelected: ""} ${item.class || ""}'
+                    class='${_s.classNames.dropdownItem} ${this.isTagDuplicate(item.value, _s.dropdown.caseSensitive) ? _s.classNames.dropdownItemSelected: ""} ${item.class || ""}'
                     tabindex="0"
                     role="option">${item.mappedValue || (_s.dropdown.escapeHTML ? escapeHTML(item.value + "") : item.value)}</div>`
     },
