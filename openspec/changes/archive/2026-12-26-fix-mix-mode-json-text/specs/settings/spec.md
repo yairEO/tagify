@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: `delimiters: null` splits nothing
-With `delimiters: null`, which is the default in mix mode, a text SHALL become one tag, whole, also when it holds the word "null".
+With `delimiters: null`, which is the default in mix mode, or an empty string, a text SHALL become one tag, whole, also when it holds the word "null".
 
 #### Scenario: The word "null" in a value
 - **WHEN** the setting is `delimiters: null` and `addTags('a,null b')` is called

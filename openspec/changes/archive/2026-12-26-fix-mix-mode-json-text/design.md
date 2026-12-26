@@ -41,6 +41,17 @@ Second round, on the final code of `src/` (2026-12-26). `/code-review`: no findi
 - 1, no action: with `delimiters: ''`, which the README does not list, several refused values go back to the input joined without a separator, as before.
 - 1, no action: decisions 3 and 4 go beyond #1657. Without them the texts that no longer throw would lose a part or their whitelist data.
 
+## Can the tests fail?
+
+Each condition of the fix was taken out or weakened on its own, in Chromium (2026-12-26). At least one new test failed every time, with the wrong result that the condition prevents:
+
+- without `isObject()`, or with a check for `null` only, or one that lets arrays through: the constructor throws, or a tag is `undefined`;
+- with the text of a tag split at the `delimiters`: the tags `[1` and `a`;
+- with `split(null)`: the tag `able`, and `[[null]]` without its `id`; with `split('')`: single letters. The second had no test at first, so one was added;
+- without the check in `onInput()`: typing `nullish x` gives the tags `null` and `ish x`.
+
+Only `[[1]]`, in the first `#1657` test, guards what worked before.
+
 ## Open Questions
 
 None.
