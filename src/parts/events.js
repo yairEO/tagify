@@ -1327,13 +1327,6 @@ export default {
                 }
             )
 
-            // a kept tag whose last edit was refused: what the refusal wrote into its data is no part of this edit
-            if( originalData.__preInvalidData )
-                ['title', 'class', 'aria-invalid', '__preInvalidData'].forEach(prop => {
-                    const own = originalData.__preInvalidData[prop]
-                    own ? newTagData[prop] = own : delete newTagData[prop]
-                })
-
             // pass through optional transformer defined in settings
             _s.transformTag.call(this, newTagData, originalData)
 
@@ -1367,17 +1360,10 @@ export default {
                 }
 
                 if( _s.keepInvalidTags )
-                    newTagData.__preInvalidData = extend({}, newTagData, {__isValid: true}) // for when it becomes valid
+                    newTagData.__preInvalidData = true // see "reCheckInvalidTags"
                 else
                     // revert back if not specified to keep
                     newTagData = originalData
-            }
-
-            else if( _s.keepInvalidTags ){
-                // cleaup any previous leftovers if the tag was invalid
-                delete newTagData.title
-                delete newTagData["aria-invalid"]
-                delete newTagData.class
             }
 
             // tagElm.classList.toggle(_s.classNames.tagInvalid, true)

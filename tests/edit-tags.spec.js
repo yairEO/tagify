@@ -490,6 +490,55 @@ test.describe('with `tagTextProp`, an edited text that is refused', () => {
         await expect(t.invalidTags).toHaveClass(/vip/)
     })
 
+    test('#1642 with `keepInvalidTags` a duplicate corrected by an edit keeps its `class` and `title`', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, { keepInvalidTags: true }))
+
+        await t.run(tagify => { tagify.addTags([{ value: 'a', class: 'vip', title: 'The boss' }]) })
+        await t.invalidTags.dblclick()
+        await page.keyboard.type('b')
+        await page.keyboard.press('Enter')
+
+        await expect(t.invalidTags).toHaveCount(0)
+        await expect.poll(() => t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'a' }, { value: 'ab', class: 'vip', title: 'The boss' }])
+    })
+
+    test('#1642 is not saved when the duplicate it is typed in becomes valid: the tag is as before the edit', async ({ mount, page }) => {
+        const t = await mount(ANN, names, { blacklist: ['Annz'], keepInvalidTags: true })
+
+        await t.run(tagify => { tagify.addTags([{ value: '1', name: 'Ann' }]) })
+        await t.invalidTags.dblclick()
+        await page.keyboard.type('z')
+        await expect(editing(t)).toHaveText('Annz')
+        await t.run(tagify => { tagify.removeTags('1') })
+
+        await expect(t.tags).toHaveText(['Ann'])
+        await expect(t.invalidTags).toHaveCount(0)
+        await expect(editing(t)).toHaveCount(0)
+        expect(await saved(t)).toEqual([['1 Ann'], ['1 Ann']])
+    })
+
+    // each row: when the edit ends, the tags, which one is edited, and the keys pressed in it
+    for (const [when, field, index, keys] of [
+        ['after typing', 'a,b', 0, ['Backspace', 'b']],
+        ['before typing', 'b,b', 1, []],
+    ])
+        test(`#1642 a duplicate whose edit \`replaceTag()\` ends ${when} stays refused, and is saved once it is no duplicate any more`, async ({ mount, page }) => {
+            const t = await mount('<input>', el => new Tagify(el, { keepInvalidTags: true }))
+
+            await t.run((tagify, field) => { tagify.addTags(field) }, field)
+            await t.tags.nth(index).dblclick()
+            for (const key of keys) await page.keyboard.press(key)
+            await t.run((tagify, index) => { tagify.replaceTag(tagify.getTagElms()[index]) }, index)
+
+            await expect(editing(t)).toHaveCount(0)
+            await expect(t.invalidTags).toHaveText(['b'])
+            await t.run((tagify, index) => { tagify.removeTags(tagify.getTagElms()[1 - index]) }, index)
+
+            await expect(t.tags).toHaveCount(1)
+            await expect(t.invalidTags).toHaveCount(0)
+            await t.expectTags('b')
+        })
+
     test('#1624 is not looked for in a duplicate that was refused when it was added: it becomes valid by its `value`', async ({ mount }) => {
         const t = await mount('<input>', names, { keepInvalidTags: true, pattern: '^[0-9]$' })
 
