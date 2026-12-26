@@ -1081,6 +1081,79 @@ test.describe('accessibility', () => {
         await t.expectTags('a', 'b')
     })
 
+    test('#1633 with the list open, Backspace in a field of its own inside a tag deletes a character there and removes no tag', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b,c">', el => new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0 } }))
+        await t.run(tagify => { tagify.getTagElms()[0].append(Object.assign(document.createElement('input'), { className: 'qty' })) })
+
+        await t.tag('a').locator('.qty').click()
+        await t.listReady()
+        await page.keyboard.type('12')
+        await page.keyboard.press('Backspace')
+
+        await expect(t.tag('a').locator('.qty')).toHaveValue('1')
+        expect(await t.events('remove')).toEqual([])
+        await t.expectTags('a', 'b', 'c')
+    })
+
+    // each row: where Backspace is pressed, the action that puts the focus there, and the first tag after it
+    const places = [
+        ['a field of its own inside a tag', t => t.tag('aa').locator('.qty').click(), 'aa'],
+        ['the text of a tag that is edited', t => t.tag('aa').locator(sel.tagText).dblclick(), 'a'],
+    ]
+
+    for (const [where, enter, first] of places)
+        test(`#1633 with the list open, Backspace in ${where} removes no tag when the focus moves to the input before \`beforeKeyDown\` answers`, async ({ mount, page }) => {
+            const t = await mount('<input value="aa,b,c">', el => {
+                window.answers = []
+                return new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0 }, hooks: { beforeKeyDown: () => new Promise(resolve => window.answers.push(resolve)) } })
+            })
+            await t.run(tagify => { tagify.getTagElms()[0].append(Object.assign(document.createElement('input'), { className: 'qty' })) })
+
+            await enter(t)
+            await t.listReady()
+            await page.keyboard.press('Backspace')
+            await t.input.focus()
+            expect(await page.evaluate(() => window.answers.splice(0).map(answer => answer()).length)).toBe(1) // the list saw the key
+
+            expect(await t.events('remove')).toEqual([])
+            await t.expectTags(first, 'b', 'c')
+        })
+
+    test('with the list open and `backspace: "edit"`, a second Backspace before `beforeKeyDown` answers starts no second edit', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => {
+            window.answers = []
+            return new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0 }, backspace: 'edit', hooks: { beforeKeyDown: () => new Promise(resolve => window.answers.push(resolve)) } })
+        })
+
+        await t.input.click()
+        await t.listReady()
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press('Backspace')
+        const answered = await page.evaluate(() => window.answers.length) // the input and the list ask for each key
+
+        for (let i = 0; i < answered; i++) {
+            await page.evaluate(() => window.answers.shift()())
+            await t.settled(() => {}) // the edit starts from a timer
+        }
+
+        expect(answered).toBe(4)
+        expect(await t.events('edit:start')).toHaveLength(1)
+    })
+
+    test('with the list open, Backspace in the empty input of a Tagify inside a tag of another Tagify removes the tag before it', async ({ mount, page }) => {
+        const t = await mount('<input value="outer">', el => {
+            const outer = new Tagify(el)
+            const inner = outer.getTagElms()[0].appendChild(Object.assign(document.createElement('input'), { value: 'a,b' }))
+            return new Tagify(inner, { whitelist: ['x', 'y'], dropdown: { enabled: 0 } })
+        })
+
+        await t.input.focus()
+        await t.listReady()
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags('a')
+    })
+
     test('with `a11y.focusableTags`, holding Enter on the focused × button of a tag removes it and starts no edit of the next tag', async ({ mount, page }) => {
         const t = await mount('<input value="a,b,c">', el => new Tagify(el, { a11y: { focusableTags: true } }))
 
