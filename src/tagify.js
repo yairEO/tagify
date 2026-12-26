@@ -1279,6 +1279,8 @@ Tagify.prototype = {
         var {mixTagsInterpolator, duplicates, transformTag, enforceWhitelist, maxTags, tagTextProp, dropdown} = this.settings,
             skipDOM = options?.skipDOM,
             fragment = skipDOM ? document.createDocumentFragment() : null,
+            // without the separators of "convertPastedTextToMixTags"
+            addText = text => text && fragment.append(text.replace(/\0/g, '')),
             tagsDataSet = [];
 
         // the text replaces the whole content: the tags from before are not duplicates of its tags
@@ -1299,7 +1301,7 @@ Tagify.prototype = {
 
             // For fragment mode: handle text before first tag
             if( skipDOM && i == 0 && s1 ){
-                fragment.appendChild(document.createTextNode(s1))
+                addText(s1)
                 return ''
             }
 
@@ -1331,10 +1333,7 @@ Tagify.prototype = {
 
                 if( skipDOM ){
                     fragment.appendChild(tagElm)
-                    // Add text after tag
-                    if( textAfter ){
-                        fragment.appendChild(document.createTextNode(textAfter))
-                    }
+                    addText(textAfter)
                     return ''
                 }
                 else {
@@ -1348,7 +1347,7 @@ Tagify.prototype = {
                         options.refused.push( tagData )
 
                     // Invalid tag - add it back as the text that was pasted
-                    fragment.appendChild(document.createTextNode(mention ? mention.text + textAfter : mixTagsInterpolator[0] + s1))
+                    addText(mention ? mention.text + textAfter : mixTagsInterpolator[0] + s1)
                     return ''
                 }
                 return escapeHTML(i ? mixTagsInterpolator[0] + s1 : s1)
@@ -1501,10 +1500,13 @@ Tagify.prototype = {
                 if( isValid === true ){
                     const end = afterPrefixIndex + matchedLength,
                         // not the data itself, which may hold the interpolator, as nested arrays do ("[[")
-                        key = `mention\0${mentions.size}`
+                        key = `mention${mentions.size}\0`,
+                        // a copy, so that "transformTag" cannot change the whitelist
+                        data = JSON.parse(JSON.stringify(tagData))
 
-                    mentions.set(key, { tagData, text: text.slice(startIndex, end) })
-                    replacements.push({ start: startIndex, end, replacement: mixTagsInterpolator.join(key) })
+                    mentions.set(key, { tagData: data, text: text.slice(startIndex, end) })
+                    // "\0" separates it from a "[" or "]" next to it
+                    replacements.push({ start: startIndex, end, replacement: `\0${mixTagsInterpolator.join(key)}\0` })
                 }
             }
         }
