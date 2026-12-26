@@ -1289,6 +1289,69 @@ test.describe('accessibility', () => {
             expect(await t.tags.locator('.qty').evaluate(field => field == document.activeElement)).toBe(keepsFocus)
         })
 
+    // each row: the type of the field in the tag, the keys pressed after `12` was typed in it, and what it then holds
+    const fieldKeys = [
+        ['number', ['ArrowUp'], '13'],
+        ['number', ['ArrowDown'], '11'],
+        ['text', ['Home', '0'], '012'],
+        ['text', ['ArrowLeft', 'End', '0'], '120'],
+        ['text', ['PageUp'], '12'],
+        ['text', ['PageDown'], '12'],
+    ]
+
+    for (const [type, keys, value] of fieldKeys)
+        test(`#1673 with the list open, ${keys.join(', ')} in a field of its own inside a tag is for that field, and highlights no suggestion`, async ({ mount, page }) => {
+            const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0, highlightFirst: false } }))
+
+            await t.input.click()
+            await t.listReady()
+            await typeInField(t, page)
+            await t.tags.locator('.qty').evaluate((field, type) => { field.type = type }, type)
+            for (const key of keys) await page.keyboard.press(key)
+
+            await expect(t.tags.locator('.qty')).toHaveValue(value)
+            expect(await t.run(tagify => [tagify.DOM.dropdown.isConnected, tagify.state.ddItemData?.value])).toEqual([true, undefined])
+        })
+
+    test('#1673 with the list open, Home in an editable element inside a tag moves the caret there', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0 } }))
+        await t.run(tagify => { tagify.getTagElms()[0].append(Object.assign(document.createElement('b'), { className: 'note', contentEditable: 'true', textContent: '12' })) })
+
+        await t.input.click()
+        await t.listReady()
+        await t.tags.locator('.note').click()
+        await page.keyboard.press('Home')
+        await page.keyboard.type('0')
+
+        await expect(t.tags.locator('.note')).toHaveText('012')
+        await expect(t.dropdown).toBeVisible() // the list was there for the key
+    })
+
+    test('with the list open, Escape in a field of its own inside a tag closes the list', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0 } }))
+
+        await t.input.click()
+        await t.listReady()
+        await typeInField(t, page)
+        await page.keyboard.press('Escape')
+
+        await expect(t.dropdown).toHaveCount(0)
+        await expect(t.tags.locator('.qty')).toBeFocused()
+    })
+
+    for (const [what, selector] of [['the focused × of a tag', sel.tagX], ['a button inside a tag', 'button']])
+        test(`with \`a11y.focusableTags\` and the list open, ArrowDown on ${what} highlights a suggestion`, async ({ mount, page }) => {
+            const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0, highlightFirst: false }, a11y: { focusableTags: true } }))
+
+            await t.run(tagify => { tagify.getTagElms()[1].append(document.createElement('button')) })
+            await t.input.click()
+            await t.listReady()
+            await t.tag('b').locator(selector).focus()
+            await page.keyboard.press('ArrowDown')
+
+            await expect.poll(() => t.run(tagify => tagify.state.ddItemData?.value)).toBe('x')
+        })
+
     test('#1634 with the list open, Enter in a field of its own inside a tag adds no suggestion when the focus moves to the input before `beforeKeyDown` answers', async ({ mount, page }) => {
         const t = await mount('<input value="a,b">', el => {
             window.answers = []
