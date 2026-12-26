@@ -712,6 +712,127 @@ test.describe('line breaks', () => {
         expect((await t.changes()).join()).not.toContain('Q')
     })
 
+    // each row: the key or the click that chooses
+    for (const choice of ['Enter', 'click']) {
+        test(`#1670 a suggestion chosen with ${choice} for typed text makes a tag of it, and leaves a tag whose refused edit is still open`, async ({ mount, page }) => {
+            const t = await mount('<textarea>[[a]] w</textarea>', (el) => new Tagify(el, {
+                mode: 'mix', pattern: /@/, whitelist: ['kenny'], dropdown: { enabled: 0 }, validate: data => data.value != 'a!',
+            }))
+
+            await t.tag('a').dblclick()
+            await page.keyboard.type('!')
+            await page.keyboard.press('Enter')
+            await expect.poll(() => t.run(tagify => tagify.testEvents.filter(event => event.type == 'invalid').length)).toBe(1)
+
+            await t.caret('end')
+            await t.forgetEvents()
+            await page.keyboard.type(' @ke')
+            await expect.poll(() => activeSuggestion(t)).toBe('ke')
+            await listShown(t)
+            choice == 'click' ? await t.suggestion('kenny').click() : await page.keyboard.press('Enter')
+
+            await expect(t.tags).toHaveText(['a!', choice == 'click' ? 'kenny' : 'ke'])
+            await expect(t.original).toHaveValue(containing(choice == 'click' ? '"value":"kenny"' : '"value":"ke"'))
+            await expect(t.original).toHaveValue(containing('"value":"a"'))
+            expect(await t.events('edit:updated')).toEqual([])
+        })
+    }
+
+    // Firefox leaves the caret in the tag when the input gets the focus without a click
+    test('#1670 text typed after the input took the focus from a refused edit goes beside the tag, and a suggestion makes a tag of it', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]]</textarea>', (el) => new Tagify(el, {
+            mode: 'mix', pattern: /@/, whitelist: ['kenny'], dropdown: { enabled: 0 }, validate: data => data.value != 'a!',
+        }))
+
+        await t.tag('a').dblclick()
+        await page.keyboard.type('!')
+        await page.keyboard.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await t.input.focus()
+        await t.forgetEvents()
+        await page.keyboard.type(' @kenny')
+        // the list of the whole word, not that of the "@", which also starts with "kenny"
+        await expect.poll(() => t.run(tagify => tagify.state.dropdown.query)).toBe('kenny')
+        await listShown(t)
+        await page.keyboard.press('Enter')
+
+        await expect(t.tag('kenny')).toHaveCount(1)
+        await expect(t.tag('a!')).toHaveCount(1)
+        await expect(t.original).toHaveValue(containing('"value":"kenny"'))
+        await expect(t.original).toHaveValue(containing('"value":"a"'))
+    })
+
+    test('#1670 a caret placed in the text before the input takes the focus from a refused edit stays there', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]] word</textarea>', el => new Tagify(el, { mode: 'mix', validate: data => data.value != 'a!' }))
+
+        await t.tag('a').dblclick()
+        await page.keyboard.type('!')
+        await page.keyboard.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await t.run(tagify => {
+            getSelection().collapse([...tagify.DOM.input.childNodes].find(node => node.data?.includes('word')), 3)
+            tagify.DOM.input.focus()
+        })
+        await page.keyboard.type('X')
+
+        await expect(t.original).toHaveValue(fieldValue('[[{"value":"a"}]] woXrd', { zws: true }))
+    })
+
+    test('#1670 a Backspace pressed in an edited tag edits no other tag when `beforeKeyDown` answers after the caret moved', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]] w [[b]] z</textarea>', el => new Tagify(el, {
+            mode: 'mix', backspace: 'edit', validate: data => data.value != 'a!',
+            hooks: { beforeKeyDown: e => e.key == 'Backspace' ? new Promise(resolve => { window.answer = resolve }) : Promise.resolve() },
+        }))
+
+        await t.tag('a').dblclick()
+        await page.keyboard.type('!!')
+        await page.keyboard.press('Backspace')
+        await t.caret({ after: 'b' })
+        await t.forgetEvents()
+        await page.evaluate(() => window.answer())
+
+        expect(await t.events('edit:start')).toEqual([])
+        await expect(t.input).toBeFocused()
+    })
+
+    test('#1641 a tag corrected after two refused edits holds the typed text, without spaces', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[Ann]] and</textarea>', el => new Tagify(el, { mode: 'mix', blacklist: ['Annz', 'Annzz'] }))
+
+        await t.tag('Ann').dblclick()
+        await page.keyboard.type('z')
+        await page.keyboard.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+
+        await t.tags.locator(sel.tagText).click()
+        await page.keyboard.press('End')
+        await page.keyboard.type('z')
+        await page.keyboard.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(2)
+
+        await t.tags.locator(sel.tagText).click()
+        await page.keyboard.press('End')
+        await page.keyboard.type('y')
+        await page.keyboard.press('Enter')
+
+        await expect(t.tags).toHaveText(['Annzzy'])
+        await expect(t.original).toHaveValue(fieldValue('[[{"value":"Annzzy"}]] and', { zws: true }))
+    })
+
+    test('#1670 Backspace directly after a tag whose refused edit is still open removes that tag alone, and fires "remove"', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]] w [[b]] z</textarea>', el => new Tagify(el, { mode: 'mix', validate: data => data.value != 'a!' }))
+
+        await t.tag('a').dblclick()
+        await page.keyboard.type('!')
+        await page.keyboard.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await t.caret({ after: 'a!' })
+        await page.keyboard.press('Backspace')
+
+        await expect(t.tags).toHaveText(['b'])
+        await expect(t.original).toHaveValue(fieldValue(' w [[{"value":"b"}]] z', { zws: true }))
+        await expect.poll(async () => (await t.events('remove')).length).toBe(1)
+    })
+
     test('text typed around a tag whose refused edit is still open is saved', async ({ mount, page }) => {
         const t = await mount('<textarea>[[a]] w</textarea>', el => new Tagify(el, { mode: 'mix', validate: data => data.value != 'a!' }))
 
@@ -723,7 +844,7 @@ test.describe('line breaks', () => {
         await page.keyboard.type('Y')
 
         await expect(t.original).toHaveValue(fieldValue('[[{"value":"a"}]] Yw', { zws: true }))
-        expect(await t.run(tagify => !!tagify.state.editing)).toBe(true)
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(1)
     })
 
     test('data that a program sets while the user types in a field of its own inside a tag is saved, also while a refused edit of the tag is open', async ({ mount, page }) => {

@@ -1079,3 +1079,53 @@ test('a click in the input, during an edit that changed nothing, leaves the list
     await page.keyboard.press('Enter')
     await expect(t.tags).toHaveCount(2)
 })
+
+// each row: where the user is when the list opens, and the tags after Enter on its first suggestion
+for (const { where, texts } of [
+    { where: 'in the input', texts: ['a!', 'b', 'kenny'] },
+    { where: 'back in the tag', texts: ['kenny', 'b'] },
+])
+    test(`#1670 while a refused edit is open, a suggestion chosen ${where} goes there`, async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['kenny'], dropdown: { enabled: 1 }, validate: data => !/!|^k$/.test(data.value) }))
+
+        await t.tag('a').dblclick()
+        await page.keyboard.type('!')
+        await page.keyboard.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+
+        await t.input.focus()
+        if (where == 'back in the tag') {
+            await t.tag('a!').locator(sel.tagText).click()
+            await page.keyboard.press('ControlOrMeta+a')
+        }
+        await page.keyboard.type('k')
+        await t.listReady()
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('Enter')
+
+        await expect(t.tags).toHaveText(texts)
+    })
+
+// each row: the mode and where the caret is for Backspace, which edits the tag before it
+for (const [mode, html, before] of [
+    ['normal mode', '<input value="b,a">', t => t.input.focus()],
+    ['mix mode', '<textarea>[[a]] w [[b]]</textarea>', t => t.caret({ after: 'a!' })],
+])
+    test(`#1670 with \`backspace: 'edit'\`, Backspace after a tag goes on with its refused edit, and Escape brings the old text back, in ${mode}`, async ({ mount, page }) => {
+        const t = await mount(html, (el, mode) => new Tagify(el, { mode, backspace: 'edit', validate: data => data.value != 'a!' }), mode == 'mix mode' ? 'mix' : null)
+
+        await t.tag('a').dblclick()
+        await page.keyboard.type('!')
+        await page.keyboard.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+
+        await before(t)
+        await page.keyboard.press('Backspace')
+        await expect(t.tag('a!').locator(sel.tagText)).toBeFocused()
+        await page.keyboard.press('Escape')
+
+        await expect(t.tag('a')).toHaveCount(1)
+        await expect(editing(t)).toHaveCount(0)
+        await t.tag('a').dblclick()
+        await expect(editing(t)).toHaveCount(1)
+    })
