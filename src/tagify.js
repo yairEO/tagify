@@ -2133,9 +2133,9 @@ Tagify.prototype = {
 
         const isSilentCall = silent,
               // tags that stay once an edit made them valid: a refused one that Tagify takes back by itself, and one
-              // whose edit ended before this call, which got its old element
-              staysIfValid = tagsToRemove.filter(({node}) =>
-                  (silent && node.classList.contains(_s.classNames.tagNotAllowed)) || !this.DOM.scope.contains(node))
+              // whose edit ended before this call, which got its old element (an unchanged tag is still in "value")
+              staysIfValid = tagsToRemove.filter(({node, idx}) =>
+                  (silent && node.classList.contains(_s.classNames.tagNotAllowed)) || (idx < 0 && !this.DOM.scope.contains(node)))
 
         // if only a single tag is to be removed.
         // skip "select" mode because invalid tags are actually set to `this.value`

@@ -15,7 +15,7 @@ The removal wins over the edit. The user asked for it, and a tag still being edi
 - `replaceTag()` and the two places that put the clone back leave `__tagifyReplacedBy` on the old element. Once the hook agrees, `removeTags()` follows it to the element that is shown, and the `remove` event carries that element and its data.
 - A refused tag that an edit made valid has to leave `value` too, so the removal is no longer `silent` for it.
 - A refused tag removed by a `silent` call is not followed to a valid one. That is how `postProcessNewTagNode()` takes a refused tag back, and a tag the user corrected meanwhile is no longer refused.
-- A removal that is asked for after the edit, with the old element of the tag, does not follow to a valid one either: an app may keep the element that `invalid` gave it and remove it later, and the user has corrected the tag since.
+- A removal that is asked for after the edit, with the old element of the tag, does not follow to a valid one either: an app may keep the element that `invalid` gave it and remove it later, and the user has corrected the tag since. After an edit that changed nothing it does follow: the tag leaves `value`, so it has to leave the screen.
 - A tag that is being edited when the hook agrees is removed without the transition, unless it is such a refused tag: there the end of the edit saves the correction, as before.
 
 Rejected:
