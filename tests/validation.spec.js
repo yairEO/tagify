@@ -224,6 +224,66 @@ test.describe('`keepInvalidTags`', () => {
         await t.expectTags('bbb', 'aaa')
     })
 
+    // each row: the mode, and the initial value of its field
+    for (const [mode, field] of [
+        ['normal', `<input value='[{"value":"1","name":"Ann"}]'>`],
+        ['mix', '<textarea>[[{"value":"1","name":"Ann"}]]</textarea>'],
+    ])
+        test(`#1642 a kept duplicate that becomes valid keeps its text and its data, in ${mode} mode`, async ({ mount }) => {
+            const t = await mount(field, (el, mode) => new Tagify(el, { ...(mode == 'mix' && { mode }), tagTextProp: 'name', keepInvalidTags: true }), mode)
+            const data = { value: '1', name: 'Ann', role: 'admin', class: 'vip', title: 'The boss' }
+
+            if (mode == 'mix') await t.caret('end')
+            await t.run((tagify, data) => { tagify.addTags([data]) }, data)
+            await expect(t.invalidTags).toHaveAttribute('title', texts.duplicate)
+
+            await t.tags.first().locator(sel.tagX).click()
+
+            await expect(t.tags).toHaveCount(1)
+            await expect(t.invalidTags).toHaveCount(0)
+            await expect(t.tags).toHaveText(['Ann'])
+            await expect(t.tags).toHaveClass(/vip/)
+            await expect(t.tags).toHaveAttribute('title', 'The boss')
+            expect(await t.run(tagify => tagify.getCleanValue())).toEqual([data])
+            expect(JSON.parse((await t.original.inputValue()).match(/{.*}/)[0])).toEqual(data)
+        })
+
+    test('#1642 a tag that `replaceTag()` marked as refused gets its own `class` and `title` back once it is valid', async ({ mount }) => {
+        const data = { value: 'a', class: 'vip', title: 'The boss' }
+        const t = await mount('<input value="b">', (el, data) => {
+            const tagify = new Tagify(el, { keepInvalidTags: true })
+            tagify.addTags([data])
+            tagify.replaceTag(tagify.getTagElms()[1], { ...data, __isValid: 'refused by the server' })
+            return tagify
+        }, data)
+
+        await expect(t.invalidTags).toHaveAttribute('title', 'refused by the server')
+        await expect(t.invalidTags).toHaveClass(/vip/)
+
+        await t.tag('b').locator(sel.tagX).click()
+
+        await expect(t.tags).toHaveCount(1)
+        await expect(t.invalidTags).toHaveCount(0)
+        await expect(t.tags).toHaveAttribute('title', 'The boss')
+        expect(await t.run(tagify => tagify.getCleanValue())).toEqual([data])
+    })
+
+    test('#1642 a kept duplicate that became valid can be edited when the field holds `maxTags` tags', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, { keepInvalidTags: true, maxTags: 2 }))
+
+        await t.run(tagify => { tagify.addTags('a') })
+        await t.tags.first().locator(sel.tagX).click()
+        await expect(t.tags).toHaveCount(1)
+        await t.run(tagify => { tagify.addTags('b') })
+
+        await t.tag('a').dblclick()
+        await page.keyboard.type('c')
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('ac', 'b')
+        await expect(t.invalidTags).toHaveCount(0)
+    })
+
     test('removing a tag makes a tag kept for `maxTags` valid', async ({ mount }) => {
         const t = await mount('<input value="a,b,c,d">', el => new Tagify(el, { maxTags: 3, keepInvalidTags: true }))
 

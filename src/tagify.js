@@ -716,11 +716,8 @@ Tagify.prototype = {
         if( !tagData || tagData.value === '' || tagData.value === undefined )
             tagData = tagElm.__tagifyTagData
 
-        // if tag is invalid, make the according changes in the newly created element
-        if( tagData.__isValid && tagData.__isValid != true )
-            extend( tagData, this.getInvalidTagAttrs(tagData, tagData.__isValid) )
-
-        var newTagElm = this.createTagElem(tagData)
+        // if tag is invalid, mark the newly created element. Not the data, where the marks would stay once the tag is valid
+        var newTagElm = this.createTagElem(tagData, !isAllowed(tagData) && this.getInvalidTagAttrs(tagData, tagData.__isValid))
 
         // The tag is being edited: leave edit mode before it is swapped. Removing the focused element makes Chromium fire
         // "blur" inside `replaceChild`; the blur handler would then finish the edit by replacing the tag itself, and
@@ -1621,9 +1618,7 @@ Tagify.prototype = {
             if( options.skipInvalid )
                 return
 
-            // originalData is kept because it might be that this tag is invalid because it is a duplicate of another,
-            // and if that other tags is edited/deleted, this one should be re-validated and if is no more a duplicate - restored
-            extend(tagElmParams, this.getInvalidTagAttrs(tagData, tagData.__isValid), {__preInvalidData:originalData})
+            extend(tagElmParams, this.getInvalidTagAttrs(tagData, tagData.__isValid))
 
             if( tagData.__isValid == this.TEXTS.duplicate )
                 // mark, for a brief moment, the tag (this this one) which THIS CURRENT tag is a duplcate of
@@ -2066,19 +2061,22 @@ Tagify.prototype = {
         this.getTagElms(_s.classNames.tagNotAllowed).forEach((tagElm, i) => {
             var tagData = getSetTagData(tagElm),
                 hasMaxTags = this.hasMaxTags(),
-                editedData = tagData.__preInvalidData, // only a kept tag whose edit was refused has it
-                tagValidation = editedData ? this.validateEditedTag(tagData) : this.validateTag(tagData),
-                isValid = tagValidation === true && !hasMaxTags;
+                tagValidation, isValid;
+
+            // the text of an open edit is unchecked
+            if( tagElm.classList.contains(_s.classNames.tagEditing) )
+                tagData = tagData.__originalData
+
+            // the text is checked too once an edit was refused
+            tagValidation = tagData.__preInvalidData ? this.validateEditedTag(tagData) : this.validateTag(tagData)
+            isValid = tagValidation === true && !hasMaxTags
 
             if( _s.mode == 'select' )
                 this.toggleScopeValidation(tagValidation)
 
             // if the tag has become valid
-            if( isValid ){
-                tagData = editedData || { value:tagData.value }
-
-                return this.replaceTag(tagElm, tagData)
-            }
+            if( isValid )
+                return this.replaceTag(tagElm, {...omit(tagData, this.dataProps), __isValid: true})
 
             // if the tag is still invaild, set its title as such (reson of invalid might have changed)
             tagElm.title = hasMaxTags || tagValidation
