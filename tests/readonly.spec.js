@@ -215,20 +215,45 @@ test('#671 setReadonly(true) ends an edit and keeps the tags from being edited, 
 })
 
 for (const lock of ['setReadonly', 'setDisabled'])
-    test(`with \`a11y.focusableTags\`, the keys on a focused tag change nothing after ${lock}(true)`, async ({ mount, page }) => {
-        const t = await mount('<input value="a,b">', el => new Tagify(el, { a11y: { focusableTags: true } }))
+    test(`#1645 with \`a11y.focusableTags\`, the keys on a focused tag change nothing after ${lock}(true)`, async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['p', 'q'], dropdown: { enabled: 0 }, a11y: { focusableTags: true } }))
         const tag = t.tag('a')
 
         await t.run((tagify, lock) => { tagify[lock](true) }, lock)
 
         await tag.focus()
+        // the list would open on the first press, and take the keys after it (#1645)
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('ArrowDown')
         await page.keyboard.press('Enter')
         await page.keyboard.press('Delete')
         await page.keyboard.press('Backspace')
 
         await expect(tag).toBeFocused()
-        expect(await t.events('edit:start', 'remove')).toEqual([])
+        expect(await t.events('edit:start', 'remove', 'dropdown:show')).toEqual([])
         await t.expectTags('a', 'b')
+    })
+
+for (const lock of ['setReadonly', 'setDisabled'])
+    test(`#1645 ${lock}(true) closes a list that is open while a × has the focus, and Enter then adds nothing`, async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['p', 'q'], dropdown: { enabled: 0 }, a11y: { focusableTags: true } }))
+
+        await t.input.click()
+        await t.listReady()
+        await t.press('Shift+Tab')
+        await expect(t.tag('b').locator(sel.tagX)).toBeFocused()
+        await t.run((tagify, lock) => { tagify[lock](true) }, lock)
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('a', 'b')
+        await expect(t.suggestions).toHaveCount(0)
+        await expect(t.scope).not.toHaveClass(new RegExp(sel.focus.slice(1)))
+
+        // the focus has left the field: once it is unlocked, a key pressed elsewhere is not for it
+        await t.forgetEvents()
+        await t.run((tagify, lock) => { tagify[lock](false) }, lock)
+        await page.keyboard.press('ArrowDown')
+        expect(await t.events('dropdown:show')).toEqual([])
     })
 
 // a field created read-only has no focus listeners yet: with the focus kept, its list would ignore the keys
