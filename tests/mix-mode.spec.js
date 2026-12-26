@@ -367,6 +367,29 @@ test.describe('methods', () => {
         expect(await t.changes()).toEqual([''])
     })
 
+    // each row: what the app calls right after the key, what the field then holds, and the events
+    const afterKey = [
+        ['removeAllTags()', tagify => { tagify.removeAllTags() }, /^$/, ['change', 'remove']],
+        ['addTags()', tagify => { tagify.addTags(['b']) }, /"a".* wX.*"b"/, ['add', 'change']],
+        ['loadOriginalValues()', tagify => { tagify.loadOriginalValues('[[q]] z') }, /^\[\[\{"value":"q"\}\]\] z$/, []],
+    ]
+
+    for (const [title, call, field, events] of afterKey)
+        test(`#1644 ${title} right after a key press saves the field and fires its events as at any other time`, async ({ mount, page }) => {
+            const t = await mount('<textarea>[[a]] w</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+            await t.caret('end')
+            await t.run((tagify, call) => {
+                // Tagify's own listener of this event came first, and has set the timer that saves the key
+                tagify.DOM.input.addEventListener('input', () => new Function(`return (${call})`)()(tagify), { once: true })
+            }, call.toString())
+            await page.keyboard.type('X')
+
+            await expect.poll(async () => (await t.events('input')).length).toBe(1) // fires from that timer
+            await expect(t.original).toHaveValue(field)
+            expect((await t.events('add', 'change', 'remove')).map(event => event.type)).toEqual(events)
+        })
+
     test('#1411 loadOriginalValues() keeps angle brackets in the text as text', async ({ mount }) => {
         const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix', pattern: /\$/ }))
 
