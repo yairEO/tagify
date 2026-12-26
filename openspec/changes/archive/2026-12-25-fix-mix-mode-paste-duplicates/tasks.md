@@ -11,3 +11,4 @@ Planned and applied in one session, so no applier was used.
 
 The two lines for the release notes are in the description of #1631, for the maintainer to confirm or change with the merge. Not confirmed when this change was archived.
 - [x] 1.7 Second round of reviews on the final code, with `tagify-review` by an agent that did not write the change, and work in the findings. (2026-12-26: `design.md`, "Review".)
+- [x] 1.8 Have the last two code fixes reviewed too, by another agent. (2026-12-26: `design.md`, "Review".)

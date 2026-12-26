@@ -8,14 +8,14 @@
 
 1. **`onPaste` takes the selected tags out of `value` first.** Rejected: deleting the selection first, which is shorter, but loses the content when `validate` or `transformTag` throws.
 2. **`parseMixTags()` decides, in both its modes with `value`.** With `skipDOM` it now adds each tag to `value` too, so `hasMaxTags()` and `isTagDuplicate()` see the field and the paste together. Inserting the fragment rebuilds `value` from the elements.
-3. **A mention goes to `parseMixTags()` as a key** between the interpolators, and its data and pasted text in a Map under that key. Rejected: writing them as JSON in the text, as the first version did, which breaks when the data holds `[[` or `]]`. Nested arrays in a whitelist item do.
+3. **A mention goes to `parseMixTags()` as a key** between the interpolators, and its data and pasted text in a Map under that key. Rejected: writing them as JSON in the text, as the first version did, which breaks when the data holds `[[` or `]]`. Nested arrays in a whitelist item do. A `\0` stands on both sides of the interpolators, so that a `[` or `]` in the text does not join them, and is taken out again. The data is a JSON copy, so that `transformTag` cannot change the whitelist item.
 4. **A repeated mention fires no `invalid`**, also in a full field, as a mention pasted twice in a row does not.
 
 When a value is loaded, `maxTags` is compared as before, so `maxTags: null` stays "no limit" there.
 
 ## Not verified
 
-- Nothing. Firefox and WebKit pass in the CI run of #1631.
+- Nothing. Firefox and WebKit pass in the CI runs of #1631, the last commit included.
 
 ## Review
 
@@ -47,6 +47,13 @@ Second round, on the final code (2026-12-26): `tagify-review` by an agent that d
 
 - 5, fixed: a mention between brackets, `[@aa]`, where `mixTagsAllowedAfter` allows `[`, was lost and left the key in the field. On `next` it leaves broken JSON. A separator stands around the key now.
 - 4, fixed: a `transformTag` that changes nested data of a pasted mention changed the whitelist item too. The data is a deep copy again.
+
+`tagify-review` by another agent, on the two fixes above alone (2026-12-26):
+
+- 4, fixed: a mention pasted without other text left an empty text node beside its tag, because the separator was taken out after the check for empty text. In Chromium, Backspace and the zero-width space before a first tag worked nevertheless, so the user saw nothing.
+- 4, fixed: `MIX-MODE.md` and decision 3 did not name the separator and the copy.
+- 2, reassessed and recorded: whitelist data that JSON cannot hold (a circular reference) stops the paste, also for a mention that is refused. On `next` it stops the paste of an accepted one.
+- 1, dropped: a `\0` in the pasted text itself is taken out too. No text holds one.
 
 Older, the same on `next`, and not changed here: a `[[` at the end of a text is lost on load and paste; a saved tag whose data holds nested arrays breaks on load; a pasted `@AA` becomes the item `aa` with `dropdown.caseSensitive: true`.
 
