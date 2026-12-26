@@ -162,7 +162,7 @@ With `a11y.focusableTags` in normal mode, Enter on a focused tag that can be edi
 - **THEN** the highlighted suggestion becomes the value, and Backspace removes it
 
 ### Requirement: The keys of a field inside a tag are for that field
-In a field of its own inside a tag (a custom template), Enter, Tab and ArrowRight SHALL choose and complete no suggestion, also when the focus moves before the `beforeKeyDown` hook answers (#1634). In mix mode Backspace, Delete and Enter there SHALL act only in that field, whatever the setting `backspace` (#1653). Tagify SHALL not prevent these keys.
+In a field of its own inside a tag (a custom template), Enter, Tab and ArrowRight SHALL choose and complete no suggestion, also when the focus moves before the `beforeKeyDown` hook answers (#1634). In mix mode Backspace, Delete and Enter there SHALL act only in that field, whatever the setting `backspace` (#1653). While the list is open, the keys that move its highlight (ArrowUp, ArrowDown, PageUp, PageDown, Home and End) SHALL act only on that field too (#1673). Tagify SHALL not prevent these keys. Escape there SHALL close the list. On the × of a tag, or a button inside it, the keys that move the highlight SHALL still do so.
 
 #### Scenario: Enter with the list open
 - **WHEN** a field holds `a` and `b`, the tag `a` contains a `<textarea>`, that is clicked so that the list opens, and `12` and Enter are typed in it
@@ -175,3 +175,11 @@ In a field of its own inside a tag (a custom template), Enter, Tab and ArrowRigh
 #### Scenario: Backspace in mix mode
 - **WHEN** a mix-mode field with `backspace: false` (or `'edit'`) holds the tags `a` and `b`, the tag `a` contains a field, and `12` and Backspace are typed in it
 - **THEN** it holds `1` and keeps the focus, and no `edit:start` fires
+
+#### Scenario: Navigation keys with the list open
+- **WHEN** the tag `a` contains an `<input type="number">` that holds `12` and has the focus, the list is open, and ArrowUp is pressed
+- **THEN** the field holds `13`, and the highlight of the list stays where it was
+
+#### Scenario: Escape with the list open
+- **WHEN** a field inside a tag has the focus, the list is open, and Escape is pressed
+- **THEN** the list closes, and the field keeps the focus
