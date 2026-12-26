@@ -437,6 +437,8 @@ test.describe('in mix mode', () => {
 
     // the same, without a limit, and with the whole title
     const unlimited = [
+        ['#1648 a pasted mention matches the whitelist by case with `dropdown.caseSensitive`', '', 'end', '@AA ', ['AA'], '[[{"value":"AA","id":2,"prefix":"@"}]]', [],
+            { dropdown: { caseSensitive: true }, whitelist: [{ value: 'aa', id: 1 }, { value: 'AA', id: 2 }] }],
         ['#1629 a mention repeated in one paste stays as it was pasted', '', 'end', '@aa @AA ', ['aa'], `${aa} @AA`, []],
         ['#1630 a mention pasted over the same selected tag becomes a tag', 'x [[aa]] y', 'all', 'x @aa y', ['aa'], `x ${aa} y`, []],
         ['the text after a pasted mention is kept when it holds the end of a source form', '', 'end', '@aa b]] c', ['aa'], `${aa} b]] c`, []],
