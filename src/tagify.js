@@ -2132,8 +2132,10 @@ Tagify.prototype = {
         }
 
         const isSilentCall = silent,
-              // Tagify takes back a refused tag by itself, but not once an edit corrected it
-              isTakenBack = silent && tagsToRemove[0]?.node.classList.contains(_s.classNames.tagNotAllowed)
+              // tags that stay once an edit made them valid: a refused one that Tagify takes back by itself, and one
+              // whose edit ended before this call, which got its old element
+              staysIfValid = tagsToRemove.filter(({node}) =>
+                  (silent && node.classList.contains(_s.classNames.tagNotAllowed)) || !this.DOM.scope.contains(node))
 
         // if only a single tag is to be removed.
         // skip "select" mode because invalid tags are actually set to `this.value`
@@ -2161,7 +2163,7 @@ Tagify.prototype = {
                     if( node == tag.node ) return
 
                     if( !node.classList.contains(_s.classNames.tagNotAllowed) ){
-                        if( isTakenBack ) return
+                        if( staysIfValid.includes(tag) ) return
                         silent = isSilentCall
                     }
 
@@ -2233,7 +2235,7 @@ Tagify.prototype = {
                 // so the "remove" event is triggered after the tag is removed from the DOM.
                 // A tag that is being edited goes at once: an edit that ends during the transition would bring it back (#1627).
                 // Not a refused tag that is taken back: there the end of the edit saves the correction
-                if( tranDuration && tranDuration > 10 && tagsToRemove.length == 1 && (isTakenBack || this.state.editing?.scope != tagsToRemove[0].node) )
+                if( tranDuration && tranDuration > 10 && tagsToRemove.length == 1 && (staysIfValid.length || this.state.editing?.scope != tagsToRemove[0].node) )
                     animation.call(this, tagsToRemove[0])
                 else
                     tagsToRemove.forEach(tag => attempt(() => removeNode.call(this, tag)))
