@@ -107,3 +107,7 @@ With `a11y.focusableTags`, Enter on a focused tag SHALL NOT edit it with `editTa
 #### Scenario: Tags that cannot be edited
 - **WHEN** the tag `a` is focused and Enter is pressed, in a field with `editTags: false`, in one with `userInput: false`, and in one where `a` has `readonly: true`
 - **THEN** no `edit:start` fires and the tag keeps the focus
+
+#### Scenario: A select-mode value that cannot be edited
+- **WHEN** a select-mode field with `userInput: false` holds `a`, its value is focused and Enter is pressed
+- **THEN** the list opens, the value is not edited and keeps the focus
