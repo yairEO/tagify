@@ -467,6 +467,16 @@ test.describe('in mix mode', () => {
                 .toEqual(refused.map(value => [{ value, prefix: '@' }, 'number of tags exceeded']))
         })
 
+    test('a mention pasted without other text leaves no empty text node around its tag', async ({ mount }) => {
+        const t = await mount('<textarea>x </textarea>', el => new Tagify(el, { mode: 'mix', pasteAsTags: true, whitelist: ['aa'] }))
+
+        await t.caret('end')
+        await t.paste('@aa')
+
+        await t.expectTags('aa')
+        expect(await t.run(tagify => [...tagify.DOM.input.childNodes].map(node => node.data ?? node.nodeName))).toEqual(['x ', 'TAG', 'BR'])
+    })
+
     test('a `transformTag` that changes nested data of a pasted mention leaves the whitelist as it is', async ({ mount }) => {
         const t = await mount('<textarea></textarea>', el => new Tagify(el, {
             mode: 'mix', pasteAsTags: true, whitelist: [{ value: 'aa', meta: { n: 0 } }], transformTag: data => { data.meta && data.meta.n++ }

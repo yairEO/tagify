@@ -1280,7 +1280,10 @@ Tagify.prototype = {
             skipDOM = options?.skipDOM,
             fragment = skipDOM ? document.createDocumentFragment() : null,
             // without the separators of "convertPastedTextToMixTags"
-            addText = text => text && fragment.append(text.replace(/\0/g, '')),
+            addText = text => {
+                text = text.replace(/\0/g, '')
+                text && fragment.append(text)
+            },
             tagsDataSet = [];
 
         // the text replaces the whole content: the tags from before are not duplicates of its tags
