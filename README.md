@@ -500,7 +500,7 @@ new Tagify(inputElem, {
 The suggestions list is a *whitelist Array* of *Strings* or *Objects* which was set in the [settings](#settings) Object when the Tagify instance was created, and can be set later directly on the instance: `tagifyInstance.whitelist = ["tag1", "tag2", ...]`.
 
 The suggestions dropdown will be appended to the document's `<body>` element and will be rendered by default in a position below (bottom of) the Tagify element.
-Using the keyboard arrows up/down will highlight an option from the list, and hitting the Enter key to select.
+Using the keyboard arrows up/down will highlight an option from the list, and hitting the Enter key to select. In a field of your own inside a tag (a [custom template](#example-of-overriding-the-tag-template)) these keys act on that field, and `Escape` closes the list.
 
 It is possible to tweak the list dropdown via 2 settings:
 

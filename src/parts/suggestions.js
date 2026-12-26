@@ -57,8 +57,9 @@ export default {
                 const focusedElm = this.DOM.scope.getRootNode().activeElement,
                     isInField = isFieldInTag.call(this, focusedElm),
                     isInTag = this.state.editing.scope || this.getTagElms().includes(focusedElm) || isInField,
-                    // the keys that choose or complete a suggestion: in a field inside a tag they are for that field (#1634)
-                    isFieldKey = isInField && ['Enter', 'Tab', 'ArrowRight'].includes(e.key)
+                    // in a field inside a tag every key but Escape is for that field (#1673). On a × or a button there, which use no arrow keys,
+                    // only the keys that choose or complete a suggestion are left alone (#1634)
+                    isFieldKey = isInField && (['Enter', 'Tab', 'ArrowRight'].includes(e.key) || e.key != 'Escape' && (focusedElm.matches('input, textarea, select') || focusedElm.isContentEditable))
 
                 // prevented here, at once, for the same reason as in the "keydown" handler of the input:
                 // Enter always, and Tab when it is about to complete or choose the highlighted suggestion (the condition of that case below)
