@@ -22,7 +22,7 @@
 
 ## Not verified
 
-- `mixMode.integrated` with nested data: it goes through the same function, and was not run.
+Nothing. With `mixMode.integrated`, a tag with nested arrays was loaded with its data in Chromium.
 
 ## Review
 
