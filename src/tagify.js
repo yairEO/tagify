@@ -1184,12 +1184,12 @@ Tagify.prototype = {
      * so each item should be iterated on and a tag created for.
      * @return {Array} [Array of Objects]
      */
-    normalizeTags( tagsItems ){
+    normalizeTags( tagsItems, delimiters = this.settings.delimiters ){
         // one tag given as an Object, not in an Array
         if( isObject(tagsItems) )
             tagsItems = [tagsItems]
 
-        var {whitelist, delimiters, mode, tagTextProp} = this.settings,
+        var {whitelist, mode, tagTextProp} = this.settings,
             whitelistMatches = [],
             whitelistWithProps = whitelist ? whitelist[0] instanceof Object : false,
             // checks if this is a "collection", meanning an Array of Objects
@@ -1324,16 +1324,16 @@ Tagify.prototype = {
             }
 
             try{
-                // skip numbers and go straight to the "catch" statement
-                if( preInterpolated == +preInterpolated )
-                    throw Error
                 tagData = mention?.tagData || JSON.parse(preInterpolated)
+                // other JSON, such as a number or "null", is the text of a tag, whole: go to the "catch" statement
+                if( !isObject(tagData) )
+                    throw Error
             } catch(err){
-                tagData = this.normalizeTags(preInterpolated)[0] || {value:preInterpolated}
+                tagData = this.normalizeTags(preInterpolated, null)[0] || {value:preInterpolated}
             }
 
             transformTag.call(this, tagData)
-            isDuplicate = !duplicates && this.isTagDuplicate(tagData?.value, dropdown.caseSensitive)
+            isDuplicate = !duplicates && this.isTagDuplicate(tagData.value, dropdown.caseSensitive)
 
             if( !maxTagsReached   &&
                 s2.length > 1   &&
