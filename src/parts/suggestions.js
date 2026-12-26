@@ -509,7 +509,7 @@ export default {
         if( !value || !searchKeys.length ){
             list = includeSelectedTags
                 ? whitelist
-                : whitelist.filter(item => !this.isTagDuplicate( isObject(item) ? item.value : item )) // don't include tags which have already been added.
+                : whitelist.filter(item => !this.isTagDuplicate( isObject(item) ? item.value : item, _sd.caseSensitive )) // don't include tags which have already been added.
 
             sortedList = hasCustomSort ? _sd.sortby(list, niddle) : list
 
@@ -570,7 +570,7 @@ export default {
                 })
             }
 
-            isDuplicate = !_sd.includeSelectedTags && this.isTagDuplicate( isObject(whitelistItem) ? whitelistItem.value : whitelistItem )
+            isDuplicate = !_sd.includeSelectedTags && this.isTagDuplicate( isObject(whitelistItem) ? whitelistItem.value : whitelistItem, _sd.caseSensitive )
 
             // match for the value within each "whitelist" item
             if( valueIsInWhitelist && !isDuplicate )
