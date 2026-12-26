@@ -1343,6 +1343,7 @@ Tagify.prototype = {
 
             if( !maxTagsReached   &&
                 s2.length > 1   &&
+                preInterpolated.trim()   && // an empty "[[]]" is text
                 (!enforceWhitelist || this.isTagWhitelisted(tagData.value))   &&
                 !isDuplicate ){
 
