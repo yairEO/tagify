@@ -157,3 +157,10 @@ In select mode, when the focus moves from the text of the value to an element ou
 #### Scenario: Tab after Enter
 - **WHEN** a text is typed at the end of the value, saved or refused with Enter, and Tab is pressed
 - **THEN** the next field has the focus
+
+### Requirement: Escape drops the text typed over the selected value
+In select mode, Escape in the text of the value being edited SHALL bring back the text the value had before the edit. Nothing is added, and no `change` SHALL fire.
+
+#### Scenario: Escape after a typed character (#1639)
+- **WHEN** the text of the value `Ann` is clicked, `z` is typed at its end, and Escape is pressed
+- **THEN** the value, its text and the original field hold `Ann`, and no error is thrown
