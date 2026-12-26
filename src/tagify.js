@@ -1195,7 +1195,7 @@ Tagify.prototype = {
             // checks if this is a "collection", meanning an Array of Objects
             isArray = Array.isArray(tagsItems),
             isCollection = isArray && tagsItems[0]?.value,
-            mapStringToCollection = s => (s+"").split(delimiters).reduce((acc, v) => {
+            mapStringToCollection = s => (s+"").split(delimiters || undefined).reduce((acc, v) => {
                 const trimmed = this.trim(v)
                 trimmed && acc.push({ [tagTextProp]:trimmed, value:trimmed })
                 return acc

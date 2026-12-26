@@ -563,6 +563,17 @@ test.describe('#208 a whitelist item that holds a comma, clicked in the suggesti
         })
 })
 
+for (const delimiters of [null, ''])
+    test(`with \`delimiters: ${JSON.stringify(delimiters)}\` a value that holds the word "null" stays whole`, async ({ mount }) => {
+        const t = await mount('<input value="nullable">', (el, delimiters) => new Tagify(el, { delimiters }), delimiters)
+
+        await t.run(tagify => { tagify.addTags('a,null b') })
+        await t.type('nullish x')
+        await t.press('Enter')
+
+        await t.expectTags('nullable', 'a,null b', 'nullish x')
+    })
+
 test('with the delimiters comma, dot (escaped) and space, each of them ends a tag', async ({ mount }) => {
     const t = await mount('<input>', el => new Tagify(el, { delimiters: ',|\\.| ' }))
 
