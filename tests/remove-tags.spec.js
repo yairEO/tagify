@@ -569,6 +569,18 @@ test.describe('the `beforeRemoveTag` hook', () => {
         await t.expectTags('a', 'zzzb')
     })
 
+    test('#1627 `removeTags()` with the old element of a tag, called after its edit was cancelled, removes the tag', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">')
+
+        await t.run(tagify => { window.oldElement = tagify.getTagElms()[0] })
+        await startEdit(t, page, 'a')
+        await page.keyboard.press('Escape')
+        await editEnded(t)
+
+        await t.run(tagify => tagify.removeTags(window.oldElement))
+        await t.expectTags('b')
+    })
+
     test('#1627 `removeTags(tag, true)` removes a tag whose edit was cancelled while the hook waited', async ({ mount, page }) => {
         const t = await mount('<input value="a,b">', el => new Tagify(el, {
             hooks: { beforeRemoveTag: () => new Promise(resolve => { window.agree = resolve }) },
