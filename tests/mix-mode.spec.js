@@ -2563,6 +2563,74 @@ test.describe('undo and redo', () => {
         await expect(t.original).toHaveValue(fieldValue('hello  end'))
     })
 
+    // types text, chooses a suggestion, and puts a form field in its tag, as a custom template may. The browser still has undo
+    // steps from before the choice, which Tagify never lets it replay
+    const mountWithField = async (mount, page, html) => {
+        const t = await mount('<textarea>hello</textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.insertText(' hi ')
+        await page.keyboard.insertText('@k')
+        await listShown(t)
+        await t.suggestion('kenny').click()
+        await caretAfterTag(t, 'kenny')
+        await t.run((tagify, html) => { tagify.getTagElms()[0].insertAdjacentHTML('beforeend', html) }, html)
+        await t.tags.locator('.qty').click()
+
+        return t
+    }
+
+    // the text and the tag of mountWithField(), unchanged
+    const UNCHANGED = new RegExp(`^${escapeRegExp('hello hi [[{"value":"kenny","prefix":"@"}]]')}\\s*$`)
+
+    for (const field of ['<input class="qty">', '<textarea class="qty"></textarea>']) {
+        test(`#1672 text cut and pasted in ${field} inside a tag stays there, and undo takes the paste back`, async ({ mount, page }) => {
+            const t = await mountWithField(mount, page, field), qty = t.tags.locator('.qty')
+
+            await page.keyboard.insertText('12')
+            await page.keyboard.press('ControlOrMeta+a')
+            await page.keyboard.press('ControlOrMeta+x')
+            await expect(qty).toHaveValue('')
+            await page.keyboard.press('ControlOrMeta+v')
+
+            await expect(qty).toHaveValue('12')
+            await expect(qty).toBeFocused()
+            await expect(t.original).toHaveValue(UNCHANGED)
+            expect(await t.events('paste')).toEqual([])
+
+            await page.keyboard.press(UNDO)
+            await expect(qty).toHaveValue('')
+        })
+
+        for (const { key, noRedoIn } of REDO)
+            test(`#1672 undo, and redo with ${key}, of text typed in ${field} inside a tag change only that text`, async ({ mount, page, browserName }) => {
+                test.skip(browserName == noRedoIn, `${key} redoes nothing in ${browserName}`)
+                const t = await mountWithField(mount, page, field), qty = t.tags.locator('.qty')
+
+                await page.keyboard.insertText('12')
+                await page.keyboard.press(UNDO)
+                await expect(qty).toHaveValue('')
+
+                await page.keyboard.press(key)
+                await expect(qty).toHaveValue('12')
+
+                for (let i = 0; i < 4; i++) await page.keyboard.press(UNDO)
+                await expect(qty).toHaveValue('')
+                await t.events() // settled
+                await expect(t.original).toHaveValue(UNCHANGED)
+            })
+    }
+
+    test('#1672 undo after a click on a checkbox inside a tag brings back no step of the text from before the tag', async ({ mount, page }) => {
+        const t = await mountWithField(mount, page, '<input type="checkbox" class="qty">')
+
+        await expect(t.tags.locator('.qty')).toBeChecked()
+        for (let i = 0; i < 4; i++) await page.keyboard.press(UNDO)
+
+        await t.events() // settled
+        await expect(t.original).toHaveValue(UNCHANGED)
+    })
+
     test('undo and redo with nothing to undo change nothing and fire no event', async ({ mount, page }) => {
         const t = await mount('<textarea>hello [[kenny]] end</textarea>', mix)
 

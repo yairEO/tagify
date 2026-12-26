@@ -7,6 +7,12 @@ function historyContent(input){
     return [...input.childNodes].map(node => node.nodeType == 3 ? node.data : node.nodeName + ':' + node.textContent).join('\n')
 }
 
+// is it a form field inside a tag (a custom template)? In mix mode the tags are inside the input, which gets its events too.
+// The browser pastes into it, and `beforeinput` tells its undo steps from those of the text (#1672). A `contenteditable` is not one
+function isFormFieldInTag(node){
+    return node.matches('input, textarea, select') && isFieldInTag.call(this, node)
+}
+
 // saves what a key changed in the mix-mode input, once `onInputDOMChange` has tidied the line breaks. Not from a microtask, nor
 // from a timer without a delay: a program's own "input" listener may change the text after either (an emoji for ":)")
 function saveMixKey(target){
@@ -721,7 +727,9 @@ export default {
 
         onInput(e){
             // the input as the browser's edit left it, before Tagify changes it (see onBeforeInput)
-            this.state.history.edited = historyContent(this.DOM.input)
+            if( !isFormFieldInTag.call(this, e.target) )
+                this.state.history.edited = historyContent(this.DOM.input)
+
             this.postUpdate() // toggles "tagify--empty" class
 
             var _s = this.settings;
@@ -774,6 +782,8 @@ export default {
         // after adding a tag, replaced typed text with a tag), the steps before that change would replay in the wrong
         // place ("abcabc"), so undo stops at that change, and redo only gives back what undo took since
         onBeforeInput(e){
+            if( isFormFieldInTag.call(this, e.target) ) return
+
             var history = this.state.history,
                 content = historyContent(this.DOM.input);
 
@@ -1062,6 +1072,8 @@ export default {
 
         // special proccess is needed for pasted content in order to "clean" it
         onPaste(e){
+            if( isFormFieldInTag.call(this, e.target) ) return
+
             e.preventDefault()
 
             var tagsElems,

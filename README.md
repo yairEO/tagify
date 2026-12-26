@@ -1199,7 +1199,7 @@ add                | A tag has been added: one event for each tag. `e.detail` ha
 remove             | A tag has been removed ([use `removeTag`](https://github.com/yairEO/tagify/issues/222) instead with *jQuery*)
 invalid            | A value did not pass validation. `e.detail` exposes `data`, `message` (the reason, such as `already exists` or `pattern mismatch`), and, when a new refused tag is shown, `tag` and `index`: the tag element and its position (an edited tag gives `tag` only). With `createInvalidTags: false`, or for a mention pasted in *mix-mode* that `maxTags` refuses, none is shown, so `e.detail` has no `tag` and no `index`. See [event detail](https://developer.mozilla.org/en-US/docs/Web/Guide/Events/Creating_and_triggering_events)
 input              | [Input](https://developer.mozilla.org/en-US/docs/Web/Events/input) event, when a tag is being typed/edited. `e.detail` exposes `value`, `inputElm` & `isValid`
-paste              | Text pasted (not while editing a tag). The pasted text might or might not have been converted into tags, depending if `pasteAsTags` setting is set to `false`
+paste              | Text pasted (not while editing a tag, nor in a form field inside a tag). The pasted text might or might not have been converted into tags, depending if `pasteAsTags` setting is set to `false`
 click              | Clicking a tag. Exposes the tag element, its index & data
 dblclick           | Double-clicking a tag
 keydown            | When Tagify input has focus and a key was pressed
@@ -1253,7 +1253,7 @@ Name                   | Parameters                                  | Info
 ---------------------- | ------------------------------------------- | --------------------------------------------------------------------------
 beforeRemoveTag        | Array <sub>(of Objects)</sub>               | *Reject* to keep the tags. When it rejects with an `Error`, the tags are kept too, and the error is logged. A tag that the user edits before the hook answers is removed too once it resolves, whatever its new text. [Example](https://jsbin.com/xoseyux/edit?html,js,output)
 suggestionClick        | Object <sub>(click event data)</sub>        | [Example](https://jsbin.com/tuwihuf/edit?html,js,output)
-beforePaste            | `event`, `{tagify, pastedText, clipboardData}` | Before pasted text was added to Tagify. *Resolve* with new paste value if needed
+beforePaste            | `event`, `{tagify, pastedText, clipboardData}` | Before pasted text was added to Tagify (not for a paste in a form field inside a tag). *Resolve* with new paste value if needed
 beforeKeyDown          |                                             | On any browser keydown event, but called after `keydown` Tagify event
 
 ## [Settings](https://github.com/yairEO/tagify/blob/master/src/parts/defaults.js#L1)
