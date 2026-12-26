@@ -391,6 +391,43 @@ test.describe('methods', () => {
             expect((await t.events('add', 'change', 'remove')).map(event => event.type)).toEqual(events)
         })
 
+    // each row: what the app calls right before the key, the field after both, and the events before the blur
+    const beforeKey = [
+        ['removeAllTags() right before a key press fires "change" and "remove"', tagify => { tagify.removeAllTags() }, ['change', 'remove']],
+        ['loadOriginalValues("") right before a key press stays silent', tagify => { tagify.loadOriginalValues('') }, []],
+    ]
+
+    for (const [title, call, events] of beforeKey)
+        test(`#1665 ${title}, and the key is saved`, async ({ mount, page }) => {
+            const t = await mount('<textarea>[[a]] w</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+            await t.caret('end')
+            await t.run(call)
+            await t.caret('end') // WebKit would type after the <br> of the emptied input
+            await page.keyboard.type('X') // well within the 100 ms; on a slower machine the test passes without proving it
+
+            await expect(t.original).toHaveValue(fieldValue('X'))
+            expect((await t.events('change', 'remove')).map(event => event.type)).toEqual(events)
+
+            // the next key has no call to report
+            await page.keyboard.type('Y')
+            await expect(t.original).toHaveValue(fieldValue('XY'))
+            expect(await t.events('change', 'remove')).toHaveLength(events.length)
+        })
+
+    test('pasted text fires "change" on the blur, as typed text does', async ({ mount }) => {
+        const t = await mount('<textarea>[[a]] w</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret('end')
+        await t.paste('zz')
+
+        await expect(t.original).toHaveValue(/ wzz\n?$/)
+        expect(await t.changes()).toEqual([])
+
+        await t.input.blur()
+        expect(await t.changes()).toEqual([expect.stringMatching(/ wzz\n?$/)])
+    })
+
     test('#1411 loadOriginalValues() keeps angle brackets in the text as text', async ({ mount }) => {
         const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix', pattern: /\$/ }))
 
@@ -627,6 +664,89 @@ test.describe('line breaks', () => {
 
         await t.expectTags('kenny', 'stan')
         await expect(t.original).toHaveValue(fieldValue('hello [[{"value":"kenny"}]] big \nXworld [[{"value":"stan"}]] end'))
+    })
+
+    // each row: what is typed, the settings, and the text after the tag, with the caret before its `w`
+    for (const [what, key, settings, text] of [['text typed once `maxTags` is reached', 'Y', { maxTags: 1 }, ' Yw'], ['the line break of Enter', 'Enter', {}, ' \nw']])
+        test(`#1664 ${what} is saved, and "change" fires on the blur`, async ({ mount, page }) => {
+            const t = await mount('<textarea>[[a]] w</textarea>', (el, settings) => new Tagify(el, { mode: 'mix', ...settings }), settings)
+            const field = fieldValue('[[{"value":"a"}]]' + text, { zws: true })
+
+            await t.caret({ text: 'w', offset: 0 })
+            await page.keyboard.press(key)
+
+            await expect(t.original).toHaveValue(field)
+            expect(await t.changes()).toEqual([])
+
+            await t.input.blur()
+            expect(await t.changes()).toEqual([expect.stringMatching(field)])
+        })
+
+    test('what an `input` listener of the program makes of the typed text is saved', async ({ mount, page }) => {
+        const t = await mount('<textarea>hi </textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret('end')
+        await t.run(({ DOM }) => { DOM.input.addEventListener('input', () => { DOM.input.firstChild.data = 'hi smile' }) })
+        await page.keyboard.type(':')
+
+        await expect(t.input).toHaveText('hi smile')
+        await t.settled(() => {})
+        await expect(t.original).toHaveValue(fieldValue('hi smile'))
+    })
+
+    test('text typed in a tag is not saved when Escape ends the edit, also with a custom `contenteditable` element before the text', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]] w</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.run(tagify => { tagify.getTagElms()[0].insertAdjacentHTML('afterbegin', '<i contenteditable="false">*</i>') })
+
+        await t.tag('a').locator(sel.tagText).dblclick()
+        await page.keyboard.type('Q')
+        await expect(t.tags).toHaveText(/Q/)
+        await t.settled(() => {})
+        await page.keyboard.press('Escape')
+
+        await t.expectTags('a')
+        await t.settled(() => {})
+        await expect(t.original).toHaveValue(/^.?\[\[\{"value":"a"\}\]\] w\n?$/)
+        await t.input.blur()
+        expect((await t.changes()).join()).not.toContain('Q')
+    })
+
+    test('text typed around a tag whose refused edit is still open is saved', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]] w</textarea>', el => new Tagify(el, { mode: 'mix', validate: data => data.value != 'a!' }))
+
+        await t.tag('a').dblclick()
+        await page.keyboard.type('!')
+        await page.keyboard.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await t.caret({ text: 'w', offset: 0 })
+        await page.keyboard.type('Y')
+
+        await expect(t.original).toHaveValue(fieldValue('[[{"value":"a"}]] Yw', { zws: true }))
+        expect(await t.run(tagify => !!tagify.state.editing)).toBe(true)
+    })
+
+    test('data that a program sets while the user types in a field of its own inside a tag is saved, also while a refused edit of the tag is open', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]] w</textarea>', el => new Tagify(el, { mode: 'mix', validate: data => data.value != 'a!' }))
+
+        await t.run(tagify => {
+            const tag = tagify.getTagElms()[0], field = document.createElement('input')
+
+            field.addEventListener('input', () => tagify.getSetTagData(tag, { qty: field.value }))
+            tag.append(field)
+        })
+        await t.tags.locator('input').click()
+        await page.keyboard.type('7')
+        await expect(t.original).toHaveValue(/"qty":"7"/)
+
+        await t.tag('a').locator(sel.tagText).dblclick()
+        await page.keyboard.type('!')
+        await page.keyboard.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await t.tags.locator('input').click()
+        await page.keyboard.press('End')
+        await page.keyboard.type('8')
+        await expect(t.original).toHaveValue(/"qty":"78"/)
     })
 
     test('#906 #805 Enter twice makes two line breaks', async ({ mount, page }) => {
@@ -2059,7 +2179,7 @@ test.describe('where a tag may start', () => {
 })
 
 test.describe('Enter after a typed value', () => {
-    // presses Enter, and checks with an "x" typed after it where the caret went. Enter alone does not write the field
+    // presses Enter, and checks with an "x" typed after it where the caret went
     async function enter(t, field) {
         await t.page.keyboard.press('Enter')
         await t.page.keyboard.type('x')
