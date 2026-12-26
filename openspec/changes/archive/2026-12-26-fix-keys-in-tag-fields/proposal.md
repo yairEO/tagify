@@ -9,7 +9,7 @@ A key pressed inside a tag also acts on the field around it:
 
 ## What Changes
 
-- Enter on a focused tag only edits it, and Enter on a × only removes its tag, also with typed text left in the input. In select mode Enter on the focused value only chooses, when a suggestion of the open list is highlighted. After Enter or Space on its × the focus goes to the input.
+- Enter on a focused tag only edits it, and Enter on a × only removes its tag, also with typed text left in the input. In select mode Enter on the focused value only chooses, when a suggestion of the open list is highlighted. After Enter or Space on its × the focus goes to the input (#1635).
 - In a field inside a tag, Enter, Tab and ArrowRight no longer choose or complete a suggestion, in normal and select mode.
 - In mix mode the input's key handler does nothing with the keys of such a field. This also covers Delete, which failed as Backspace did, and Enter, which put a line break inside the tag in Chromium and WebKit.
 
@@ -35,4 +35,4 @@ None.
 
 - **Source**: `onWindowKeyDown` and `onKeydown` in `src/parts/events.js`, the list's `onKeyDown` in `src/parts/suggestions.js`, and a new helper `isFieldInTag` in `src/parts/helpers.js`. `dist/` is rebuilt at the next release as usual.
 - **README**: the row of `a11y.focusableTags` says what Enter does in select mode while a suggestion is highlighted.
-- **Issues**: resolves #1634 and #1653.
+- **Issues**: resolves #1634, #1635 and #1653.
