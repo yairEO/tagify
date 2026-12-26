@@ -603,7 +603,7 @@ When mixing text with tags, the original textarea (or input) element will have a
     [[cartman]]⁠ and [[kyle]]⁠ do not know [[Homer simpson]]⁠
 
 If the initial value of the textarea or input is formatted as the above example, Tagify will try to
-automatically convert everything between `[[` & `]]` to a tag (with `enforceWhitelist: true`, only if the tag exists in the *whitelist*), so make
+automatically convert everything between `[[` & `]]` to a tag (with `enforceWhitelist: true`, only if the tag exists in the *whitelist*; an empty `[[]]`, or one with only white space, stays text), so make
 sure when the Tagify instance is initialized, that it has tags with the correct `value` property that match
 the same values that appear between `[[` & `]]`.
 

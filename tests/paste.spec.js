@@ -444,6 +444,7 @@ test.describe('in mix mode', () => {
         ['a pasted mention keeps whitelist data that holds nested arrays', '', 'end', '@dd ', ['dd'], '[[{"value":"dd","area":[[0,0],[5,5]],"prefix":"@"}]]', [], { whitelist: [{ value: 'dd', area: [[0, 0], [5, 5]] }] }],
         ['#1646 the source of a tag with nested arrays becomes the tag with its data', '', 'end', 'x [[{"value":"dd","area":[[0,0],[5,5]]}]] y', ['dd'], 'x [[{"value":"dd","area":[[0,0],[5,5]]}]] y', []],
         ['#1657 the source of a tag "null" becomes that tag', '', 'end', 'x [[null]] y', ['null'], 'x [[{"value":"null"}]] y', []],
+        ['an empty `[[]]` in the pasted text stays', '', 'end', '@aa array[[]] y', ['aa'], `${aa} array[[]] y`, []],
         ['#1647 a `[[` at the end of the pasted text stays', '', 'end', '@aa array[[', ['aa'], `${aa} array[[`, []],
     ].map(([title, html, caret, text, tags, field, refused, settings]) => [title, html, caret, text, tags, field, refused, { maxTags: Infinity, ...settings }])
 
