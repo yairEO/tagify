@@ -65,6 +65,12 @@ export default {
                 // the text of the input, read now: Firefox runs the callback below after the key's own action, a deleted character included (#910)
                 const text = this.input.raw.call(this)
 
+                // Backspace is not for the input while a tag is edited, or while a tag, or a field of its own inside one (a custom
+                // template), has the focus (#1633). The text of a select-mode value is inside a tag too, but stands for the input.
+                // Read now as well: a hook that resolves later may find the edit ended and the focus moved
+                const focusedElm = this.DOM.scope.getRootNode().activeElement,
+                    isInTag = this.state.editing.scope || (this.getTagElms().some(tag => tag.contains(focusedElm)) && !(isSelectMode && focusedElm.matches(_s.classNames.tagTextSelector)))
+
                 _s.hooks.beforeKeyDown(e, {tagify:this})
                     .then(result => {
                         switch( e.key ){
@@ -191,7 +197,8 @@ export default {
                             case 'Backspace' : {
                                 // without user input the keyboard does not remove a select-mode value (decision 40)
                                 // a focused tag is removed by the window's own handler (onWindowKeyDown)
-                                if( isMixMode || this.state.editing.scope || (isSelectMode && !_s.userInput) || isNodeTag.call(this, this.DOM.scope.getRootNode().activeElement) ) return;
+                                // an edit may also have started since the key, by an earlier Backspace with `backspace: 'edit'`
+                                if( isMixMode || (isSelectMode && !_s.userInput) || isInTag || this.state.editing.scope ) return;
 
                                 if( text == "" || text.charCodeAt(0) == 8203 ){
                                     // the tag before the input, which can stand between tags, as in the input's own handler
