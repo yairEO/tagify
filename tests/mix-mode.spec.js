@@ -308,6 +308,23 @@ test.describe('methods', () => {
             expect(await t.changes()).toEqual([])
         })
 
+    // each row: what the saved text holds, the interpolators, the text, and the values of its tags
+    const saved = [
+        ['nested arrays in the data of a tag', ['[[', ']]'], 'x [[{"value":"bb","area":[[0,0],[5,5]]}]] y', ['bb']],
+        ['the interpolators, quotes and braces in a value', ['[[', ']]'], '[[{"value":"a]] \\"}[[b\\\\"}]] y', ['a]] "}[[b\\']],
+        ['a tag between brackets', ['[[', ']]'], 'x [[[{"value":"aa"}]]] y', ['aa']],
+        ['tags between "{{" and "}}", one of them between braces,', ['{{', '}}'], '{{{"value":"aa"}}} x {{{{"value":"bb","o":{"p":{}}}}}} y', ['aa', 'bb']],
+        ['a tag after an unfinished one', ['[[', ']]'], '[[{"value":"aa"} x [[{"value":"bb"}]] y', ['bb']],
+    ]
+
+    for (const [what, mixTagsInterpolator, s, tags] of saved)
+        test(`#1646 a saved text with ${what} is loaded as it was`, async ({ mount }) => {
+            const t = await mount(`<textarea>${s}</textarea>`, (el, mixTagsInterpolator) => new Tagify(el, { mode: 'mix', mixTagsInterpolator }), mixTagsInterpolator)
+
+            await t.expectTags(...tags)
+            await expect(t.original).toHaveValue(fieldValue(s, { zws: true }))
+        })
+
     test('removeAllTags() clears the text too, and fires one "change"', async ({ mount }) => {
         const t = await mount('<textarea>hello [[a]] and [[b]] end</textarea>', el => new Tagify(el, { mode: 'mix' }))
 

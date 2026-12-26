@@ -442,6 +442,7 @@ test.describe('in mix mode', () => {
         ['the text after a pasted mention is kept when it holds the end of a source form', '', 'end', '@aa b]] c', ['aa'], `${aa} b]] c`, []],
         ['a mention pasted between brackets becomes a tag between them', '', 'end', 'x [@aa] y', ['aa'], `x [${aa}] y`, [], { mixTagsAllowedAfter: null }],
         ['a pasted mention keeps whitelist data that holds nested arrays', '', 'end', '@dd ', ['dd'], '[[{"value":"dd","area":[[0,0],[5,5]],"prefix":"@"}]]', [], { whitelist: [{ value: 'dd', area: [[0, 0], [5, 5]] }] }],
+        ['#1646 the source of a tag with nested arrays becomes the tag with its data', '', 'end', 'x [[{"value":"dd","area":[[0,0],[5,5]]}]] y', ['dd'], 'x [[{"value":"dd","area":[[0,0],[5,5]]}]] y', []],
     ].map(([title, html, caret, text, tags, field, refused, settings]) => [title, html, caret, text, tags, field, refused, { maxTags: Infinity, ...settings }])
 
     for (const [title, html, caret, text, tags, field, refused, settings] of [

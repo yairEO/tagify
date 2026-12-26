@@ -263,6 +263,81 @@ export function getCaretGlobalPosition( scope ){
 }
 
 /**
+ * in mix-mode, splits a text at its tags. The data of a tag may hold the interpolators itself, as nested arrays do ("[[")
+ * @param {String} s - ex. 'a [[{"value":"b"}]] c'
+ * @param {Array} interpolators - the setting "mixTagsInterpolator"
+ * @returns {Array} one array for each part: the content of a tag and the text after it, or only text. The first is the text before any tag
+ */
+export function splitMixText( s, [start, end] ){
+    var parts = [],
+        textStart = 0,
+        broken = 0,
+        // text without tags of JSON, but maybe with tags of plain text ("[[b]]")
+        addText = text => text.split(start).forEach((part, i) => {
+            if( i || !parts.length )
+                parts.push(part.split(end))
+            else
+                parts.at(-1).push(part)
+        }),
+        // from each "[[{" on. One step at a time: with "{{", a "{" may stand before the tag
+        i = s.indexOf(start + '{')
+
+    for( ; i > -1; i = s.indexOf(start + '{', i) ){
+        const text = s.slice(i + start.length),
+            looksLikeJSON = /^{\s*["}]/.test(text),
+            json = looksLikeJSON && getLeadingJSON(text),
+            jsonEnd = i + start.length + json?.length
+
+        if( json && s.startsWith(end, jsonEnd) ){
+            addText(s.slice(textStart, i))
+            parts.push([json])
+            i = textStart = jsonEnd + end.length
+        }
+        else {
+            i++
+
+            // shortcut: each broken tag may be read to the end of the text, so thousands of them would freeze the page.
+            // After 100, the rest is split at every interpolator, also at those inside the data of a tag
+            if( looksLikeJSON && ++broken == 100 )
+                break
+        }
+    }
+
+    addText(s.slice(textStart))
+
+    return parts
+}
+
+/**
+ * @param {String} s - text which starts with "{"
+ * @returns {String|undefined} the JSON object at the start of the text
+ */
+function getLeadingJSON( s ){
+    var depth = 0,
+        inString = false // a string may hold braces
+
+    // not a regular expression, which overflows the stack on a very long string, such as an image as a data URL
+    for( let i = 0; i < s.length; i++ ){
+        const char = s[i]
+
+        if( inString ){
+            if( char == '\\' ) i++
+            else if( char == '"' ) inString = false
+        }
+        else if( char == '"' ) inString = true
+        else if( char == '{' ) depth++
+        else if( char == '}' && !--depth ){
+            s = s.slice(0, i + 1)
+
+            try{
+                JSON.parse(s)
+                return s
+            } catch(err){ return }
+        }
+    }
+}
+
+/**
  * Injects content (either string or node) at the current the current (or specificed) caret position
  * @param {content} string/node
  * @param {range} Object (optional, a range other than the current window selection)
