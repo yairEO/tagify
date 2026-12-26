@@ -1179,6 +1179,163 @@ test.describe('accessibility', () => {
         await t.expectTags('a')
     })
 
+    // puts a field of its own in the first tag, as a custom template may, and types `12` in it
+    const typeInField = async (t, page, tagName = 'input') => {
+        await t.run((tagify, tagName) => { tagify.getTagElms()[0].append(Object.assign(document.createElement(tagName), { className: 'qty' })) }, tagName)
+        await t.tags.locator('.qty').click()
+        await page.keyboard.type('12')
+        await t.forgetEvents()
+    }
+
+    // each row: what Enter does, the data of the tag `b`, what has the focus, the tags after it, and the one event of the three
+    const enters = [
+        ['a focused tag only edits it', {}, sel.tag, ['a', 'b'], 'edit:start'],
+        ['the focused × of a tag only removes it', {}, sel.tagX, ['a'], 'remove'],
+        ['a focused tag with `editable: false` chooses the highlighted suggestion', { editable: false }, sel.tag, ['a', 'b', 'x'], 'add'],
+    ]
+
+    for (const [what, data, on, tags, event] of enters)
+        test(`#1634 with \`a11y.focusableTags\` and the list open, Enter on ${what}`, async ({ mount, page }) => {
+            const t = await mount(`<input value='${JSON.stringify([{ value: 'a' }, { value: 'b', ...data }])}'>`, el => new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0 }, a11y: { focusableTags: true } }))
+
+            await t.scope.locator(on).last().focus()
+            await page.keyboard.press('ArrowDown') // opens the list
+            await t.listReady()
+            await page.keyboard.press('Enter')
+
+            await t.expectTags(...tags)
+            expect((await t.events('add', 'edit:start', 'remove')).map(event => event.type)).toEqual([event])
+        })
+
+    test('#1634 with `a11y.focusableTags`, Enter on the focused × of a tag does not add the text typed in the input', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['x', 'y'], addTagOnBlur: false, dropdown: { enabled: 0 }, a11y: { focusableTags: true } }))
+
+        await t.type('x')
+        await t.listReady()
+        await t.tags.locator(sel.tagX).last().focus()
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('a')
+        expect(await t.events('add')).toEqual([])
+        await expect(t.input).toHaveText('x')
+    })
+
+    test('in select mode with `a11y.focusableTags` and the list open, Enter on the focused value only chooses the highlighted suggestion, and Backspace then removes it', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, { mode: 'select', enforceWhitelist: true, whitelist: ['x', 'y', 'a'], a11y: { focusableTags: true } }))
+
+        await t.tags.focus()
+        await page.keyboard.press('ArrowDown') // opens the list
+        await t.listReady()
+        await page.keyboard.press('Enter')
+        await t.expectTags('x')
+        await expect(t.tag('x')).toBeFocused()
+
+        await page.keyboard.press('Backspace')
+        await t.expectTags()
+    })
+
+    // each row: why the list does not take the key, and its settings
+    for (const [why, dropdown] of [['without a highlighted suggestion', { highlightFirst: false }], ['with `dropdown.position: "manual"`', { position: 'manual' }]])
+        test(`in select mode with \`a11y.focusableTags\` and the list open ${why}, Enter on the focused value edits it`, async ({ mount, page }) => {
+            const t = await mount('<input value="a">', (el, dropdown) => new Tagify(el, { mode: 'select', whitelist: ['x', 'y'], dropdown, a11y: { focusableTags: true } }), dropdown)
+
+            await t.tags.focus()
+            await page.keyboard.press('ArrowDown') // opens the list
+            await t.listReady()
+            await page.keyboard.press('Enter')
+
+            await expect(t.scope.locator(sel.tagEditing)).toHaveCount(1)
+            await t.expectTags('a')
+        })
+
+    test('in select mode with `a11y.focusableTags`, Enter on the focused value edits it when the open list was redrawn without a highlighted suggestion', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, { mode: 'select', whitelist: ['x', 'y'], a11y: { focusableTags: true } }))
+
+        await t.tags.focus()
+        await page.keyboard.press('ArrowDown') // opens the list
+        await t.listReady()
+        await t.run(tagify => { tagify.dropdown.refilter() })
+        expect(await t.run(tagify => tagify.DOM.dropdown.isConnected && !tagify.DOM.dropdown.querySelector('.tagify__dropdown__item--active'))).toBe(true)
+        await page.keyboard.press('Enter')
+
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(1)
+        await t.expectTags('a')
+    })
+
+    for (const key of ['Enter', 'Space'])
+        test(`#1635 in select mode with \`a11y.focusableTags\`, ${key} on the focused × removes the value and focuses the input`, async ({ mount, page }) => {
+            const t = await mount('<input value="a">', el => new Tagify(el, { mode: 'select', whitelist: ['x', 'y'], a11y: { focusableTags: true } }))
+
+            await t.tags.locator(sel.tagX).focus()
+            await page.keyboard.press(key)
+
+            await t.expectTags()
+            await expect(t.input).toBeFocused()
+        })
+
+    // each row: the key, what the field in the tag holds after it, and whether that field keeps the focus
+    for (const [key, value, keepsFocus] of [['Enter', '12\n', true], ['Tab', '12', false], ['ArrowRight', '12', true]])
+        test(`#1634 with the list open for typed text, ${key} in a field of its own inside a tag is for that field, and adds no suggestion`, async ({ mount, page }) => {
+            const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['x', 'y'], addTagOnBlur: false, dropdown: { enabled: 0 }, autoComplete: { tabKey: false } }))
+
+            await t.type('x')
+            await t.listReady()
+            await typeInField(t, page, 'textarea')
+            await page.keyboard.press(key)
+
+            expect(await t.events('add')).toEqual([])
+            await t.expectTags('a', 'b')
+            await expect(t.tags.locator('.qty')).toHaveValue(value)
+            expect(await t.tags.locator('.qty').evaluate(field => field == document.activeElement)).toBe(keepsFocus)
+        })
+
+    test('#1634 with the list open, Enter in a field of its own inside a tag adds no suggestion when the focus moves to the input before `beforeKeyDown` answers', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => {
+            window.answers = []
+            return new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0 }, hooks: { beforeKeyDown: () => new Promise(resolve => window.answers.push(resolve)) } })
+        })
+
+        await t.input.click()
+        await t.listReady()
+        await typeInField(t, page)
+        await page.keyboard.press('Enter')
+        await t.input.focus()
+        expect(await page.evaluate(() => window.answers.splice(0).map(answer => answer()).length)).toBe(3) // the list saw the keys
+
+        expect(await t.events('add')).toEqual([])
+        await t.expectTags('a', 'b')
+    })
+
+    test('#1634 with the list open, Enter in a field of its own inside a tag leaves a refused edit of another tag as it is', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b,cc">', el => new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0 } }))
+
+        await t.tag('cc').locator(sel.tagText).dblclick()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('b') // a duplicate: the edit stays open
+        await typeInField(t, page)
+        await page.keyboard.press('Enter')
+
+        expect(await t.events('dropdown:select', 'edit:updated')).toEqual([])
+        expect(await t.run(tagify => [!!tagify.state.editing, tagify.value.map(tag => tag.value)])).toEqual([true, ['a', 'b', 'cc']])
+        await expect(t.tags.locator('.qty')).toBeFocused()
+    })
+
+    // each row: the setting `backspace`, the key, and what the field in the tag holds after it
+    for (const [backspace, key, value] of [[false, 'Backspace', '1'], ['edit', 'Backspace', '1'], [false, 'Delete', '1'], [true, 'Enter', '12\n']])
+        test(`#1653 in mix mode with \`backspace: ${JSON.stringify(backspace)}\`, ${key} in a field of its own inside a tag is for that field`, async ({ mount, page }) => {
+            const t = await mount('<textarea>[[{"value":"a"}]] x [[{"value":"b"}]]</textarea>', (el, backspace) => new Tagify(el, { mode: 'mix', pattern: /@/, backspace }), backspace)
+
+            await typeInField(t, page, 'textarea')
+            if (key == 'Delete') await page.keyboard.press('ArrowLeft')
+            await page.keyboard.press(key)
+
+            expect(await t.events('edit:start', 'remove')).toEqual([])
+            await expect(t.tags.locator('.qty')).toHaveValue(value)
+            await expect(t.tags.locator('.qty')).toBeFocused()
+            await expect(t.tags.locator('br')).toHaveCount(0)
+            await t.expectTags('a', 'b')
+        })
+
     test('with `a11y.focusableTags`, holding Enter on the focused × button of a tag removes it and starts no edit of the next tag', async ({ mount, page }) => {
         const t = await mount('<input value="a,b,c">', el => new Tagify(el, { a11y: { focusableTags: true } }))
 

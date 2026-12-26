@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 
 // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the attributes,
@@ -372,31 +372,29 @@ export default {
                     break;
                 }
 
-                // a focused × is a button: Space presses it, as Enter does (and does not scroll the page).
-                // The focus then goes on as after Backspace
-                case ' ': {
-                    if( targetIsRemoveBtn ) {
-                        e.preventDefault()
-                        nextTag = focusedElm.parentNode.nextElementSibling
-                        this.removeTags( focusedElm.parentNode );
-                        (nextTag ? nextTag : this.DOM.input).focus()
-                    }
-                    break;
-                }
-
+                // a focused × is a button: Space and Enter press it. Prevented, or the page would scroll, or the text left in the input,
+                // which gets the focus, would get a line break and become a tag. The focus then goes on as after Backspace
+                case ' ':
                 case 'Enter': {
                     if( targetIsRemoveBtn ) {
+                        e.preventDefault()
+                        this.dropdown.hide() // an open list would add its highlighted suggestion on the same key (#1634)
                         nextTag = focusedElm.parentNode.nextElementSibling
-                        this.removeTags( focusedElm.parentNode );
-                        (nextTag ? nextTag : this.DOM.input).focus()
+                        let removing = this.removeTags( focusedElm.parentNode )
+                        _s.mode == 'select' ? removing?.finally(() => this.DOM.input.focus()) : (nextTag ? nextTag : this.DOM.input).focus()
                         return
                     }
 
                     // not a held Enter: its repeats reach the tag that took the focus from a removed one
-                    if( _s.a11y.focusableTags && !isLocked && isNodeTag.call(this, focusedElm) && !e.repeat ){
+                    if( e.key == 'Enter' && _s.a11y.focusableTags && !isLocked && isNodeTag.call(this, focusedElm) && !e.repeat ){
                         // only a tag that a double-click would edit
-                        if( _s.editTags && _s.userInput && !focusedElm.hasAttribute('readonly') )
+                        if( _s.editTags && _s.userInput && !focusedElm.hasAttribute('readonly') && getSetTagData(focusedElm)?.editable !== false ){
+                            // in select mode the open list gets the key: its highlighted suggestion replaces the value
+                            if( _s.mode == 'select' && this.state.ddItemElm?.isConnected && _s.dropdown.position != 'manual' ) break
+
+                            this.dropdown.hide() // as above
                             setTimeout(this.editTag.bind(this), 0, focusedElm)
+                        }
                         // the edit of a select-mode value also opens the list, which can still replace the value
                         else if( _s.mode == 'select' && !this.state.dropdown.visible )
                             this.dropdown.show()
@@ -435,6 +433,7 @@ export default {
             var target = e.target,
                 text = target.textContent,
                 s = this.trim(text),
+                isInField = isFieldInTag.call(this, target),
                 // and the node before the caret, when the caret is between two children of an element (#1482)
                 selection = window.getSelection(),
                 nodeBeforeCaret = selection.isCollapsed && selection.anchorNode?.nodeType == 1 ? selection.anchorNode.childNodes[selection.anchorOffset - 1] : null;
@@ -446,7 +445,7 @@ export default {
                 // With the list turned off it is left to the program, which may show suggestions of its own
                 var listHandlesEnter = this.state.tag && (_s.dropdown.enabled === false || this.state.dropdown.query != null || this.state.mixMode.isListPending || this.state.isLoading)
 
-                if( e.key == 'Enter' )
+                if( e.key == 'Enter' && !isInField )
                     e.preventDefault() // solves Chrome bug - http://stackoverflow.com/a/20398191/104380
             }
             else {
@@ -465,6 +464,9 @@ export default {
                      * ONLY FOR MIX-MODE:
                      */
                     if( _s.mode == 'mix' ){
+                        // the tags are inside the input, and so are their fields: the key is for the field (#1653)
+                        if( isInField ) return
+
                         switch( e.key ){
                             case 'Left' :
                             case 'ArrowLeft' : {

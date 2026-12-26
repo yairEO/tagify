@@ -1,4 +1,4 @@
-import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag } from './helpers'
+import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag, isFieldInTag } from './helpers'
 
 
 /**
@@ -52,9 +52,17 @@ export default {
                     isMixMode = _s.mode == 'mix',
                     isSelectMode = _s.mode == 'select';
 
+                // read now: a hook that resolves later may find the edit ended and the focus moved.
+                // Backspace is not for the input while a tag is edited, or while a tag or a field inside one has the focus (#1633)
+                const focusedElm = this.DOM.scope.getRootNode().activeElement,
+                    isInField = isFieldInTag.call(this, focusedElm),
+                    isInTag = this.state.editing.scope || this.getTagElms().includes(focusedElm) || isInField,
+                    // the keys that choose or complete a suggestion: in a field inside a tag they are for that field (#1634)
+                    isFieldKey = isInField && ['Enter', 'Tab', 'ArrowRight'].includes(e.key)
+
                 // prevented here, at once, for the same reason as in the "keydown" handler of the input:
                 // Enter always, and Tab when it is about to complete or choose the highlighted suggestion (the condition of that case below)
-                if( e.key == 'Enter' || (e.key == 'Tab' && !e.shiftKey && !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText) )
+                if( !isFieldKey && (e.key == 'Enter' || (e.key == 'Tab' && !e.shiftKey && !isMixMode && !isSelectMode && selectedElm && !this.state.editing && selectedElmData && this.state.inputText)) )
                     e.preventDefault()
 
                 // the text from the caret to the end of the input, read now: a hook that resolves later finds the caret moved by the key
@@ -65,14 +73,10 @@ export default {
                 // the text of the input, read now: Firefox runs the callback below after the key's own action, a deleted character included (#910)
                 const text = this.input.raw.call(this)
 
-                // Backspace is not for the input while a tag is edited, or while a tag, or a field of its own inside one (a custom
-                // template), has the focus (#1633). The text of a select-mode value is inside a tag too, but stands for the input.
-                // Read now as well: a hook that resolves later may find the edit ended and the focus moved
-                const focusedElm = this.DOM.scope.getRootNode().activeElement,
-                    isInTag = this.state.editing.scope || (this.getTagElms().some(tag => tag.contains(focusedElm)) && !(isSelectMode && focusedElm.matches(_s.classNames.tagTextSelector)))
-
                 _s.hooks.beforeKeyDown(e, {tagify:this})
                     .then(result => {
+                        if( isFieldKey ) return
+
                         switch( e.key ){
                             case 'ArrowDown' :
                             case 'ArrowUp' :
