@@ -7,6 +7,22 @@ function historyContent(input){
     return [...input.childNodes].map(node => node.nodeType == 3 ? node.data : node.nodeName + ':' + node.textContent).join('\n')
 }
 
+// saves what a key changed in the mix-mode input, once `onInputDOMChange` has tidied the line breaks. Not from a microtask, nor
+// from a timer without a delay: a program's own "input" listener may change the text after either (an emoji for ":)")
+function saveMixKey(target){
+    // the text of a tag being edited is saved when the edit is confirmed: Escape may still drop it
+    if( this.state.editing?.input?.contains(target) ) return
+
+    const lastUpdate = this.debouncedUpdateTimeout
+
+    setTimeout(() => {
+        // a later update has saved this key already, and this one would write the field again (#1644).
+        // This one replaces an update from just before the key, and takes over its "change" and "remove" (#1665)
+        if( this.debouncedUpdateTimeout == lastUpdate )
+            this.update(...(this.pendingUpdate || [{ withoutChangeEvent:true }]))
+    }, 10)
+}
+
 export function triggerChangeEvent(){
     if( this.settings.mixMode.integrated ) return;
 
@@ -605,6 +621,7 @@ export default {
                                 let range = selection.getRangeAt(0);
                                 range.insertNode(document.createElement('br'));
                                 selection.collapseToEnd();
+                                saveMixKey.call(this, target) // no "input" event follows (#1664)
                             }
                         }
 
@@ -852,6 +869,9 @@ export default {
                 return
             }
 
+            // the text is saved also when no more tags are allowed (#1664)
+            saveMixKey.call(this, e.target)
+
             if( this.hasMaxTags() )
                 return true
 
@@ -935,12 +955,8 @@ export default {
             // the dropdown must be shown only after this event has been triggered, so an implementer could
             // dynamically change the whitelist.
             this.state.mixMode.isListPending = showSuggestions
-            const lastUpdate = this.debouncedUpdateTimeout
             setTimeout(()=>{
                 this.state.mixMode.isListPending = false
-                // a later update has saved this key already, and this one would cancel its "change" and "remove" (#1644)
-                if( this.debouncedUpdateTimeout == lastUpdate )
-                    this.update({withoutChangeEvent:true})
                 this.trigger('input', extend({}, this.state.tag, {textContent:this.DOM.input.textContent}))
 
                 if( this.state.tag || lastTag )
@@ -1115,6 +1131,7 @@ export default {
                     }
                     else {
                         this.injectAtCaret(result, range)
+                        this.pendingUpdate = null // pasted text fires "change" on the blur, as typed text does
                         this.events.callbacks.onMixTagsInput.call(this, e);
                     }
 
@@ -1231,7 +1248,7 @@ export default {
         onEditTagFocus( tagElm ){
             this.state.editing = {
                 scope: tagElm,
-                input: tagElm.querySelector("[contenteditable]")
+                input: this.getTagTextNode(tagElm)
             }
         },
 

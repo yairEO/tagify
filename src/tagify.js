@@ -369,7 +369,7 @@ Tagify.prototype = {
             value = persistedOriginalValue && !fieldValue ? persistedOriginalValue : fieldValue
         }
 
-        this.removeAllTags()
+        this.removeAllTags({ withoutChangeEvent:true })
 
         if( value ){
             if( _s.mode == 'mix' ){
@@ -2359,6 +2359,7 @@ Tagify.prototype = {
      * see - https://stackoverflow.com/q/50957841/104380
      */
     update( args, cb ){
+        this.pendingUpdate = [args, cb] // until its timer runs. See `saveMixKey`
         clearTimeout(this.debouncedUpdateTimeout)
         this.debouncedUpdateTimeout = setTimeout(reallyUpdate.bind(this), UPDATE_DELAY)
         this.events.bindOriginaInputListener.call(this, UPDATE_DELAY)
@@ -2367,6 +2368,7 @@ Tagify.prototype = {
         this.setOriginalInputValue(inputValue)
 
         function reallyUpdate() {
+            this.pendingUpdate = null
             this.setPersistedData(inputValue, 'value')
 
             if( (!this.settings.onChangeAfterBlur || !(args||{}).withoutChangeEvent) && !this.state.blockChangeEvent )
