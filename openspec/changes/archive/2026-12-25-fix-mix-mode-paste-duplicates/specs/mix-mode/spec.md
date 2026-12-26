@@ -20,7 +20,7 @@ Whether two values are the same SHALL follow `dropdown.caseSensitive`, also when
 - **THEN** the tags are `a` and `A`
 
 ### Requirement: The text after a mix-mode tag is kept
-In mix mode, the text after a tag SHALL be kept whole when a value is loaded and when text is pasted with `pasteAsTags`, also when it holds the end of a source form (`]]`).
+In mix mode, the text after a tag SHALL be kept when it holds the end of a source form (`]]`), both when a value is loaded and when text is pasted with `pasteAsTags`.
 
 #### Scenario: Pasted
 - **WHEN** `@aa b]] c` is pasted into an empty field

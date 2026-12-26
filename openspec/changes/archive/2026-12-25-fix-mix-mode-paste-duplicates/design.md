@@ -8,7 +8,7 @@
 
 1. **`onPaste` takes the selected tags out of `value` first.** Rejected: deleting the selection first, which is shorter, but loses the content when `validate` or `transformTag` throws.
 2. **`parseMixTags()` decides, in both its modes with `value`.** With `skipDOM` it now adds each tag to `value` too, so `hasMaxTags()` and `isTagDuplicate()` see the field and the paste together. Inserting the fragment rebuilds `value` from the elements.
-3. **The pasted text travels with the mention**, as `__pastedAs` in its JSON, and is taken out before the tag is made. Rejected: a second list next to the text, which has to be kept in step with the source forms in it.
+3. **A mention goes to `parseMixTags()` as a key** between the interpolators, and its data and pasted text in a Map under that key. Rejected: writing them as JSON in the text, as the first version did, which breaks when the data holds `[[` or `]]`. Nested arrays in a whitelist item do.
 4. **A repeated mention fires no `invalid`**, also in a full field, as a mention pasted twice in a row does not.
 
 When a value is loaded, `maxTags` is compared as before, so `maxTags: null` stays "no limit" there.
@@ -26,13 +26,24 @@ Before the pull request opened (2026-12-25), each finding rated 1 to 5 for confi
 - 5, fixed: the text `null` as the whole value made `new Tagify()` throw.
 - 5, fixed: an error thrown while the paste was read lost the selected content (decision 1).
 - 4, fixed: tags in source form that differ only in case became one with `dropdown.caseSensitive: true`. On `next`, loading a value already lost one of them.
-- 3, reassessed and recorded, not coded: a whitelist item whose JSON holds `[[` or `]]` is put in the field as its source, now also when the field is full. With room, `next` already breaks on it, and the field cannot save such an item.
+- 3, recorded at first, and fixed in the second round: a whitelist item whose JSON holds `[[` or `]]` was put in the field as its source.
 
 The ponytail review, done after those fixes:
 
 - 5, fixed: the check for a duplicate was written twice in `parseMixTags()`; the finding about `caseSensitive` above was in both copies. It is made once now.
-- 2, reassessed and recorded: when `validate` or `transformTag` throws during a paste over selected tags, `value` lacks those tags until the next edit rebuilds it. The content and the original field are right.
+- 2, recorded at first, and fixed in the second round: when `validate` or `transformTag` throws during a paste, `value` differs from the field.
 - 1, dropped: 300 mentions in one paste, now each compared with those before it, take 0.2 s.
+
+Second round, on the final code (2026-12-26): `tagify-review` by an agent that did not write the change, which the first round had left out, and `/code-review` again. Each finding was tried in Chromium.
+
+- 5, fixed, found by both: after an error in `transformTag`, `value` kept tags that never reached the field. The first round rated this 2, on the wrong belief that the next edit repairs it: it does not when the counts are equal. `onPaste` now puts `value` back.
+- 5, fixed: whitelist data with nested arrays was put in the field as broken JSON (decision 3). The first round rated this 3, thinking only of values that hold `]]`.
+- 5, fixed: the requirement about the text after a tag promised more than the code does. It names `]]` only now.
+- 3, reassessed and recorded: `transformTag` now runs for a mention that `maxTags` refuses too, so `invalid` carries the changed data, as with `addTags()`.
+- 2, reassessed and recorded: with `dropdown.caseSensitive: true`, loading `[[a]] [[A]]` as plain values finds the whitelist item of the first only. On `next` the second was not a tag at all.
+- 1, dropped: with `duplicates: true`, a source form pasted twice does not lose its whitelist data.
+
+Older, the same on `next`, and not changed here: a `[[` at the end of a text is lost on load and paste; a saved tag whose data holds nested arrays breaks on load; a pasted `@AA` becomes the item `aa` with `dropdown.caseSensitive: true`.
 
 ## Open Questions
 

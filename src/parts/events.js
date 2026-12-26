@@ -1064,13 +1064,21 @@ export default {
                             // the selected tags. One selected in part stays
                             replacedIds = this.getTagElms()
                                 .filter(elm => range?.intersectsNode(elm) && !elm.contains(range.startContainer) && !elm.contains(range.endContainer))
-                                .map(elm => getSetTagData(elm).__tagId)
+                                .map(elm => getSetTagData(elm).__tagId),
+                            mentions = new Map(),
+                            value = this.value
 
                         // the paste replaces them: they do not count against "maxTags", and are no duplicates (#1630)
-                        this.value = this.value.filter(({__tagId}) => !replacedIds.includes(__tagId))
+                        this.value = value.filter(({__tagId}) => !replacedIds.includes(__tagId))
 
-                        // a fragment of text nodes and tag elements
-                        result = this.parseMixTags(this.convertPastedTextToMixTags(result, charBefore), { skipDOM: true, refused })
+                        try {
+                            // a fragment of text nodes and tag elements
+                            result = this.parseMixTags(this.convertPastedTextToMixTags(result, charBefore, mentions), { skipDOM: true, mentions, refused })
+                        }
+                        catch(err){
+                            this.value = value // "validate" or "transformTag" threw: nothing is pasted
+                            throw err
+                        }
                     }
 
                     if( range && !hasFocus ){

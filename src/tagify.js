@@ -1271,6 +1271,7 @@ Tagify.prototype = {
      * @param {String} s - Text with interpolated tags
      * @param {Object} [options] - Optional settings
      * @param {Boolean} [options.skipDOM=false] - If true, returns a DocumentFragment instead of updating DOM
+     * @param {Map} [options.mentions] - With skipDOM, the mentions found by "convertPastedTextToMixTags"
      * @param {Array} [options.refused] - With skipDOM, gets the data of each pasted mention that "maxTags" refuses
      * @returns {String|DocumentFragment} - HTML string (default) or DocumentFragment (if skipDOM=true)
      */
@@ -1293,7 +1294,7 @@ Tagify.prototype = {
                 textProp,
                 tagData,
                 tagElm,
-                pastedAs,
+                mention = options?.mentions?.get(preInterpolated),
                 isDuplicate;
 
             // For fragment mode: handle text before first tag
@@ -1306,14 +1307,10 @@ Tagify.prototype = {
                 // skip numbers and go straight to the "catch" statement
                 if( preInterpolated == +preInterpolated )
                     throw Error
-                tagData = JSON.parse(preInterpolated)
+                tagData = mention?.tagData || JSON.parse(preInterpolated)
             } catch(err){
                 tagData = this.normalizeTags(preInterpolated)[0] || {value:preInterpolated}
             }
-
-            // the text of a pasted mention, from "convertPastedTextToMixTags"
-            pastedAs = tagData?.__pastedAs
-            delete tagData?.__pastedAs
 
             transformTag.call(this, tagData)
             isDuplicate = !duplicates && this.isTagDuplicate(tagData?.value, dropdown.caseSensitive)
@@ -1347,11 +1344,11 @@ Tagify.prototype = {
             }
             else if(s1){
                 if( skipDOM ){
-                    if( pastedAs && maxTagsReached && !isDuplicate )
+                    if( mention && maxTagsReached && !isDuplicate )
                         options.refused.push( tagData )
 
                     // Invalid tag - add it back as the text that was pasted
-                    fragment.appendChild(document.createTextNode(pastedAs ? pastedAs + textAfter : mixTagsInterpolator[0] + s1))
+                    fragment.appendChild(document.createTextNode(mention ? mention.text + textAfter : mixTagsInterpolator[0] + s1))
                     return ''
                 }
                 return escapeHTML(i ? mixTagsInterpolator[0] + s1 : s1)
@@ -1410,9 +1407,10 @@ Tagify.prototype = {
      * that matches items in the whitelist
      * @param {String} text - The pasted text to process
      * @param {String} charBefore - The character before the caret
-     * @returns {String} - Text with matched items wrapped in mixTagsInterpolator, each with its text as `__pastedAs`
+     * @param {Map} mentions - Gets the data and the pasted text of each matched item, by its key
+     * @returns {String} - Text with a key in the place of each matched item, wrapped in mixTagsInterpolator
      */
-    convertPastedTextToMixTags( text, charBefore ){
+    convertPastedTextToMixTags( text, charBefore, mentions ){
         const { pattern, whitelist, mixTagsInterpolator, tagTextProp } = this.settings
 
         if( !pattern || !whitelist?.length )
@@ -1502,12 +1500,11 @@ Tagify.prototype = {
 
                 if( isValid === true ){
                     const end = afterPrefixIndex + matchedLength,
-                        // "parseMixTags" puts this text back when it refuses the tag
-                        __pastedAs = text.slice(startIndex, end),
-                        // Wrap with interpolator
-                        replacement = `${mixTagsInterpolator[0]}${JSON.stringify({ ...tagData, __pastedAs })}${mixTagsInterpolator[1]}`
+                        // not the data itself, which may hold the interpolator, as nested arrays do ("[[")
+                        key = `mention\0${mentions.size}`
 
-                    replacements.push({ start: startIndex, end, replacement })
+                    mentions.set(key, { tagData, text: text.slice(startIndex, end) })
+                    replacements.push({ start: startIndex, end, replacement: mixTagsInterpolator.join(key) })
                 }
             }
         }
