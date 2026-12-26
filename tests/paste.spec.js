@@ -440,7 +440,8 @@ test.describe('in mix mode', () => {
         ['#1629 a mention repeated in one paste stays as it was pasted', '', 'end', '@aa @AA ', ['aa'], `${aa} @AA`, []],
         ['#1630 a mention pasted over the same selected tag becomes a tag', 'x [[aa]] y', 'all', 'x @aa y', ['aa'], `x ${aa} y`, []],
         ['the text after a pasted mention is kept when it holds the end of a source form', '', 'end', '@aa b]] c', ['aa'], `${aa} b]] c`, []],
-    ].map(([title, html, caret, text, tags, field, refused]) => [title, html, caret, text, tags, field, refused, { maxTags: Infinity }])
+        ['a pasted mention keeps whitelist data that holds nested arrays', '', 'end', '@dd ', ['dd'], '[[{"value":"dd","area":[[0,0],[5,5]],"prefix":"@"}]]', [], { whitelist: [{ value: 'dd', area: [[0, 0], [5, 5]] }] }],
+    ].map(([title, html, caret, text, tags, field, refused, settings]) => [title, html, caret, text, tags, field, refused, { maxTags: Infinity, ...settings }])
 
     for (const [title, html, caret, text, tags, field, refused, settings] of [
         ...limited.map(([what, ...row]) => [`#1619 pasted with \`pasteAsTags\` and \`maxTags\`: ${what}`, ...row]),
@@ -465,16 +466,17 @@ test.describe('in mix mode', () => {
                 .toEqual(refused.map(value => [{ value, prefix: '@' }, 'number of tags exceeded']))
         })
 
-    test('when `transformTag` throws for a pasted mention, the selected text and tags stay', async ({ mount, page }) => {
+    test('when `transformTag` throws for the second of two pasted mentions, the selected text and tags stay, also in the value', async ({ mount, page }) => {
         const t = await mount('<textarea>x [[aa]] y</textarea>', el => new Tagify(el, {
-            mode: 'mix', pasteAsTags: true, whitelist: ['bb'], transformTag: data => { if (data.value == 'bb') throw Error('no') }
+            mode: 'mix', pasteAsTags: true, whitelist: ['bb', 'cc'], transformTag: data => { if (data.value == 'cc') throw Error('no') }
         }))
 
         await t.caret('end')
         await page.keyboard.press('ControlOrMeta+a')
-        await t.paste('@bb ')
+        await t.paste('@bb @cc ')
         await t.events()
 
+        await t.expectTags('aa')
         await expect(t.input).toContainText(/x\s*aa\s*y/)
         await expect.poll(() => fieldText(t)).toBe('x [[{"value":"aa"}]] y')
     })

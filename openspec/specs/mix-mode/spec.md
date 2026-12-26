@@ -274,6 +274,14 @@ Whether two values are the same SHALL follow `dropdown.caseSensitive`, also when
 - **WHEN** the field holds `x [[aa]] y`, everything is selected, and `x @aa y` is pasted
 - **THEN** the only tag is `aa`, between `x ` and ` y`
 
+#### Scenario: The data of the whitelist item holds nested arrays
+- **WHEN** the whitelist item is `{ value: 'dd', area: [[0, 0], [5, 5]] }` and `@dd ` is pasted
+- **THEN** the only tag is `dd`, with that `area`
+
+#### Scenario: An error while the paste is read
+- **WHEN** everything is selected in a field with the tag `aa`, and `transformTag` throws for the second of two pasted mentions
+- **THEN** the field and `tagify.value` are as before the paste
+
 #### Scenario: A source form takes the last room
 - **WHEN** `maxTags` is `2`, the field holds the tag `aa`, and `[[bb]] @cc ` is pasted at its end
 - **THEN** the tags are `aa` and `bb`, the text ` @cc ` follows them, and `invalid` has fired for `cc`
@@ -283,7 +291,7 @@ Whether two values are the same SHALL follow `dropdown.caseSensitive`, also when
 - **THEN** the tags are `a` and `A`
 
 ### Requirement: The text after a mix-mode tag is kept
-In mix mode, the text after a tag SHALL be kept whole when a value is loaded and when text is pasted with `pasteAsTags`, also when it holds the end of a source form (`]]`).
+In mix mode, the text after a tag SHALL be kept when it holds the end of a source form (`]]`), both when a value is loaded and when text is pasted with `pasteAsTags`.
 
 #### Scenario: Pasted
 - **WHEN** `@aa b]] c` is pasted into an empty field
