@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, fixCaretBetweenTags, getTransitionDuration, logger } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, isAllowed, fixCaretBetweenTags, getTransitionDuration, logger } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -1724,16 +1724,17 @@ Tagify.prototype = {
      * @param {String/Array} tagsItems   [A string (single or multiple values with a delimiter), or an Array of Objects or just Array of Strings]
      * @param {Boolean}      clearInput  [flag if the input's value should be cleared after adding tags]
      * @param {Boolean}      skipInvalid [do not add, mark & remove invalid tags]
-     * @param {Boolean}      keepInvalidInput [internal: with "createInvalidTags: false", the user's refused value goes back to the input]
-     * @param {Boolean}      keepSelected [internal: in select mode, a refused value makes no tag, so the selected one stays]
+     * @param {Boolean}      keepInvalidInput [internal: the user gave the value. A refused one goes back to the input with "createInvalidTags: false", and leaves the selected value of select mode in place]
      * @return {Array} Array of DOM elements (tags)
      */
-    addTags( tagsItems, clearInput, skipInvalid, keepInvalidInput, keepSelected ){
+    addTags( tagsItems, clearInput, skipInvalid, keepInvalidInput ){
         var tagElems = [],
             _s = this.settings,
             aggregatedInvalidInput = [],
             frag = document.createDocumentFragment(),
-            addedTags = []; // all tags, also invalid. this is used for firing the `add` event
+            addedTags = [], // all tags, also invalid. this is used for firing the `add` event
+            // the user's refused value makes no tag while an allowed one is selected, so that one stays (#1624)
+            keepSelected = _s.mode == 'select' && keepInvalidInput && this.value.length && isAllowed(this.value[0]);
 
         if( !tagsItems || tagsItems.length == 0 ){
             return tagElems
@@ -1808,7 +1809,7 @@ Tagify.prototype = {
                 ? _s.delimiters // not a valid RegExp, so it is used as text
                 : String(_s._delimiters).match(_s.delimiters)?.[0],
                 // in select mode the input is hidden while a value is selected: no text goes back to it, nor the caret
-                isInputHidden = _s.mode == 'select' && this.value.length
+                isInputHidden = keepSelected || (_s.mode == 'select' && this.value.length)
 
             this.input.set.call(this, keepInvalidInput && !isInputHidden ? aggregatedInvalidInput.join(delimiter) : '')
 

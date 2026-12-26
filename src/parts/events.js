@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, placeCaretAfterNode, mergeTextNode, getCaretRange } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 
 // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the attributes,
@@ -6,9 +6,6 @@ import {ZERO_WIDTH_CHAR} from './constants'
 function historyContent(input){
     return [...input.childNodes].map(node => node.nodeType == 3 ? node.data : node.nodeName + ':' + node.textContent).join('\n')
 }
-
-// a tag that `replaceTag()` made has no `__isValid`, and is allowed
-const isAllowed = tagData => (tagData.__isValid ?? true) === true
 
 export function triggerChangeEvent(){
     if( this.settings.mixMode.integrated ) return;
@@ -299,8 +296,7 @@ export default {
 
                 shouldAddTags = text && !this.state.isRemovingAll && !this.state.actions.selectOption && _s.addTagOnBlur && _s.addTagOn.includes('blur');
                 // do not add a tag if "selectOption" action was just fired (this means a tag was just added from the dropdown)
-                shouldAddTags && this.addTags(this.input.autocomplete.completed.call(this, text) || text, true, false, true,
-                    _s.mode == 'select' && this.value.length && isAllowed(this.value[0])) // its text was typed over (#1624)
+                shouldAddTags && this.addTags(this.input.autocomplete.completed.call(this, text) || text, true, false, true)
             }
 
             // when clicking a tag, do not consider this is a "blur" event

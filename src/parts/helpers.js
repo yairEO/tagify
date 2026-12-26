@@ -296,6 +296,9 @@ export function mergeTextNode( textNode, parent ){
     window.getSelection().collapse(textBefore || textNode, caretOffset)
 }
 
+/** Whether a tag is allowed. One that `replaceTag()` made has no `__isValid`, and is */
+export const isAllowed = tagData => (tagData.__isValid ?? true) === true
+
 /** Setter/Getter
  * Each tag DOM node contains a custom property called "__tagifyTagData" which hosts its data
  * @param {Node}   tagElm

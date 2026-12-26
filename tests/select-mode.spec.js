@@ -1410,3 +1410,46 @@ test.describe('text typed over the selected value and refused', () => {
             await expect(t.original).toHaveValue(field)
         })
 })
+
+// each row: how the suggestion is chosen
+for (const how of ['a click', 'Enter'])
+    test(`a refused suggestion chosen with ${how} leaves the selected value in place, also with the default \`createInvalidTags: true\``, async ({ mount, page }) => {
+        const t = await mount('<input value="apple">', select, { blacklist: ['banana'] })
+
+        await valueText(t).click()
+        await listListens(t)
+        if (how == 'Enter') {
+            await page.keyboard.press('ControlOrMeta+a')
+            await page.keyboard.type('ban')
+            await expect(t.suggestion('banana')).toBeVisible()
+            await page.keyboard.press('ArrowDown')
+            await page.keyboard.press('Enter')
+        }
+        else await t.suggestion('banana').click()
+
+        await expect.poll(async () => (await t.events('invalid')).map(event => event.data.value)).toEqual(['banana'])
+        await t.expectTags('apple')
+        await expect(t.invalidTags).toHaveCount(0)
+        expect(await t.events('add', 'remove')).toEqual([])
+        expect(await t.changes()).toEqual([])
+
+        // and another one can be chosen
+        await valueText(t).click()
+        await t.suggestion('cherry').click()
+        await t.expectTags('cherry')
+    })
+
+for (const method of ['removeAllTags', 'removeTags'])
+    test(`a refused suggestion is not left in the input when a listener of "invalid" clears the field with ${method}()`, async ({ mount, page }) => {
+        const t = await mount('<input value="apple"><button id="outside">outside</button>', select, { blacklist: ['banana'] })
+
+        await t.run((tagify, method) => { tagify.on('invalid', () => tagify[method]()) }, method)
+        await valueText(t).click()
+        await t.suggestion('banana').click()
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await expect(t.input).toHaveText('')
+        await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
+        await page.locator('#outside').click()
+
+        await t.expectTags()
+    })
