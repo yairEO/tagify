@@ -385,8 +385,9 @@ export default {
                         return
                     }
 
-                    // not a held Enter: its repeats reach the tag that took the focus from a removed one
-                    if( _s.a11y.focusableTags && !isLocked && isNodeTag.call(this, focusedElm) && !e.repeat )
+                    // only a tag that a double-click would edit. And not a held Enter: its repeats reach the tag that took the
+                    // focus from a removed one
+                    if( _s.a11y.focusableTags && _s.editTags && _s.userInput && !isLocked && isNodeTag.call(this, focusedElm) && !focusedElm.hasAttribute('readonly') && !e.repeat )
                         setTimeout(this.editTag.bind(this), 0, focusedElm)
 
                     break;

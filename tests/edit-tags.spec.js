@@ -708,6 +708,25 @@ test.describe('addEmptyTag()', () => {
     })
 })
 
+// each row: why the tag cannot be edited, the value of the field, and the settings
+for (const [why, value, settings] of [
+    ['with `editTags: false`', 'a,b', { editTags: false }],
+    ['with `userInput: false`', 'a,b', { userInput: false }],
+    ['that is read-only', '[{"value":"a","readonly":true},{"value":"b"}]', {}],
+])
+    test(`with \`a11y.focusableTags\`, Enter on a focused tag ${why} does not edit it`, async ({ mount, page }) => {
+        const t = await mount('<input>', (el, [value, settings]) => {
+            el.value = value
+            return new Tagify(el, { a11y: { focusableTags: true }, ...settings })
+        }, [value, settings])
+
+        await t.tag('a').focus()
+        await page.keyboard.press('Enter')
+
+        expect(await t.events('edit:start')).toEqual([])
+        await expect(t.tag('a')).toBeFocused()
+    })
+
 test('#1331 #1329 with `a11y.focusableTags`, Enter on a focused tag edits it', async ({ mount, page }) => {
     const t = await mount('<input value="a,b">', el => new Tagify(el, { a11y: { focusableTags: true } }))
 
