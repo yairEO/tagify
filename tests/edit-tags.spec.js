@@ -727,6 +727,17 @@ for (const [why, value, settings] of [
         await expect(t.tag('a')).toBeFocused()
     })
 
+test('with `a11y.focusableTags` and `userInput: false` in select mode, Enter on the focused value opens the list and edits nothing', async ({ mount, page }) => {
+    const t = await mount('<input value="a">', el => new Tagify(el, { mode: 'select', userInput: false, whitelist: ['a', 'b'], a11y: { focusableTags: true } }))
+
+    await t.tag('a').focus()
+    await page.keyboard.press('Enter')
+
+    await expect(t.suggestion('b')).toBeVisible()
+    await expect(t.tag('a')).toBeFocused()
+    await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+})
+
 test('#1331 #1329 with `a11y.focusableTags`, Enter on a focused tag edits it', async ({ mount, page }) => {
     const t = await mount('<input value="a,b">', el => new Tagify(el, { a11y: { focusableTags: true } }))
 

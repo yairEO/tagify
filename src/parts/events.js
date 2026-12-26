@@ -385,10 +385,15 @@ export default {
                         return
                     }
 
-                    // only a tag that a double-click would edit. And not a held Enter: its repeats reach the tag that took the
-                    // focus from a removed one
-                    if( _s.a11y.focusableTags && _s.editTags && _s.userInput && !isLocked && isNodeTag.call(this, focusedElm) && !focusedElm.hasAttribute('readonly') && !e.repeat )
-                        setTimeout(this.editTag.bind(this), 0, focusedElm)
+                    // not a held Enter: its repeats reach the tag that took the focus from a removed one
+                    if( _s.a11y.focusableTags && !isLocked && isNodeTag.call(this, focusedElm) && !e.repeat ){
+                        // only a tag that a double-click would edit
+                        if( _s.editTags && _s.userInput && !focusedElm.hasAttribute('readonly') )
+                            setTimeout(this.editTag.bind(this), 0, focusedElm)
+                        // the edit of a select-mode value also opens the list, which can still replace the value
+                        else if( _s.mode == 'select' && !this.state.dropdown.visible )
+                            this.dropdown.show()
+                    }
 
                     break;
                 }
