@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, fixCaretBetweenTags, getTransitionDuration, logger } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, fixCaretBetweenTags, getTransitionDuration, splitMixText, logger } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -1305,8 +1305,8 @@ Tagify.prototype = {
         if( !skipDOM )
             this.value = []
 
-        s = s.split(mixTagsInterpolator[0]).map((s1, i) => {
-            var s2 = s1.split(mixTagsInterpolator[1]),
+        s = splitMixText(s, mixTagsInterpolator).map((s2, i) => {
+            var s1 = s2.join(mixTagsInterpolator[1]),
                 preInterpolated = s2[0],
                 textAfter = s2.slice(1).join(mixTagsInterpolator[1]),
                 // a paste adds to the tags of the field
@@ -1517,7 +1517,7 @@ Tagify.prototype = {
 
                 if( isValid === true ){
                     const end = afterPrefixIndex + matchedLength,
-                        // not the data itself, which may hold the interpolator, as nested arrays do ("[[")
+                        // not the data itself: "parseMixTags" finds the pasted text of a refused mention by it
                         key = `mention${mentions.size}\0`,
                         // a copy, so that "transformTag" cannot change the whitelist
                         data = JSON.parse(JSON.stringify(tagData))
