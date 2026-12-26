@@ -34,4 +34,4 @@ None.
 ## Impact
 
 - **Source**: `splitMixText()` (new, `src/parts/helpers.js`), used by `parseMixTags()` (`src/tagify.js`). `dist/` is rebuilt at the next release as usual.
-- **Issues**: resolves #1646. #1647 stays open.
+- **Issues**: resolves #1646. #1647 stays open. #1654 was found on the way, and is not fixed here.

@@ -271,6 +271,7 @@ export function getCaretGlobalPosition( scope ){
 export function splitMixText( s, [start, end] ){
     var parts = [],
         textStart = 0,
+        broken = 0,
         // text without tags of JSON, but maybe with tags of plain text ("[[b]]")
         addText = text => text.split(start).forEach((part, i) => {
             if( i || !parts.length )
@@ -282,7 +283,9 @@ export function splitMixText( s, [start, end] ){
         i = s.indexOf(start + '{')
 
     for( ; i > -1; i = s.indexOf(start + '{', i) ){
-        const json = getLeadingJSON(s.slice(i + start.length)),
+        const text = s.slice(i + start.length),
+            looksLikeJSON = /^{\s*["}]/.test(text),
+            json = looksLikeJSON && getLeadingJSON(text),
             jsonEnd = i + start.length + json?.length
 
         if( json && s.startsWith(end, jsonEnd) ){
@@ -290,8 +293,14 @@ export function splitMixText( s, [start, end] ){
             parts.push([json])
             i = textStart = jsonEnd + end.length
         }
-        else
+        else {
             i++
+
+            // shortcut: each broken tag may be read to the end of the text, so thousands of them would freeze the page.
+            // After 100, the rest is split at every interpolator, also at those inside the data of a tag
+            if( looksLikeJSON && ++broken == 100 )
+                break
+        }
     }
 
     addText(s.slice(textStart))
@@ -306,9 +315,6 @@ export function splitMixText( s, [start, end] ){
 function getLeadingJSON( s ){
     var depth = 0,
         inString = false // a string may hold braces
-
-    // not JSON. Without this, a long run of "{" is slow: each one is read to the end of the text
-    if( !/^{\s*["}]/.test(s) ) return
 
     // not a regular expression, which overflows the stack on a very long string, such as an image as a data URL
     for( let i = 0; i < s.length; i++ ){

@@ -11,12 +11,14 @@
 3. **The text between those tags is split as before**, so tags written by hand (`[[aa]]`), broken JSON and #1647 stay as they are. 300,000 random texts made of interpolators, braces, quotes and tags with flat data gave the same tags and text as the old code.
 4. **A paste uses it too**, since `pasteAsTags` calls the same function: a saved tag pasted as its source keeps nested data. A whitelisted mention inside its data (`"ask @zz, ok"`) still breaks it: `convertPastedTextToMixTags()` replaces the mention first. The keys of pasted mentions never start with `{`.
 
+5. **The search for saved tags ends after 100 broken ones.** Each may be read to the end of the text, so the time grew with the square of the length: 100 KB of `[[{"` took 5.5 s. Saved text may come from one user and load in the browser of another. 1 MB of it takes 0.5 s now, and the slowest text found, 1 MB of valid JSON inside 100 broken tags, 3 s. A real text does not hold 100 broken tags. Rejected: a parser that follows every `{` at once, which is much more code.
+
 ## Limits, as before
 
 - Spaces between the interpolator and the JSON (`[[ {…} ]]`), which Tagify never writes: read as before, so nested data breaks there.
 - A `[[` at the end of a text, or right before a tag, is lost (#1647).
-- A `]]` in the text before the first tag makes a tag of that text when it is loaded: `foo]] bar` gives the tag `foo`.
-- New: a text with thousands of saved tags that never close is slow, since each one is read to the end of the text. In Node, 104 KB of `[[{"value":"x` take 1.9 s and 40 KB of `[[{"` take 0.9 s (100 KB: 5.5 s), growing with the square of the length. For comparison, 100 KB of plain tags (9,000) take 2.4 s in Chromium, as before. 5,000 saved tags with nested data are split in under 20 ms.
+- A `]]` in the text before the first tag makes a tag of that text when it is loaded: `foo]] bar` gives the tag `foo` (#1654).
+- New: after 100 broken tags (`[[{"` without its end), the rest of the text is split as before, so a tag after them breaks where it broke before this change (decision 5).
 
 ## Not verified
 
@@ -40,13 +42,18 @@ First round, on the first version (2026-12-26). `/code-review`:
 
 Second round, on the final code but for its last fix. `/code-review`:
 
-- 4, fixed: 99 KB of `[[{`, or 50,000 `{` with `{{ }}`, froze the page for 6 to 8 s. Text where the `{` is not followed by a `"` or a `}` is now refused at once, and both take about 10 ms. What stays slow is under "Limits".
+- 4, fixed: 99 KB of `[[{`, or 50,000 `{` with `{{ }}`, froze the page for 6 to 8 s. Text where the `{` is not followed by a `"` or a `}` is now refused at once, and both take about 10 ms. The rest was fixed after the third round.
 
 The ponytail review and `tagify-review`, by another agent that did not write the change: nothing to fix. It rated the same slow case 2.
 
 Third round, on the final code: `/code-review`, and `tagify-review` by a third agent, about the last fix. In 2.46 million random texts that fix changed no result.
 
-- 3, reassessed and recorded: a text made only of unfinished tags is still slow, as under "Limits". Only text made for it is, the same size of plain tags takes seconds too, and a linear reader would need a parser that follows every `{` at once.
+- 3, recorded at first, then fixed after the pull request opened: a text made of unfinished tags was still slow (decision 5).
+
+Fourth round, on the limit (2026-12-26). `/code-review`: no findings. `tagify-review` and the ponytail review, by a fourth agent:
+
+- 2, fixed: the comment and "Limits" were too narrow for `{{ }}`, and the slowest text was not named.
+- 1, no action: a broken tag that is short counts too.
 
 From the second round:
 
