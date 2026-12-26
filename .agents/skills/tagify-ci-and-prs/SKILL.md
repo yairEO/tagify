@@ -33,8 +33,6 @@ The agent's work ends at an open pull request into `next` with its CI result rep
 6. **Read its run** (next section). Done when you hold the passed and flaky counts of every test job.
 7. **Mark it ready** with `gh pr ready <n>` once the run is green, or `paths-ignore` leaves the change without one. A change in `src/` also needs a review (`tagify-review`) that covers its last commit there, and a change with a plan needs it archived (`tagify-openspec`). Ask the maintainer every open question, `(maintainer)` tasks included, while it is a draft. Ready tells the maintainer that the work is finished: four pull requests called ready before their reviews were done had 13 more faults (#1631, #1632, #1637, #1643). Then report the URL with the counts, and name each review that ran. Done when `gh api repos/yairEO/tagify/pulls/<n> --jq .draft` says `false` and the report is sent.
 
-In a Claude Code cloud session `gh pr` answers 403. Open the draft with `gh api repos/yairEO/tagify/pulls -F draft=true -f base=next -f head=<branch> -f title=… -F body=@<file>`, and mark it ready with `gh api -X POST repos/yairEO/tagify/pulls/<n>/ccr/ready_for_review`.
-
 ## Reading a finished run
 
 1. **Find the run.**
