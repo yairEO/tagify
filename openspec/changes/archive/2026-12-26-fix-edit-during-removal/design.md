@@ -30,7 +30,8 @@ Rejected:
 - A refused tag that Tagify takes back stays when its edit is cancelled during the hide transition, as before: the clone is put back after the removal chose its element. It is not in `value`.
 - When the tag is still being edited as the hook agrees, `remove` gives the data from before that edit, unless the edit began before the removal was asked for: then it gives the text typed so far.
 - The `remove` event gives the index that the tag had when its removal was asked for, so `-1` for a refused tag that was corrected meanwhile.
-- In select mode in Chromium, Escape after typing in the value throws in `replaceChild` and saves the typed text, with or without a hook, as before (#1639). Firefox and WebKit restore the value.
+- In select mode in Chromium, Escape after typing in the value throws in `replaceChild` and saves the typed text, with or without a hook, as before (#1639). Firefox and WebKit restore the value. While a hook waits, the removal is then lost too.
+- A removal asked for with the old element of a tag is not followed in two rare cases, and the tag stays, as before: a refused tag whose first edit was cancelled and whose second one corrects it while the hook waits, and a valid tag whose refused edit was reverted by `editTags.keepInvalid: false`, which gives it a new id.
 
 ## Open Questions
 
