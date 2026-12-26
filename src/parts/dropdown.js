@@ -57,10 +57,12 @@ export default {
         // 1. there's no whitelist (can happen while async loading) AND new tags arn't allowed
         // 2. dropdown is disabled
         // 3. loader is showing (controlled outside of this code)
+        // 4. the field is locked
         if( (noWhitelist && !allowNewTags && !_s.templates.dropdownItemNoMatch)
             || _s.dropdown.enabled === false
             || this.state.isLoading
-            || this.settings.readonly )
+            || _s.readonly
+            || _s.disabled )
             return;
 
         clearTimeout(this.dropdownHide__bindEventsTimeout)

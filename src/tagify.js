@@ -1140,6 +1140,9 @@ Tagify.prototype = {
         if( isLocked && !wasLocked ){
             this.unlockedSettings = { userInput: _s.userInput, dropdownEnabled: _s.dropdown.enabled }
             _s.userInput = false
+            // the blur above does neither when a × had the focus (#1645)
+            this.toggleFocusClass(this.state.hasFocus = false)
+            this.dropdown.hide()
         }
         // nothing is kept when the app set `settings.readonly` or `settings.disabled` itself
         else if( !isLocked && wasLocked && this.unlockedSettings ){
