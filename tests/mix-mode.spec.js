@@ -3085,17 +3085,31 @@ test.describe('undo and redo', () => {
         await expect(t.input).toHaveText('hello kennyZ')
     })
 
-    test('#1731 undo and redo of the first text in an empty field add no line break', async ({ mount, page }) => {
+    test('#1739 #1731 undo takes back the first text typed in an empty field, and redo gives it back without a line break', async ({ mount, page }) => {
         const t = await mount('<textarea></textarea>', mix)
 
         await t.caret('end')
         await page.keyboard.insertText('Z')
-        await page.keyboard.press(UNDO)
-        await page.keyboard.press(REDO[0].key)
-        await t.events() // settled
-        await t.run(tagify => { tagify.update() })
-
         await expect(t.original).toHaveValue(fieldValue('Z'))
+
+        await page.keyboard.press(UNDO)
+        await expect(t.input).toHaveText('')
+        await expect(t.original).toHaveValue(fieldValue(''))
+
+        await page.keyboard.press(REDO[0].key)
+        await expect(t.input).toHaveText('Z')
+        await t.events() // settled
+        await expect(t.original).toHaveValue(fieldValue('Z'))
+    })
+
+    test('#1739 Delete in an empty field adds nothing to it, so the placeholder stays', async ({ mount, page }) => {
+        const t = await mount('<textarea placeholder="write"></textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.press('Delete')
+
+        expect((await t.events('keydown')).length).toBe(1)
+        expect(await t.run(tagify => tagify.DOM.input.innerHTML)).toBe('')
     })
 
     test('#1731 undo stops at a line break that Enter made after the text was changed further up', async ({ mount, page }) => {

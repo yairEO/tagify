@@ -9,7 +9,7 @@ Tags are elements inside the contenteditable `DOM.input`, between text nodes. Th
 Kept around the tags on purpose:
 
 - A zero-width space before a tag that is first or follows another tag (`fixCaretBetweenTags`, `onInputDOMChange`): without it Chrome draws no caret there.
-- A trailing `<br>` in the input (`loadOriginalValues`, `onInputDOMChange`), against a Chrome caret bug when the last node is a tag. When the browser takes it away (Chromium and WebKit do when text is typed before it), the same element goes back, never a new one: the browser's undo would put the old one beside it (#1731).
+- A trailing `<br>` in the input (`loadOriginalValues`, `onInputDOMChange`), against a Chrome caret bug when the last node is a tag. A field created empty gets it right before its first text (`onBeforeInput`, #1739), not earlier: it hides the placeholder of a focused field. When the browser takes it away (Chromium and WebKit do when text is typed before it), the same element goes back, never a new one: the browser's undo would put the old one beside it (#1731).
 - `mixMode.insertAfterTag` (a no-break space by default) after a new tag.
 - A `MutationObserver` on the input, bound in mix mode only (`onInputDOMChange`), turns Chrome's `<div><br></div>` into `<br>` and unwraps a `<div>` around a tag, one that `injectAtCaret()` inserted included (#1732).
 
