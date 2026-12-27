@@ -871,6 +871,8 @@ export default {
                 fragment = document.createDocumentFragment(),
                 selection = window.getSelection(),
                 range = selection.rangeCount ? selection.getRangeAt(0) : null,
+                // in a shadow root, Chromium and WebKit say that the selection is at the host, outside the field
+                fieldRange = this.DOM.input.contains(range?.startContainer) ? range : getCaretRange(this.DOM.scope),
                 remainingTagsValues = [].map.call(tagsElems, node => getSetTagData(node).value);
 
             // a kept invalid tag that the browser removed fires "remove" as its × does; one Tagify removes itself is `__removed`
@@ -904,9 +906,12 @@ export default {
                     fragment.appendChild( this.createTagElem(item) )
             })
 
-            if( fragment.childNodes.length && range ){
-                range.insertNode(fragment)
-                this.setRangeAtStartEnd(false, fragment.lastChild)
+            if( fragment.childNodes.length && this.DOM.input.contains(fieldRange?.startContainer) ){
+                fieldRange.insertNode(fragment)
+
+                // a caret where the text was deleted. Without it, typing and then undoing adds the deleted tags again in WebKit
+                if( fieldRange != range && this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement) )
+                    selection.collapse(fieldRange.startContainer, fieldRange.startOffset)
             }
 
             // check if tags were "magically" added/removed (browser redo/undo or CTRL-A -> delete)
