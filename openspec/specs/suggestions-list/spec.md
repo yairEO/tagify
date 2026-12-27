@@ -218,3 +218,10 @@ When a `dropdown.sortby` function sorts the array it gets in place, opening the 
 #### Scenario: The function returns an array the app keeps
 - **WHEN** `sortby` returns the same array of `a`, `b` and `c` each time, and `dropdown.selectAll()` is called twice
 - **THEN** all three are added both times
+
+### Requirement: A suggestion picked during an edit ignores what `transformTag` returns
+When the user picks a suggestion while editing a tag, the suggestion SHALL replace the tag with the data as `transformTag` changed it, whatever that function returns (#1718).
+
+#### Scenario: `transformTag` returns a text
+- **WHEN** `transformTag` is `tagData => tagData.value = tagData.value.toUpperCase()`, a tag is edited, and the suggestion `banana` is picked
+- **THEN** the tag is `BANANA`, and the original field holds it
