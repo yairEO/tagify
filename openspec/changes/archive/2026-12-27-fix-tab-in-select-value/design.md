@@ -28,17 +28,16 @@ Rejected:
 
 - When the template changes the element that holds the field, for example because it prints the text of the value a second time next to it, or when the app changed an attribute of the field during the edit, that element is replaced and the field loses the focus, as before. With `a11y.focusableTags` the tag then gets it, as before.
 - The same happens to a `contenteditable` element whose content the user changed: after an edit that changed the text, the tag is rendered again without that content, as before.
-- In mix mode, undo after an edit that changed the text of the tag still reaches the browser, whether the tag was replaced or stayed. Seen by reading, the same before.
+- In mix mode, undo after an edit that changed the text of the tag still reaches the browser, whether the tag was replaced or stayed, as before (#1764).
 - A field inside a tag that was refused before the edit loses the focus when the edit ends, as before.
 - After Tab with the list open, Backspace used to ask the `beforeKeyDown` hook and follow the `backspace` setting. Now it removes the value, as it already did after a click (#880) and as the README says.
-- Backspace on an enforced value gives the focus to the input when the `beforeRemoveTag` hook answers, also when the user went on to another field meanwhile. The × and Backspace after a click do the same. Giving it only when nothing has the focus was tried: it leaves no focus after a dialog whose button answers the hook.
+- Backspace on an enforced value gives the focus to the input when the `beforeRemoveTag` hook answers, also when the user went on to another field meanwhile (#1763). The × and Backspace after a click do the same. Giving it only when nothing has the focus was tried: it leaves no focus after a dialog whose button answers the hook.
 - With `enforceWhitelist`, Backspace and Delete also remove a value with `editable: false` when the list is closed, as they already did with the list open and right after a choice. One with `readonly: true` stays.
 - A field locked with `setReadonly(true)` after its creation: a click on an enforced value can focus its text, and then Space and the arrow keys do not scroll the page, as with `editable: false`.
 - A custom `tag` template that writes `contenteditable="true"` itself can still be typed in after Tab with `enforceWhitelist`, as with `editable: false`. The typed text goes away when the focus leaves, as before.
 - `enforceWhitelist` changed on `tagify.settings` takes effect in the text of the value once it is rendered again.
 - A click on a button inside the tag of a select-mode value, or of any tag with `editTags: 1`, starts an edit, as it always did when no edit was open.
 - With `enforceWhitelist`, the mouse pointer over the empty part of the field is the default one, as with `editable: false`; over the text it is still the text cursor.
-
 - A custom template of mix mode without `contenteditable="false"` on the tag: a double-click next to the text starts no edit any more. The default template and the one in the README have it.
 
 ## Not verified
