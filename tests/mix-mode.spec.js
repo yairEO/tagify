@@ -1397,6 +1397,47 @@ test.describe('addTags()', () => {
         await expect(t.original).toHaveValue(fieldValue('[[{"value":"x"}]]Z', { zws: true }))
     })
 
+    // each row: the field, what the <div> holds (`#` is a tag), and the field once `Z` was typed after it
+    const divs = [
+        { field: 'hi ', content: ['text ', '#'], saved: 'hi \ntext #Z' },
+        { field: '', content: ['text ', '#'], saved: 'text #Z' },
+        { field: '', content: ['#'], saved: '#Z' },
+        { field: 'hi ', content: ['#', ' end'], saved: 'hi # endZ' },
+        { field: 'hi ', content: ['#', 'BR'], saved: 'hi #Z' },
+        { field: 'hi', at: { text: 'hi', offset: 0 }, content: ['text ', '#'], saved: 'text #Zhi' },
+    ]
+
+    for (const { field, at = 'end', content, saved } of divs)
+        test(`#1732 injectAtCaret() of a <div> with ${JSON.stringify(content)} ${at == 'end' ? 'into' : 'before'} ${JSON.stringify(field)} keeps all of it, and the typing goes on after it`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${field}</textarea>`, el => new Tagify(el, { mode: 'mix' }))
+            const value = text => fieldValue(text.replace('#', '[[{"value":"x"}]]'), { zws: true })
+
+            await t.caret(at)
+            await t.run((tagify, content) => {
+                const div = document.createElement('div')
+
+                div.append(...content.map(part => part == '#' ? tagify.createTagElem({ value: 'x' }) : part == 'BR' ? document.createElement('br') : part))
+                tagify.injectAtCaret(div)
+            }, content)
+
+            await t.expectTags('x')
+            await expect(t.original).toHaveValue(value(saved.replace('Z', '')))
+            await page.keyboard.insertText('Z')
+            await expect(t.original).toHaveValue(value(saved))
+        })
+
+    test('addTags() saves no line break in a field that is not in the document yet', async ({ mount }) => {
+        const t = await mount('<textarea></textarea>', el => {
+            document.createElement('div').append(el)
+            return new Tagify(el, { mode: 'mix', mixMode: { insertAfterTag: '' } })
+        })
+
+        expect(await t.run(tagify => {
+            tagify.addTags(['x'])
+            return tagify.DOM.originalInput.value
+        })).toBe('[[{"value":"x"}]]')
+    })
+
     test('addTags() adds the tag to an empty field that was created readonly', async ({ mount }) => {
         const t = await mount('<textarea readonly></textarea>', el => new Tagify(el, { mode: 'mix' }))
 
