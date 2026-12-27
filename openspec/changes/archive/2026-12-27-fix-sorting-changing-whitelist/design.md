@@ -27,7 +27,7 @@ The items themselves are not copied: a `sortby` function that changes an item st
 
 ## Found, not changed
 
-In mix mode, `dropdown.show()` puts the typed text first in `suggestedListItems` with `unshift()`. When that array is one the app keeps, set by a listener of `dropdown:noMatch` or returned by `sortby`, the typed texts pile up in it. Opened as an issue of its own.
+In mix mode, `dropdown.show()` puts the typed text first in `suggestedListItems` with `unshift()`. When that array is one the app keeps, set by a listener of `dropdown:noMatch` or returned by `sortby`, the typed texts pile up in it. Opened as #1704.
 
 ## Can the tests fail?
 
