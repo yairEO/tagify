@@ -242,6 +242,11 @@ export function getFocusedInside(elm){
     return elm
 }
 
+// a number field changes its number with the arrow keys, a text moves its caret. A button has no use for them
+export function usesArrowKeys(elm){
+    return elm.matches('input, textarea, select') || elm.isContentEditable
+}
+
 function isNodeBelongsToThisTagifyInstance(node) {
     let closestTagifyNode = node?.closest?.(this.settings.classNames.namespaceSelector)
     return closestTagifyNode === this.DOM.scope

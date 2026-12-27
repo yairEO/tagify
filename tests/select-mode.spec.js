@@ -458,6 +458,27 @@ test.describe('keys pressed in another field, after the text of the value was ed
             await expectNothingChanges(t, 'Annx')
         })
 
+    // Tagify cannot see the field in a closed shadow root, and opens the list
+    for (const mode of ['open', 'closed'])
+        test(`ArrowDown pressed in a field of a web component that a listener of "change" focuses after Enter reaches that field, with its shadow root ${mode}`, async ({ mount, page }) => {
+            const t = await mount('<input value="a"><x-next></x-next>', (el, mode) => {
+                const root = document.querySelector('x-next').attachShadow({ mode })
+
+                root.innerHTML = '<input type="number" value="12">'
+                window.field = root.firstChild
+                return new Tagify(el, { whitelist: ['x', 'y'], callbacks: { change: () => window.field.focus() } })
+            }, mode)
+
+            await t.tag('a').dblclick()
+            await page.keyboard.type('z')
+            await page.keyboard.press('Enter')
+            await expect(page.locator('x-next')).toBeFocused()
+            await page.keyboard.press('ArrowDown')
+
+            await expect.poll(() => page.evaluate(() => window.field.value)).toBe('11')
+            if (mode == 'open') expect(await t.settled(tagify => tagify.state.dropdown.query != null)).toBe(false)
+        })
+
     // each row: the text typed, and the value it leaves: "Annz" is refused
     for (const [typed, value] of [['x', 'Annx'], ['z', 'Ann']])
         test(`#1649 Tab after Enter goes on from the field, with a text that is ${typed == 'z' ? 'refused' : 'saved'}`, async ({ mount, page }) => {
@@ -880,6 +901,22 @@ test.describe('#1696 Tab through the selected value', () => {
 
         await expect.poll(() => t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['Zed'])
     })
+
+    // each row: the class of the text in the template
+    for (const textClass of [undefined, 'mine'])
+        test(`ArrowDown on its text opens the closed list and moves the caret${textClass ? ', in a template without the class of the text' : ''}`, async ({ mount, page }) => {
+            const t = await mountValue(mount, { extra: '<b>new</b>', textClass })
+
+            await page.locator(textClass ? '.mine' : sel.tagText).focus()
+            await t.listReady()
+            await page.keyboard.press('Escape')
+            await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
+            await page.keyboard.press('Home')
+            await page.keyboard.press('ArrowDown')
+
+            await t.listReady(2)
+            expect(await t.settled(() => getSelection().anchorOffset)).toBe(3) // the key still moves the caret to the end
+        })
 
     // each row: the class of the text in the template
     for (const textClass of [undefined, 'mine'])
