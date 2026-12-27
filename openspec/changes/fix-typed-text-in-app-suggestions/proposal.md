@@ -12,4 +12,4 @@ It worked when the tests titled `#1704` pass. No mark is removed: none recorded 
 
 ## Breaking changes
 
-None. The list differs only where it repeated earlier texts.
+None. With a `sortby` function in mix mode, the header and footer templates no longer get the typed text among the suggestions, so the default "N more items" is one lower. It counted one too many, unlike without `sortby`.
