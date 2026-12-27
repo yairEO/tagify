@@ -528,7 +528,7 @@ export default {
 
                             case 'Delete':
                             case 'Backspace' : {
-                                if( isInEdit || this.state.editing ) return
+                                if( isInEdit || this.state.editing || e.browserDeleted ) return
 
                                 var sel = document.getSelection(),
                                     deleteKeyTagDetected = e.key == 'Delete' && sel.anchorOffset == (sel.anchorNode.length || 0),
@@ -538,8 +538,7 @@ export default {
                                     lastTagElems = this.getTagElms(),
                                     isZWS = sel.anchorNode.length === 1 && sel.anchorNode.nodeValue == String.fromCharCode(8203),
                                     //  isCaretInsideTag = sel.anchorNode.parentNode('.' + _s.classNames.tag),
-                                    tagElmToBeDeleted,
-                                    firstTextNodeBeforeTag;
+                                    tagElmToBeDeleted;
 
                                 // with no tag right before the caret, or a read-only one, Backspace acts as with `backspace: true` (#1687)
                                 if( _s.backspace == 'edit' && isNodeTag.call(this, tagBeforeCaret) && !tagBeforeCaret.hasAttribute('readonly') ){
@@ -548,22 +547,14 @@ export default {
                                     return;
                                 }
 
-                                if( isChromeAndroidBrowser() && isNodeTag.call(this, tagBeforeCaret) && tagBeforeCaret == isCaretAfterTag ){
-                                    firstTextNodeBeforeTag = getfirstTextNode(isCaretAfterTag)
+                                // Chrome on Android left the tag in place (see "onMixTagsInput"), and wrongly hides the keyboard and loses the
+                                // focus: this hack brings them back. First, since the "beforeRemoveTag" hook may open a dialog. Not once the user
+                                // went on to another element, while a late "beforeKeyDown" hook was waited for
+                                let focusStayed = document.activeElement == document.body || this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement)
 
-                                    if( !isCaretAfterTag.hasAttribute('readonly') )
-                                        isCaretAfterTag.remove() // since this is Chrome, can safetly use this "new" DOM API
-
-                                    // Android-Chrome wrongly hides the keyboard, and loses focus,
-                                    // so this hack below is needed to regain focus at the correct place:
+                                if( e.browserDeleted === false && focusStayed && isNodeTag.call(this, tagBeforeCaret) ){
                                     this.DOM.input.focus()
-                                    setTimeout(() => {
-                                        placeCaretAfterNode(firstTextNodeBeforeTag)
-                                        this.DOM.input.click()
-
-                                    })
-
-                                    return
+                                    setTimeout(() => this.DOM.input.click())
                                 }
 
                                 if( sel.anchorNode.nodeName == 'BR')
@@ -613,14 +604,18 @@ export default {
                                     return
                                 }
 
-                                // with the caret between two children of the input, right after a tag, Chromium and WebKit delete nothing (#1482)
-                                if( e.key == 'Backspace' && isNodeTag.call(this, nodeBeforeCaret) ){
+                                // with the caret between two children of the input, right after a tag, Chromium and WebKit delete nothing (#1482),
+                                // and Chrome on Android leaves the tag also with the caret in the text after it (#628)
+                                let tagToRemove = e.browserDeleted === false ? tagBeforeCaret : nodeBeforeCaret
+
+                                // `backspace` is read again: the check above is of the caret, which a late hook may find elsewhere
+                                if( e.key == 'Backspace' && _s.backspace && isNodeTag.call(this, tagToRemove) ){
                                     e.preventDefault()
 
                                     // a hiding tag is already being removed
-                                    if( !nodeBeforeCaret.classList.contains(_s.classNames.tagHide) ){
+                                    if( !tagToRemove.classList.contains(_s.classNames.tagHide) ){
                                         this.setStateSelection() // a "remove" listener may inject at the caret (#1366)
-                                        this.removeTags(nodeBeforeCaret, false, 0)
+                                        this.removeTags(tagToRemove, false, 0)
                                     }
                                 }
 
@@ -814,6 +809,8 @@ export default {
             var history = this.state.history,
                 content = historyContent(this.DOM.input);
 
+            history.before = content
+
             // the input differs from what the browser's last edit left: Tagify changed it since
             if( content != history.edited ){
                 history.base = content
@@ -868,13 +865,18 @@ export default {
             this.state.mixInvalidTags = []
 
             // Android Chrome "keydown" event argument does not report the correct "key".
-            // this workaround is needed to manually call "onKeydown" method with a synthesized event object
+            // this workaround is needed to manually call "onKeydown" method with a synthesized event object.
+            // Chrome has already handled the key. Only when it deleted nothing, which happens right after a tag, does "onKeydown"
+            // remove the tag. Otherwise Backspace after "x" in "[tag]x" would remove both (#1692)
             if( e.inputType == "deleteContentBackward" && isChromeAndroidBrowser() ){
                 this.events.callbacks.onKeydown.call(this, {
                     target: e.target,
                     key: "Backspace",
+                    preventDefault(){},
+                    browserDeleted: this.state.history.before != this.state.history.edited,
                 })
             }
+            this.state.history.before = null // a deletion by a program (`execCommand`) comes without a "beforeinput"
 
             // if there's a tag as the first child of the input, always make sure it has a zero-width character before it
             // or if two tags are next to each-other, add a zero-space width character (For the caret to appear)
