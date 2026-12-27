@@ -1834,7 +1834,7 @@ Tagify.prototype = {
             tagElm = this.createTagElem(tagData)
 
         getSetTagData(tagElm, tagData)
-        tagElm.isNewTag = true // Escape removes it. Not in its data, which is saved
+        tagElm.isNewTag = true // Escape removes it, unless it was given a value. Not in its data, which is saved
 
         // add the tag to the component's DOM
         this.appendTag(tagElm)

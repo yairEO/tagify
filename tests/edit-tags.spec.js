@@ -1550,6 +1550,19 @@ test.describe('addEmptyTag()', () => {
         await expect.poll(() => t.run(tagify => tagify.value)).toEqual([])
     })
 
+    test('Escape in a new tag that was given a value keeps it, without the typed text', async ({ mount, page }) => {
+        const t = await mount('<input>')
+
+        await t.run(tagify => { tagify.addEmptyTag({ value: 'x' }) })
+        await expect(editing(t)).toHaveCount(1)
+        await page.keyboard.type('Q')
+        await expect(t.tags).toHaveText(/Q/)
+        await page.keyboard.press('Escape')
+
+        await expect(editing(t)).toHaveCount(0)
+        await expect(t.tag('x')).toHaveCount(1)
+    })
+
     test('#1624 a refused text in the empty tag saves nothing, and the text can be corrected', async ({ mount, page }) => {
         const t = await mount('<input value="a">', el => new Tagify(el, { blacklist: ['bad'] }))
 
