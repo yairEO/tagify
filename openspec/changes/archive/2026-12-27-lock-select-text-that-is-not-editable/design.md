@@ -29,6 +29,7 @@ With `editable: false`, the text and the field stay as they are, unless the user
 
 - With the list open, Backspace still removes a value with `editable: false`, as it did before and as it removes such a tag in normal mode. With the list closed it does nothing.
 - Page Up and Page Down on that text, and Space and ArrowDown on a focused tag itself (`a11y.focusableTags`, or after a choice with `enforceWhitelist`), scroll the page. The second is older, and the same for every tag.
+- A custom template with an `<input>` as the text of the value, and `editable: false`: once the field was locked and unlocked, that input no longer gets Space, Backspace, Home and End. Tagify writes and reads this text as the content of the element, so such a template does not work today either.
 - A value whose data has `readonly: true`, or any value with `editTags: false`, can still be typed over (#1722).
 - A custom `tag` template that writes `contenteditable="true"` itself can still be typed in with `editable: false` (until the field is locked and unlocked), and takes bold text until its edit starts. The same template ignores `userInput: false` today.
 
