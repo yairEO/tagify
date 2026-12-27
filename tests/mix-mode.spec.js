@@ -1374,9 +1374,7 @@ test.describe('addTags()', () => {
     ]
 
     for (const [method, text, caret, field] of atCaret)
-        test(`${method} adds the tag at the caret of the focused field (${JSON.stringify(caret)} of "${text}"), and the typing goes on after it`, async ({ mount, page, browserName }) => {
-            test.fail(browserName == 'chromium' && caret == 'start', 'Chromium types `Z` between the tag and the no-break space: the zero-width space that the MutationObserver puts before the first tag comes after the caret was placed')
-
+        test(`${method} adds the tag at the caret of the focused field (${JSON.stringify(caret)} of "${text}"), and the typing goes on after it`, async ({ mount, page }) => {
             const t = await mount(`<textarea>${text}</textarea>`, el => new Tagify(el, { mode: 'mix' }))
 
             await t.caret(caret)
@@ -1388,6 +1386,33 @@ test.describe('addTags()', () => {
             await expect(t.original).toHaveValue(fieldValue(field, { zws: true }))
             expect(await t.events('add')).toHaveLength(1)
         })
+
+    test('#1723 text typed after addTags() on an empty field without the focus goes on after the tag, also when `insertAfterTag` is an empty text node', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix', mixMode: { insertAfterTag: document.createTextNode('') } }))
+
+        await t.run(tagify => { tagify.addTags(['x']) })
+        await expect(t.original).toHaveValue('[[{"value":"x"}]]') // without a line break at the end
+        await page.keyboard.type('Z')
+
+        await expect(t.original).toHaveValue(fieldValue('[[{"value":"x"}]]Z', { zws: true }))
+    })
+
+    test('addTags() adds the tag to an empty field that was created readonly', async ({ mount }) => {
+        const t = await mount('<textarea readonly></textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.run(tagify => { tagify.addTags(['x']) })
+
+        await t.expectTags('x')
+    })
+
+    test('injectAtCaret() in normal mode adds the text to the input, and no line break', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el))
+
+        await t.input.focus()
+        await t.run(tagify => { tagify.injectAtCaret('foo') })
+
+        expect(await t.input.evaluate(input => input.innerHTML)).toBe('foo')
+    })
 
     // each row: the method, and the field after it added `x` at one caret and then `y` at another
     const twoCarets = [
