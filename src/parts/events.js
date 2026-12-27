@@ -229,7 +229,6 @@ export default {
             }
 
             var text = e.target ? this.trim(this.DOM.input.textContent) : '', // a string
-                currentDisplayValue = this.value?.[0]?.[_s.tagTextProp],
                 ddEnabled = _s.dropdown.enabled >= 0,
                 eventData = {relatedTarget:e.relatedTarget},
                 isTargetSelectOption = this.state.actions.selectOption && (ddEnabled || !_s.dropdown.closeOnSelect),
@@ -325,14 +324,17 @@ export default {
                 // again in a few more lines of code (shouldAddTags && addTags)
                 if( _s.mode == 'select' ) {
                     if( this.value.length ) {
-                        let firstTagNode = this.getTagElms()[0];
-                        // Chromium fires "focusout" while a focused tag is replaced: the text typed in it is dropped (#1639)
-                        text = firstTagNode.__tagifyReplacedBy ? '' : this.trim(firstTagNode.textContent)
-                    }
+                        let firstTagNode = this.getTagElms()[0],
+                            // a custom template may lack the class of the text: then what the user could type in
+                            textNode = this.getTagTextNode(firstTagNode) || (e.target.isContentEditable && e.target);
 
-                    // if nothing has changed (same display value), do not add a tag
-                    if( currentDisplayValue === text )
-                        text = ''
+                        // Chromium fires "focusout" while a focused tag is replaced: the text typed in it is dropped (#1639)
+                        text = firstTagNode.__tagifyReplacedBy ? '' : this.trim(textNode?.textContent)
+
+                        // if nothing has changed (same display value), do not add a tag
+                        if( this.trim(String(this.value[0][_s.tagTextProp] || this.value[0].value)) === text )
+                            text = ''
+                    }
                 }
 
                 shouldAddTags = text && !this.state.isRemovingAll && !this.state.actions.selectOption && _s.addTagOnBlur && _s.addTagOn.includes('blur');
