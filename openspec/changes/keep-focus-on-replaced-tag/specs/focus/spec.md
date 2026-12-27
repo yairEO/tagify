@@ -27,6 +27,10 @@ When the edit of a tag ends because the user went on to another field, to Tagify
 - **WHEN** a field with `keepInvalidTags` holds `a` and a refused second `a`, the first is changed to `az`, and the second is clicked
 - **THEN** both tags are valid, and the second has the focus
 
+#### Scenario: A listener that focuses another field
+- **WHEN** in the scenario above, a listener of `edit:updated` focuses another field
+- **THEN** that field keeps the focus
+
 #### Scenario: A click on the padding with `focusable: false`
 - **WHEN** in normal mode with `focusable: false` and `a11y.focusableTags`, a tag is being edited and the padding of the field is clicked
 - **THEN** the edited tag has the focus
