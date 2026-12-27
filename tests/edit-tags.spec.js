@@ -1398,3 +1398,170 @@ for (const [mode, html, before] of [
         await t.tag('a').dblclick()
         await expect(editing(t)).toHaveCount(1)
     })
+
+test.describe('#1677 the end of an edit', () => {
+    const FIELDS = { normal: 'a,b', mix: '[[a]] w [[b]] end', select: 'a' }
+    const mountField = (mount, mode, settings = { a11y: { focusableTags: true } }) => mount(`<input value="${FIELDS[mode]}"><input id="next">`, (el, [mode, settings]) =>
+        new Tagify(el, { mode: mode == 'normal' ? null : mode, ...settings }), [mode, settings])
+    const nextField = t => t.page.locator('#next')
+
+    // starts editing the tag `a` and types `text` after it. Not with Select All, which in mix mode selects the whole field
+    const edit = async (t, text) => {
+        await t.tag('a').locator(sel.tagText).dblclick()
+        await t.page.keyboard.press('End')
+        await t.page.keyboard.type(text)
+        await expect(t.tag('a' + text)).toHaveCount(1)
+    }
+
+    // each row: the mode, `a11y.focusableTags`, what is typed in the tag `a`, and how the user goes to the next field
+    for (const [mode, focusableTags, typed, how] of [
+        ['normal', true, '', 'a click'],
+        ['normal', true, 'z', 'a click'],
+        ['mix', true, 'z', 'a click'],
+        ['mix', false, 'z', 'a click'],
+        ['select', true, '', 'a click'],
+        ['select', true, 'z', 'Tab'],
+    ])
+        test(`leaves the focus in the next field, in ${mode} mode ${focusableTags ? 'with' : 'without'} \`a11y.focusableTags\` after ${how}, ${typed ? 'when the text changed' : 'when nothing changed'}`, async ({ mount, page }) => {
+            const t = await mountField(mount, mode, { a11y: { focusableTags } })
+
+            await edit(t, typed)
+            how == 'Tab' ? await page.keyboard.press('Tab') : await nextField(t).click()
+            await expect(editing(t)).toHaveCount(0)
+            await page.keyboard.type('Q')
+
+            await expect(nextField(t)).toBeFocused()
+            await expect(nextField(t)).toHaveValue('Q')
+            await expect(t.tags.first()).toHaveText('a' + typed)
+        })
+
+    // each row: the mode and `a11y.focusableTags`
+    for (const [mode, focusableTags] of [['normal', true], ['mix', true], ['mix', false]])
+        test(`leaves the caret where the user clicked in the input, in ${mode} mode ${focusableTags ? 'with' : 'without'} \`a11y.focusableTags\``, async ({ mount, page }) => {
+            const t = await mountField(mount, mode, { a11y: { focusableTags } })
+
+            await edit(t, 'z')
+            // in mix mode the tags are in the input: a click at its right end is on no tag
+            const { width, height } = await t.input.boundingBox()
+            await t.input.click({ position: { x: width - 2, y: height / 2 } })
+            await expect(editing(t)).toHaveCount(0)
+            await page.keyboard.type('Q')
+
+            await expect(t.input).toBeFocused()
+            await expect(t.input).toHaveText(/Q$/)
+            await expect(t.tags).toHaveText(['az', 'b'])
+        })
+
+    // each row: how the edit ends, the text of the tag that has the focus then, and the mode
+    for (const [how, focused, end, mode = 'normal'] of [
+        ['a click on another tag focuses that tag', 'b', t => t.tag('b').click()],
+        ['Enter focuses the edited tag', 'az', t => t.page.keyboard.press('Enter')],
+        ['a click on the edge of the edited tag focuses that tag', 'az', t => t.tag('az').click({ position: { x: 2, y: 2 } })],
+        ['a right-click in the list, which closes, focuses the edited tag', 'az', t => t.suggestion('azure').click({ button: 'right' })],
+        ['a click on the padding of the field focuses the edited tag in mix mode', 'az', t => t.scope.click({ position: { x: 5, y: 5 } }), 'mix'],
+        ['a click on the padding of the field focuses the edited tag in select mode', 'az', t => t.scope.click({ position: { x: 5, y: 5 } }), 'select'],
+    ])
+        test(`with \`a11y.focusableTags\`, by ${how}`, async ({ mount }) => {
+            const t = await mountField(mount, mode, { a11y: { focusableTags: true }, whitelist: ['azure'], dropdown: { enabled: how.includes('list') ? 1 : 9 } })
+
+            await t.scope.evaluate(scope => { scope.style.padding = '30px' })
+            await edit(t, 'z')
+            await end(t)
+
+            await expect(editing(t)).toHaveCount(0)
+            await expect(t.tag(focused)).toBeFocused()
+        })
+
+    test('with `a11y.focusableTags`, by a click on the padding of the field focuses the input in normal mode', async ({ mount }) => {
+        const t = await mountField(mount, 'normal')
+
+        await t.scope.evaluate(scope => { scope.style.padding = '30px' })
+        await edit(t, 'z')
+        await t.scope.click({ position: { x: 5, y: 5 } })
+
+        await expect(t.input).toBeFocused()
+        await t.expectTags('az', 'b')
+    })
+
+    // Chromium and WebKit select the whole field (#368). Each row: what the user did in the tag before
+    for (const [after, act] of [
+        ['', () => {}],
+        [' after a right-click', async (t, tag) => { await tag.click({ button: 'right' }) }],
+    ])
+        test(`with \`a11y.focusableTags\`, by Select All in mix mode${after} does not let the next key remove another tag`, async ({ mount, page }) => {
+            const t = await mountField(mount, 'mix')
+
+            await edit(t, 'z')
+            await act(t, t.tag('az').locator(sel.tagText))
+            // longer than a press counts: the time a user needs for the next key
+            await t.settled(() => {})
+            await page.keyboard.press('ControlOrMeta+a')
+            await page.keyboard.press('Backspace')
+
+            await expect(t.tag('az')).toHaveCount(0)
+            expect(await t.settled(tagify => tagify.value.map(tag => tag.value))).toContain('b')
+        })
+
+    test('by a click on a button that adds a tag, in mix mode, adds it after the edited tag', async ({ mount, page }) => {
+        const t = await mountField(mount, 'mix', {})
+
+        await t.run(tagify => {
+            const button = document.body.appendChild(document.createElement('button'))
+            button.onclick = () => tagify.addMixTags([{ value: 'x' }])
+        })
+        await edit(t, 'z')
+        await page.locator('button').click()
+
+        await expect(t.tags).toHaveText(['az', 'x', 'b'])
+    })
+
+    test('by Enter, in mix mode, puts the caret after the edited tag', async ({ mount, page }) => {
+        const t = await mountField(mount, 'mix', {})
+
+        await edit(t, 'z')
+        await page.keyboard.press('Enter')
+        await expect(t.input).toBeFocused()
+        await page.keyboard.type('Q')
+
+        await expect(t.input).toHaveText(/azQ w/)
+    })
+
+    test('by a click on the × of another tag, in mix mode, lets the user type on in the field', async ({ mount, page }) => {
+        const t = await mountField(mount, 'mix', {})
+
+        await edit(t, 'z')
+        await t.tag('b').locator(sel.tagX).click()
+        await expect(t.tags).toHaveText(['az'])
+        await page.keyboard.type('Q')
+
+        await expect(t.input).toHaveText(/Q/)
+    })
+
+    // each row: what is typed in the tag
+    for (const typed of ['', 'z'])
+        test(`leaves the focus in the next field when Enter put the tag at the start of a line, ${typed ? 'when the text changed' : 'when nothing changed'}`, async ({ mount, page }) => {
+            const t = await mount('<input value="text [[a]] end"><input id="next">', el => new Tagify(el, { mode: 'mix' }))
+
+            await t.caret({ before: 'a' })
+            await page.keyboard.press('Enter')
+            await expect.poll(() => t.input.innerHTML()).toMatch(/<br><tag/)
+            await edit(t, typed)
+            await nextField(t).click()
+            await expect(editing(t)).toHaveCount(0)
+            await page.keyboard.type('Q')
+
+            await expect(nextField(t)).toHaveValue('Q')
+        })
+
+    test('leaves the focus in the next field when a listener of "edit:beforeUpdate" fills in the emptied tag', async ({ mount, page }) => {
+        const t = await mountField(mount, 'normal')
+
+        await t.run(tagify => { tagify.on('edit:beforeUpdate', e => { e.detail.data.value = 'c' }) })
+        await edit(t, '')
+        await page.keyboard.press('Backspace')
+        await nextField(t).click()
+
+        await t.expectTags('c', 'b')
+        await expect(nextField(t)).toBeFocused()
+    })
+})
