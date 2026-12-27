@@ -1484,6 +1484,37 @@ test.describe('`sortby`', () => {
         await expect(t.suggestions).toHaveText(['ab3', 'ab2', 'ab1'])
         expect((await page.evaluate(() => window.sortCalls)).at(-1)).toEqual([[{ value: 'ab1' }, { value: 'ab2' }, { value: 'ab3' }], 'ab'])
     })
+
+    test('#1701 with `duplicates: true`, opening a list that a function sorts in place leaves the whitelist in its order', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { duplicates: true, whitelist: ['b', 'a', 'c'], dropdown: { enabled: 0, sortby: list => list.sort() } }))
+
+        await t.input.click()
+
+        await expect(t.suggestions).toHaveText(['a', 'b', 'c'])
+        expect(await t.run(tagify => tagify.whitelist)).toEqual(['b', 'a', 'c'])
+    })
+
+    test('#1701 with `duplicates: true` and a function that sorts in place, `dropdown.selectAll()` adds every item and keeps the whitelist', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { duplicates: true, whitelist: ['b', 'a', 'c'], dropdown: { sortby: list => list.sort() } }))
+
+        await t.run(tagify => { tagify.dropdown.selectAll() })
+
+        await t.expectTags('a', 'b', 'c')
+        expect(await t.run(tagify => tagify.whitelist)).toEqual(['b', 'a', 'c'])
+    })
+
+    test('`dropdown.selectAll()` adds every item each time, also when the function returns an array the app keeps', async ({ mount }) => {
+        const t = await mount('<input>', el => {
+            const sorted = ['a', 'b', 'c']
+
+            return new Tagify(el, { duplicates: true, whitelist: ['b', 'a', 'c'], dropdown: { sortby: () => sorted } })
+        })
+
+        await t.run(tagify => { tagify.dropdown.selectAll() })
+        await t.run(tagify => { tagify.dropdown.selectAll() })
+
+        await t.expectTags('a', 'b', 'c', 'a', 'b', 'c')
+    })
 })
 
 test.describe('where the list is placed', () => {
