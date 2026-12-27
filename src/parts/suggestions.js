@@ -374,6 +374,7 @@ export default {
         var value = elm.getAttribute('value'),
             isNoMatch = value == 'noMatch',
             isMixMode = _s.mode == 'mix',
+            typedText = isMixMode ? this.state.tag?.value : this.input.raw.call(this),
             tagData = this.suggestedListItems.find(item => (item.value ?? item) == value)
 
         // The below event must be triggered, regardless of anything else which might go wrong.
@@ -414,8 +415,9 @@ export default {
             this.events.callbacks.saveEditedTag.call(this, editedTag, tagData, this.validateTag)
         }
         // Tagify instances should re-focus to the input element once an option was selected, to allow continuous typing
-        // The "no match" item adds the typed text. There is none when a late "suggestionClick" hook let the blur save an edit
-        else if( tagData != null || this.input.raw.call(this) ){
+        // The "no match" item adds the typed text: in mix mode that of the mention, not of the whole field (#1741).
+        // There is none when a late "suggestionClick" hook let the blur save an edit
+        else if( tagData != null || typedText ){
             // a string of the whitelist (listed as `{value}` after typing) is split by its delimiters, typed or not (#208),
             // unless `enforceWhitelist` allows only whole items, or select mode keeps one value
             let item = isObject(tagData) ? tagData.value : tagData
@@ -423,7 +425,7 @@ export default {
             if( !isMixMode && typeof item == 'string' && _s.whitelist.includes(item) )
                 tagData = _s.enforceWhitelist || _s.mode == 'select' ? {value: item} : item
 
-            this[isMixMode ? "addMixTags" : "addTags"]([tagData ?? this.input.raw.call(this)], clearOnSelect, false, true)
+            this[isMixMode ? "addMixTags" : "addTags"]([tagData ?? typedText], clearOnSelect, false, true)
         }
 
         if( !isMixMode && !this.DOM.input.parentNode )
