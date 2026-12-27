@@ -535,6 +535,23 @@ test.describe('#1674 Tab goes on from where the focus is in the value', () => {
 
             await t.expectTags('a')
         })
+
+    test('from a × that a custom template puts last, it closes the list, and keys in the next field change nothing', async ({ mount, page }) => {
+        const t = await mount('<input value="apple"><input id="next">', select, { a11y: { focusableTags: true } })
+
+        await t.tags.evaluate((tag, x) => tag.append(tag.querySelector(x)), sel.tagX)
+        await valueText(t).focus()
+        await t.listReady()
+        await page.keyboard.press('Tab')
+        await expect(page.locator(sel.tagX)).toBeFocused()
+        await page.keyboard.press('Tab')
+
+        await expect(page.locator('#next')).toBeFocused()
+        await expect(t.scope).not.toHaveClass(new RegExp(sel.focus.slice(1)))
+        await expect(t.dropdown).toHaveCount(0)
+        for (const key of ['ArrowDown', 'Enter']) await page.keyboard.press(key)
+        await t.expectTags('apple')
+    })
 })
 
 test('Shift+Tab from a field in the header of the list goes to the field before Tagify, and closes the list', async ({ mount, page }) => {
