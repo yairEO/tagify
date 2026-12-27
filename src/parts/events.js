@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 
 // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the attributes,
@@ -472,7 +472,9 @@ export default {
                 isInEdit = this.state.editing?.input?.contains(target),
                 // and the node before the caret, when the caret is between two children of an element (#1482)
                 selection = window.getSelection(),
-                nodeBeforeCaret = selection.isCollapsed && selection.anchorNode?.nodeType == 1 ? selection.anchorNode.childNodes[selection.anchorOffset - 1] : null;
+                nodeBeforeCaret = selection.isCollapsed && selection.anchorNode?.nodeType == 1 ? selection.anchorNode.childNodes[selection.anchorOffset - 1] : null,
+                // mix mode (#1687). First the window's selection: after an edit in a shadow root, Chromium's other one is a character off
+                tagBeforeCaret = e.key == 'Backspace' && (isNodeTag.call(this, nodeBeforeCaret) ? nodeBeforeCaret : getNodeBeforeCaret(this.DOM.scope));
 
             // What the key must not do by itself is prevented here, at once. Further down it is prevented again, but only
             // after the "beforeKeyDown" hook has resolved, and a browser may have done the key's own action by then
@@ -524,18 +526,17 @@ export default {
                                     lastTagElems = this.getTagElms(),
                                     isZWS = sel.anchorNode.length === 1 && sel.anchorNode.nodeValue == String.fromCharCode(8203),
                                     //  isCaretInsideTag = sel.anchorNode.parentNode('.' + _s.classNames.tag),
-                                    tagBeforeCaret,
                                     tagElmToBeDeleted,
                                     firstTextNodeBeforeTag;
 
-                                if( _s.backspace == 'edit' && isCaretAfterTag ){
-                                    tagBeforeCaret = sel.anchorNode.nodeType == 1 ? (nodeBeforeCaret?.classList?.contains(_s.classNames.tagEditing) ? nodeBeforeCaret : null) : sel.anchorNode.previousElementSibling;
+                                // with no tag right before the caret, or a read-only one, Backspace acts as with `backspace: true` (#1687)
+                                if( _s.backspace == 'edit' && isNodeTag.call(this, tagBeforeCaret) && !tagBeforeCaret.hasAttribute('readonly') ){
                                     setTimeout(this.editTag.bind(this), 0, tagBeforeCaret); // timeout is needed to the last cahacrter in the edited tag won't get deleted
                                     e.preventDefault() // needed so the tag elm won't get deleted
                                     return;
                                 }
 
-                                if( isChromeAndroidBrowser() && isCaretAfterTag instanceof Element ){
+                                if( isChromeAndroidBrowser() && isNodeTag.call(this, tagBeforeCaret) && tagBeforeCaret == isCaretAfterTag ){
                                     firstTextNodeBeforeTag = getfirstTextNode(isCaretAfterTag)
 
                                     if( !isCaretAfterTag.hasAttribute('readonly') )

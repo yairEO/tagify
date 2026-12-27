@@ -440,6 +440,23 @@ export function getCaretRange( scope ){
 }
 
 /**
+ * the node right before the caret. A caret in or after the last <br>, which mix mode keeps there, counts as before it
+ * @returns {Node|null|undefined} none when text is selected, or when the caret is after the first character of a text
+ */
+export function getNodeBeforeCaret( scope ){
+    const { collapsed, startContainer, startOffset } = getCaretRange(scope) || {}
+
+    if( !collapsed ) return
+
+    if( startContainer.nodeType != 1 || startContainer.nodeName == 'BR' )
+        return startOffset ? null : startContainer.previousSibling
+
+    const node = startContainer.childNodes[startOffset - 1]
+
+    return node?.nodeName == 'BR' && !node.nextSibling ? node.previousSibling : node
+}
+
+/**
  * the character before a place in the DOM, also when it is in an earlier text node: the text nodes of mix mode are not joined
  * @returns {String} empty after anything but text (a tag, a line break) and at the start
  */

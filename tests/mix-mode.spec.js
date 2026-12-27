@@ -795,6 +795,87 @@ test.describe('line breaks', () => {
         await expect(t.input).toBeFocused()
     })
 
+    test("#1687 with `backspace: 'edit'`, Backspace right after an edit edits that tag again, not the last one", async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]] w [[b]] z</textarea>', el => new Tagify(el, { mode: 'mix', backspace: 'edit' }))
+
+        await t.tag('a').dblclick()
+        await page.keyboard.type('c')
+        await page.keyboard.press('Enter')
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+        await page.keyboard.press('Backspace')
+        await expect(t.tag('ac').locator(sel.tagText)).toBeFocused()
+        await page.keyboard.type('d')
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('acd', 'b')
+    })
+
+    // each row: a key that has no tag to edit before the caret, the field, where the caret is, and the field after the key
+    for (const { what, field = '[[a]] w [[b]] z', caret, keys, expected } of [
+        { what: 'Delete right after a tag deletes the next character', caret: { after: 'a' }, keys: ['Delete'], expected: containing('[[{"value":"a"}]]w [[{"value":"b"}]] z') },
+        { what: 'Backspace deletes the selected text after a tag', caret: { text: ' w', offset: 0 }, keys: ['Shift+ArrowRight', 'Shift+ArrowRight', 'Backspace'], expected: containing('[[{"value":"a"}]] [[{"value":"b"}]] z') },
+        { what: 'Backspace deletes the last character of the text', caret: 'end', keys: ['Backspace'], expected: /\]\] \n?$/ },
+        { what: 'Backspace keeps a readonly tag', field: '[[{"value":"a","readonly":true}]] w', caret: { after: 'a' }, keys: ['Backspace'], expected: containing('[[{"value":"a","readonly":true}]] w') },
+    ])
+        test(`#1687 with \`backspace: 'edit'\`, ${what} and edits no tag`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${field}</textarea>`, el => new Tagify(el, { mode: 'mix', backspace: 'edit' }))
+
+            await t.caret(caret)
+            for (const key of keys) await page.keyboard.press(key)
+
+            expect(await t.events('keydown')).not.toEqual([])
+            expect(await t.events('edit:start')).toEqual([])
+            await expect(t.original).toHaveValue(expected)
+        })
+
+    // each row: how a program puts the caret at the end of the field, which holds a <br> after the last tag
+    for (const [how, toEnd] of [
+        ['setRangeAtStartEnd()', tagify => tagify.setRangeAtStartEnd(false, tagify.DOM.input)],
+        ['selectAllChildren() and collapseToEnd()', tagify => { getSelection().selectAllChildren(tagify.DOM.input); getSelection().collapseToEnd() }],
+    ])
+        test(`#1687 with \`backspace: 'edit'\`, Backspace edits the last tag when ${how} put the caret at the end`, async ({ mount, page }) => {
+            const t = await mount('<textarea>[[a]] w [[b]]</textarea>', el => new Tagify(el, { mode: 'mix', backspace: 'edit' }))
+
+            await t.input.focus()
+            await t.run(toEnd)
+            await page.keyboard.press('Backspace')
+
+            await expect(t.tag('b').locator(sel.tagText)).toBeFocused()
+            await t.expectTags('a', 'b')
+        })
+
+    test("#1687 with `backspace: 'edit'` and a `beforeKeyDown` hook that answers later, Backspace after the space that follows a tag edits no tag", async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]] w</textarea>', el => new Tagify(el, {
+            mode: 'mix', backspace: 'edit',
+            hooks: { beforeKeyDown: () => new Promise(resolve => { window.answer = resolve }) },
+        }))
+
+        await t.caret({ text: ' w', offset: 1 })
+        await page.keyboard.press('Backspace')
+        await expect(t.input).toHaveText(/aw$/)
+        await page.evaluate(() => window.answer())
+
+        expect(await t.events('edit:start')).toEqual([])
+    })
+
+    test("#1687 with `backspace: 'edit'` in a shadow root, Backspace right after a tag edits it", async ({ mount, page }) => {
+        const t = await mount('<p>x</p> <div id="host"></div><textarea>[[a]] w [[b]] z</textarea>', el => {
+            const root = document.querySelector('#host').attachShadow({ mode: 'open' })
+
+            root.append(el)
+            return new Tagify(el, { mode: 'mix', backspace: 'edit' })
+        })
+
+        await t.tag('a').dblclick()
+        await page.keyboard.type('c')
+        await page.keyboard.press('Enter')
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+        await page.keyboard.press('Backspace')
+
+        await expect(t.tag('ac').locator(sel.tagText)).toBeFocused()
+        await t.expectTags('ac', 'b')
+    })
+
     test('#1641 a tag corrected after two refused edits holds the typed text, without spaces', async ({ mount, page }) => {
         const t = await mount('<textarea>[[Ann]] and</textarea>', el => new Tagify(el, { mode: 'mix', blacklist: ['Annz', 'Annzz'] }))
 
@@ -2033,6 +2114,35 @@ test.describe('Chrome on Android', () => {
         await t.expectTags()
         await expect(t.original).toHaveValue(fieldValue(''))
     })
+
+    test('#1687 Backspace on the first character of a line keeps the line break', async ({ mount, page, browserName }) => {
+        test.skip(browserName != 'chromium', 'the code path needs a Chrome-on-Android user agent, so the test is for chromium only')
+
+        const t = await mount('<textarea>a</textarea>', el => new Tagify(el, { mode: 'mix', backspace: 'edit' }))
+
+        await t.caret('end')
+        await page.keyboard.press('Enter')
+        await page.keyboard.type('xy')
+        await t.caret({ text: 'xy', offset: 1 })
+        await page.keyboard.press('Backspace')
+        await t.settled(() => {})
+
+        await expect(t.original).toHaveValue(fieldValue('a\ny'))
+    })
+
+    // each row: the keys pressed with the caret right after the tag
+    for (const keys of [['Delete'], ['Shift+ArrowRight', 'Backspace']])
+        test(`#1687 with \`backspace: 'edit'\`, ${keys.join(' and ')} right after a tag keeps the tag`, async ({ mount, page, browserName }) => {
+            test.skip(browserName != 'chromium', 'the code path needs a Chrome-on-Android user agent, so the test is for chromium only')
+
+            const t = await mount('<textarea>[[a]] xy</textarea>', el => new Tagify(el, { mode: 'mix', backspace: 'edit' }))
+
+            await t.caret({ text: ' xy', offset: 0 })
+            for (const key of keys) await page.keyboard.press(key)
+
+            await expect(t.original).toHaveValue(containing('[[{"value":"a"}]]xy'))
+            await t.expectTags('a')
+        })
 })
 
 test.describe('a refused tag', () => {
