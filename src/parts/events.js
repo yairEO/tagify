@@ -1578,12 +1578,17 @@ export default {
                     else if( addedNode.nodeType == 1 && addedNode.querySelector(this.settings.classNames.tagSelector) ){
                         let newlineText = document.createTextNode('')
 
-                        if( addedNode.childNodes[0].nodeType == 3 && addedNode.previousSibling.nodeName != 'BR' )
+                        // left by an insert at the start of a text
+                        if( addedNode.previousSibling?.nodeValue === '' )
+                            addedNode.previousSibling.remove()
+
+                        if( addedNode.childNodes[0].nodeType == 3 && addedNode.previousSibling && addedNode.previousSibling.nodeName != 'BR' )
                             newlineText  = document.createTextNode('\n')
 
                         // unwrap the useless div
                         // chrome adds a BR at the end which should be removed
-                        addedNode.replaceWith(...[newlineText, ...[...addedNode.childNodes].slice(0,-1)])
+                        addedNode.lastChild.nodeName == 'BR' && addedNode.lastChild.remove()
+                        addedNode.replaceWith(newlineText, ...addedNode.childNodes)
                         placeCaretAfterNode(newlineText)
                     }
 

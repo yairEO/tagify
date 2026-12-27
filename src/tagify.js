@@ -890,13 +890,19 @@ Tagify.prototype = {
      * @param {Array} nodes
      */
     placeCaretAfterInsert( nodes ){
-        // a field created readonly or disabled has no observer. Outside mix mode it reports nothing, and no <br> belongs there
-        const changes = this.listeners.inputMutationObserver?.takeRecords()
+        const inserted = nodes.flatMap(node => [...node.childNodes, node]) // `onInputDOMChange()` unwraps a <div> around a tag
+        let changes
 
-        if( changes?.length )
+        // a field created readonly or disabled has no observer. Outside mix mode it reports nothing, and no <br> belongs there.
+        // A loop, because what is unwrapped from a <div> is reported as new changes
+        while( (changes = this.listeners.inputMutationObserver?.takeRecords())?.length )
             this.events.callbacks.onInputDOMChange.call(this, changes)
 
-        placeCaretAfterNode(nodes.findLast(node => node.nodeValue !== '')) // `onInputDOMChange()` removes an empty text at the end
+        // the <div> was saved as a line break, which went with it
+        if( nodes.some(node => node.nodeType == 1 && !this.DOM.input.contains(node)) )
+            this.update()
+
+        placeCaretAfterNode(inserted.findLast(node => this.DOM.input.contains(node) && node.nodeValue !== '')) // `onInputDOMChange()` removes an empty text at the end
         this.setStateSelection()
     },
 
