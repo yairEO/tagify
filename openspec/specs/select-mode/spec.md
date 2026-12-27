@@ -215,7 +215,7 @@ In select mode, when the edit of the value ends with the text the value had, or 
 - **THEN** the icon is still there
 
 ### Requirement: A value that is not editable cannot be typed over
-In select mode, the text of a selected value whose data has `editable: false` SHALL NOT change by typing, whether it is reached with a click or with Tab, also after a read-only field is unlocked (#1711). It SHALL still take the focus, and the list SHALL replace the value.
+In select mode, the text of a selected value whose data has `editable: false` or `readonly: true` SHALL NOT change by typing, whether it is reached with a click or with Tab, also after a read-only field is unlocked (#1711, #1722). It SHALL still take the focus, and the list SHALL replace the value.
 
 #### Scenario: Keys pressed in the text
 - **WHEN** `{ value: 'Ann', editable: false }` is selected, its text is reached with a click or with Tab, Escape closes the list, Backspace, `x` and Enter are pressed, and the field is left
@@ -228,6 +228,10 @@ In select mode, the text of a selected value whose data has `editable: false` SH
 #### Scenario: Another item chosen with the keyboard
 - **WHEN** `{ value: 'Ann', editable: false }` is selected, Tab reaches its text, and `Bob` is chosen from the list with an arrow key and Enter
 - **THEN** the value is `Bob`
+
+#### Scenario: The value is read-only
+- **WHEN** `{ value: 'Ann', readonly: true }` is selected, and the keys of the scenarios above are pressed
+- **THEN** each has the same result as with `editable: false`
 
 ### Requirement: The text of the value is plain text
 In select mode, no formatted text SHALL get into the text of the value: text inserted as bold SHALL be plain, and once deleted SHALL NOT come back (#1717).
