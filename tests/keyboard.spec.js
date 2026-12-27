@@ -1496,6 +1496,26 @@ test.describe('undo and redo', () => {
         await t.expectTags('a', 'abc')
     })
 
+    test('after typed text was deleted and a suggestion chosen, undo does not bring the text back', async ({ mount, page }) => {
+        const t = await mount('<input>', el => new Tagify(el, { whitelist: ['kk', 'mm'], dropdown: { enabled: 0 } }))
+
+        await t.input.focus()
+        await page.keyboard.insertText('hello')
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.press('Backspace')
+        await expect(t.input).toHaveText('')
+        await t.suggestion('kk').click()
+        await t.expectTags('kk')
+        await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBeFalsy()
+        await t.input.focus()
+
+        await page.keyboard.press(UNDO)
+
+        await t.events() // settled
+        await expect(t.input).toHaveText('')
+        await t.expectTags('kk')
+    })
+
     test('undo and redo after Backspace removed a tag leave the tags and the input as they are', async ({ mount, page }) => {
         const t = await mount('<input value="a,b">')
 

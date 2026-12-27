@@ -1498,6 +1498,7 @@ Tagify.prototype = {
 
         // DOM mode: update the input element
         this.DOM.input.innerHTML = s
+        this.state.history.edited = null // undo stops here, also when the content is equal to what it was (see "onBeforeInput")
         this.DOM.input.appendChild(document.createTextNode(''))
         this.DOM.input.normalize()
 
