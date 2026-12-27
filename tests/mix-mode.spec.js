@@ -12,6 +12,16 @@ const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 // A tag that Tagify inserts (a chosen suggestion, addTags()) is followed by a no-break space: " " in the expected text
 const fieldValue = (text, { zws = false } = {}) => new RegExp(`^${zws ? '​?' : ''}${escapeRegExp(text)}\n?$`)
 
+// an `init` that creates a mix-mode field inside the shadow root of `<div id="host">`
+const mixInShadowRoot = el => {
+    const style = document.createElement('style')
+
+    // without the styles the browser joins the spaces around a tag, and moves the caret
+    style.textContent = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]).map(rule => rule.cssText).join('')
+    document.querySelector('#host').attachShadow({ mode: 'open' }).append(style, el)
+    return new Tagify(el, { mode: 'mix' })
+}
+
 // a readonly tag, as the field holds it
 const RO = '[[{"value":"ro","readonly":true}]]'
 
@@ -1004,6 +1014,48 @@ test.describe('line breaks', () => {
 })
 
 test.describe('removing tags', () => {
+    for (const key of ['Backspace', 'Delete'])
+        test(`#1753 in a shadow root, ${key} on the whole field keeps its readonly tag`, async ({ mount, page }) => {
+            const t = await mount(`<div id="host"></div><textarea>x [[a]] ${RO} z</textarea>`, mixInShadowRoot)
+
+            await t.input.focus()
+            await page.keyboard.press('ControlOrMeta+a')
+            await page.keyboard.press(key)
+
+            await expect(t.original).toHaveValue(fieldValue(RO, { zws: true }))
+            await t.expectTags('ro')
+            expect((await t.events('remove')).map(({ data }) => data.value)).toEqual(['a'])
+        })
+
+    test('#1753 in a shadow root, a readonly tag in deleted text stays between the texts around it, also after undo', async ({ mount, page }) => {
+        const t = await mount(`<div id="host"></div><textarea>x ${RO} z</textarea>`, mixInShadowRoot)
+
+        await t.input.focus()
+        await t.run(({ DOM: { input } }) => { getSelection().setBaseAndExtent(input.childNodes[0], 1, input.childNodes[2], 1) })
+        await page.keyboard.press('Backspace')
+        await expect(t.original).toHaveValue(fieldValue(`x${RO}z`))
+
+        await page.keyboard.type('|')
+        await expect(t.original).toHaveValue(fieldValue(`x|${RO}z`))
+        await page.keyboard.press(UNDO)
+        await page.keyboard.press(UNDO)
+        await t.expectTags('ro') // not twice
+    })
+
+    // where no caret is found in a shadow root, as in Safari before 17, the tag is lost
+    test('#1753 in a shadow root, without `getComposedRanges()`, a deleted readonly tag does not land outside the field', async ({ mount, page }) => {
+        await page.addInitScript(() => { delete Selection.prototype.getComposedRanges })
+        const t = await mount(`<div id="host"></div><textarea>x ${RO} z</textarea>`, mixInShadowRoot)
+
+        await t.input.focus()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.press('Backspace')
+        await page.keyboard.type('y')
+
+        await expect(t.original).toHaveValue(/y/) // the caret is still in the field
+        await expect(page.locator('#host ~ tag, tag:has(~ #host)')).toHaveCount(0)
+    })
+
     test('#1038 #851 #1055 the remove button updates the field at once, and fires "remove" and "change" once', async ({ mount }) => {
         const t = await mount('<textarea>ABC [[DEF]] end</textarea>', el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['DEF'] }))
 
@@ -1211,14 +1263,7 @@ test.describe('removing tags', () => {
         ['deletes the selected text after a readonly tag', 2, /^x [^z]*$/],
     ])
         test(`#1690 in a shadow root, Delete ${what}`, async ({ mount, page }) => {
-            const t = await mount(`<div id="host"></div><textarea>x ${RO} z</textarea>`, el => {
-                const style = document.createElement('style')
-
-                // without the styles the browser joins the spaces around the tag, and moves the caret
-                style.textContent = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]).map(rule => rule.cssText).join('')
-                document.querySelector('#host').attachShadow({ mode: 'open' }).append(style, el)
-                return new Tagify(el, { mode: 'mix' })
-            })
+            const t = await mount(`<div id="host"></div><textarea>x ${RO} z</textarea>`, mixInShadowRoot)
 
             await t.input.focus()
             // not t.caret(), which places no caret in a shadow root in WebKit
