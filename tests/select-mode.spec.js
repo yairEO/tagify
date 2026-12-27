@@ -554,6 +554,80 @@ test.describe('#1674 Tab goes on from where the focus is in the value', () => {
     })
 })
 
+test.describe('#1696 Tab through the selected value', () => {
+    // creates the field with `value`. `extra` is HTML for the custom template to show after the text, whose class is `textClass`
+    const mountValue = (mount, { value = { value: 'Ann', id: 7 }, extra, textClass, ...settings }) => mount('<input><input id="next">', (el, [value, extra, textClass, settings]) => {
+        el.value = JSON.stringify([value])
+
+        return new Tagify(el, { mode: 'select', whitelist: ['Ann', 'Bob'], ...settings, ...(extra && { templates: {
+            tag(data, { settings: { classNames } }) {
+                return `<tag contenteditable="false" tabindex="-1" class="${classNames.tag}" ${this.getAttributes(data)}>
+                    <div><span contenteditable="true" class="${textClass ?? classNames.tagText}">${data.value}</span></div>${extra}
+                </tag>`
+            },
+        } }) })
+    }, [value, extra, textClass, settings])
+
+    // each row: what is special, the options of mountValue(), and what Tab stops on before the next field
+    for (const [title, options, ...stops] of [
+        ['a label next to its text', { extra: '<b>new</b>' }, sel.tagText],
+        ['a button next to its text', { extra: '<button type="button">edit</button>' }, sel.tagText, 'button'],
+        ['a template without the class of the text', { extra: '<b>new</b>', textClass: 'mine' }, '.mine'],
+        ['a button in such a template', { extra: '<button type="button">edit</button>', textClass: 'mine' }, '.mine', 'button'],
+        ['a `tagTextProp` it does not have', { tagTextProp: 'name' }, sel.tagText],
+        ['a number to show', { value: { value: '1', name: 5 }, tagTextProp: 'name' }, sel.tagText],
+    ])
+        test(`changes nothing, with ${title}`, async ({ mount, page }) => {
+            const t = await mountValue(mount, options)
+            const saved = await t.original.inputValue()
+
+            await t.input.evaluate(() => document.body.insertAdjacentHTML('afterbegin', '<input id="previous">'))
+            await page.locator('#previous').focus()
+            for (const element of [...stops, '#next']) {
+                await page.keyboard.press('Tab')
+                await expect(page.locator(element)).toBeFocused()
+            }
+
+            expect(await t.events('add', 'change')).toEqual([])
+            await expect(t.original).toHaveValue(saved)
+        })
+
+    test('changes nothing, with a space at the end of a value that replaceTag() set', async ({ mount, page }) => {
+        const t = await mountValue(mount, {})
+
+        await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[0], { value: 'Bob ', id: 8 }) })
+        await valueText(t).focus()
+        await page.keyboard.press('Tab')
+
+        await expect(page.locator('#next')).toBeFocused()
+        expect(await t.events('add')).toEqual([])
+        await expect(t.original).toHaveValue('[{"value":"Bob ","id":8}]')
+    })
+
+    // each row: the class of the text in the template
+    for (const textClass of [undefined, 'mine'])
+        test(`saves the text typed in it, without the label next to it${textClass ? ', in a template without the class of the text' : ''}`, async ({ mount, page }) => {
+            const t = await mountValue(mount, { extra: '<b>new</b>', textClass })
+
+            await t.tags.locator('span').focus()
+            await t.tags.locator('span').evaluate(text => getSelection().selectAllChildren(text))
+            await page.keyboard.type('Eve')
+            await page.keyboard.press('Tab')
+
+            await expect(page.locator('#next')).toBeFocused()
+            await expect(t.original).toHaveValue('[{"value":"Eve"}]')
+        })
+})
+
+test('the word "undefined" typed in an empty field is selected on Tab', async ({ mount }) => {
+    const t = await mount('<input><input id="next">', select)
+
+    await t.type('undefined')
+    await t.press('Tab')
+
+    await t.expectTags('undefined')
+})
+
 test('Shift+Tab from a field in the header of the list goes to the field before Tagify, and closes the list', async ({ mount, page }) => {
     const t = await mount('<input value="Ann">', el => new Tagify(el, {
         mode: 'select',
