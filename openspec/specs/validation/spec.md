@@ -267,3 +267,10 @@ With `tagTextProp`, when the user edits the text of a tag whose data lacks that 
 #### Scenario: `tagify.value` during a refused edit
 - **WHEN** the edit to `Annx` is refused and still open
 - **THEN** the entry in `tagify.value` has no `name`
+
+### Requirement: Text typed after Ctrl+B in an edit is saved
+While a tag is being edited, its text SHALL be plain text, and what is typed after Ctrl+B SHALL be saved as any other text (#1717).
+
+#### Scenario: Ctrl+B during an edit
+- **WHEN** in normal or select mode the text of the tag `Ann` is clicked to edit it, Ctrl+B is pressed at its end, `x` is typed, and Enter is pressed
+- **THEN** the tag is `Annx`
