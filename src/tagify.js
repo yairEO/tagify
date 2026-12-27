@@ -78,7 +78,7 @@ Tagify.prototype = {
     helpers: {sameStr, removeCollectionProp, omit, isObject, parseHTML, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag},
 
     customEventsList : ['change', 'add', 'remove', 'invalid', 'input', 'paste', 'click', 'dblclick', 'keydown', 'focus', 'blur', 'edit:input', 'edit:beforeUpdate', 'edit:updated', 'edit:start', 'edit:keydown', 'dropdown:show', 'dropdown:hide', 'dropdown:select', 'dropdown:updated', 'dropdown:noMatch', 'dropdown:scroll'],
-    dataProps: ['__isValid', '__removed', '__originalData', '__originalHTML', '__originalText', '__preInvalidData', '__tagId'], // internal-uasge props
+    dataProps: ['__isValid', '__removed', '__originalData', '__originalHTML', '__originalText', '__preInvalidData', '__textValue', '__tagId'], // internal-uasge props
 
     trim(text){
         return this.settings.trim && text && typeof text == "string" ? text.trim() : text
@@ -767,6 +767,10 @@ Tagify.prototype = {
         // the edit of a refused tag is open, and "editTagToggleValidity" wrote `false` over the reason
         if( tagData.__isValid === false && beforeEdit && !isAllowed(beforeEdit) )
             tagData.__isValid = beforeEdit.__isValid
+
+        // see "onEditTagBlur". The tag is allowed: a `value` that is not its text, such as that of a whitelist item, now stays
+        if( isAllowed(tagData) )
+            delete tagData.__textValue
 
         // if tag is invalid, mark the newly created element. Not the data, where the marks would stay once the tag is valid
         var newTagElm = this.createTagElem(tagData, !isAllowed(tagData) && this.getInvalidTagAttrs(tagData, tagData.__isValid))
