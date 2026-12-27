@@ -54,12 +54,17 @@ export default {
 
                 // read now: a hook that resolves later may find the edit ended and the focus moved.
                 // Backspace is not for the input while a tag is edited, or while a tag or a field inside one has the focus (#1633)
-                const focusedElm = this.DOM.scope.getRootNode().activeElement,
-                    isInField = isFieldInTag.call(this, focusedElm),
+                const focusedElm = this.DOM.scope.getRootNode().activeElement
+                // of a web component inside a tag, the element in it that has the focus (#1686). shortcut: not in a closed shadow root
+                let innerElm = focusedElm
+                while( innerElm?.shadowRoot?.activeElement )
+                    innerElm = innerElm.shadowRoot.activeElement
+
+                const isInField = isFieldInTag.call(this, focusedElm),
                     isInTag = this.state.editing.scope || this.getTagElms().includes(focusedElm) || isInField,
                     // in a field inside a tag every key but Escape is for that field (#1673). On a × or a button there, which use no arrow keys,
                     // only the keys that choose or complete a suggestion are left alone (#1634)
-                    isFieldKey = isInField && (['Enter', 'Tab', 'ArrowRight'].includes(e.key) || e.key != 'Escape' && (focusedElm.matches('input, textarea, select') || focusedElm.isContentEditable))
+                    isFieldKey = isInField && (['Enter', 'Tab', 'ArrowRight'].includes(e.key) || e.key != 'Escape' && (innerElm.matches('input, textarea, select') || innerElm.isContentEditable))
 
                 // prevented here, at once, for the same reason as in the "keydown" handler of the input:
                 // Enter always, and Tab when it is about to complete or choose the highlighted suggestion (the condition of that case below)

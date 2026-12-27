@@ -3314,6 +3314,45 @@ test.describe('undo and redo', () => {
             })
     }
 
+    // text pasted in an editable element stands in a <span> of its own in Chromium
+    for (const html of ['<input class="qty">', '<div class="qty" contenteditable></div>'])
+        test(`#1679 text cut and pasted in ${html} of a web component inside a tag stays there, and undo changes only that text`, async ({ mount, page }) => {
+            const t = await mountWithField(mount, page, '<b class="qty">b</b>'), qty = t.tags.locator('x-field .qty'),
+                content = () => qty.evaluate(field => field.value ?? field.textContent)
+
+            await t.addWebComponent(html)
+            await qty.focus()
+            await page.keyboard.insertText('12')
+            await page.keyboard.press('ControlOrMeta+a')
+            await page.keyboard.press('ControlOrMeta+x')
+            await expect.poll(content).toBe('')
+            await page.keyboard.press('ControlOrMeta+v')
+
+            await expect.poll(content).toBe('12')
+            await expect(qty).toBeFocused()
+            await expect(t.original).toHaveValue(UNCHANGED)
+            expect(await t.events('paste')).toEqual([])
+
+            await page.keyboard.press(UNDO)
+            await expect.poll(content).toBe('')
+            for (let i = 0; i < 5; i++) await page.keyboard.press(UNDO)
+            await t.events() // settled
+            await expect(t.original).toHaveValue(UNCHANGED)
+        })
+
+    test('#1679 text pasted in an editable element inside a tag, in no web component, loses its formatting', async ({ mount, page }) => {
+        const t = await mountWithField(mount, page, '<b class="qty" contenteditable>12</b>'), qty = t.tags.locator('.qty')
+
+        await qty.evaluate(elm => {
+            const clipboardData = new DataTransfer()
+            clipboardData.setData('text/plain', '7')
+            clipboardData.setData('text/html', '<i>7</i>')
+            window.isPrevented = !elm.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+        })
+
+        expect(await page.evaluate(() => window.isPrevented)).toBe(true) // so the browser does not paste the <i>
+    })
+
     test('#1672 undo after a click on a checkbox inside a tag brings back no step of the text from before the tag', async ({ mount, page }) => {
         const t = await mountWithField(mount, page, '<input type="checkbox" class="qty">')
 
