@@ -1,4 +1,4 @@
-import { test, expect, sel } from './support/fixtures'
+import { test, expect, sel, UNDO, REDO } from './support/fixtures'
 
 const active = new RegExp(sel.dropdownItemActive.slice(1))
 
@@ -551,6 +551,272 @@ test.describe('#1674 Tab goes on from where the focus is in the value', () => {
         await expect(t.dropdown).toHaveCount(0)
         for (const key of ['ArrowDown', 'Enter']) await page.keyboard.press(key)
         await t.expectTags('apple')
+    })
+})
+
+test.describe('#1697 a field of a custom template, inside the tag', () => {
+    // creates the field with the value `Ann`, and a tag that holds an <input> and a <button>. The page counts the clicks on that button.
+    // The tag of the value `Annlink` is an <a>, that of `Annimage` has no element for its text, and the field of `Annlabel` has a label
+    const mountWithField = (mount, settings) => mount('<input><input id="next">', (el, settings) => {
+        el.value = '[{"value":"Ann","id":7}]'
+        window.clicks = 0
+        document.addEventListener('click', e => { window.clicks += e.target.matches('.button') })
+
+        return new Tagify(el, { mode: 'select', whitelist: ['Ann', 'Bob'], ...settings, templates: {
+            tag(data, { settings: { classNames, mode } }) {
+                const name = data.value == 'Annlink' ? 'a' : 'tag'
+
+                return `<${name} contenteditable="false" tabindex="-1" class="${classNames.tag} ${data.class ?? ''}" ${this.getAttributes(data)}>
+                    <div><span ${mode == 'select' ? 'contenteditable="true"' : ''} class="${data.value == 'Annimage' ? 'image' : classNames.tagText}">${data.value}</span><input class="field" ${data.value == 'Annlabel' ? 'aria-label="note"' : ''}></div>
+                    <button type="button" class="button">edit</button>
+                </${name}>`
+            },
+        } })
+    }, settings)
+
+    // clicks the text of the value, which starts its edit, and types `typed` at its end
+    const editValue = async (t, page, typed) => {
+        await valueText(t).click()
+        await t.listReady()
+        await caretAtEndOfValue(t)
+        await page.keyboard.type(typed)
+    }
+
+    // each row: what is typed at the end of the text first, the settings, and the text it leaves
+    for (const [title, typed, settings, text] of [
+        ['nothing typed in the text', '', {}, 'Ann'],
+        ['a text typed', 'x', {}, 'Annx'],
+        ['a refused text typed', 'x', { blacklist: ['Annx'] }, 'Ann'],
+        ['`a11y.focusableTags`', 'x', { a11y: { focusableTags: true } }, 'Annx'],
+        ['`enforceWhitelist`', '', { enforceWhitelist: true }, 'Ann'],
+    ])
+        for (const how of ['Tab', 'a click'])
+            test(`gets the focus and what is typed next, with ${how} after a click on the value, with ${title}`, async ({ mount, page }) => {
+                const t = await mountWithField(mount, settings)
+                const field = page.locator('.field')
+
+                await editValue(t, page, typed)
+                how == 'Tab' ? await page.keyboard.press('Tab') : await field.click()
+                await expect(field).toBeFocused()
+                await page.keyboard.type('hi')
+
+                await expect(field).toHaveValue('hi')
+                await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+                await expect(t.original).toHaveValue(`[{"value":"${text}","id":7}]`)
+                await expect(valueText(t)).toHaveText(text)
+                await page.keyboard.press('Tab')
+                await expect(page.locator('.button')).toBeFocused()
+                await page.keyboard.press('Tab')
+                await expect(page.locator('#next')).toBeFocused()
+                await expect(field).toHaveValue('hi')
+            })
+
+    test('gets what is typed after Escape closed the list and Tab opened it again', async ({ mount, page }) => {
+        const t = await mountWithField(mount)
+
+        await valueText(t).focus()
+        await t.listReady()
+        await page.keyboard.press('Escape')
+        await expect.poll(() => t.run(tagify => !tagify.state.dropdown.visible)).toBe(true)
+        await page.keyboard.press('Tab')
+        await t.listReady(2)
+        await page.keyboard.type('hi')
+
+        await expect(page.locator('.field')).toHaveValue('hi')
+        await expect(valueText(t)).toHaveText('Ann')
+    })
+
+    test('gets the focus with a click while the value has not been clicked', async ({ mount, page }) => {
+        const t = await mountWithField(mount)
+
+        await page.locator('.field').click()
+        await page.keyboard.type('hi')
+
+        await expect(page.locator('.field')).toHaveValue('hi')
+        await t.expectTags('Ann')
+    })
+
+    test('is replaced with its tag when the template gives the new text another kind of element', async ({ mount, page }) => {
+        const t = await mountWithField(mount)
+
+        await editValue(t, page, 'link')
+        await page.keyboard.press('Tab')
+
+        await t.expectTags('Annlink')
+        expect(await t.tags.evaluate(tag => tag.nodeName)).toBe('A')
+    })
+
+    test('ends the edit when the template gives the new text no element of its own', async ({ mount, page }) => {
+        const t = await mountWithField(mount)
+
+        await editValue(t, page, 'image')
+        await page.keyboard.press('Tab')
+
+        await expect(t.original).toHaveValue('[{"value":"Annimage","id":7}]')
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+    })
+
+    test('gives the focus to the tag, with `a11y.focusableTags`, when the template makes another field for the new text', async ({ mount, page }) => {
+        const t = await mountWithField(mount, { a11y: { focusableTags: true } })
+
+        await editValue(t, page, 'label')
+        await page.keyboard.press('Tab')
+
+        await t.expectTags('Annlabel')
+        await expect(t.tags).toBeFocused()
+    })
+
+    test('gives the focus to the tag, with `a11y.focusableTags`, when the app changed the field during an edit that typed nothing', async ({ mount, page }) => {
+        const t = await mountWithField(mount, { a11y: { focusableTags: true } })
+
+        await editValue(t, page, '')
+        await page.locator('.field').evaluate(field => field.setAttribute('aria-label', 'note'))
+        await page.keyboard.press('Tab')
+
+        await expect(t.tags).toBeFocused()
+    })
+
+    test('is left once: the value can then be edited again, and is saved once', async ({ mount, page }) => {
+        const t = await mountWithField(mount)
+
+        await editValue(t, page, 'x')
+        await page.keyboard.press('Tab')
+        await expect(page.locator('.field')).toBeFocused()
+        await t.expectTags('Annx')
+        await t.forgetEvents()
+        await valueText(t).click()
+        await caretAtEndOfValue(t)
+        await page.keyboard.type('y')
+        await page.keyboard.press('Tab')
+
+        await t.expectTags('Annxy')
+        expect(await t.events('edit:input', 'edit:updated', 'change', 'add')).toEqual([
+            expect.objectContaining({ type: 'edit:input' }),
+            expect.objectContaining({ type: 'edit:updated' }),
+            expect.objectContaining({ type: 'change' }),
+        ])
+        await expect(t.original).toHaveValue('[{"value":"Annxy","id":7}]')
+    })
+
+    // each row: the mode, and how the edit starts
+    for (const [mode, click] of [['select', 'click'], [null, 'dblclick']])
+        test(`the first click on a button next to it, during an edit, reaches the page, in ${mode ?? 'normal'} mode`, async ({ mount, page }) => {
+            const t = await mountWithField(mount, { mode })
+
+            await valueText(t)[click]()
+            await expect(t.scope.locator(sel.tagEditing)).toHaveCount(1)
+            await page.locator('.button').click()
+
+            expect(await page.evaluate(() => window.clicks)).toBe(1)
+        })
+
+    test('after an edit that a click on it ended, in normal mode, redo still gives back the text of the input', async ({ mount, page }) => {
+        const t = await mountWithField(mount, { mode: null, dropdown: { enabled: false } })
+
+        await t.input.focus()
+        await page.keyboard.insertText('abc')
+        await page.keyboard.press(UNDO)
+        await expect(t.input).toHaveText('')
+        await valueText(t).dblclick()
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(1)
+        await page.locator('.field').click()
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+        await t.input.focus()
+        await page.keyboard.press(REDO[0].key)
+
+        await expect(t.input).toHaveText('abc')
+    })
+
+    test('Escape in a later edit keeps a tag of addEmptyTag() that was filled with an item valued 0', async ({ mount, page }) => {
+        const t = await mountWithField(mount, { mode: null, tagTextProp: 'name', whitelist: [{ value: 0, name: 'zero' }], dropdown: { enabled: false } })
+
+        await t.run(tagify => { tagify.addEmptyTag() })
+        await page.keyboard.type('zero')
+        await t.tags.nth(1).locator('.field').click()
+        await expect(t.original).toHaveValue('[{"value":"Ann","id":7},{"value":0,"name":"zero"}]')
+        await t.tags.nth(1).locator(sel.tagText).dblclick()
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(1)
+        await page.keyboard.press('Escape')
+
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+        await expect(t.tags).toHaveCount(2)
+    })
+
+    // each row: a field that is not an <input>
+    for (const html of ['<p class="own" contenteditable="true">note</p>', '<select class="own" size="2"><option>1</option><option>2</option></select>'])
+        test(`a click in ${html.slice(0, html.indexOf(' '))}> inside the tag leaves the focus there`, async ({ mount, page }) => {
+            const t = await mountWithField(mount)
+
+            await t.tags.evaluate((tag, html) => tag.insertAdjacentHTML('beforeend', html), html)
+            await page.locator('.own').click()
+
+            await expect(page.locator('.own')).toBeFocused()
+            await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+        })
+
+    test('a refused tag, corrected and left for the field inside it, gets the focus with `a11y.focusableTags`', async ({ mount, page }) => {
+        const t = await mountWithField(mount, { mode: null, blacklist: ['Bob'], keepInvalidTags: true, a11y: { focusableTags: true } })
+
+        await t.run(tagify => { tagify.addTags('Bob') })
+        await t.tags.nth(1).locator(sel.tagText).dblclick()
+        await page.keyboard.type('x')
+        await t.tags.nth(1).locator('.field').click()
+
+        await t.expectTags('Ann', 'Bobx')
+        await expect(t.tags.nth(1)).toBeFocused()
+    })
+
+    // each row: how the user clicks the field, and the settings
+    for (const [click, settings] of [['click', { editTags: 1 }], ['dblclick', {}]])
+        test(`keeps the focus after a ${click} on it, in normal mode${settings.editTags ? ' with `editTags: 1`' : ''}`, async ({ mount, page }) => {
+            const t = await mountWithField(mount, { mode: null, ...settings })
+
+            await page.locator('.field')[click]()
+            await expect(page.locator('.field')).toBeFocused()
+            await page.keyboard.type('hi')
+
+            await expect(page.locator('.field')).toHaveValue('hi')
+            await t.expectTags('Ann')
+        })
+
+    test('a click on the edge of the edited tag gives the tag no focus: the next Backspace would remove it', async ({ mount, page }) => {
+        const t = await mountWithField(mount, { mode: null })
+
+        await valueText(t).dblclick()
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(1)
+        await t.tags.click({ position: { x: 1, y: 1 } })
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+        await expect(t.tags).not.toBeFocused()
+    })
+
+    test('a refused tag, corrected and left for the field inside it, is not taken away', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mountWithField(mount, { mode: null, blacklist: ['Bob'] })
+
+        await t.pauseClock()
+        await t.run(tagify => { tagify.addTags('Bob') })
+        await t.invalidTags.locator(sel.tagText).dblclick()
+        await page.keyboard.type('x')
+        await t.tags.nth(1).locator('.field').click()
+        await page.clock.runFor(1500)
+        await t.resumeClock()
+
+        await t.expectTags('Ann', 'Bobx')
+    })
+
+    test('gets the focus with a click during an edit, in normal mode', async ({ mount, page }) => {
+        const t = await mountWithField(mount, { mode: null })
+
+        await valueText(t).dblclick()
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(1)
+        await caretAtEndOfValue(t)
+        await page.keyboard.type('x')
+        await page.locator('.field').click()
+        await page.keyboard.type('hi')
+
+        await expect(page.locator('.field')).toHaveValue('hi')
+        await expect(t.original).toHaveValue('[{"value":"Annx","id":7}]')
     })
 })
 
@@ -1634,6 +1900,67 @@ test.describe('#1707 text typed over the selected value before a click on it sta
             await t.expectTags('Ann')
             expect(await t.events('add', 'change')).toEqual([])
         })
+})
+
+test.describe('#1724 a selected value with `enforceWhitelist`, reached with Tab', () => {
+    // creates the field between two others, moves the focus to the text of the value with Tab, and closes the list unless `listOpen`
+    const tabToValue = async (mount, page, { listOpen, wasLocked } = {}) => {
+        const t = await mount('<input id="before"><input class="field" value="Ann"><input id="outside">', (_, wasLocked) => {
+            const field = document.querySelector('.field')
+
+            field.toggleAttribute('readonly', !!wasLocked)
+
+            const tagify = new Tagify(field, {
+                mode: 'select',
+                enforceWhitelist: true,
+                whitelist: ['Ann', 'Bob'],
+                hooks: { beforeRemoveTag: () => { window.asked = (window.asked || 0) + 1; return new Promise(resolve => setTimeout(resolve, 50)) } },
+            })
+
+            if (wasLocked) tagify.setReadonly(false)
+
+            return tagify
+        }, wasLocked)
+
+        await page.locator('#before').focus()
+        await page.keyboard.press('Tab')
+        await expect(valueText(t)).toBeFocused()
+        await listListens(t)
+
+        if (!listOpen) {
+            await page.keyboard.press('Escape')
+            await expect(t.dropdown).toHaveCount(0)
+        }
+
+        return t
+    }
+
+    for (const wasLocked of [false, true])
+        test(`cannot be typed in${wasLocked ? ', once a read-only field is unlocked' : ''}`, async ({ mount, page }) => {
+            const t = await tabToValue(mount, page, { wasLocked })
+
+            await caretAtEndOfValue(t)
+            await page.keyboard.type('x')
+            await page.keyboard.insertText('y') // without a key, as from an Android keyboard
+            expect(await valueText(t).textContent()).toBe('Ann')
+            await page.locator('#outside').click()
+
+            await t.expectTags('Ann')
+            expect(await t.events('invalid', 'add', 'change')).toEqual([])
+        })
+
+    for (const key of ['Backspace', 'Delete'])
+        for (const listOpen of [false, true])
+            test(`${key} removes the whole value once, with the list ${listOpen ? 'open' : 'closed'}, and the focus stays in the field`, async ({ mount, page }) => {
+                const t = await tabToValue(mount, page, { listOpen })
+
+                await page.keyboard.press(key)
+
+                await t.expectTags()
+                expect(await t.events('remove')).toHaveLength(1)
+                expect(await page.evaluate(() => window.asked)).toBe(1)
+                await expect(t.input).toBeFocused()
+            })
 })
 
 // each row: the issue, how the title says it, and the data of the value

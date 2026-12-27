@@ -3173,6 +3173,36 @@ test.describe('undo and redo', () => {
         await expect(t.input).toHaveText(/^hello hi kenny\s*$/)
     })
 
+    test('#1697 undo after an edit that a click on a field inside the tag ended takes back nothing from before the edit', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello</textarea>', el => new Tagify(el, { mode: 'mix', pattern: '@', whitelist: ['kenny', 'stan'], dropdown: { enabled: 1 }, templates: {
+            tag(data, { settings: { classNames } }) {
+                return `<tag contenteditable="false" tabindex="-1" class="${classNames.tag}" ${this.getAttributes(data)}>
+                    <div><span class="${classNames.tagText}">${data.value}</span></div><input class="field">
+                </tag>`
+            },
+        } }))
+
+        await t.caret('end')
+        await page.keyboard.insertText(' hi @k')
+        await listShown(t)
+        await t.suggestion('kenny').click()
+        await caretAfterTag(t, 'kenny')
+        await t.tag('kenny').locator(sel.tagText).dblclick()
+        await expect(t.tag('kenny')).toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+        await page.keyboard.insertText('x')
+        await page.keyboard.press('Backspace')
+        await page.locator('.field').click()
+        await expect(page.locator('.field')).toBeFocused()
+        await expect(t.tag('kenny')).not.toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+        await t.caret({ after: 'kenny' })
+
+        for (let i = 0; i < 3; i++) await page.keyboard.press(UNDO)
+
+        await t.events() // settled
+        await t.expectTags('kenny')
+        await expect(t.input).toHaveText(/^hello hi kenny\s*$/)
+    })
+
     test('#1731 redo after an edit that left a tag unchanged loses no text', async ({ mount, page }) => {
         const t = await mount('<textarea>hi [[kenny]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
 

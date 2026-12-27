@@ -309,7 +309,8 @@ export default {
                 if( dropdownCanBeShown && !targetIsTagNode ){  // && _s.mode != "select"
                     this.dropdown.show(this.value.length ? '' : undefined)
 
-                    if(_s.mode === 'select') {
+                    // the caret goes to the text, but not out of a field inside the tag, where the user is about to type (#1697)
+                    if(_s.mode === 'select' && !isFieldInTag.call(this, e.target)) {
                         this.setRangeAtStartEnd(false, tagText)
                     }
                 }
@@ -374,8 +375,8 @@ export default {
 
             if( !this.state.hasFocus && (!isBelong || isReadyOnlyTag) || isInputNode || isInOtherField ) return;
 
-            // the text of a select-mode value with `editable: false` or `readonly: true` has the focus but takes no key: with these
-            // the browser would scroll the page, or go back a page
+            // a locked text of a select-mode value (see isTextLocked) has the focus but cannot be typed in: with these keys the browser
+            // would scroll the page, or go back a page
             if( _s.mode == 'select' && focusedElm === tagText && tagText.contentEditable == 'false' && [' ', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Backspace'].includes(e.key) )
                 e.preventDefault()
 
@@ -393,8 +394,10 @@ export default {
                         e.preventDefault()
 
                     if( !this.state.editing && isBelong ) {
-                        // the tag itself or its ×, which stands for it: any other element inside a tag (a custom template) keeps the key
-                        let tagElm = targetIsRemoveBtn ? focusedElm.closest(_s.classNames.tagSelector) : isNodeTag.call(this, focusedElm) ? focusedElm : null
+                        // the tag itself, or what stands for it: its ×, or the text of a value that is chosen, never typed (#1724).
+                        // Any other element inside a tag (a custom template) keeps the key
+                        let standsForTag = targetIsRemoveBtn || (_s.mode == 'select' && _s.enforceWhitelist && focusedElm === tagText),
+                            tagElm = standsForTag ? focusedElm.closest(_s.classNames.tagSelector) : isNodeTag.call(this, focusedElm) ? focusedElm : null
                         if( !tagElm ) break
 
                         // the focus may then land on another tag, which is not editable: WebKit would go back a page
@@ -409,7 +412,7 @@ export default {
                         // the input gets the focus: an open list would take the same key as Backspace in the empty input, and remove
                         // one more tag, when the removed one leaves without a transition. The list closes by itself when the focus
                         // leaves a tag, but not when it leaves a ×
-                        if( targetIsRemoveBtn && !isNodeTag.call(this, nextTag) )
+                        if( standsForTag && !isNodeTag.call(this, nextTag) )
                             this.dropdown.hide()
 
                         var removing = this.removeTags(tagElm);
@@ -1357,11 +1360,12 @@ export default {
                 // a mouse press moves the focus at once. An older one is left over from a right-click, or a drag that ended outside
                 isPressed    = new Date() - this.state.pressedAt < 100,
                 // the other element the user went on to, which then keeps the focus (#1677). These do not count:
-                // - a part of this tag, or of the list: it goes away when the edit is saved
-                // - the × of another tag: it goes away with its tag
+                // - this tag itself, or a part of the list: it goes away when the edit is saved. A field inside the tag stays (#1697),
+                //   unless the tag was refused: the timer that takes it back would remove the corrected tag, if it kept its element
+                // - a ×: it goes away with its tag
                 // - the input of mix mode without a press: "Select All" selected the whole field, and the next key would replace it (#368)
                 // - `<tags>` in mix and select mode: only normal mode hands the focus on to the input, unless `focusable` is off (see "onFocusBlur")
-                focusMovedOn = focusTarget && !tagElm.contains(focusTarget) && !this.DOM.dropdown?.contains(focusTarget)
+                focusMovedOn = focusTarget && (isAllowed(originalData) ? focusTarget != tagElm : !tagElm.contains(focusTarget)) && !this.DOM.dropdown?.contains(focusTarget)
                     && !focusTarget.matches(_s.classNames.tagXSelector)
                     && (_s.mode == 'mix' && focusTarget == this.DOM.input ? isPressed
                         : focusTarget != this.DOM.scope || (_s.focusable && _s.mode != 'mix' && _s.mode != 'select'))
@@ -1380,9 +1384,8 @@ export default {
             // if nothing changed revert back to how it was before editing, as Escape does: no edit event fires
             if( !hasChanged ){
                 this.state.editing = false
-                tagElm.parentNode.replaceChild(tagData.__originalHTML, tagElm)
-                tagElm.__tagifyReplacedBy = tagData.__originalHTML // see "removeTags"
-                _s.a11y.focusableTags && !focusMovedOn && tagData.__originalHTML.focus()
+                tagElm = this.swapTagElm(tagElm, tagData.__originalHTML, focusMovedOn)
+                _s.a11y.focusableTags && !focusMovedOn?.isConnected && tagElm.focus()
                 return
             }
 
@@ -1442,7 +1445,7 @@ export default {
                 const isSelected = _s.mode == 'select' && isAllowed(originalData)
 
                 if( isSelected ){
-                    tagElm = this.replaceTag(tagElm, originalData)
+                    tagElm = this.replaceTag(tagElm, originalData, focusMovedOn)
                     this.dropdown.hide()
                 }
 
@@ -1512,8 +1515,7 @@ export default {
                     if( hasValueToRevertTo ){
                         // revert the tag to how it was before editing
                         // replace current tag with original one (pre-edited one)
-                        tagElm.__tagifyReplacedBy = tagElm.__tagifyTagData.__originalHTML // see "removeTags" and "onFocusBlur"
-                        tagElm.parentNode.replaceChild(tagElm.__tagifyReplacedBy, tagElm)
+                        this.swapTagElm(tagElm, tagElm.__tagifyTagData.__originalHTML)
                     }
                     else
                         tagElm.remove()
@@ -1550,14 +1552,19 @@ export default {
             var tagData = getSetTagData(tagElm),
                 _s = this.settings,
                 isEditingTag,
-                isReadyOnlyTag;
+                isReadyOnlyTag,
+                isInOwnField;
 
             if( tagData?.editable === false ) return
 
             isEditingTag = tagElm.classList.contains(this.settings.classNames.tagEditing)
             isReadyOnlyTag = tagElm.hasAttribute('readonly')
 
-            if( !_s.readonly && !isEditingTag && !isReadyOnlyTag && this.settings.editTags && _s.userInput ) {
+            // a field of a custom template: the edit would take the focus from it to the text of the tag (#1697).
+            // `closest`, because a click in a list box is on its <option>
+            isInOwnField = !e.target.closest(_s.classNames.tagTextSelector) && (e.target.closest('input, textarea, select') || e.target.isContentEditable)
+
+            if( !_s.readonly && !isEditingTag && !isReadyOnlyTag && this.settings.editTags && _s.userInput && !isInOwnField ) {
                 this.events.callbacks.onEditTagFocus.call(this, tagElm)
                 this.editTag(tagElm)
             }

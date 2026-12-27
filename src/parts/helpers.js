@@ -365,8 +365,9 @@ export function mergeTextNode( textNode, parent ){
 /** Whether a tag is allowed. One that `replaceTag()` made has no `__isValid`, and is */
 export const isAllowed = tagData => (tagData.__isValid ?? true) === true
 
-/** In select mode the text of such a value cannot be typed in: `editable: false` (#1711), or `readonly: true` as in the other modes (#1722) */
-export const isTextLocked = tagData => tagData?.editable === false || !!tagData?.readonly
+/** In select mode the text of such a value cannot be typed in: `editable: false` (#1711), `readonly: true` as in the other modes (#1722),
+ * or any value with `enforceWhitelist`, which is chosen from the list (#1724) */
+export const isTextLocked = (tagData, settings) => settings.enforceWhitelist || tagData?.editable === false || !!tagData?.readonly
 
 /** Setter/Getter
  * Each tag DOM node contains a custom property called "__tagifyTagData" which hosts its data
