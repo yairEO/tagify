@@ -233,6 +233,15 @@ export function isFieldInTag(node){
     return this.getTagElms().some(tag => tag != node && tag.contains(node)) && !isTypedText()
 }
 
+// for a focused web component, the element inside it that has the focus (#1686). Any other element is returned as it is.
+// shortcut: so is a component with a closed shadow root, which can't be looked into
+export function getFocusedInside(elm){
+    while( elm?.shadowRoot?.activeElement )
+        elm = elm.shadowRoot.activeElement
+
+    return elm
+}
+
 function isNodeBelongsToThisTagifyInstance(node) {
     let closestTagifyNode = node?.closest?.(this.settings.classNames.namespaceSelector)
     return closestTagifyNode === this.DOM.scope
