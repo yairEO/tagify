@@ -1636,77 +1636,79 @@ test.describe('#1707 text typed over the selected value before a click on it sta
         })
 })
 
-test.describe('#1711 a selected value with `editable: false`', () => {
-    const FIELD = `<input id="before"><input class="field" value='[{"value":"Ann","editable":false}]'><input id="outside">`
-    const people = (_, wasLocked) => {
-        const field = document.querySelector('.field')
+// each row: the issue, how the title says it, and the data of the value
+for (const [issue, name, data] of [['#1711', '`editable: false`', '{"value":"Ann","editable":false}'], ['#1722', '`readonly: true`', '{"value":"Ann","readonly":true}']])
+    test.describe(`${issue} a selected value with ${name}`, () => {
+        const FIELD = `<input id="before"><input class="field" value='[${data}]'><input id="outside">`
+        const people = (_, wasLocked) => {
+            const field = document.querySelector('.field')
 
-        field.toggleAttribute('readonly', !!wasLocked)
+            field.toggleAttribute('readonly', !!wasLocked)
 
-        const tagify = new Tagify(field, { mode: 'select', whitelist: ['Ann', 'Bob'] })
+            const tagify = new Tagify(field, { mode: 'select', whitelist: ['Ann', 'Bob'] })
 
-        if (wasLocked) tagify.setReadonly(false)
+            if (wasLocked) tagify.setReadonly(false)
 
-        return tagify
-    }
+            return tagify
+        }
 
-    // each row: how the user gets to the text, and whether the field was created read-only and unlocked later
-    for (const [title, how, wasLocked] of [['a click', 'click'], ['Tab', 'Tab'], ['Tab, once a read-only field is unlocked', 'Tab', true]])
-        test(`cannot be typed in after ${title}`, async ({ mount, page }) => {
-            const t = await mount(FIELD, people, wasLocked)
+        // each row: how the user gets to the text, and whether the field was created read-only and unlocked later
+        for (const [title, how, wasLocked] of [['a click', 'click'], ['Tab', 'Tab'], ['Tab, once a read-only field is unlocked', 'Tab', true]])
+            test(`cannot be typed in after ${title}`, async ({ mount, page }) => {
+                const t = await mount(FIELD, people, wasLocked)
 
-            if (how == 'Tab') {
-                await page.locator('#before').focus()
-                await page.keyboard.press('Tab')
-            }
-            else await valueText(t).click()
+                if (how == 'Tab') {
+                    await page.locator('#before').focus()
+                    await page.keyboard.press('Tab')
+                }
+                else await valueText(t).click()
 
-            await expect(valueText(t)).toBeFocused()
+                await expect(valueText(t)).toBeFocused()
+                await t.listReady()
+                await page.keyboard.press('Escape') // Backspace in the open list removes the whole value
+                await expect(t.dropdown).toHaveCount(0)
+                await caretAtEndOfValue(t)
+                for (const key of ['Backspace', 'x', 'Enter']) await page.keyboard.press(key)
+                expect(await valueText(t).textContent()).toBe('Ann')
+                await page.locator('#outside').click()
+
+                await expect(t.original).toHaveValue(`[${data}]`)
+                expect(await t.events('add', 'change', 'remove')).toEqual([])
+            })
+
+        test('keeps from the browser the keys that would scroll the page, or go back a page', async ({ mount, page }) => {
+            const t = await mount(FIELD, people)
+
+            await valueText(t).click()
             await t.listReady()
-            await page.keyboard.press('Escape') // Backspace in the open list removes the whole value
+            await page.keyboard.press('Escape')
             await expect(t.dropdown).toHaveCount(0)
-            await caretAtEndOfValue(t)
-            for (const key of ['Backspace', 'x', 'Enter']) await page.keyboard.press(key)
-            expect(await valueText(t).textContent()).toBe('Ann')
-            await page.locator('#outside').click()
+            // the browser scrolls after the key: what it was told is read instead
+            await page.evaluate(() => {
+                window.prevented = []
+                window.addEventListener('keydown', e => window.prevented.push(e.key, e.defaultPrevented))
+            })
+            await expect.poll(() => t.run(tagify => !tagify.state.dropdown.visible)).toBe(true) // or ArrowDown opens no list
+            const keys = [' ', 'Backspace', 'Home', 'End', 'ArrowUp', 'ArrowDown']
+            for (const key of keys) await page.keyboard.press(key)
 
-            await expect(t.original).toHaveValue('[{"value":"Ann","editable":false}]')
-            expect(await t.events('add', 'change', 'remove')).toEqual([])
+            expect(await page.evaluate(() => window.prevented)).toEqual(keys.flatMap(key => [key, true]))
+            await expect(t.suggestions).toHaveCount(2)
         })
 
-    test('keeps from the browser the keys that would scroll the page, or go back a page', async ({ mount, page }) => {
-        const t = await mount(FIELD, people)
+        test('can still be replaced from the list with the keyboard', async ({ mount, page }) => {
+            const t = await mount(FIELD, people)
 
-        await valueText(t).click()
-        await t.listReady()
-        await page.keyboard.press('Escape')
-        await expect(t.dropdown).toHaveCount(0)
-        // the browser scrolls after the key: what it was told is read instead
-        await page.evaluate(() => {
-            window.prevented = []
-            window.addEventListener('keydown', e => window.prevented.push(e.key, e.defaultPrevented))
+            await page.locator('#before').focus()
+            await page.keyboard.press('Tab')
+            await t.listReady()
+            await page.keyboard.press('ArrowUp')
+            await expect(t.suggestion('Bob')).toHaveClass(active)
+            await page.keyboard.press('Enter')
+
+            await t.expectTags('Bob')
         })
-        await expect.poll(() => t.run(tagify => !tagify.state.dropdown.visible)).toBe(true) // or ArrowDown opens no list
-        const keys = [' ', 'Backspace', 'Home', 'End', 'ArrowUp', 'ArrowDown']
-        for (const key of keys) await page.keyboard.press(key)
-
-        expect(await page.evaluate(() => window.prevented)).toEqual(keys.flatMap(key => [key, true]))
-        await expect(t.suggestions).toHaveCount(2)
     })
-
-    test('can still be replaced from the list with the keyboard', async ({ mount, page }) => {
-        const t = await mount(FIELD, people)
-
-        await page.locator('#before').focus()
-        await page.keyboard.press('Tab')
-        await t.listReady()
-        await page.keyboard.press('ArrowUp')
-        await expect(t.suggestion('Bob')).toHaveClass(active)
-        await page.keyboard.press('Enter')
-
-        await t.expectTags('Bob')
-    })
-})
 
 test('an icon that the app put next to the text of the value, with a text of its own, stays after a click with nothing typed', async ({ mount, page }) => {
     const t = await mount('<input value="Ann"><input id="outside">', el => new Tagify(el, { mode: 'select' }))

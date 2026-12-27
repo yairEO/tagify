@@ -212,7 +212,7 @@ export default {
                                     if( _s.backspace === true )
                                         tagBefore && this.removeTags(tagBefore)
                                     else if( _s.backspace == 'edit' )
-                                        tagBefore && setTimeout(this.editTag.bind(this), 0, tagBefore)
+                                        tagBefore && !tagBefore.hasAttribute('readonly') && setTimeout(this.editTag.bind(this), 0, tagBefore)
                                 }
                             }
                         }

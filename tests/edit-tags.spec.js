@@ -1235,6 +1235,23 @@ test.describe('`backspace: \'edit\'`', () => {
 
         await t.expectTags('a', 'bx')
     })
+
+    // each row: the mode, and whether the list is open
+    for (const [mode, isOpen] of [['normal', true], ['normal', false], ['select', true]])
+        test(`#1722 Backspace does not edit a read-only tag, in ${mode} mode with the list ${isOpen ? 'open' : 'closed'}`, async ({ mount, page }) => {
+            const t = await mount(`<input value='[{"value":"a","readonly":true}]'>`, (el, [mode, isOpen]) =>
+                new Tagify(el, { mode: mode == 'select' ? mode : null, backspace: 'edit', whitelist: ['a', 'b'], dropdown: { enabled: isOpen ? 0 : false } }), [mode, isOpen])
+
+            await (mode == 'select' ? t.tag('a').locator(sel.tagText) : t.input).click()
+            if (isOpen) await t.listReady()
+            await page.keyboard.press('Backspace')
+
+            await t.events() // settled: the edit starts from a timer
+            await expect(editing(t)).toHaveCount(0)
+            await page.keyboard.type('x')
+            await expect(t.tag('a').locator(sel.tagText)).toHaveText('a')
+            await expect(t.original).toHaveValue('[{"value":"a","readonly":true}]')
+        })
 })
 
 test('setTagTextNode() shows the text literally and changes no data, and getTagTextNode() gives the text element', async ({ mount }) => {

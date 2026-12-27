@@ -1,5 +1,5 @@
 import {ZERO_WIDTH_UNICODE_CHAR} from './constants'
-import {escapeHTML} from './helpers'
+import {escapeHTML, isTextLocked} from './helpers'
 
 export default {
     /**
@@ -35,9 +35,9 @@ export default {
 
     tag(tagData, {settings: _s}){
         // the text of a select-mode value can be typed in, as plain text: bold text would escape the edit (#1717).
-        // A value with `editable: false` cannot (#1711), but its text still takes the focus, or no key would open the list
+        // A value with `editable: false` or `readonly: true` cannot, but its text still takes the focus, or no key would open the list
         const textAttrs = _s.mode !== 'select' || !_s.userInput ? ''
-            : tagData.editable === false ? "contenteditable='false' tabindex='0'"
+            : isTextLocked(tagData) ? "contenteditable='false' tabindex='0'"
             : "contenteditable='plaintext-only'"
 
         return `<tag title="${(tagData.title || tagData.value)}"
