@@ -22,7 +22,7 @@ One case was not seen: the keys in `contenteditable` in select mode in Firefox, 
 ## Decisions
 
 - **`isFieldInTag` stays as it is.** It says whether something is inside a tag, and the component is. What was wrong is the second question, whether that is a form field, which the two places ask apart.
-- **The paste and undo handlers read `e.composedPath()[0]`, the list follows `shadowRoot.activeElement`.** One way for both was tried on paper and fails on each side:
+- **The paste and undo handlers read `e.composedPath()[0]`, the list follows `shadowRoot.activeElement` (`getFocusedInside` in `helpers.js`).** One way for both was tried on paper and fails on each side:
   - `beforeinput` goes to the element whose step the browser is about to undo, which need not have the focus (#1672), so the focus is the wrong question there.
   - The list listens on `window`, where the path leaves out what is in a closed shadow root. With Tagify itself in one, the path would no longer show even a plain field in a tag, which #1673 fixed.
 - **`contenteditable` counts in a web component, and not elsewhere in a tag.** Elsewhere its text is part of the text that `onBeforeInput` compares, and a paste left to the browser would bring its formatting into the input (#1672). Text in a shadow root is no part of either.
@@ -30,6 +30,7 @@ One case was not seen: the keys in `contenteditable` in select mode in Firefox, 
 ## Left alone
 
 - A closed shadow root. No script outside can look into it, so Tagify can't tell a field there from a button. The keys and the paste do there what they did.
+- A tag whose own element is the web component, with the field in its shadow root. Tagify takes it for a focused tag: Backspace in the field removes the tag. Seen in the three engines, with the old code too; #1758.
 - ArrowDown in such a field while the list is closed opens the list in normal and select mode, as for a plain field (`onWindowKeyDown`, #1673). By reading.
 - Text dropped on a form field in a tag is refused in mix mode, as for a plain field (#1672). By reading.
 

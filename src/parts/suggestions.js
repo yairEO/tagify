@@ -1,4 +1,4 @@
-import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag, isFieldInTag, getSetTagData } from './helpers'
+import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag, isFieldInTag, getFocusedInside, getSetTagData } from './helpers'
 
 
 /**
@@ -54,13 +54,9 @@ export default {
 
                 // read now: a hook that resolves later may find the edit ended and the focus moved.
                 // Backspace is not for the input while a tag is edited, or while a tag or a field inside one has the focus (#1633)
-                const focusedElm = this.DOM.scope.getRootNode().activeElement
-                // of a web component inside a tag, the element in it that has the focus (#1686). shortcut: not in a closed shadow root
-                let innerElm = focusedElm
-                while( innerElm?.shadowRoot?.activeElement )
-                    innerElm = innerElm.shadowRoot.activeElement
-
-                const isInField = isFieldInTag.call(this, focusedElm),
+                const focusedElm = this.DOM.scope.getRootNode().activeElement,
+                    innerElm = getFocusedInside(focusedElm),
+                    isInField = isFieldInTag.call(this, focusedElm),
                     isInTag = this.state.editing.scope || this.getTagElms().includes(focusedElm) || isInField,
                     // in a field inside a tag every key but Escape is for that field (#1673). On a × or a button there, which use no arrow keys,
                     // only the keys that choose or complete a suggestion are left alone (#1634)
