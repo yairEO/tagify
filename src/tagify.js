@@ -1749,7 +1749,7 @@ Tagify.prototype = {
         if( 'readonly' in tagData ){
             if( tagData.readonly )
                 tagElmParams["aria-readonly"] = true
-            // if "readonly" is "false", remove it from the tagData so it won't be added as an attribute in the template
+            // a `readonly: false` is not saved (the template never gets it, see "createTagElem")
             else
                 delete tagData.readonly
         }
@@ -2143,6 +2143,10 @@ Tagify.prototype = {
             templateData = extend({}, data, escaped);
 
         templateData[ESCAPED] = escaped
+
+        // the styles and the handlers of clicks and keys look whether the tag has the attribute, and `readonly="false"` is one too (#1735)
+        if( !templateData.readonly )
+            delete templateData.readonly
 
         // if( this.settings.readonly )
         //     tagData.readonly = true
