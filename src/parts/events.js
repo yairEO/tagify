@@ -1335,11 +1335,23 @@ export default {
                 originalData = tagData.__originalData, // pre-edit data
                 hasChanged   = this.editTagChangeDetected(extend(tagData, dataForChangedProp, {[_s.tagTextProp]: this.trim(textValue)})), // compared as it would be saved: spaces around the text are no change
                 isValid      = this.validateTag(dataForChangedProp), // "__tagId" is needed so validation will skip current tag when checking for dups
+                focusTarget  = e.relatedTarget,
+                // a mouse press moves the focus at once. An older one is left over from a right-click, or a drag that ended outside
+                isPressed    = new Date() - this.state.pressedAt < 100,
+                // did the user go on to another element, which then keeps the focus? (#1677) These do not count:
+                // - a part of this tag, or of the list: it goes away when the edit is saved
+                // - the × of another tag: it goes away with its tag
+                // - the input of mix mode without a press: "Select All" selected the whole field, and the next key would replace it (#368)
+                // - `<tags>` in mix and select mode: only normal mode hands the focus on to the input (see "onFocusBlur")
+                focusMovedOn = focusTarget && !tagElm.contains(focusTarget) && !this.DOM.dropdown?.contains(focusTarget)
+                    && !focusTarget.matches(_s.classNames.tagXSelector)
+                    && (_s.mode == 'mix' && focusTarget == this.DOM.input ? isPressed
+                        : focusTarget != this.DOM.scope || (_s.mode != 'mix' && _s.mode != 'select')),
                 hasMaxTags,
                 newTagData;
 
             if( !textValue ){
-                this.onEditTagDone(tagElm)
+                this.onEditTagDone(tagElm, undefined, focusMovedOn)
                 return
             }
 
@@ -1348,7 +1360,7 @@ export default {
                 this.state.editing = false
                 tagElm.parentNode.replaceChild(tagData.__originalHTML, tagElm)
                 tagElm.__tagifyReplacedBy = tagData.__originalHTML // see "removeTags"
-                _s.a11y.focusableTags && tagData.__originalHTML.focus()
+                _s.a11y.focusableTags && !focusMovedOn && tagData.__originalHTML.focus()
                 return
             }
 
@@ -1413,7 +1425,7 @@ export default {
 
             // tagElm.classList.toggle(_s.classNames.tagInvalid, true)
 
-            this.onEditTagDone(tagElm, newTagData)
+            this.onEditTagDone(tagElm, newTagData, focusMovedOn)
         },
 
         onEditTagkeydown(e, tagElm){
@@ -1553,8 +1565,9 @@ export default {
                                 nextNode = nextNode.nextSibling;
                             }
 
-                            // when hitting ENTER for new line just before an existing tag, but skip below logic when a tag has been addded
-                            anythingAfterNode.trim() && placeCaretAfterNode(addedNode.previousSibling)
+                            // when hitting ENTER for new line just before an existing tag, but skip below logic when a tag has been addded.
+                            // Not when the user left the field, which ended the edit of this tag: the caret would take the focus back (#1677)
+                            this.state.hasFocus && anythingAfterNode.trim() && placeCaretAfterNode(addedNode.previousSibling)
                         }
 
                         // if previous sibling does not exists (meanning the addedNode is the first node in this.DOM.input)

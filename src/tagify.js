@@ -659,7 +659,13 @@ Tagify.prototype = {
         return tagData.__isValid
     },
 
-    onEditTagDone(tagElm, tagData){
+    /**
+     * Ends the edit of a tag and saves it
+     * @param {Node} tagElm
+     * @param {Object} tagData the data to save
+     * @param {Boolean} focusMovedOn the user went on to another element, which keeps the focus
+     */
+    onEditTagDone(tagElm, tagData, focusMovedOn){
         tagElm = tagElm || this.state.editing.scope
         tagData = tagData || {}
 
@@ -702,14 +708,16 @@ Tagify.prototype = {
 
         if( tagElm && tagElm.parentNode ){
             if( veryfyTagTextProp() ){
-                tagElm = this.replaceTag(tagElm, tagData)
+                tagElm = this.replaceTag(tagElm, tagData, focusMovedOn)
                 this.editTagToggleValidity(tagElm, tagData)
 
-                if( _s.a11y.focusableTags )
-                    tagElm.focus()
-                else if( _s.mode != 'select' )
-                    // place caret after edited tag
-                    placeCaretAfterNode(tagElm)
+                if( !focusMovedOn ){
+                    if( _s.a11y.focusableTags )
+                        tagElm.focus()
+                    else if( _s.mode != 'select' )
+                        // place caret after edited tag. In mix mode this gives the focus to the input
+                        placeCaretAfterNode(tagElm)
+                }
             }
 
             else
@@ -728,8 +736,9 @@ Tagify.prototype = {
      * Replaces an exisitng tag with a new one. Used for updating a tag's data
      * @param {Object} tagElm  [DOM node to replace]
      * @param {Object} tagData [data to create new tag from]
+     * @param {Boolean} focusMovedOn [internal, see "onEditTagDone"]
      */
-    replaceTag(tagElm, tagData){
+    replaceTag(tagElm, tagData, focusMovedOn){
         if( !tagData || tagData.value === '' || tagData.value === undefined )
             tagData = tagElm.__tagifyTagData
 
@@ -750,7 +759,16 @@ Tagify.prototype = {
 
         // update DOM
         tagElm.__tagifyReplacedBy = newTagElm // see "removeTags" and "onFocusBlur"
-        tagElm.parentNode.replaceChild(newTagElm, tagElm)
+        // Removing the old tag moves a caret inside it to the place of that tag. In mix mode the new tag is inserted first, so that
+        // this place is after it: a button of the page that ended the edit may insert something there.
+        // Not after Enter: the caret would already be where "onEditTagDone" places it, and Chromium then gives the input no focus
+        if( focusMovedOn && this.settings.mode == 'mix' ){
+            tagElm.before(newTagElm)
+            tagElm.remove()
+        }
+        else
+            tagElm.parentNode.replaceChild(newTagElm, tagElm)
+
         this.updateValueByDOMTags()
         return newTagElm
     },
