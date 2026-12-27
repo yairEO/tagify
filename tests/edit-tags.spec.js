@@ -1483,6 +1483,82 @@ test.describe('#1677 the end of an edit', () => {
         await t.expectTags('az', 'b')
     })
 
+    test('with `a11y.focusableTags` and `focusable: false`, by a click on the padding of the field focuses the edited tag', async ({ mount }) => {
+        const t = await mountField(mount, 'normal', { a11y: { focusableTags: true }, focusable: false })
+
+        await t.scope.evaluate(scope => { scope.style.padding = '30px' })
+        await edit(t, 'z')
+        await t.scope.click({ position: { x: 5, y: 5 } })
+
+        await expect(t.tag('az')).toBeFocused()
+        await t.expectTags('az', 'b')
+    })
+
+    test('with `a11y.focusableTags`, by a click on a refused duplicate that the edit makes valid focuses that tag', async ({ mount }) => {
+        const t = await mount('<input value="a,a">', el => new Tagify(el, { keepInvalidTags: true, a11y: { focusableTags: true } }))
+
+        await expect(t.invalidTags).toHaveCount(1)
+        await t.tags.first().locator(sel.tagText).dblclick()
+        await t.page.keyboard.press('End')
+        await t.page.keyboard.type('z')
+        await t.tags.nth(1).click()
+
+        await t.expectTags('az', 'a')
+        await expect(t.tags.nth(1)).toBeFocused()
+    })
+
+    test('by a click on a field inside a refused duplicate that the edit makes valid does not let Delete remove that tag', async ({ mount }) => {
+        const t = await mount('<input value="a,a">', el => new Tagify(el, { keepInvalidTags: true }))
+
+        await expect(t.invalidTags).toHaveCount(1)
+        await t.tags.nth(1).evaluate(tag => tag.append(document.createElement('input')))
+        await t.tags.first().locator(sel.tagText).dblclick()
+        await t.page.keyboard.press('End')
+        await t.page.keyboard.type('z')
+        await t.tags.nth(1).locator('input').click()
+        await t.expectTags('az', 'a')
+        await t.page.keyboard.press('Delete')
+
+        await t.expectTags('az', 'a')
+    })
+
+    test('with `a11y.focusableTags`, by a click on a refused duplicate that a listener replaces too focuses that tag', async ({ mount }) => {
+        const t = await mount('<input value="a,a">', el => {
+            const tagify = new Tagify(el, { keepInvalidTags: true, a11y: { focusableTags: true } })
+            tagify.on('edit:updated', () => {
+                const refusedTag = tagify.getTagElms()[1]
+                tagify.replaceTag(refusedTag, { ...tagify.getSetTagData(refusedTag), note: 1 })
+            })
+            return tagify
+        })
+
+        await expect(t.invalidTags).toHaveCount(1)
+        await t.tags.first().locator(sel.tagText).dblclick()
+        await t.page.keyboard.press('End')
+        await t.page.keyboard.type('z')
+        await t.tags.nth(1).click()
+
+        await t.expectTags('az', 'a')
+        await expect(t.tags.nth(1)).toBeFocused()
+    })
+
+    test('with `a11y.focusableTags`, by a click on a refused duplicate that the edit makes valid leaves the focus in the field that a listener focused', async ({ mount }) => {
+        const t = await mount('<input value="a,a"><input id="next">', el => {
+            const tagify = new Tagify(el, { keepInvalidTags: true, a11y: { focusableTags: true } })
+            tagify.on('edit:updated', () => document.querySelector('#next').focus())
+            return tagify
+        })
+
+        await expect(t.invalidTags).toHaveCount(1)
+        await t.tags.first().locator(sel.tagText).dblclick()
+        await t.page.keyboard.press('End')
+        await t.page.keyboard.type('z')
+        await t.tags.nth(1).click()
+
+        await t.expectTags('az', 'a')
+        await expect(t.page.locator('#next')).toBeFocused()
+    })
+
     // Chromium and WebKit select the whole field (#368). Each row: what the user did in the tag before
     for (const [after, act] of [
         ['', () => {}],

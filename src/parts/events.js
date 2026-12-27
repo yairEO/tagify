@@ -1338,15 +1338,16 @@ export default {
                 focusTarget  = e.relatedTarget,
                 // a mouse press moves the focus at once. An older one is left over from a right-click, or a drag that ended outside
                 isPressed    = new Date() - this.state.pressedAt < 100,
-                // did the user go on to another element, which then keeps the focus? (#1677) These do not count:
+                // the other element the user went on to, which then keeps the focus (#1677). These do not count:
                 // - a part of this tag, or of the list: it goes away when the edit is saved
                 // - the × of another tag: it goes away with its tag
                 // - the input of mix mode without a press: "Select All" selected the whole field, and the next key would replace it (#368)
-                // - `<tags>` in mix and select mode: only normal mode hands the focus on to the input (see "onFocusBlur")
+                // - `<tags>` in mix and select mode: only normal mode hands the focus on to the input, unless `focusable` is off (see "onFocusBlur")
                 focusMovedOn = focusTarget && !tagElm.contains(focusTarget) && !this.DOM.dropdown?.contains(focusTarget)
                     && !focusTarget.matches(_s.classNames.tagXSelector)
                     && (_s.mode == 'mix' && focusTarget == this.DOM.input ? isPressed
-                        : focusTarget != this.DOM.scope || (_s.mode != 'mix' && _s.mode != 'select')),
+                        : focusTarget != this.DOM.scope || (_s.focusable && _s.mode != 'mix' && _s.mode != 'select'))
+                    && focusTarget,
                 hasMaxTags,
                 newTagData;
 
