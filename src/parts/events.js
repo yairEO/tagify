@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 
 // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the attributes,
@@ -371,16 +371,17 @@ export default {
                 focusedElm = this.DOM.scope.getRootNode().activeElement || document.activeElement,
                 withinTag = isWithinNodeTag.call(this, focusedElm),
                 isBelong = withinTag && this.DOM.scope.contains(focusedElm),
-                isInputNode = focusedElm === this.DOM.input,
+                // the input takes its own keys (see "onKeydown"). Without user input it takes none, and ArrowDown is handled here (#1636)
+                isInputKey = focusedElm === this.DOM.input && (_s.userInput || e.key != 'ArrowDown'),
                 isReadyOnlyTag = isBelong && focusedElm.hasAttribute('readonly'),
                 // "hasFocus" may still be set: after an edit that Enter ended, a listener may focus another field (#1649).
                 // Not any element: <body>, or a box around the field, gets the focus when the focused element is gone
-                isInOtherField = focusedElm.matches('input, textarea, select, button, [contenteditable]')
+                isInOtherField = getFocusedInside(focusedElm).matches('input, textarea, select, button, [contenteditable]')
                     && !this.DOM.scope.contains(focusedElm) && !this.DOM.dropdown?.contains(focusedElm),
                 tagText = this.DOM.scope.querySelector(this.settings.classNames.tagTextSelector),
                 nextTag;
 
-            if( !this.state.hasFocus && (!isBelong || isReadyOnlyTag) || isInputNode || isInOtherField ) return;
+            if( !this.state.hasFocus && (!isBelong || isReadyOnlyTag) || isInputKey || isInOtherField ) return;
 
             // a locked text of a select-mode value (see isTextLocked) has the focus but cannot be typed in: with these keys the browser
             // would scroll the page, or go back a page
@@ -464,9 +465,22 @@ export default {
                 }
 
                 case 'ArrowDown' : {
+                    let isInField = isFieldInTag.call(this, focusedElm),
+                        // a custom template may lack the class of the text: then what the user could type in stands for it
+                        isValueText = _s.mode == 'select' && !tagText && focusedElm.isContentEditable
+
+                    // a field of its own inside a tag (a custom template) uses the key itself (#1685)
+                    if( isInField && !isValueText && usesArrowKeys(getFocusedInside(focusedElm)) ) break
+
                     // if( _s.mode == 'select' ) // issue #333
-                    if( !this.state.dropdown.visible && _s.mode != 'mix' )
+                    if( !this.state.dropdown.visible && _s.mode != 'mix' ){
                         this.dropdown.show()
+
+                        // the list opened, so the key does not also scroll the page. Only on these: any other element may use the key,
+                        // as a text or a web component does
+                        if( this.state.dropdown.query != null && ([this.DOM.input, this.DOM.scope].includes(focusedElm) || isNodeTag.call(this, focusedElm) || targetIsRemoveBtn) )
+                            e.preventDefault()
+                    }
                     break;
                 }
 

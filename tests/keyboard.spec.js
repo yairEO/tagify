@@ -1313,6 +1313,95 @@ test.describe('accessibility', () => {
             expect(await t.run(tagify => [tagify.DOM.dropdown.isConnected, tagify.state.ddItemData?.value])).toEqual([true, undefined])
         })
 
+    // each row: the mode, the element in the tag, what it holds after ArrowDown, if that opens the list, and if the tag has a text
+    // with the class of the text, which a custom template may lack
+    const closedListRows = [
+        [undefined, '<input class="own" type="number" value="12">', '11', false, true],
+        ['select', '<input class="own" type="number" value="12">', '11', false, true],
+        ['select', '<input class="own" type="number" value="12">', '11', false, false],
+        [undefined, '<b class="own" contenteditable>12</b>', '12', false, true],
+        [undefined, '<b class="own" contenteditable>12</b>', '12', false, false],
+        ['select', '<b class="own" contenteditable>12</b>', '12', false, true],
+        [undefined, '<button class="own" value="12"></button>', '12', true, true],
+    ]
+
+    for (const [mode, html, value, opens, hasText] of closedListRows)
+        test(`#1685 ${mode ? `in ${mode} mode, ` : ''}ArrowDown on ${html} inside a tag${hasText ? '' : ' without a text'} ${opens ? 'opens' : 'does not open'} the closed list`, async ({ mount, page }) => {
+            const t = await mount('<input value="a">', (el, mode) => new Tagify(el, { mode, whitelist: ['x', 'y'] }), mode)
+            await t.run((tagify, [html, hasText]) => {
+                const tag = tagify.getTagElms()[0]
+
+                if (!hasText) tagify.getTagTextNode(tag).remove()
+                tag.insertAdjacentHTML('beforeend', html)
+            }, [html, hasText])
+            const field = t.tags.locator('.own')
+
+            await field.focus()
+
+            // in select mode the focus opens the list
+            if (mode) {
+                await t.listReady()
+                await page.keyboard.press('Escape')
+                await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
+            }
+
+            await page.keyboard.press('ArrowDown')
+
+            expect(await field.evaluate(elm => elm.value ?? elm.textContent)).toBe(value)
+            expect(await t.settled(tagify => tagify.state.dropdown.query != null)).toBe(opens)
+            await expect(field).toBeFocused()
+        })
+
+    // each row: what has the focus, and its selector in <tags>
+    for (const [what, selector] of [['a focused tag', sel.tag], ['the focused × of a tag', sel.tagX]])
+        test(`#1756 with \`a11y.focusableTags\`, ArrowDown on ${what} opens the list, without scrolling the page`, async ({ mount, page }) => {
+            const t = await mount('<input value="a"><div style="height:5000px"></div>', el => new Tagify(el, { whitelist: ['x', 'y'], a11y: { focusableTags: true } }))
+
+            await t.scope.locator(selector).focus()
+            await page.keyboard.press('ArrowDown')
+
+            await t.listReady()
+            expect(await t.settled(() => scrollY)).toBe(0)
+        })
+
+    test('a `beforeKeyDown` hook that rejects ArrowDown keeps the list closed', async ({ mount, page }) => {
+        const t = await mount('<input>', el => new Tagify(el, { whitelist: ['x', 'y'], hooks: { beforeKeyDown: () => Promise.reject() } }))
+
+        await t.press('ArrowDown')
+
+        expect((await t.events('keydown')).length).toBe(1) // the key reached Tagify
+        await expect(t.dropdown).toHaveCount(0)
+    })
+
+    for (const isNested of [false, true])
+        test(`#1685 ArrowDown in a number field of ${isNested ? 'nested web components' : 'a web component'} inside a tag changes the number and does not open the closed list`, async ({ mount, page }) => {
+            const t = await mount('<input value="a">', el => new Tagify(el, { whitelist: ['x', 'y'] }))
+            await t.addWebComponent('<input type="number" value="12">', isNested)
+            const field = t.tags.locator('x-field input')
+
+            await field.focus()
+            await page.keyboard.press('ArrowDown')
+
+            await expect(field).toHaveValue('11')
+            expect(await t.settled(tagify => tagify.state.dropdown.query != null)).toBe(false)
+        })
+
+    // Tagify cannot see that the focus is in a field there
+    test('ArrowDown in a number field of a web component with a closed shadow root changes the number', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, { whitelist: ['x', 'y'] }))
+        await t.run(tagify => {
+            const root = tagify.getTagElms()[0].appendChild(document.createElement('x-field')).attachShadow({ mode: 'closed' })
+
+            root.innerHTML = '<input type="number" value="12">'
+            window.field = root.firstChild
+            window.field.focus()
+        })
+
+        await page.keyboard.press('ArrowDown')
+
+        await expect.poll(() => page.evaluate(() => window.field.value)).toBe('11')
+    })
+
     test('#1673 with the list open, Home in an editable element inside a tag moves the caret there', async ({ mount, page }) => {
         const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0 } }))
         await t.run(tagify => { tagify.getTagElms()[0].append(Object.assign(document.createElement('b'), { className: 'note', contentEditable: 'true', textContent: '12' })) })

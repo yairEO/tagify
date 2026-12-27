@@ -948,6 +948,85 @@ test.describe('`userInput: false`', () => {
         await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
         await expectNothingEditable(t)
     })
+
+    const TALL_PAGE = '<input><div style="height:5000px"></div>'
+    const scrolled = page => page.evaluate(() => scrollY)
+
+    for (const mode of [undefined, 'select'])
+        test(`#1636 ${mode ? `in ${mode} mode, ` : ''}after Escape closed the list, ArrowDown opens it again, without scrolling the page`, async ({ mount, page }) => {
+            const t = await mount(TALL_PAGE, (el, mode) => new Tagify(el, { mode, userInput: false, whitelist: ['a', 'b', 'c'] }), mode)
+
+            await t.input.focus()
+            await t.listReady()
+            await page.keyboard.press('Escape')
+            await expect(t.dropdown).toHaveCount(0)
+            await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
+
+            await page.keyboard.press('ArrowDown')
+            await t.listReady(2)
+            await expect(t.suggestions).toHaveText(['a', 'b', 'c'])
+
+            // the first item is highlighted
+            await page.keyboard.press('ArrowDown')
+            await page.keyboard.press('Enter')
+            await t.expectTags('b')
+            expect(await scrolled(page)).toBe(0)
+        })
+
+    test('Tab leaves the input when the text of a tag can be focused (a custom template)', async ({ mount, page }) => {
+        const t = await mount('<input value="a"><button>next</button>', el => new Tagify(el, { userInput: false }))
+        await t.run(tagify => { tagify.getTagTextNode(tagify.getTagElms()[0]).tabIndex = 0 })
+
+        await t.input.focus()
+        await page.keyboard.press('Tab')
+
+        await expect(page.locator('button')).toBeFocused()
+    })
+
+    test('in select mode, ArrowDown on the frame opens the list again, without scrolling the page', async ({ mount, page }) => {
+        const t = await mount(TALL_PAGE, el => new Tagify(el, { mode: 'select', userInput: false, whitelist: ['a', 'b', 'c'] }))
+
+        await t.scope.focus()
+        await t.listReady()
+        await page.keyboard.press('Escape')
+        await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
+        await expect(t.scope).toBeFocused()
+        await page.keyboard.press('ArrowDown')
+
+        await t.listReady(2)
+        expect(await t.settled(() => scrollY)).toBe(0)
+    })
+
+    test('#1756 in select mode, ArrowDown after a choice opens the list again, without scrolling the page', async ({ mount, page }) => {
+        const t = await mount(TALL_PAGE, el => new Tagify(el, { mode: 'select', userInput: false, whitelist: ['a', 'b', 'c'] }))
+
+        await t.input.focus()
+        await t.listReady()
+        await page.keyboard.press('Enter')
+        await expect(t.tag('a')).toBeFocused()
+        await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
+        await page.keyboard.press('ArrowDown')
+
+        await t.listReady(2)
+        expect(await t.settled(() => scrollY)).toBe(0)
+    })
+
+    // each row: why the field shows no list, the whitelist, and if the field is read-only
+    for (const [why, whitelist, isReadonly] of [['an empty whitelist', [], false], ['a read-only field', ['a'], true]])
+        test(`#1636 with ${why}, ArrowDown opens no list and scrolls the page`, async ({ mount, page }) => {
+            const t = await mount(TALL_PAGE, (el, [whitelist, isReadonly]) => {
+                const tagify = new Tagify(el, { userInput: false, whitelist })
+
+                tagify.setReadonly(isReadonly)
+                return tagify
+            }, [whitelist, isReadonly])
+
+            await t.input.focus()
+            await page.keyboard.press('ArrowDown')
+
+            await expect.poll(() => scrolled(page)).toBeGreaterThan(0)
+            await expect(t.dropdown).toHaveCount(0)
+        })
 })
 
 test.describe('mix mode', () => {
