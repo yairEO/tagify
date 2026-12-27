@@ -1595,6 +1595,50 @@ test('#1700 with `tagTextProp`, text typed over a value that lacks that property
     await expect(t.original).toHaveValue('[{"value":"Ann","id":7,"name":"Annx"}]')
 })
 
+test.describe('#1707 text typed over the selected value before a click on it starts the edit', () => {
+    // creates the field with the value `Ann`, types `x` at its end and clicks the text
+    const typeThenClick = async (mount, page) => {
+        const t = await mount('<input value="Ann"><input id="outside">', el => new Tagify(el, { mode: 'select' }))
+
+        await valueText(t).focus()
+        await caretAtEndOfValue(t)
+        await page.keyboard.type('x')
+        await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+        await valueText(t).click()
+        await expect(t.scope.locator(sel.tagEditing)).toHaveText('Annx')
+        await caretAtEndOfValue(t)
+        return t
+    }
+
+    // each row: how the user takes the text back, and the key for it
+    for (const [title, key] of [['is deleted', 'Backspace'], ['is dropped with Escape', 'Escape']])
+        test(`does not come back once it ${title}, and the next click does not save it`, async ({ mount, page }) => {
+            const t = await typeThenClick(mount, page)
+
+            await page.keyboard.press(key)
+            await page.locator('#outside').click()
+            await t.expectTags('Ann')
+
+            await valueText(t).click()
+            await page.locator('#outside').click()
+
+            await t.expectTags('Ann')
+            expect(await t.events('add', 'change')).toEqual([])
+        })
+})
+
+test('an icon that the app put next to the text of the value, with a text of its own, stays after a click with nothing typed', async ({ mount, page }) => {
+    const t = await mount('<input value="Ann"><input id="outside">', el => new Tagify(el, { mode: 'select' }))
+
+    await valueText(t).evaluate(text => text.insertAdjacentHTML('beforeend', '<i>star</i>'))
+    await valueText(t).click()
+    await expect(t.scope.locator(sel.tagEditing)).toHaveCount(1)
+    await page.locator('#outside').click()
+
+    await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+    await expect(valueText(t).locator('i')).toHaveText('star')
+})
+
 test.describe('text typed over the selected value and refused', () => {
     const people = (el, settings) => new Tagify(el, { mode: 'select', tagTextProp: 'name', whitelist: [{ value: '1', name: 'Ann' }, { value: '2', name: 'Bob' }], blacklist: ['Annz'], ...settings })
     const typeAtEnd = async (t, text) => {
