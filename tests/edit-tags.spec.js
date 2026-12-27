@@ -1320,6 +1320,338 @@ for (const data of [undefined, { value: 'x' }])
         expect(await t.run(tagify => tagify.getCleanValue())).not.toContainEqual({ value: 'c' })
     })
 
+// a `suggestionClick` hook that answers when the test calls `answer()`, or refuses with `answer(false)`
+const lateHook = (el, settings) => new Tagify(el, {
+    whitelist: ['banana'],
+    dropdown: { enabled: 1 },
+    ...settings,
+    hooks: { suggestionClick: () => new Promise((resolve, reject) => window.answer = (ok = true) => ok ? resolve() : reject()) },
+})
+
+for (const how of ['click', 'Enter']) {
+    for (const mode of [null, 'mix'])
+        test(`#1740 a suggestion chosen with ${how} while editing replaces the tag when the \`suggestionClick\` hook answers late, ${mode || 'normal'} mode`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${mode ? 'hi [[{"value":"b"}]] bye' : 'b'}</textarea>`, lateHook, { mode })
+
+            await t.tag('b').dblclick()
+            await page.keyboard.press('Backspace')
+            await page.keyboard.type('ban')
+            await choose(t, 'banana', how)
+            await expect(editing(t).locator(sel.tagText)).not.toBeFocused()
+            expect(await t.events('edit:updated', 'invalid')).toEqual([])
+            await page.evaluate(() => window.answer())
+
+            await expect(t.tags).toHaveText(['banana'])
+            await expect(editing(t)).toHaveCount(0)
+            expect(await t.events('edit:updated')).toHaveLength(1)
+            await expect.poll(async () => (await t.original.inputValue()).trim()).toBe(mode ? 'hi [[{"value":"banana"}]] bye' : '[{"value":"banana"}]')
+            await expect(t.input).toBeFocused()
+        })
+
+    test(`#1740 a suggestion that a late \`suggestionClick\` hook refuses, chosen with ${how} while editing, saves the typed text`, async ({ mount, page }) => {
+        const t = await mount(FIELD, lateHook)
+
+        await retype(t, 'b', 'ban')
+        await choose(t, 'banana', how)
+        await expect(editing(t).locator(sel.tagText)).not.toBeFocused()
+        await page.evaluate(() => window.answer(false))
+
+        await t.expectTags('a', 'ban')
+        await expect(editing(t)).toHaveCount(0)
+    })
+}
+
+test('#1740 a suggestion chosen while editing leaves the focus in the field the user went on to before the `suggestionClick` hook answered', async ({ mount, page }) => {
+    const t = await mount(FIELD + '<input id="other">', lateHook, { a11y: { focusableTags: true } })
+
+    await retype(t, 'b', 'ban')
+    await choose(t, 'banana', 'click')
+    await page.locator('#other').click()
+    await page.evaluate(() => window.answer())
+
+    await t.expectTags('a', 'banana')
+    await t.settled(() => 0)
+    await expect(page.locator('#other')).toBeFocused()
+})
+
+test('#1740 a suggestion chosen while editing is for that tag, also when another one is edited before the `suggestionClick` hook answers', async ({ mount, page }) => {
+    const t = await mount(FIELD, lateHook)
+
+    await retype(t, 'b', 'ban')
+    await choose(t, 'banana', 'click')
+    await t.tag('a').dblclick()
+    await page.evaluate(() => window.answer())
+    await t.expectTags('a', 'banana')
+
+    await page.keyboard.type('x')
+    await page.keyboard.press('Enter')
+    await t.expectTags('ax', 'banana')
+})
+
+test('#1740 a suggestion chosen while editing replaces the tag, also when text typed in the input changed the list before the `suggestionClick` hook answered', async ({ mount, page }) => {
+    const t = await mount(FIELD, lateHook)
+
+    await retype(t, 'b', 'ban')
+    await choose(t, 'banana', 'click')
+    await t.input.click()
+    await page.keyboard.type('hey')
+    await page.evaluate(() => window.answer())
+
+    await t.expectTags('a', 'banana')
+    await expect(t.input).toHaveText('hey')
+})
+
+test('#1740 a suggestion refused after a slow `suggestionClick` hook leaves the edit open, and another one can be chosen with the keyboard', async ({ mount, page }) => {
+    const t = await mount(FIELD, lateHook, { whitelist: ['banana', 'bar'], blacklist: ['banana'] })
+
+    await retype(t, 'b', 'ban')
+    await choose(t, 'banana', 'click')
+    await page.evaluate(() => window.answer())
+    await expect(editing(t)).toHaveText('banana')
+    await expect(editing(t).locator(sel.tagText)).toBeFocused()
+
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('bar')
+    await choose(t, 'bar', 'Enter')
+    await page.evaluate(() => window.answer())
+    await t.expectTags('a', 'bar')
+})
+
+test('#1740 a suggestion is not added when Escape ended the edit before the `suggestionClick` hook answered', async ({ mount, page }) => {
+    const t = await mount(FIELD, lateHook)
+
+    await retype(t, 'b', 'ban')
+    await choose(t, 'banana', 'click')
+    await editing(t).locator(sel.tagText).click()
+    await page.keyboard.press('Escape')
+    await page.evaluate(() => window.answer())
+    await t.settled(() => 0)
+
+    await t.expectTags('a', 'b')
+    expect(await t.events('dropdown:select')).toEqual([])
+})
+
+for (const how of ['click', 'Enter'])
+    test(`#1740 in select mode, a suggestion chosen with ${how} replaces the value once, when the \`suggestionClick\` hook answers late`, async ({ mount, page }) => {
+        const t = await mount('<input value="b"><input id="other">', lateHook, { mode: 'select' })
+
+        await t.tag('b').locator(sel.tagText).click()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('ban')
+        await choose(t, 'banana', how)
+        await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
+        await t.tag('ban').locator(sel.tagText).click() // back in the text, and out again
+        await page.locator('#other').click()
+        expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'b' }])
+        await page.evaluate(() => window.answer())
+
+        await t.expectTags('banana')
+        expect(await t.events('add', 'edit:updated')).toHaveLength(1)
+        await expect(page.locator('#other')).toBeFocused()
+    })
+
+test('#1740 of two suggestions chosen while editing, the last one counts, whatever the `suggestionClick` hook answers for the first', async ({ mount, page }) => {
+    const t = await mount(FIELD, el => new Tagify(el, {
+        whitelist: ['banana', 'bar'],
+        dropdown: { enabled: 1, closeOnSelect: false },
+        hooks: { suggestionClick: (e, { tagData }) => new Promise((resolve, reject) => { window[tagData.value] = { resolve, reject } }) },
+    }))
+
+    await retype(t, 'b', 'ba')
+    await choose(t, 'banana', 'click')
+    await t.suggestion('bar').click()
+    await page.evaluate(() => window.banana.reject())
+    await t.settled(() => 0)
+    await page.evaluate(() => window.bar.resolve())
+
+    await t.expectTags('a', 'bar')
+})
+
+test('#1740 text typed in mix mode stays at the caret when a late `suggestionClick` hook refuses the suggestion', async ({ mount, page }) => {
+    const t = await mount('<textarea>[[{"value":"b"}]] hello</textarea>', lateHook, { mode: 'mix' })
+
+    await t.tag('b').dblclick()
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type('ban')
+    await choose(t, 'banana', 'click')
+    await expect(t.dropdown).toHaveCount(0)
+    await t.caret('end')
+    await page.keyboard.type('123')
+    await t.settled(() => 0)
+    await page.evaluate(() => window.answer(false))
+    await expect(editing(t)).toHaveCount(0)
+    await page.keyboard.type('456')
+
+    await expect(t.original).toHaveValue(/^\u200B?\[\[\{"value":"ban"\}\]\] hello123456\s*$/)
+})
+
+test('#1740 after a late refusal by the `suggestionClick` hook, a suggestion chosen in the input makes a new tag', async ({ mount, page }) => {
+    const t = await mount(FIELD, lateHook, { blacklist: ['ban'] })
+
+    await retype(t, 'b', 'ban')
+    await choose(t, 'banana', 'click')
+    await t.input.click()
+    await page.evaluate(() => window.answer(false))
+    await expect.poll(() => t.events('invalid')).toHaveLength(1)
+    await page.keyboard.type('bana')
+    await choose(t, 'banana', 'click')
+    await page.evaluate(() => window.answer())
+
+    await expect.poll(() => t.run(tagify => tagify.getCleanValue().map(tag => tag.value))).toEqual(['a', 'b', 'banana'])
+})
+
+test('#1740 "blur" fires when the user leaves the field before the `suggestionClick` hook answers', async ({ mount, page }) => {
+    const t = await mount(FIELD + '<input id="other">', lateHook)
+
+    await retype(t, 'b', 'ban')
+    const before = (await t.events('blur')).length
+    await choose(t, 'banana', 'click')
+    await page.locator('#other').click()
+    await page.evaluate(() => window.answer())
+
+    await t.expectTags('a', 'banana')
+    expect((await t.events('blur')).length).toBeGreaterThan(before)
+})
+
+test('#1740 "blur" fires once when the user leaves the field, and the `suggestionClick` hook then refuses', async ({ mount, page }) => {
+    const t = await mount(FIELD + '<input id="other">', lateHook)
+
+    await retype(t, 'b', 'ban')
+    await choose(t, 'banana', 'click')
+    await page.locator('#other').click()
+    const before = (await t.events('blur')).length
+    await page.evaluate(() => window.answer(false))
+
+    await t.expectTags('a', 'ban')
+    expect(await t.events('blur')).toHaveLength(before)
+})
+
+test('#1740 the input gets the focus when a focusable box around the field took it before the `suggestionClick` hook answered', async ({ mount, page }) => {
+    const t = await mount(`<div tabindex="-1" id="box">${FIELD}</div>`, lateHook)
+
+    await retype(t, 'b', 'ban')
+    await choose(t, 'banana', 'click')
+    await page.locator('#box').evaluate(elm => elm.focus())
+    await page.evaluate(() => window.answer())
+
+    await t.expectTags('a', 'banana')
+    await expect(t.input).toBeFocused()
+})
+
+test('the item of `dropdownItemNoMatch` adds nothing more when a listener of "dropdown:select" has added the typed text', async ({ mount, page }) => {
+    const t = await mount('<input>', el => new Tagify(el, {
+        whitelist: ['banana'], dropdown: { enabled: 1 },
+        templates: { dropdownItemNoMatch: () => '<div class="tagify__dropdown__item" value="noMatch" tabindex="0">No match</div>' },
+        callbacks: { 'dropdown:select': e => e.detail.tagify.addTags([{ value: 'new ' + e.detail.tagify.state.inputText }], true) },
+    }))
+
+    await t.type('zzz')
+    await choose(t, 'No match', 'click')
+
+    await t.expectTags('new zzz')
+})
+
+test('#1740 a tag that is being removed does not come back when the `suggestionClick` hook answers', async ({ mount, page }) => {
+    const t = await mount(FIELD, lateHook)
+
+    await retype(t, 'b', 'ban')
+    await choose(t, 'banana', 'click')
+    await t.input.click()
+    await t.run(async tagify => {
+        tagify.DOM.scope.style.setProperty('--tag-hide-transition', '1s')
+        await tagify.removeTags(tagify.getTagElms()[1])
+        window.answer()
+    })
+
+    await t.expectTags('a')
+    expect(await t.events('edit:updated')).toEqual([])
+})
+
+// each row: the dialog that the hook opens
+for (const [title, isNative] of [['a native dialog', true], ["the app's own dialog", false]])
+    for (const how of ['click', 'Enter'])
+        test(`#1740 a suggestion chosen with ${how} while editing replaces the tag when the \`suggestionClick\` hook asks the user in ${title}`, async ({ mount, page }) => {
+            const t = await mount(FIELD + `<${isNative ? 'dialog' : 'div hidden'} id="dialog"><button>OK</button></${isNative ? 'dialog' : 'div'}>`, (el, isNative) => new Tagify(el, {
+                whitelist: ['banana'], dropdown: { enabled: 1 },
+                hooks: { suggestionClick: () => new Promise(resolve => {
+                    const dialog = document.querySelector('#dialog'), button = dialog.querySelector('button')
+                    isNative ? dialog.showModal() : dialog.hidden = false
+                    button.focus()
+                    button.onclick = () => { resolve(); isNative ? dialog.close() : dialog.hidden = true }
+                }) },
+            }), isNative)
+
+            await retype(t, 'b', 'ban')
+            await choose(t, 'banana', how)
+            await page.getByRole('button', { name: 'OK' }).click()
+
+            await t.expectTags('a', 'banana')
+            await expect(t.input).toBeFocused()
+        })
+
+for (const how of ['typed', 'pasted'])
+    test(`#1740 text ${how} in the tag after a suggestion was chosen is saved, whatever the \`suggestionClick\` hook answers`, async ({ mount, page }) => {
+        const t = await mount(FIELD, lateHook)
+
+        await retype(t, 'b', 'ban')
+        await choose(t, 'banana', 'click')
+        await editing(t).locator(sel.tagText).click()
+        await page.keyboard.press('ControlOrMeta+a')
+        await (how == 'typed' ? page.keyboard.type('zzz') : t.paste('zzz', editing(t).locator(sel.tagText)))
+        await page.keyboard.press('Enter')
+        await t.expectTags('a', 'zzz')
+        await page.evaluate(() => window.answer())
+        await t.settled(() => 0)
+
+        await t.expectTags('a', 'zzz')
+    })
+
+test('#1740 an edit that a listener starts when the late choice is saved ends when the focus leaves it', async ({ mount, page }) => {
+    const t = await mount(FIELD, lateHook)
+
+    await t.run(tagify => { tagify.on('edit:updated', () => window.started || (window.started = tagify.editTag(tagify.getTagElms()[0]))) })
+    await retype(t, 'b', 'ban')
+    await choose(t, 'banana', 'click')
+    await t.input.click()
+    await page.evaluate(() => window.answer())
+    await expect(editing(t)).toHaveText('a')
+    await page.keyboard.type('x')
+    await page.keyboard.press('Enter')
+
+    await t.expectTags('ax', 'banana')
+})
+
+test('#1740 no edit is left open when the choice makes another tag, opened for an edit meanwhile, valid', async ({ mount, page }) => {
+    const t = await mount('<input value="foo">', lateHook, { keepInvalidTags: true })
+
+    await t.run(tagify => { tagify.addTags('foo') })
+    await expect(t.invalidTags).toHaveCount(1)
+    await t.tags.first().dblclick()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('ban')
+    await choose(t, 'banana', 'click')
+    await t.tags.last().dblclick()
+    await page.evaluate(() => window.answer())
+
+    await t.expectTags('banana', 'foo')
+    expect(await t.run(tagify => !!tagify.state.editing)).toBe(false)
+})
+
+test('#1742 in mix mode, typing in the text does not bring the tag of `addEmptyTag({ value })` into the value', async ({ mount, page }) => {
+    const t = await mount('<textarea>hi</textarea>', el => new Tagify(el, { mode: 'mix', blacklist: ['no'] }))
+
+    await t.run(tagify => { tagify.addEmptyTag({ value: 'x' }) })
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('no')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => t.events('invalid')).toHaveLength(1)
+    await t.caret('end')
+    await page.keyboard.type('y')
+
+    await expect(t.original).toHaveValue(/^hiy\s*$/)
+    expect(await t.run(tagify => tagify.value)).toEqual([])
+})
+
 // each row: how the edit ends, its key, the settings, the text typed over `x`, the values afterwards, whether the edit stays open
 for (const [title, key, settings, text, saved, isOpen] of [
     ['a refused text saves nothing', 'Enter', {}, 'a', ['a'], true],

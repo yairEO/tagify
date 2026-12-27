@@ -604,6 +604,17 @@ test.describe('#1696 Tab through the selected value', () => {
         await expect(t.original).toHaveValue('[{"value":"Bob ","id":8}]')
     })
 
+    test('a suggestion can be chosen after a click on the value, in a template without the class of the text', async ({ mount, page }) => {
+        const t = await mountValue(mount, { extra: '<b>new</b>', textClass: 'mine', whitelist: ['Ann', 'Zed'], dropdown: { enabled: 0 } })
+
+        await page.locator('.mine').click()
+        await expect(t.suggestion('Zed')).toBeVisible()
+        await t.listReady()
+        await t.suggestion('Zed').click()
+
+        await expect.poll(() => t.run(tagify => tagify.value.map(tag => tag.value))).toEqual(['Zed'])
+    })
+
     // each row: the class of the text in the template
     for (const textClass of [undefined, 'mine'])
         test(`saves the text typed in it, without the label next to it${textClass ? ', in a template without the class of the text' : ''}`, async ({ mount, page }) => {

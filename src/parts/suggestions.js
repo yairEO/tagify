@@ -173,29 +173,27 @@ export default {
                                 this.state.actions.selectOption = true;
                                 setTimeout(()=> this.state.actions.selectOption = false, 100)
 
-                                _s.hooks.suggestionClick(e, {tagify:this, tagData:selectedElmData, suggestionElm:selectedElm})
-                                    .then(() => {
-                                        if( selectedElm ){
-                                            var nextOrPrevOption = includeSelectedTags ? selectedElm : this.dropdown.getNextOrPrevOption(selectedElm, !actionUp);
+                                this.dropdown.askSuggestionClick(e, selectedElm, selectedElmData, pickedData => {
+                                    if( selectedElm ){
+                                        var nextOrPrevOption = includeSelectedTags ? selectedElm : this.dropdown.getNextOrPrevOption(selectedElm, !actionUp);
 
-                                            this.dropdown.selectOption(selectedElm, e, () => {
-                                                // highlight next option
-                                                if(nextOrPrevOption) {
-                                                    var nextOrPrevOptionValue = nextOrPrevOption.getAttribute('value')
-                                                    nextOrPrevOption = this.dropdown.getSuggestionNodeByValue(nextOrPrevOptionValue)
-                                                    this.dropdown.highlightOption(nextOrPrevOption)
-                                                }
-                                            })
+                                        this.dropdown.selectOption(selectedElm, e, () => {
+                                            // highlight next option
+                                            if(nextOrPrevOption) {
+                                                var nextOrPrevOptionValue = nextOrPrevOption.getAttribute('value')
+                                                nextOrPrevOption = this.dropdown.getSuggestionNodeByValue(nextOrPrevOptionValue)
+                                                this.dropdown.highlightOption(nextOrPrevOption)
+                                            }
+                                        }, pickedData)
 
-                                            return
-                                        }
-                                        else
-                                            this.dropdown.hide()
+                                        return
+                                    }
+                                    else
+                                        this.dropdown.hide()
 
-                                        if( !isMixMode )
-                                            this.addTags(this.state.inputText.trim(), true, false, true)
-                                    })
-                                    .catch(err => logger.warn(err))
+                                    if( !isMixMode )
+                                        this.addTags(this.state.inputText.trim(), true, false, true)
+                                })
 
                                 break;
                             }
@@ -242,14 +240,12 @@ export default {
                 this.state.actions.selectOption = true;
                 setTimeout(()=> this.state.actions.selectOption = false, 100)
 
-                this.settings.hooks.suggestionClick(e, {tagify:this, tagData:selectedElmData, suggestionElm:selectedElm})
-                    .then(() => {
-                        if( selectedElm )
-                            this.dropdown.selectOption(selectedElm, e)
-                        else
-                            this.dropdown.hide()
-                    })
-                    .catch(err => logger.warn(err))
+                this.dropdown.askSuggestionClick(e, selectedElm, selectedElmData, pickedData => {
+                    if( selectedElm )
+                        this.dropdown.selectOption(selectedElm, e, null, pickedData)
+                    else
+                        this.dropdown.hide()
+                })
             },
 
             onScroll(e){
@@ -351,11 +347,74 @@ export default {
     },
 
     /**
+     * Asks the "suggestionClick" hook, and calls `choose` once it agrees.
+     * The click or Enter takes the focus out of a tag that is being edited. With a slow hook, that would save the typed text (`ban`)
+     * before the suggestion (`banana`) is chosen. So the edit waits for the answer (see "onEditTagBlur") (#1740)
+     * @param {Object} event
+     * @param {Object} elm      the suggestion's DOM node
+     * @param {Object} tagData  its data. The "no match" item has none: it stands for the typed text, which needs no waiting
+     * @param {Function} choose gets `tagData` when a tag is edited
+     */
+    askSuggestionClick( event, elm, tagData, choose ){
+        const edit = tagData && this.state.editing,
+            pick = {}
+
+        // before the hook is called: it may open a dialog, which takes the focus at once
+        if( edit?.input )
+            edit.input.pendingPick = pick
+
+        // a hook that throws is one that rejects
+        const answer = new Promise(resolve => resolve(this.settings.hooks.suggestionClick(event, {tagify:this, tagData, suggestionElm:elm})))
+
+        if( !edit?.input )
+            return answer.then(() => choose()).catch(err => logger.warn(err))
+
+        const {scope: tagElm, input: textElm} = edit
+
+        const resume = choose => {
+            // since then the user picked another suggestion, or typed (see "onEditTagInput")
+            if( textElm.pendingPick != pick ) return
+
+            textElm.pendingPick = null
+
+            // meanwhile Escape ended the edit, or the tag was removed
+            if( !tagElm.isConnected || tagElm.classList.contains(this.settings.classNames.tagHide) ) return
+
+            const otherEdit = this.state.editing,
+                focusedElm = this.dropdown.getFocusedElm()
+
+            this.state.editing = edit
+
+            try { choose?.(tagData) }
+            finally {
+                // nothing was chosen, and the focus has left the tag: now the typed text is saved
+                if( this.state.editing == edit && focusedElm != textElm )
+                    this.events.callbacks.onEditTagBlur.call(this, textElm, {target: textElm, relatedTarget: focusedElm, isLate: true})
+
+                // the user went on to the input, or to edit another tag. Not when a listener has started an edit
+                if( otherEdit.scope != tagElm && (!this.state.editing || this.state.editing == edit) )
+                    this.state.editing = otherEdit.scope?.isConnected ? otherEdit : false
+            }
+        }
+
+        answer.then(() => resume(choose), err => { logger.warn(err); resume() })
+            .catch(err => logger.warn(err))
+    },
+
+    // the element that has the focus, also in a shadow root, or `null`. A focusable box around the field does not count
+    getFocusedElm(){
+        const elm = this.DOM.scope.getRootNode().activeElement || document.activeElement
+        return elm == document.body || elm?.contains(this.DOM.scope) ? null : elm
+    },
+
+    /**
      * Create a tag from the currently active suggestion option
      * @param {Object} elm  DOM node to select
      * @param {Object} event The original Click event, if available (since keyboard ENTER key also triggers this method)
+     * @param {Function} onSelect
+     * @param {Object} pickedData the suggestion's data, for when the list has changed since it was picked (see "askSuggestionClick")
      */
-    selectOption( elm, event, onSelect ){
+    selectOption( elm, event, onSelect, pickedData ){
         var _s = this.settings,
             includeSelectedTags = _s.dropdown.includeSelectedTags,
             {clearOnSelect, closeOnSelect} = _s.dropdown;
@@ -374,8 +433,7 @@ export default {
         var value = elm.getAttribute('value'),
             isNoMatch = value == 'noMatch',
             isMixMode = _s.mode == 'mix',
-            typedText = isMixMode ? this.state.tag?.value : this.input.raw.call(this),
-            tagData = this.suggestedListItems.find(item => (item.value ?? item) == value)
+            tagData = this.suggestedListItems.find(item => (item.value ?? item) == value) ?? pickedData
 
         // The below event must be triggered, regardless of anything else which might go wrong.
         // A whitelist of strings listed without typed text holds its items as strings: the event gets them as objects, as after typing
@@ -391,7 +449,11 @@ export default {
         if( this.state.editing && _s.mode == 'select' && tagData != null )
             this.state.editing = false
 
-        const {scope: editedTag, input: editedText} = this.state.editing
+        const {scope: editedTag, input: editedText} = this.state.editing,
+            typedText = isMixMode ? this.state.tag?.value : this.input.raw.call(this), // after the event, whose listener may have added it
+            focusedElm = this.dropdown.getFocusedElm(),
+            // the other element the user went on to before a slow "suggestionClick" hook answered, which keeps the focus
+            focusMovedOn = editedTag && focusedElm && !editedTag.contains(focusedElm) && !this.DOM.dropdown.contains(focusedElm) && focusedElm
 
         // the "no match" item stands for the typed text, which is saved as with Enter and no list (#1726)
         if( editedTag && tagData == null )
@@ -412,7 +474,7 @@ export default {
 
             // before the events, whose listeners may start another edit. The blur that follows does not end this edit a second time
             this.state.editing = false
-            this.events.callbacks.saveEditedTag.call(this, editedTag, tagData, this.validateTag)
+            this.events.callbacks.saveEditedTag.call(this, editedTag, tagData, this.validateTag, focusMovedOn)
         }
         // Tagify instances should re-focus to the input element once an option was selected, to allow continuous typing
         // The "no match" item adds the typed text: in mix mode that of the mention, not of the whole field (#1741).
@@ -432,6 +494,10 @@ export default {
             return
 
         setTimeout(() => {
+            // not when it is gone, such as the button of the app's own dialog that the hook waited for
+            if( focusMovedOn && this.dropdown.getFocusedElm()?.getClientRects().length )
+                return
+
             // in select mode the input is hidden while a value is selected: the text of the value takes the focus (#1322),
             // unless the focus has moved on meanwhile, as with a Tab pressed at once (#394). A shadow root has no active
             // element while the focus is outside its host
@@ -440,8 +506,8 @@ export default {
                 // a refused choice left the edit open. Not an emptied tag, nor one that a listener removes: both stay until their removal is done
                 isStillEdited = editedTag?.isConnected && this.trim(editedText.textContent) && !editedTag.classList.contains(_s.classNames.tagHide),
                 // without user input, or with `enforceWhitelist` (#880), the text of the value is not typed into: the tag
-                // itself takes the focus, and handles Backspace
-                focusElm = isStillEdited ? editedText : selectedTag ? (_s.userInput && !_s.enforceWhitelist ? this.getTagTextNode(selectedTag) : selectedTag) : this.DOM.input
+                // itself takes the focus, and handles Backspace. So it does when a custom template lacks the class of the text
+                focusElm = isStillEdited ? editedText : selectedTag ? (_s.userInput && !_s.enforceWhitelist && this.getTagTextNode(selectedTag) || selectedTag) : this.DOM.input
 
             if( selectedTag && activeElm != document.body && !this.DOM.scope.contains(activeElm) )
                 return
