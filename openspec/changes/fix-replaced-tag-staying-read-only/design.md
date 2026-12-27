@@ -18,7 +18,7 @@ Rejected:
 
 ## Situations
 
-Tried in Chromium before and after, in normal, select and mix mode, with `replaceTag()` giving `readonly` as `false`, `0`, `null`, `undefined`, `true` and not at all: the ×, a double-click, typing, and the field. Only `false`, `0` and `null` changed: they now act as no `readonly`.
+Tried in Chromium before and after, in normal, select and mix mode, with `replaceTag()` giving `readonly` as `false`, `0`, `null`, `undefined`, `true` and not at all: the ×, a double-click, typing, and the field. Only `false`, `0` and `null` changed: they now act as no `readonly`. So does an empty text (by reading), as `addTags()` and `removeTags()` already took it.
 
 ## Recorded, not coded
 
