@@ -785,6 +785,22 @@ test('#1268 a suggestion chosen while editing goes through `transformTag`', asyn
     await expect(editing(t)).toHaveCount(0)
 })
 
+test('#1718 a suggestion chosen while editing replaces the tag, also when `transformTag` returns something', async ({ mount, page }) => {
+    const t = await mount('<input value="x">', el => new Tagify(el, {
+        whitelist: ['banana', 'apple'],
+        dropdown: { enabled: 1 },
+        transformTag: d => d.value = d.value.toUpperCase(),
+    }))
+
+    await retype(t, 'X', 'ban')
+    await expect(t.suggestion('banana')).toBeVisible()
+    await t.listReady()
+    await t.suggestion('banana').click()
+
+    await t.expectTags('BANANA')
+    await expect(editing(t)).toHaveCount(0)
+})
+
 test('#987 #926 a suggestion clicked while editing replaces the tag once', async ({ mount, page }) => {
     const t = await mount('<input value="aaa">', el => new Tagify(el, { whitelist: ['aaa', 'bbb', 'ccc'], dropdown: { enabled: 0 } }))
 

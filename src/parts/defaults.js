@@ -26,7 +26,7 @@ export default {
         clicks      : 2,                  // clicks to enter "edit-mode": 1 for single click. any other value is considered as double-click
         keepInvalid : true                // keeps invalid edits as-is until `esc` is pressed while in focus
     },              // 1 or 2 clicks to edit a tag. false for not allowing editing
-    transformTag        : ()=>{},         // Takes a tag input string as argument and returns a transformed value
+    transformTag        : ()=>{},         // Takes the data of a tag and changes it in place; what it returns is ignored
     trim                : true,           // whether or not the value provided should be trimmed, before being added as a tag
     a11y: {
         focusableTags: false,
