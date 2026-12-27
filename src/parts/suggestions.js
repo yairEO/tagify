@@ -391,8 +391,8 @@ export default {
             this.state.editing = false
 
         if( this.state.editing ) {
-            let normalizedTagData = this.normalizeTags([tagData])[0]
-            tagData = _s.transformTag.call(this, normalizedTagData) || normalizedTagData
+            tagData = this.normalizeTags([tagData])[0]
+            _s.transformTag.call(this, tagData) // changes the data itself; what it returns is ignored, as everywhere else (#1718)
 
             // normalizing value, because "tagData" might be a string, and therefore will not be able to extend the object
             this.onEditTagDone(null, extend({__isValid: true}, tagData))
