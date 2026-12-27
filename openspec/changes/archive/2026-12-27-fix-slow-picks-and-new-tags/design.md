@@ -63,7 +63,7 @@ For the tag of `addEmptyTag({ value: 'x' })`:
 - `addEmptyTag({ value: 'x', editable: false })` opens no edit, so nobody can confirm the tag, and it is not saved. Before, the next change of another tag could save it.
 - With `editTags.keepInvalid: false`, the `beforeRemoveTag` hook is asked before a refused new tag goes, as for `addEmptyTag()` before.
 - When the app locks the field (`setReadonly(true)`) while the edit waits, the edit stays open, as an edit that has the focus does.
-- A suggestion picked in the input replaces a tag that the user opens for an edit before the hook answers. Older, opened as an issue of its own.
+- A suggestion picked in the input replaces a tag that the user opens for an edit before the hook answers. Older, opened as #1762.
 - Outside an edit, a late answer still moves the focus to the input, also when the user went on to another field. Older.
 
 ## Not verified

@@ -132,6 +132,17 @@ In mix mode, Enter SHALL choose from the suggestions list when a value is being 
 - **WHEN** `hooks.beforeKeyDown` resolves 50 ms after the key, `hi` is typed, and Enter is pressed
 - **THEN** the field gets one line break
 
+### Requirement: The "no match" item makes a tag of the typed mention
+In mix mode, choosing the item of `dropdownItemNoMatch` SHALL make a tag of the mention that is being typed, in its place, and SHALL leave the rest of the text as it is. When no mention is being typed it SHALL add nothing (#1741).
+
+#### Scenario: A mention after some text
+- **WHEN** `@zzz` is typed after `Hello dear `, and the "no match" item is chosen with a click or Enter
+- **THEN** the original field holds `Hello dear [[{"value":"zzz","prefix":"@"}]]`
+
+#### Scenario: No mention
+- **WHEN** the app calls `dropdown.show('zzz')`, and the "no match" item is clicked
+- **THEN** the text stays as it is, and there is no tag
+
 ### Requirement: A value that is no longer typed is forgotten
 In mix mode, once typing or deleting leaves the caret where no tag starts, or Enter has broken the line, what was typed before SHALL stay plain text: the `input` event carries no `prefix`, and `addTags()` puts its tag in the field without replacing that text. A caret moved without typing does not end the value.
 

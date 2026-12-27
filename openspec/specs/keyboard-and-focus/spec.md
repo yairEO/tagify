@@ -221,7 +221,7 @@ With `backspace: 'edit'`, in normal and select mode, Backspace SHALL NOT start a
 - **THEN** no tag is being edited, and the tag stays `a`
 
 ### Requirement: Escape during the edit of a tag keeps the tag
-Escape during the edit of a tag SHALL bring the tag back as it was before the edit, also when its `value` is the number 0, is missing (#1708) or is an empty text (#1745). Only a tag that `addEmptyTag()` made without a `value`, and whose first edit is still open, SHALL be removed.
+Escape during the edit of a tag SHALL bring the tag back as it was before the edit, also when its `value` is the number 0, is missing (#1708) or is an empty text (#1745). Only a tag that `addEmptyTag()` made, also with a given `value` (#1742), and whose first edit is still open, SHALL be removed.
 
 #### Scenario: A tag whose value is 0, in mix mode
 - **WHEN** a mix-mode field holds `[[{"value":0}]] w`, the tag is double-clicked, `Q` is typed, Escape is pressed, and `x` is typed at the end of the field
@@ -234,3 +234,7 @@ Escape during the edit of a tag SHALL bring the tag back as it was before the ed
 #### Scenario: The empty tag of `addEmptyTag()`
 - **WHEN** `addEmptyTag()` is called and Escape is pressed
 - **THEN** the tag is gone
+
+#### Scenario: A given value
+- **WHEN** `addEmptyTag({ value: 'x' })` is called and Escape is pressed
+- **THEN** the tag is gone, and `x` is not in the field
