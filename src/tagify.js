@@ -626,7 +626,7 @@ Tagify.prototype = {
             isValid = this.editTagToggleValidity(tagElm)
 
         editableElm.originalIsValid = isValid
-        // for `maxTags`: false for a refused tag and for that of `addEmptyTag()`. Read now, since a refused edit may bring the latter into the value
+        // for `maxTags`: false for a refused tag and for that of `addEmptyTag()`
         editableElm.wasCounted = this.value.some(({__tagId}) => __tagId == tagData.__tagId)
 
         // in select mode a click on the value opens the list: that is not an edit (decision 18)
@@ -834,7 +834,7 @@ Tagify.prototype = {
             if ([...node.classList].some(cls => skipNodesWithClassNames.includes(cls))) return;
 
             const tagData = this.getSavedTagData(node)
-            tagData.value !== '' && this.value.push(tagData) // the tag of `addEmptyTag()` has no value until its text is allowed
+            node.isNewTag || tagData.value === '' || this.value.push(tagData) // `isNewTag`: see `addEmptyTag()`
         })
 
         this.update()
@@ -1834,7 +1834,9 @@ Tagify.prototype = {
             tagElm = this.createTagElem(tagData)
 
         getSetTagData(tagElm, tagData)
-        tagElm.isNewTag = true // Escape removes it, unless it was given a value. Not in its data, which is saved
+        // nothing of it is saved until the user confirms its text, a given `value` included, and Escape removes it (#1742).
+        // Not in its data, which is saved
+        tagElm.isNewTag = true
 
         // add the tag to the component's DOM
         this.appendTag(tagElm)
