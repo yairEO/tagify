@@ -435,6 +435,7 @@ export default {
                             // in select mode the open list gets the key: its highlighted suggestion replaces the value
                             if( _s.mode == 'select' && this.state.ddItemElm?.isConnected && _s.dropdown.position != 'manual' ) break
 
+                            e.preventDefault() // WebKit would put line breaks in the text of an edit that a refusal left open (#1675)
                             this.dropdown.hide() // as above
                             setTimeout(this.editTag.bind(this), 0, focusedElm)
                         }
@@ -894,7 +895,7 @@ export default {
             if( tagsElems.length != lastTagsCount ){
                 var lastValue = this.value
 
-                this.value = this.getTagElms().filter(isValueTag).map(node => getSetTagData(node))
+                this.value = this.getTagElms().filter(isValueTag).map(node => this.getSavedTagData(node))
                 this.update({ withoutChangeEvent:true })
 
                 // the browser removed them (Backspace, Delete, a cut selection): their elements are gone, so the event has no `tag`

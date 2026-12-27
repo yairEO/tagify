@@ -1155,6 +1155,92 @@ for (const { where, texts } of [
         await expect(t.tags).toHaveText(texts)
     })
 
+test('#1675 with `a11y.focusableTags`, Enter on a tag whose refused edit is still open goes on with it, and Escape brings the old tag back', async ({ mount, page }) => {
+    const t = await mount('<input value="a,b,cc">', el => new Tagify(el, { a11y: { focusableTags: true } }))
+
+    await retype(t, 'cc', 'b')
+    await page.keyboard.press('Enter')
+    await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+    await t.tags.nth(2).focus()
+    await page.keyboard.press('Enter')
+    await expect(t.tags.nth(2).locator(sel.tagText)).toBeFocused()
+    expect(await t.settled(tagify => tagify.getTagTextNode(tagify.getTagElms()[2]).innerHTML)).toBe('b')
+    await page.keyboard.press('Escape')
+
+    await t.expectTags('a', 'b', 'cc')
+    expect(await t.events('edit:start')).toHaveLength(1)
+})
+
+test('#1675 `replaceTag()` without data ends an edit and saves the typed text', async ({ mount, page }) => {
+    const t = await mount(FIELD)
+
+    await t.tag('a').dblclick()
+    await page.keyboard.type('x')
+    await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[0]) })
+
+    await t.expectTags('ax', 'b')
+})
+
+test('#1675 a saved tag with the class of an edited tag is loaded and saved', async ({ mount }) => {
+    const t = await mount(`<textarea>[[{"value":"a","class":"${sel.tagEditing.slice(1)}"}]] w</textarea>`, el => new Tagify(el, { mode: 'mix' }))
+
+    await t.run(tagify => { tagify.addTags('b') })
+
+    await t.expectTags('a', 'b')
+})
+
+test('#1675 while the user goes on typing in a refused edit, `removeTags()` finds the tag by the value it has in `tagify.value`', async ({ mount, page }) => {
+    const t = await mount('<input value="a,b">', el => new Tagify(el, { blacklist: ['ax', 'axy'] }))
+
+    await t.tag('a').dblclick()
+    await page.keyboard.type('x')
+    await page.keyboard.press('Enter')
+    await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+    await t.tag('ax').locator(sel.tagText).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type('y')
+    await t.run(tagify => { tagify.removeTags(tagify.value[0].value) })
+
+    await t.expectTags('b')
+})
+
+// each row: the mode, the field, how a tag other than the edited one goes, and the field after that
+for (const { mode, html, remove, field } of [
+    { mode: 'normal mode', html: `<input value='[{"value":"1","name":"Ann"},{"value":"2","name":"Bob"}]'>`, remove: t => t.run(tagify => { tagify.removeTags(tagify.getTagElms()[1]) }), field: /^\[{"value":"1","name":"Ann"}\]$/ },
+    { mode: 'mix mode', html: '<textarea>[[{"value":"1","name":"Ann"}]] w [[{"value":"2","name":"Bob"}]] z</textarea>', remove: t => t.run(tagify => { tagify.removeTags(tagify.getTagElms()[1]) }), field: /^.?\[\[{"value":"1","name":"Ann"}\]\] w  z\s*$/ },
+    { mode: 'mix mode, by the browser', html: '<textarea>[[{"value":"1","name":"Ann"}]] w [[{"value":"2","name":"Bob"}]] z</textarea>', remove: async t => {
+        await t.caret({ text: ' w' })
+        await t.page.keyboard.press('Shift+End')
+        await t.page.keyboard.press('Delete')
+    }, field: /^.?\[\[{"value":"1","name":"Ann"}\]\] w\s*$/ },
+])
+    test(`#1675 text typed after a refusal is not saved while the edit is open, nor after Escape, in ${mode}`, async ({ mount, page }) => {
+        const t = await mount(html, (el, mode) => new Tagify(el, { mode, tagTextProp: 'name', blacklist: ['Annz', 'Annzy', 'Annzyx'] }), mode.startsWith('mix') ? 'mix' : null)
+        const saved = () => t.settled(tagify => tagify.value.map(tag => tag.name))
+
+        await t.tag('Ann').dblclick()
+        await page.keyboard.type('z')
+        await page.keyboard.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await t.tag('Annz').locator(sel.tagText).click()
+        await page.keyboard.press('End')
+        await page.keyboard.type('y')
+        await expect(t.tag('Annzy')).toHaveCount(1)
+        expect(await saved()).toEqual(['Ann', 'Bob'])
+
+        await remove(t)
+        await expect(t.original).toHaveValue(field)
+        expect(await saved()).toEqual(['Ann'])
+
+        await t.tag('Annzy').locator(sel.tagText).click()
+        await page.keyboard.press('End')
+        await page.keyboard.type('x')
+        await page.keyboard.press('Escape')
+        await expect(t.tags).toHaveText(['Ann'])
+        expect(await saved()).toEqual(['Ann'])
+        await expect(t.original).toHaveValue(field)
+    })
+
 // each row: the mode and where the caret is for Backspace, which edits the tag before it
 for (const [mode, html, before] of [
     ['normal mode', '<input value="b,a">', t => t.input.focus()],
