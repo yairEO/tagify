@@ -463,9 +463,6 @@ export default {
     // adds all the suggested items, including the ones which are not currently rendered,
     // unless specified otherwise (by the "onlyRendered" argument)
     selectAll( onlyRendered ){
-        // having suggestedListItems with items messes with "normalizeTags" when wanting
-        // to add all tags
-        this.suggestedListItems.length = 0;
         this.dropdown.hide()
 
         this.dropdown.filterListItems('');
@@ -513,7 +510,7 @@ export default {
 
         if( !value || !searchKeys.length ){
             list = includeSelectedTags
-                ? whitelist
+                ? [...whitelist] // a copy: a `sortby` function may sort it in place
                 : whitelist.filter(item => !this.isTagDuplicate( isObject(item) ? item.value : item, _sd.caseSensitive )) // don't include tags which have already been added.
 
             sortedList = hasCustomSort ? _sd.sortby(list, niddle) : list
