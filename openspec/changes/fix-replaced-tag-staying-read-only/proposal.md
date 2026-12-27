@@ -27,5 +27,5 @@ None.
 ## Impact
 
 - **Source**: `createTagElem()`. `dist/` is rebuilt at the next release as usual.
-- **README**: nothing to correct.
+- **README**: what a `tag` template gets.
 - **Issues**: resolves #1735.
