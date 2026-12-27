@@ -332,8 +332,9 @@ export default {
                             // a custom template may lack the class of the text: then what the user could type in
                             textNode = this.getTagTextNode(firstTagNode) || (e.target.isContentEditable && e.target);
 
-                        // Chromium fires "focusout" while a focused tag is replaced: the text typed in it is dropped (#1639)
-                        text = firstTagNode.__tagifyReplacedBy ? '' : this.trim(textNode?.textContent)
+                        // Chromium fires "focusout" while a focused tag is replaced: the text typed in it is dropped (#1639).
+                        // Nor is it saved while a chosen suggestion waits for the "suggestionClick" hook (#1740)
+                        text = firstTagNode.__tagifyReplacedBy || textNode?.pendingPick ? '' : this.trim(textNode?.textContent)
 
                         // if nothing has changed (same display value), do not add a tag
                         if( this.trim(String(this.value[0][_s.tagTextProp] || this.value[0].value)) === text )
@@ -865,8 +866,8 @@ export default {
                 matchFlaggedTag,
                 matchDelimiters,
                 lastTag = this.state.tag,
-                // as in updateValueByDOMTags(), a refused tag and a hiding one are not in the value
-                isValueTag = node => !node.classList.contains(_s.classNames.tagNotAllowed.split(' ')[0]) && !node.classList.contains(_s.classNames.tagHide),
+                // as in updateValueByDOMTags(), a refused tag, a hiding one and that of `addEmptyTag()` are not in the value
+                isValueTag = node => !node.isNewTag && !node.classList.contains(_s.classNames.tagNotAllowed.split(' ')[0]) && !node.classList.contains(_s.classNames.tagHide),
                 tagsElems = this.getTagElms().filter(isValueTag),
                 fragment = document.createDocumentFragment(),
                 selection = window.getSelection(),
@@ -1255,6 +1256,8 @@ export default {
                 return
             }
 
+            editableElm.pendingPick = null // typing withdraws a suggestion that waits for the "suggestionClick" hook (#1740)
+
             var tagElm = editableElm.closest('.' + this.settings.classNames.tag),
                 tagElmIdx = this.getNodeIndex(tagElm),
                 tagData = getSetTagData(tagElm),
@@ -1301,6 +1304,7 @@ export default {
             // nothing is pasted into a select-mode value with `enforceWhitelist` (#880)
             if( this.settings.mode == 'select' && this.settings.enforceWhitelist ) return
 
+            tagElm.pendingPick = null // as typing does, see "onEditTagInput"
             mergeTextNode(injectAtCaret(pastedText, getCaretRange(this.DOM.scope)), tagElm)
         },
 
@@ -1317,7 +1321,8 @@ export default {
 
         onEditTagBlur( editableElm, e ){
             // if "relatedTarget" is the tag then do not continue as this should not be considered a "blur" event
-            var isRelatedTargetNodeTag = isNodeTag.call(this, e.relatedTarget)
+            var _s = this.settings,
+                isRelatedTargetNodeTag = isNodeTag.call(this, e.relatedTarget)
 
             // in "select-mode" when editing the tag's template to include more nodes other than the editable "span",
             // clicking those elements should not be considered a blur event
@@ -1341,8 +1346,14 @@ export default {
             if( !this.state.hasFocus )
                 this.toggleFocusClass()
 
-            if(!this.DOM.scope.contains(document.activeElement)) {
+            if( !e.isLate && !this.DOM.scope.contains(document.activeElement) ){
                 this.trigger("blur", {})
+            }
+
+            // a suggestion was chosen, and the "suggestionClick" hook has yet to agree: it ends the edit (see "askSuggestionClick")
+            if( editableElm.pendingPick ){
+                _s.dropdown.closeOnSelect && this.dropdown.hide()
+                return
             }
 
             // one scenario is when selecting a suggestion from the dropdown, when editing, and by selecting it
@@ -1350,8 +1361,7 @@ export default {
             // node isn't in the DOM anynmore because it has been replaced.
             if( !this.DOM.scope.contains(editableElm) ) return;
 
-            var _s           = this.settings,
-                tagElm       = editableElm.closest('.' + _s.classNames.tag),
+            var tagElm       = editableElm.closest('.' + _s.classNames.tag),
                 tagData      = getSetTagData(tagElm),
                 textValue    = this.input.normalize.call(this, editableElm),
                 dataForChangedProp = {[_s.tagTextProp]: textValue, __tagId: tagData.__tagId}, // "__tagId" is needed so validation will skip current tag when checking for dups
@@ -1360,7 +1370,7 @@ export default {
                 isValid      = this.validateTag(dataForChangedProp), // "__tagId" is needed so validation will skip current tag when checking for dups
                 focusTarget  = e.relatedTarget,
                 // a mouse press moves the focus at once. An older one is left over from a right-click, or a drag that ended outside
-                isPressed    = new Date() - this.state.pressedAt < 100,
+                isPressed    = e.isLate || new Date() - this.state.pressedAt < 100,
                 // the other element the user went on to, which then keeps the focus (#1677). These do not count:
                 // - a part of this tag, or of the list: it goes away when the edit is saved
                 // - the × of another tag: it goes away with its tag

@@ -1255,7 +1255,7 @@ A hook returns a promise, or is an `async` function. An `async` hook *rejects* b
 Name                   | Parameters                                  | Info
 ---------------------- | ------------------------------------------- | --------------------------------------------------------------------------
 beforeRemoveTag        | Array <sub>(of Objects)</sub>               | *Reject* to keep the tags. When it rejects with an `Error`, the tags are kept too, and the error is logged. A tag that the user edits before the hook answers is removed too once it resolves, whatever its new text. [Example](https://jsbin.com/xoseyux/edit?html,js,output)
-suggestionClick        | Object <sub>(click event data)</sub>        | [Example](https://jsbin.com/tuwihuf/edit?html,js,output)
+suggestionClick        | Object <sub>(click event data)</sub>        | *Reject* to not choose the suggestion. A tag that is being edited stays so until the hook answers. [Example](https://jsbin.com/tuwihuf/edit?html,js,output)
 beforePaste            | `event`, `{tagify, pastedText, clipboardData}` | Before pasted text was added to Tagify (not for a paste in a form field inside a tag). *Resolve* with new paste value if needed
 beforeKeyDown          |                                             | On any browser keydown event, but called after `keydown` Tagify event
 

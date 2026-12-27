@@ -1020,7 +1020,7 @@ test.describe('accessibility', () => {
         await t.listReady()
         await t.suggestion('b').hover()
         await page.mouse.down()
-        await t.expectTags('a', 'b')
+        await t.expectTags('b')
         await expect(t.dropdown).toHaveCount(0)
         await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible || tagify.state.actions.selectOption)).toBeFalsy()
         await page.mouse.up()
@@ -1031,7 +1031,7 @@ test.describe('accessibility', () => {
         await t.listReady()
         await page.keyboard.press('ArrowDown')
         await page.keyboard.press('Enter')
-        await expect(t.tags).toHaveCount(3)
+        await expect(t.tags).toHaveCount(2)
     })
 
     // a field with the tags `a`, `b` and `c`, focusable, inside a shadow root
