@@ -7,10 +7,10 @@ function historyContent(input){
     return [...input.childNodes].map(node => node.nodeType == 3 ? node.data : node.nodeName + ':' + node.textContent).join('\n')
 }
 
-// is the event for a form field inside a tag (a custom template)? In mix mode the tags are inside the input, which gets its events too.
-// The browser pastes into it, and `beforeinput` tells its undo steps from those of the text (#1672). In a web component, "e.target"
-// is the component, so the field is read from the path (#1679). An editable element counts only there: elsewhere its text is
-// part of the input's. shortcut: a field in a closed shadow root can't be seen, so a paste in it still goes to the text
+// is the event for a form field inside a tag (a custom template)? In mix mode the input gets its events too, but the browser must
+// handle its paste and undo (#1672). For a field in a web component "e.target" is the component, and the path starts with the
+// field (#1679). A `contenteditable` counts only in a web component: elsewhere its text is part of the input's.
+// shortcut: a field in a closed shadow root can't be seen, so a paste in it still lands outside that field
 function isForFieldInTag(e){
     const field = e.composedPath()[0]
     return (field.matches('input, textarea, select') || field != e.target && field.isContentEditable) && isFieldInTag.call(this, e.target)
