@@ -30,6 +30,8 @@ Tried in Chromium, before and after: a value with `readonly: true`, the same wit
 - `tagify.editTag(tagElm)`, called by the app, still edits a read-only tag, in every mode.
 - A custom `tag` template that writes `contenteditable="true"` itself can still be typed in. One that does not write the `readonly` attribute can still be edited with a click, in every mode; the README tells templates to write it.
 - A custom template that shows the value another way (`Ann (admin)`): a click and leaving the field saves that text as the value. This is older, and the same for a value that is not read-only.
+- After `replaceTag()` gives a read-only tag `readonly: false`, the tag keeps the attribute, so Backspace with `backspace: 'edit'` no longer edits it, as a double-click already did not (#1735).
+- In select mode, `addEmptyTag({ readonly: true })` right after `removeTags()`: the removal ends later and locks the empty text, so the user cannot fill it. Seen in Chromium, where it worked before; in Firefox it did not work before either. Without the removal it can be filled.
 
 ## Not verified
 
