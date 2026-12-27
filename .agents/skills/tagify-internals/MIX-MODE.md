@@ -9,11 +9,11 @@ Tags are elements inside the contenteditable `DOM.input`, between text nodes. Th
 Kept around the tags on purpose:
 
 - A zero-width space before a tag that is first or follows another tag (`fixCaretBetweenTags`, `onInputDOMChange`): without it Chrome draws no caret there.
-- A trailing `<br>` in the input (`loadOriginalValues`, `onInputDOMChange`), against a Chrome caret bug when the last node is a tag.
+- A trailing `<br>` in the input (`loadOriginalValues`, `onInputDOMChange`), against a Chrome caret bug when the last node is a tag. When the browser takes it away (Chromium and WebKit do when text is typed before it), the same element goes back, never a new one: the browser's undo would put the old one beside it (#1731).
 - `mixMode.insertAfterTag` (a no-break space by default) after a new tag.
-- A `MutationObserver` on the input, bound in mix mode only (`onInputDOMChange`), turns Chrome's `<div><br></div>` into `<br>` and unwraps a `<div>` around a tag.
+- A `MutationObserver` on the input, bound in mix mode only (`onInputDOMChange`), turns Chrome's `<div><br></div>` into `<br>` and unwraps a `<div>` around a tag, one that `injectAtCaret()` inserted included (#1732).
 
-The observer runs after the code that changed the input. A node it adds next to a caret that is already placed leaves the caret before the tag in Chromium, and after the last `<br>` in WebKit. So `appendMixTags()` and the method `injectAtCaret()` place the caret with `placeCaretAfterInsert()`, which first runs `onInputDOMChange` on the changes the observer has not seen yet (`takeRecords()`) (#1723).
+The observer runs after the code that changed the input. A node it adds next to a caret that is already placed leaves the caret before the tag in Chromium, and after the last `<br>` in WebKit. So `appendMixTags()` and the method `injectAtCaret()` place the caret with `placeCaretAfterInsert()`, which first runs `onInputDOMChange` on the changes the observer has not seen yet (`takeRecords()`) (#1723). When that unwrapped a `<div>`, it also saves the field again.
 
 ## Loading: `parseMixTags`
 

@@ -755,8 +755,10 @@ export default {
 
         onInput(e){
             // the input as the browser's edit left it, before Tagify changes it (see onBeforeInput)
-            if( !isFormFieldInTag.call(this, e.target) )
+            if( !isFormFieldInTag.call(this, e.target) ){
                 this.state.history.edited = historyContent(this.DOM.input)
+                this.state.history.typed = e.inputType != 'historyUndo'
+            }
 
             this.postUpdate() // toggles "tagify--empty" class
 
@@ -821,11 +823,13 @@ export default {
             if( content != history.edited ){
                 history.base = content
                 history.redos = 0
+                history.typed = false
             }
 
             if( e.inputType == 'historyUndo' ){
                 // WebKit moves even a cancelled step to its redo history, so nothing after it can be redone either
-                if( content == history.base ){
+                // Text typed and deleted again also leaves the content as it was, but there is something to undo
+                if( content == history.base && !history.typed ){
                     history.redos = 0
                     return e.preventDefault()
                 }
@@ -1623,6 +1627,10 @@ export default {
                 })
 
                 record.removedNodes.forEach(removedNode => {
+                    // an edit of a tag ended, maybe without a change of the text: the browser's undo steps belong to the old element
+                    if( removedNode.__tagifyReplacedBy )
+                        this.state.history.redos = this.state.history.typed = 0
+
                     // when trying to delete a tag which is in a new line and there's nothing else there (caret is after the tag)
                     // (the <br> followed that tag: a content replaced as a whole, by parseMixTags, has no previous sibling)
                     if( removedNode && removedNode.nodeName == 'BR' && isNodeTag.call(this, lastInputChild) && record.previousSibling == lastInputChild ){
@@ -1644,7 +1652,15 @@ export default {
 
             // make sure the last element is always a BR
             if( !lastInputChild || lastInputChild.nodeName != 'BR' ){
-                this.DOM.input.appendChild(document.createElement('br'))
+                // Chromium and WebKit take the <br> away when text is typed right before it. The same one goes back: their undo only
+                // moves it then, while a new one would stay beside it as an extra line break. So it is no change that undo has to
+                // stop at (see onBeforeInput) (#1731)
+                const removedBr = m.flatMap(record => [...record.removedNodes]).findLast(node => node.nodeName == 'BR' && !node.parentNode)
+
+                if( removedBr )
+                    this.state.history.edited += '\nBR:'
+
+                this.DOM.input.appendChild(removedBr || document.createElement('br'))
             }
         },
     }

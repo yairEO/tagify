@@ -2973,9 +2973,8 @@ test.describe('undo and redo', () => {
             expect((await t.events('remove')).map(event => event.data)).toEqual([{ value: 'kenny' }, { value: 'stan', id: 7 }])
         })
 
-        test(`undo, and redo with ${key}, of text typed after a tag change only that text`, async ({ mount, page, browserName }) => {
+        test(`#1731 undo, and redo with ${key}, of text typed after a tag change only that text`, async ({ mount, page, browserName }) => {
             test.skip(browserName == noRedoIn, `${key} redoes nothing in ${browserName}`)
-            test.fail(browserName != 'firefox', 'the browser adds a line break when it undoes text after a tag at the end, and the redo puts the text after it, on a new line')
             const t = await mount('<textarea>hello [[kenny]]</textarea>', mix)
 
             await t.caret('end')
@@ -3030,6 +3029,166 @@ test.describe('undo and redo', () => {
 
         await expect(t.input).toHaveText(/^hi kenny\s*$/)
         await t.expectTags('kenny')
+    })
+
+    test('#1731 undo takes back text typed after a tag that a suggestion just made at the end of the field, and stops there', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix, { mixMode: { insertAfterTag: '' } })
+
+        await t.caret('end')
+        await page.keyboard.insertText('hi @k')
+        await listShown(t)
+        await t.suggestion('kenny').click()
+        await caretAfterTag(t, 'kenny')
+        await page.keyboard.insertText(' Z')
+        await expect(t.original).toHaveValue(fieldValue('hi [[{"value":"kenny","prefix":"@"}]] Z'))
+
+        for (let i = 0; i < 3; i++) await page.keyboard.press(UNDO)
+
+        await t.expectTags('kenny')
+        await expect(t.original).toHaveValue(fieldValue('hi [[{"value":"kenny","prefix":"@"}]]'))
+    })
+
+    test('#1731 undo brings back a text with tags that was typed over', async ({ mount, page, browserName }) => {
+        test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
+        const t = await mount(FIELD, mix)
+
+        await t.caret('end')
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.insertText('Q')
+        await expect(t.original).toHaveValue(fieldValue('Q'))
+
+        await page.keyboard.press(UNDO)
+
+        await t.expectTags('kenny', 'stan')
+        await expect(t.original).toHaveValue(fieldValue(RESTORED))
+    })
+
+    test('#1731 undo gives back text that was typed after a tag and deleted again, and then takes it away, also after a redo', async ({ mount, page, browserName }) => {
+        test.skip(browserName == 'webkit', 'WebKit undoes the typing and the deleting in one step')
+        const t = await mount('<textarea>hello [[kenny]]</textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.insertText('Z')
+        await page.keyboard.press('Backspace')
+        await expect(t.input).toHaveText('hello kenny')
+
+        await page.keyboard.press(UNDO)
+        await expect(t.input).toHaveText('hello kennyZ')
+
+        for (let i = 0; i < 2; i++) await page.keyboard.press(UNDO)
+        await expect(t.input).toHaveText('hello kenny')
+        await t.expectTags('kenny')
+
+        for (let i = 0; i < 2; i++) await page.keyboard.press(REDO[0].key)
+        await expect(t.input).toHaveText('hello kenny')
+        await page.keyboard.press(UNDO)
+        await expect(t.input).toHaveText('hello kennyZ')
+    })
+
+    test('#1731 undo and redo of the first text in an empty field add no line break', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.insertText('Z')
+        await page.keyboard.press(UNDO)
+        await page.keyboard.press(REDO[0].key)
+        await t.events() // settled
+        await t.run(tagify => { tagify.update() })
+
+        await expect(t.original).toHaveValue(fieldValue('Z'))
+    })
+
+    test('#1731 undo stops at a line break that Enter made after the text was changed further up', async ({ mount, page }) => {
+        const t = await mount('<textarea>abc def</textarea>', mix)
+
+        await t.caret({ text: 'abc' })
+        await page.keyboard.insertText('X')
+        await t.caret('end')
+        await page.keyboard.press('Enter')
+        await expect(t.original).toHaveValue(fieldValue('abcX def\n'))
+
+        await page.keyboard.press(UNDO)
+
+        await t.events() // settled
+        await expect(t.original).toHaveValue(fieldValue('abcX def\n'))
+    })
+
+    test('#1731 undo after an edit that left a tag unchanged takes back nothing from before the edit', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello</textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.insertText(' hi @k')
+        await listShown(t)
+        await t.suggestion('kenny').click()
+        await caretAfterTag(t, 'kenny')
+        await t.tag('kenny').dblclick()
+        await expect(t.tag('kenny')).toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+        await page.keyboard.insertText('x')
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press('Enter')
+        await expect(t.tag('kenny')).not.toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+        await t.caret({ after: 'kenny' })
+
+        for (let i = 0; i < 3; i++) await page.keyboard.press(UNDO)
+
+        await t.events() // settled
+        await t.expectTags('kenny')
+        await expect(t.input).toHaveText(/^hello hi kenny\s*$/)
+    })
+
+    test('#1731 redo after an edit that left a tag unchanged loses no text', async ({ mount, page }) => {
+        const t = await mount('<textarea>hi [[kenny]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret('end')
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.insertText('Q')
+        await expect(t.input).toHaveText('Q')
+        await page.keyboard.press(UNDO)
+        await expect(t.input).toHaveText('hi kenny')
+        await t.tag('kenny').dblclick()
+        await expect(t.tag('kenny')).toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+        await page.keyboard.press('Enter')
+        await expect(t.tag('kenny')).not.toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+        await t.caret('end')
+
+        await page.keyboard.press(REDO[0].key)
+
+        await t.events() // settled
+        await expect(t.input).toHaveText('hi kenny')
+        await expect(t.original).toHaveValue(fieldValue('hi [[{"value":"kenny"}]]'))
+    })
+
+    test('#1731 undo after a program loaded the same value again leaves the text as it is', async ({ mount, page }) => {
+        const t = await mount('<textarea>hi [[kenny]] yo</textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.insertText('Q')
+        await expect(t.input).toHaveText('Q')
+        await t.run(tagify => { tagify.loadOriginalValues('Q') })
+        await t.caret('end')
+
+        await page.keyboard.press(UNDO)
+
+        await t.events() // settled
+        await expect(t.input).toHaveText('Q')
+        await t.expectTags()
+    })
+
+    test('#1731 a line break that a program moves stays where it was put, also when it takes the last <br> away', async ({ mount, page }) => {
+        const t = await mount('<textarea>ab</textarea>', mix)
+
+        await t.caret({ text: 'a' })
+        await page.keyboard.press('Enter')
+        await t.run(tagify => {
+            const { input } = tagify.DOM
+
+            input.lastChild.remove()
+            input.prepend(input.querySelector('br'))
+        })
+        await t.run(tagify => { tagify.update() })
+
+        await expect(t.original).toHaveValue(fieldValue('\nab'))
     })
 
     test('after undo brought tags back, a blur fires "change" with the restored field', async ({ mount, page, browserName }) => {

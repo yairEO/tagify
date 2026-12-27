@@ -21,6 +21,10 @@ A mix field ends with a `<br>`. When text is typed right before it, Chromium and
 - Removing Tagify's `<br>` in `beforeinput`, right before an undo: it needs a mark on the `<br>` to tell it from the browser's own, and its removal after a tag makes `onInputDOMChange()` remove that tag.
 - Counting undo steps: the browsers join typed keys into steps by time.
 
+## Undo after the same value was loaded
+
+`parseMixTags()` clears `state.history.edited`: it replaces every node, and with an equal content nothing else tells. Since undo can now take back a text typed over everything, it would otherwise add the old text to the new one.
+
 ## `injectAtCaret()` with a `<div>` around a tag (#1732)
 
 ### Cause
@@ -49,6 +53,7 @@ The old and the new code ran side by side in Chromium, Firefox and WebKit:
 - In a field that is empty when Tagify is created, undo of the first text does nothing, as before: there is no `<br>` that the browser could have taken away, and Tagify adds the first one. An older bug: #1739.
 - After typing and deleting twice right after a tag, undo stops at the first point where the content is what Tagify left, so the first of the two is not given back. Undo never goes too far.
 - A tag deeper than one level (`<div><div>#</div></div>`, `<div><b>#</b></div>`): nothing is lost, but the caret stays before the tag. Until now the tag was lost.
+- A program that takes the last `<br>` away itself, after the user typed in the middle of the text: the next undo does nothing. No text is lost.
 - A cancelled composition (IME) after a tag, then undo: nothing changes, tried in Chromium only.
 
 ## Not verified

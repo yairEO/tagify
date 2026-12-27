@@ -25,6 +25,6 @@ None.
 
 ## Impact
 
-- **Source**: `onInput()`, `onBeforeInput()` and `onInputDOMChange()` in `src/parts/events.js`, `placeCaretAfterInsert()` in `src/tagify.js`. `dist/` is rebuilt at the next release as usual.
+- **Source**: `onInput()`, `onBeforeInput()` and `onInputDOMChange()` in `src/parts/events.js`, `placeCaretAfterInsert()` and `parseMixTags()` in `src/tagify.js`. `dist/` is rebuilt at the next release as usual.
 - **README**: nothing. It says that `injectAtCaret()` injects the node, which is now so.
 - **Issues**: resolves #1731 and #1732.
