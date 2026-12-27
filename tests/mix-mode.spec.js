@@ -712,6 +712,29 @@ test.describe('line breaks', () => {
         expect((await t.changes()).join()).not.toContain('Q')
     })
 
+    // each row: the data of the tag, its text, the property that holds it, and the issue
+    for (const [data, text, tagTextProp, issue] of [
+        ['{"value":0}', '0', 'value', '#1708'],
+        ['{"name":"Ann"}', 'Ann', 'name', '#1708'],
+        ['{"value":"","name":"Ann"}', 'Ann', 'name', '#1745'],
+    ])
+        test(`${issue} Escape during the edit of the tag ${data} keeps the tag`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>[[${data}]] w</textarea>`, (el, tagTextProp) => new Tagify(el, { mode: 'mix', tagTextProp }), tagTextProp)
+
+            await t.tag(text).dblclick()
+            await page.keyboard.type('Q')
+            await expect(t.tags).toHaveText(/Q/)
+            await page.keyboard.press('Escape')
+
+            await expect(t.tag(text)).toHaveCount(1)
+            await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+
+            // the next key saves the field again, from the tags it shows
+            await t.caret('end')
+            await page.keyboard.type('x')
+            await expect(t.original).toHaveValue(fieldValue(`[[${data}]] wx`, { zws: true }))
+        })
+
     // each row: the key or the click that chooses
     for (const choice of ['Enter', 'click']) {
         test(`#1670 a suggestion chosen with ${choice} for typed text makes a tag of it, and leaves a tag whose refused edit is still open`, async ({ mount, page }) => {

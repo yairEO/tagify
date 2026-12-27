@@ -1500,7 +1500,8 @@ export default {
                 case 'Esc' :
                 case 'Escape' : {
                     this.state.editing = false
-                    var hasValueToRevertTo = !!tagElm.__tagifyTagData.__originalData.value
+                    // only a tag that `addEmptyTag()` just made goes. Others may have no value either, or the number 0 (#1708)
+                    var hasValueToRevertTo = !tagElm.isNewTag || !!tagElm.__tagifyTagData.__originalData.value
 
                     if( hasValueToRevertTo ){
                         // revert the tag to how it was before editing
