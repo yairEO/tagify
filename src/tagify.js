@@ -2066,6 +2066,9 @@ Tagify.prototype = {
         var _s = this.settings
 
         this.getTagElms(_s.classNames.tagNotAllowed).forEach((tagElm, i) => {
+            // on its way out: replaced by a valid tag, it would come back (#1681). Not by `__removed`, which a tag that the hook kept can hold
+            if( tagElm.classList.contains(_s.classNames.tagHide) ) return
+
             var tagData = getSetTagData(tagElm),
                 hasMaxTags = this.hasMaxTags(),
                 tagValidation, isValid;
@@ -2248,8 +2251,12 @@ Tagify.prototype = {
                 // Not a refused tag that is taken back: there the end of the edit saves the correction
                 if( tranDuration && tranDuration > 10 && tagsToRemove.length == 1 && (staysIfValid.length || this.state.editing?.scope != tagsToRemove[0].node) )
                     animation.call(this, tagsToRemove[0])
-                else
+                else {
+                    // all before the first goes: what its removal sets off reads the tags on screen (#1681).
+                    // Not with `classList`, which throws on a custom name with a space, and no tag would go
+                    tagsToRemove.forEach(tag => tag.node.className += ' ' + _s.classNames.tagHide)
                     tagsToRemove.forEach(tag => attempt(() => removeNode.call(this, tag)))
+                }
 
                 // the first error rejects the promise, and the others are not lost
                 errors.slice(1).forEach(err => logger.warn(err))

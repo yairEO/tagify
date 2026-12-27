@@ -675,6 +675,35 @@ test.describe('#1444 focus after a click on the X button', () => {
     })
 })
 
+// each row: how the tags are removed, and the action
+for (const [how, remove] of [
+    ['by one `removeTags()` call', t => t.run(tagify => { tagify.removeTags(tagify.getTagElms()) })],
+    ['by clicks on both ×, the second while the first tag fades out', t => t.run(tagify => { tagify.getTagElms().forEach(tag => tag.querySelector('x').click()) })],
+])
+    test(`#1681 a tag and its kept duplicate are both gone when removed ${how}`, async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { keepInvalidTags: true }))
+
+        await t.run(tagify => { tagify.addTags(['a', 'a']) })
+        await expect(t.invalidTags).toHaveCount(1)
+        await remove(t)
+
+        await expect(t.tags).toHaveCount(0)
+        await t.expectTags()
+        expect(await t.events('remove')).toHaveLength(2)
+    })
+
+test('#1681 tags removed together leave the field, also when a kept duplicate of one of them becomes valid', async ({ mount }) => {
+    const t = await mount('<input>', el => new Tagify(el, { keepInvalidTags: true }))
+
+    await t.run(tagify => {
+        tagify.addTags(['a', 'b', 'a'])
+        tagify.removeTags(['a', 'b'])
+    })
+
+    await expect(t.invalidTags).toHaveCount(0)
+    await t.expectTags('a')
+})
+
 test('#310 the X of a refused tag removes only that element, and the accepted tags stay out of the suggestions', async ({ mount }) => {
     const t = await mount('<input value="item1, something, item2">', el => new Tagify(el, { whitelist: ['item1', 'item2', 'item3'], enforceWhitelist: true, keepInvalidTags: true }))
 
