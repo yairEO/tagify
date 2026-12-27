@@ -1382,8 +1382,9 @@ export default {
                 return
             }
 
-            // if nothing changed revert back to how it was before editing, as Escape does: no edit event fires
-            if( !hasChanged ){
+            // if nothing changed revert back to how it was before editing, as Escape does: no edit event fires.
+            // The tag of `addEmptyTag({ value: 'x' })` is not saved yet, so its given value is
+            if( !hasChanged && !tagElm.isNewTag ){
                 this.state.editing = false
                 tagElm.parentNode.replaceChild(tagData.__originalHTML, tagElm)
                 tagElm.__tagifyReplacedBy = tagData.__originalHTML // see "removeTags"
@@ -1444,7 +1445,7 @@ export default {
             if( isValid !== true ){
                 // a select field shows the value it holds: the selected one comes back (#1624). Before the event, so that its
                 // listeners find the field as it will be, and can remove the value or move the focus
-                const isSelected = _s.mode == 'select' && isAllowed(originalData)
+                const isSelected = _s.mode == 'select' && isAllowed(originalData) && !tagElm.isNewTag
 
                 if( isSelected ){
                     tagElm = this.replaceTag(tagElm, originalData)
@@ -1473,8 +1474,8 @@ export default {
                 if( _s.keepInvalidTags )
                     newTagData.__preInvalidData = validate == this.validateEditedTag // see "reCheckInvalidTags"
                 else
-                    // revert back if not specified to keep
-                    newTagData = originalData
+                    // revert back if not specified to keep. A new tag has nothing to go back to, and is removed
+                    newTagData = tagElm.isNewTag ? undefined : originalData
             }
 
             // tagElm.classList.toggle(_s.classNames.tagInvalid, true)
@@ -1512,7 +1513,7 @@ export default {
                 case 'Escape' : {
                     this.state.editing = false
                     // only a tag that `addEmptyTag()` just made goes. Others may have no value either, or the number 0 (#1708)
-                    var hasValueToRevertTo = !tagElm.isNewTag || !!tagElm.__tagifyTagData.__originalData.value
+                    var hasValueToRevertTo = !tagElm.isNewTag
 
                     if( hasValueToRevertTo ){
                         // revert the tag to how it was before editing

@@ -1320,6 +1320,58 @@ for (const data of [undefined, { value: 'x' }])
         expect(await t.run(tagify => tagify.getCleanValue())).not.toContainEqual({ value: 'c' })
     })
 
+// each row: how the edit ends, its key, the settings, the text typed over `x`, the values afterwards, whether the edit stays open
+for (const [title, key, settings, text, saved, isOpen] of [
+    ['a refused text saves nothing', 'Enter', {}, 'a', ['a'], true],
+    ['a refused text saves nothing, with `editTags.keepInvalid: false`', 'Enter', { editTags: { keepInvalid: false } }, 'a', ['a'], false],
+    ['Escape removes it', 'Escape', {}, 'c', ['a'], false],
+    ['Enter saves the given value', 'Enter', {}, '', ['a', 'x'], false],
+    ['Enter does not save the given value when `maxTags` is reached', 'Enter', { maxTags: 1 }, '', ['a'], true],
+])
+    test(`#1742 in the tag of \`addEmptyTag({ value: 'x' })\`, ${title}`, async ({ mount, page }) => {
+        const t = await mount('<input value="a">', (el, settings) => new Tagify(el, settings), settings)
+
+        await t.run(tagify => { tagify.addEmptyTag({ value: 'x' }) })
+        if (text) {
+            await page.keyboard.press('ControlOrMeta+a')
+            await page.keyboard.type(text)
+        }
+        await page.keyboard.press(key)
+
+        await expect(editing(t)).toHaveCount(isOpen ? 1 : 0)
+        await expect(t.tags).toHaveCount(saved.length + isOpen)
+        await expect.poll(() => t.original.inputValue()).toBe(JSON.stringify(saved.map(value => ({ value }))))
+    })
+
+test('#1742 the tag of `addEmptyTag({ value })` is not saved by a change of another tag while it is edited, nor by Escape after a refusal', async ({ mount, page }) => {
+    const t = await mount('<input value="a,b">')
+
+    await t.run(tagify => { tagify.addEmptyTag({ value: 'x' }) })
+    await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[1], { value: 'c' }) })
+    await expect(t.original).toHaveValue('[{"value":"a"},{"value":"c"}]')
+
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('a')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => t.events('invalid')).toHaveLength(1)
+    await editing(t).locator(sel.tagText).click()
+    await page.keyboard.press('Escape')
+
+    await t.expectTags('a', 'c')
+})
+
+test('#1742 in select mode, a refused text in the tag of `addEmptyTag({ value })` saves nothing', async ({ mount, page }) => {
+    const t = await mount('<input>', el => new Tagify(el, { mode: 'select', blacklist: ['no'] }))
+
+    await t.run(tagify => { tagify.addEmptyTag({ value: 'x' }) })
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('no')
+    await page.keyboard.press('Enter')
+
+    await expect.poll(() => t.events('invalid')).toHaveLength(1)
+    expect(await t.run(tagify => tagify.getCleanValue())).toEqual([])
+})
+
 test('with `maxTags` reached, a suggestion replaces an edited tag that the app replaced before', async ({ mount }) => {
     const t = await mount('<input value="foo,abc">', el => new Tagify(el, { maxTags: 2, whitelist: ['foo', 'bar'], dropdown: { enabled: 1 } }))
 
@@ -1548,19 +1600,6 @@ test.describe('addEmptyTag()', () => {
 
         await expect(t.tags).toHaveCount(0)
         await expect.poll(() => t.run(tagify => tagify.value)).toEqual([])
-    })
-
-    test('Escape in a new tag that was given a value keeps it, without the typed text', async ({ mount, page }) => {
-        const t = await mount('<input>')
-
-        await t.run(tagify => { tagify.addEmptyTag({ value: 'x' }) })
-        await expect(editing(t)).toHaveCount(1)
-        await page.keyboard.type('Q')
-        await expect(t.tags).toHaveText(/Q/)
-        await page.keyboard.press('Escape')
-
-        await expect(editing(t)).toHaveCount(0)
-        await expect(t.tag('x')).toHaveCount(1)
     })
 
     test('#1624 a refused text in the empty tag saves nothing, and the text can be corrected', async ({ mount, page }) => {
