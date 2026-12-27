@@ -165,7 +165,7 @@ test('escapeHTML() escapes the characters that have a meaning in markup, and lea
     expect(await call(page, 'escapeHTML', cases)).toEqual(expected(cases))
 })
 
-test('isObject() is true for objects other than arrays, functions, regular expressions and unknown elements', async ({ page }) => {
+test('isObject() is true for objects other than arrays, functions, regular expressions and elements', async ({ page }) => {
     const cases = [
         ['{}', true],
         ['{ value: 1 }', true],
@@ -173,7 +173,9 @@ test('isObject() is true for objects other than arrays, functions, regular expre
         ['new Date()', true],
         ['new Map()', true],
         ['new String("a")', true],
-        ['document.createElement("div")', true],
+        ['document.createElement("div")', false],
+        ['document.createElement("my-tag")', false],
+        ['document.createElementNS("http://www.w3.org/2000/svg", "svg")', false],
         ['document.createElement("tags")', false],
         ['[]', false],
         ['() => {}', false],

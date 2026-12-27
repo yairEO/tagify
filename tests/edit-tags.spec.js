@@ -171,6 +171,38 @@ test('Escape restores the text and fires neither', async ({ mount, page }) => {
     expect(await t.changes()).toEqual([])
 })
 
+// each row: the mode, the field with the tag `Ann`, and the root of the template. The other tests have `<tag>`, which the browser
+// does not know. `<my-tag>` is a custom element that nobody registered
+for (const [mode, html, root] of [
+    [null, '<input value="Ann">', 'div'],
+    ['select', '<input value="Ann">', 'span'],
+    ['mix', '<textarea>[[Ann]] w</textarea>', 'my-tag'],
+])
+    test(`#1640 with a tag template whose root is a <${root}>, Escape, and Enter without a change, end the edit, in ${mode ?? 'normal'} mode`, async ({ mount, page }) => {
+        const t = await mount(html, (el, [mode, root]) => new Tagify(el, { mode, templates: {
+            tag(tagData) {
+                const { tag, tagText } = this.settings.classNames
+                return `<${root} class="${tag}" contenteditable="false"><div><span class="${tagText}">${tagData.value}</span></div></${root}>`
+            },
+        } }), [mode, root])
+
+        // twice: the second edit starts on the element that the first one brought back
+        for (const [text, key] of [['z', 'Escape'], ['y', 'Escape'], ['', 'Enter']]) {
+            await t.tag('Ann').locator(sel.tagText).dblclick()
+            await expect(editing(t)).toHaveCount(1)
+            await page.keyboard.press('End')
+            await page.keyboard.type(text)
+            await expect(t.tag('Ann' + text)).toHaveCount(1)
+            await page.keyboard.press(key)
+
+            await expect(editing(t)).toHaveCount(0)
+            await expect(t.tags).toHaveText(['Ann'])
+        }
+
+        expect(await t.settled(tagify => tagify.value.map(tag => tag.value))).toEqual(['Ann'])
+        await expect(t.original).toHaveValue(/{"value":"Ann"}/)
+    })
+
 // each way: how the edit is confirmed
 const confirmations = [
     ['Enter', page => page.keyboard.press('Enter')],

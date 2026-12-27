@@ -104,11 +104,12 @@ export function escapeHTML( s ){
 }
 
 /**
- * Checks if an argument is a javascript Object. No function is one, `async` and generator functions included
+ * Checks if an argument is a javascript Object. No function is one, `async` and generator functions included.
+ * No element is one either: `extend` would copy it into a plain object, which cannot be put in the page (#1640)
  */
 export function isObject(obj) {
     var type = Object.prototype.toString.call(obj).split(' ')[1].slice(0, -1);
-    return obj === Object(obj) && typeof obj != 'function' && type != 'Array' && type != 'RegExp' && type != 'HTMLUnknownElement';
+    return obj === Object(obj) && typeof obj != 'function' && type != 'Array' && type != 'RegExp' && !type.endsWith('Element');
 }
 
 /**
