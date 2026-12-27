@@ -663,7 +663,7 @@ Tagify.prototype = {
      * Ends the edit of a tag and saves it
      * @param {Node} tagElm
      * @param {Object} tagData the data to save
-     * @param {Boolean} focusMovedOn the user went on to another element, which keeps the focus
+     * @param {Element|false} focusMovedOn the other element the user went on to, which keeps the focus
      */
     onEditTagDone(tagElm, tagData, focusMovedOn){
         tagElm = tagElm || this.state.editing.scope
@@ -730,13 +730,23 @@ Tagify.prototype = {
         // check if any of the current tags which might have been marked as "duplicate" should be now un-marked
         if( this.settings.keepInvalidTags )
             this.reCheckInvalidTags()
+
+        // the user clicked a refused tag, which has just become valid and was replaced: focus the new one. Not when a listener has focused
+        // another field, nor after a click on a field inside the tag: the next Backspace would remove the whole tag
+        if( focusMovedOn?.__tagifyReplacedBy && document.activeElement == document.body ){
+            // more than once, when a listener replaced it too
+            while( focusMovedOn.__tagifyReplacedBy )
+                focusMovedOn = focusMovedOn.__tagifyReplacedBy
+
+            focusMovedOn.focus()
+        }
     },
 
     /**
      * Replaces an exisitng tag with a new one. Used for updating a tag's data
      * @param {Object} tagElm  [DOM node to replace]
      * @param {Object} tagData [data to create new tag from]
-     * @param {Boolean} focusMovedOn [internal, see "onEditTagDone"]
+     * @param {Element|false} focusMovedOn [internal, see "onEditTagDone"]
      */
     replaceTag(tagElm, tagData, focusMovedOn){
         if( !tagData || tagData.value === '' || tagData.value === undefined )
