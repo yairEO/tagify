@@ -248,7 +248,167 @@ test.describe('`keepInvalidTags`', () => {
             expect(JSON.parse((await t.original.inputValue()).match(/{.*}/)[0])).toEqual(data)
         })
 
-    test('#1642 a tag that `replaceTag()` marked as refused gets its own `class` and `title` back once it is valid', async ({ mount }) => {
+    // each row: how the app refuses the second tag, a duplicate of the first or not
+    for (const [how, second, refuse] of [
+        ['a tag', 'b', tagify => { tagify.replaceTag(tagify.getTagElms()[1], { value: 'b', __isValid: 'refused by the server' }) }],
+        ['a kept duplicate', 'a', tagify => {
+            const tagElm = tagify.getTagElms()[1]
+            tagify.replaceTag(tagElm, { ...tagify.getSetTagData(tagElm), __isValid: 'refused by the server' })
+        }],
+    ])
+        test(`#1683 ${how} that the app refused through \`replaceTag()\` stays refused when another tag is removed`, async ({ mount }) => {
+            const t = await mount('<input>', el => new Tagify(el, { keepInvalidTags: true }))
+
+            await t.run((tagify, second) => { tagify.addTags(['a', second]) }, second)
+            await t.run(refuse)
+            await t.tags.first().locator(sel.tagX).click()
+
+            await expect(t.tags).toHaveCount(1)
+            await expect(t.invalidTags).toHaveAttribute('title', 'refused by the server')
+            await t.expectTags()
+        })
+
+    test('#1683 a tag that the app refused, whose edit `replaceTag()` ends, stays refused when another tag is removed', async ({ mount }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { keepInvalidTags: true }))
+
+        await t.run(tagify => {
+            const second = () => tagify.getTagElms()[1]
+
+            tagify.replaceTag(second(), { value: 'b', __isValid: 'refused by the server' })
+            tagify.editTag(second())
+            tagify.replaceTag(second())
+            tagify.removeTags('a')
+        })
+
+        await expect(t.tags).toHaveCount(1)
+        await expect(t.invalidTags).toHaveText(['b'])
+        await expect(t.invalidTags).toHaveAttribute('title', 'refused by the server')
+        await t.expectTags()
+    })
+
+    test('#1683 a kept duplicate that the app gives new data, with the reason Tagify gave, is saved once it is no duplicate any more', async ({ mount }) => {
+        const t = await mount('<input>', el => {
+            const tagify = new Tagify(el, { keepInvalidTags: true })
+            tagify.on('add', ({ detail: { tag, data } }) => { tagify.replaceTag(tag, { value: data.value, id: 1, __isValid: data.__isValid }) })
+            return tagify
+        })
+
+        await t.run(tagify => { tagify.addTags(['a', 'a']) })
+        await expect(t.invalidTags).toHaveCount(1)
+        await t.run(tagify => { tagify.removeTags('a') })
+
+        await expect(t.tags).toHaveCount(1)
+        await expect(t.invalidTags).toHaveCount(0)
+        expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'a', id: 1 }])
+    })
+
+    test('#1683 a kept duplicate that an `edit:updated` listener gives new data is saved once it is no duplicate any more', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, {
+            keepInvalidTags: true,
+            editTags: { keepInvalid: false },
+            callbacks: { 'edit:updated': ({ detail: { index, tagify, data } }) => { tagify.replaceTag(tagify.getTagElms()[index], { ...data, id: 1 }) } },
+        }))
+
+        await t.tag('b').dblclick()
+        await page.keyboard.press('Backspace')
+        await page.keyboard.type('a')
+        await page.keyboard.press('Enter')
+        await expect(t.invalidTags).toHaveText(['a'])
+        await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[0]) })
+
+        await expect(t.tags).toHaveCount(1)
+        await expect(t.invalidTags).toHaveCount(0)
+        await t.expectTags('a')
+    })
+
+    // each row: the setting that refuses "b", and the one that later allows it
+    for (const [name, refuses, allows] of [
+        ['validate', "tag => tag.value != 'b' || 'no b'", '() => true'],
+        ['enforceWhitelist', 'true', 'false'],
+        ['pattern', '/a/', '/b/'],
+    ])
+        test(`#1683 a tag that \`${name}\` refused is checked again, and is valid once \`${name}\` allows it`, async ({ mount }) => {
+            const t = await mount('<input>', (el, [name, refuses]) => new Tagify(el, { keepInvalidTags: true, whitelist: ['a'], [name]: eval(refuses) }), [name, refuses])
+
+            await t.run(tagify => { tagify.addTags(['a', 'b']) })
+            await expect(t.invalidTags).toHaveText(['b'])
+            await t.run((tagify, [name, allows]) => {
+                tagify.settings[name] = eval(allows)
+                tagify.removeTags('a')
+            }, [name, allows])
+
+            await expect(t.tags).toHaveCount(1)
+            await expect(t.invalidTags).toHaveCount(0)
+            await t.expectTags('b')
+        })
+
+    test('#1683 a text that `validate` refuses with `false`, typed in an allowed tag whose edit `replaceTag()` ends, is refused', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { keepInvalidTags: true, validate: ({ value }) => value != 'bx' }))
+
+        await t.tag('b').dblclick()
+        await page.keyboard.type('x')
+        await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[1]) })
+
+        await expect(t.invalidTags).toHaveText(['bx'])
+        await t.expectTags('a')
+    })
+
+    test('#1683 an edit that the app refuses in `edit:beforeUpdate` stays refused', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, {
+            keepInvalidTags: true,
+            callbacks: { 'edit:beforeUpdate': e => { e.detail.data.__isValid = 'refused by the server' } },
+        }))
+
+        await t.tag('a').dblclick()
+        await page.keyboard.type('b')
+        await page.keyboard.press('Enter')
+
+        await expect(t.invalidTags).toHaveText(['ab'])
+        await expect(t.invalidTags).toHaveAttribute('title', 'refused by the server')
+        await t.expectTags()
+    })
+
+    test('#1683 a tag that the app refused, being edited while another tag is removed, stays refused after Escape', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => {
+            const tagify = new Tagify(el, { keepInvalidTags: true })
+            tagify.replaceTag(tagify.getTagElms()[1], { value: 'b', __isValid: 'refused by the server' })
+            return tagify
+        })
+
+        await t.tag('b').dblclick()
+        await page.keyboard.type('c')
+        await expect(t.tags.last()).toHaveText('bc')
+        await t.run(tagify => { tagify.removeTags('a') })
+        await expect(t.tags).toHaveCount(1)
+        await page.keyboard.press('Escape')
+
+        await expect(t.invalidTags).toHaveText(['b'])
+        await expect(t.invalidTags).toHaveAttribute('title', 'refused by the server')
+        await t.expectTags()
+    })
+
+    test('#1683 a tag that the app refused, once its text is edited, is checked as any other', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => {
+            const tagify = new Tagify(el, { keepInvalidTags: true, editTags: { keepInvalid: false } })
+            tagify.replaceTag(tagify.getTagElms()[1], { value: 'b', __isValid: 'refused by the server' })
+            return tagify
+        })
+        const edit = async (tag, text) => {
+            await tag.dblclick()
+            await page.keyboard.press('ControlOrMeta+a')
+            await page.keyboard.type(text)
+            await page.keyboard.press('Enter')
+        }
+
+        await edit(t.tag('b'), 'a')
+        await expect(t.invalidTags).toHaveAttribute('title', texts.duplicate)
+        await edit(t.tags.first(), 'c')
+
+        await expect(t.invalidTags).toHaveCount(0)
+        await t.expectTags('c', 'a')
+    })
+
+    test('#1642 a tag that `replaceTag()` marked as refused gets its own `class` and `title` back once the app allows it', async ({ mount }) => {
         const data = { value: 'a', class: 'vip', title: 'The boss' }
         const t = await mount('<input value="b">', (el, data) => {
             const tagify = new Tagify(el, { keepInvalidTags: true })
@@ -260,12 +420,14 @@ test.describe('`keepInvalidTags`', () => {
         await expect(t.invalidTags).toHaveAttribute('title', 'refused by the server')
         await expect(t.invalidTags).toHaveClass(/vip/)
 
-        await t.tag('b').locator(sel.tagX).click()
+        await t.run(tagify => {
+            const tagElm = tagify.getTagElms()[1]
+            tagify.replaceTag(tagElm, { ...tagify.getSetTagData(tagElm), __isValid: true })
+        })
 
-        await expect(t.tags).toHaveCount(1)
         await expect(t.invalidTags).toHaveCount(0)
-        await expect(t.tags).toHaveAttribute('title', 'The boss')
-        expect(await t.run(tagify => tagify.getCleanValue())).toEqual([data])
+        await expect(t.tags.last()).toHaveAttribute('title', 'The boss')
+        expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: 'b' }, data])
     })
 
     test('#1642 a kept duplicate that became valid can be edited when the field holds `maxTags` tags', async ({ mount, page }) => {

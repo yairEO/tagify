@@ -365,7 +365,8 @@ A *string* may be returned as the reason of the validation failure so it would b
 [Here's an example](https://jsbin.com/rojixul/edit?js,output) for async validation for an added tag. The idea is to listen to `"add"` event,
 and when it fires, first set the tag to "loading" state, run an async call, and then set the *loading* state (of the tag) back to `false`.
 If the custom async validation failed, call the `replaceTag` Tagify method and set the `__isValid` tag data property to the error string which will
-be shown when hovering the tag.
+be shown when hovering the tag. With `keepInvalidTags`, such a tag stays refused until its text is edited, or until `replaceTag` is called again with `__isValid: true`
+in its data. Use a text that Tagify's own checks and your `validate` setting do not give, since the tags they refused are checked again whenever a tag is edited or removed. To reword the reasons of Tagify itself, use the `texts` setting (below): a duplicate whose reason `replaceTag` rewords counts as refused by you.
 
 
 Note - there is a setting to keep invalid tags ([`keepInvalidTags`](#settings))  and if it's set to `true`, the user can see the reason for the invalidation by
