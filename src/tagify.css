@@ -446,13 +446,6 @@
                     transform: none;
                     color: var(--placeholder-color-focus);
                 }
-
-                /* Firefox: remove the ":after" pseudo element https://bugzilla.mozilla.org/show_bug.cgi?id=904846#c45 */
-                &::after {
-                    @supports (-moz-appearance: none) {
-                        display: none;
-                    }
-                }
             }
         }
 
@@ -497,6 +490,14 @@
     /* in "mix mode" the tags might be next to plain text, so spread things a bit */
     & .tagify__tag {
         margin: 0 1px;
+    }
+}
+
+/* Firefox: remove the ":after" pseudo element https://bugzilla.mozilla.org/show_bug.cgi?id=904846#c45
+   Not nested in the rule above: Sass before 1.97.3 loses the outer selectors of an at-rule that is two or more rules deep */
+@supports (-moz-appearance: none) {
+    .tagify__input:last-child:focus:empty::after {
+        display: none;
     }
 }
 

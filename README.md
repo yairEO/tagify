@@ -136,7 +136,8 @@ CSS location (minified): `@yaireo/tagify/dist/tagify.css`
 CSS source (readable, uses native [CSS nesting](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_nesting)): `@yaireo/tagify/src/tagify.css`
 
 > The SCSS source (`src/tagify.scss` and its `$variables`) no longer exists, the component is styled with plain CSS and [CSS variables](#css-variables) only.
-> `@yaireo/tagify/src/tagify.scss` is kept as an alias of `src/tagify.css` for now, so an existing SCSS `@import` keeps working,
+> `@yaireo/tagify/src/tagify.scss` is kept as an alias of `src/tagify.css` for now, so an existing SCSS `@import` or `@use` keeps working
+> (with Dart Sass 1.74 or newer, the first versions that can read nested CSS),
 > but overriding the old SCSS `$variables` does not. See [Migrating from the SCSS variables](#migrating-from-the-scss-variables).
 
 ### Debugging
