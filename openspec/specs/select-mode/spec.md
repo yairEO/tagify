@@ -26,7 +26,7 @@ In select mode, after a value is chosen from the list (with a click or Enter) or
 - **THEN** the next field has the focus, and still has it 500 ms later; `add` fired once and the value is `a`
 
 ### Requirement: Tab leaves a select field
-In select mode, Tab SHALL move the focus to the next field, as from a `<select>` (decision 33): after typed text, and from the text of the value while the user edits it. The list SHALL close.
+In select mode, Tab SHALL move the focus to the next field, as from a `<select>` (decision 33): after typed text, and from the text of the value while the user edits it. The list SHALL close. From the text of a value that is not being edited, an element after it in the tag that can have the focus (a field of a custom template) comes first.
 
 #### Scenario: Tab after text that matches no option
 - **WHEN** `xyz`, which matches no option, is typed and Tab is pressed
@@ -164,3 +164,14 @@ In select mode, Escape in the text of the value being edited SHALL bring back th
 #### Scenario: Escape after a typed character (#1639)
 - **WHEN** the text of the value `Ann` is clicked, `z` is typed at its end, and Escape is pressed
 - **THEN** the value, its text and the original field hold `Ann`, and no error is thrown
+
+### Requirement: Tab is not caught inside the tag of the value
+In select mode, Tab and Shift+Tab SHALL not return the focus to the element of the tag it was on, a field of a custom template or, with `a11y.focusableTags`, the × (#1674). Tab on the tag itself, which stands for the value, SHALL go on from the text, when the text can have the focus.
+
+#### Scenario: A field inside the tag
+- **WHEN** a select field that holds `a`, with an `<input>` in its tag, stands between two fields, the first of them is focused, and Tab is pressed three times, then Shift+Tab three times
+- **THEN** the focus goes to the text of the value, the `<input>` and the next field, and back the same way
+
+#### Scenario: With `a11y.focusableTags`
+- **WHEN** a select field that holds `a`, with `a11y.focusableTags`, stands between two fields, the first of them is focused, and Tab is pressed twice, then Shift+Tab four times
+- **THEN** the focus goes to the tag and the next field, then to the text of the value, the ×, the tag and the first field
