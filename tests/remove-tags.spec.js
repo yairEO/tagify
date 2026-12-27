@@ -537,6 +537,93 @@ test.describe('the `beforeRemoveTag` hook', () => {
         await t.expectTags('a')
     })
 
+    test('a kept duplicate that becomes valid while the hook waits leaves the value too once the hook agrees', async ({ mount, page }) => {
+        const t = await mount('<input value="a,a">', el => new Tagify(el, {
+            keepInvalidTags: true,
+            hooks: { beforeRemoveTag: () => new Promise(resolve => { window.agree = resolve }) },
+            callbacks: { remove: ({ detail }) => { window.validity = detail.data.__isValid } },
+        }))
+
+        await t.tags.nth(1).locator(sel.tagX).click()
+        await expect.poll(() => page.evaluate(() => !!window.agree)).toBe(true)
+        await t.tags.first().dblclick()
+        await page.keyboard.press('End')
+        await page.keyboard.type('z')
+        await page.keyboard.press('Enter')
+        await t.expectTags('az', 'a')
+
+        await page.evaluate(() => { window.agree() })
+        await t.expectTags('az')
+        expect(await t.events('remove')).toMatchObject([{ data: { value: 'a' } }])
+        expect(await page.evaluate(() => window.validity)).toBe(true)
+    })
+
+    test('the "remove" event of a kept duplicate that became valid, and is being edited when the hook agrees, has the data from before the edit', async ({ mount, page }) => {
+        const t = await mount('<input value="a,a">', el => new Tagify(el, {
+            keepInvalidTags: true,
+            hooks: { beforeRemoveTag: () => new Promise(resolve => { window.agree = resolve }) },
+        }))
+
+        await t.tags.nth(1).locator(sel.tagX).click()
+        await expect.poll(() => page.evaluate(() => !!window.agree)).toBe(true)
+        await t.tags.first().dblclick()
+        await page.keyboard.press('End')
+        await page.keyboard.type('z')
+        await page.keyboard.press('Enter')
+        await t.expectTags('az', 'a')
+        await startEdit(t, page, 'a')
+        await page.keyboard.type('xy')
+        await page.evaluate(() => { window.agree() })
+
+        await t.expectTags('az')
+        expect((await t.events('remove')).map(event => event.data.value)).toEqual(['a'])
+    })
+
+    test('the "remove" event of a tag that an edit emptied has no text', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">')
+
+        await startEdit(t, page, 'a')
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('b')
+        expect((await t.events('remove')).map(event => event.data.value)).toEqual([''])
+    })
+
+    test('the "remove" event of a tag whose edit started while the hook waited has the data from before the edit', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, {
+            hooks: { beforeRemoveTag: () => new Promise(resolve => { window.agree = resolve }) },
+        }))
+
+        await startRemoval(t, page, 'a')
+        await startEdit(t, page, 'a')
+        await page.keyboard.type('xy')
+        await page.evaluate(() => { window.agree() })
+
+        await t.expectTags('b')
+        expect((await t.events('remove')).map(event => event.data.value)).toEqual(['a'])
+    })
+
+    test('a tag that is edited while the hook waits goes at once, also when a duplicate removed with it became valid and stays', async ({ mount, page }) => {
+        const t = await mount('<style>.tagify{--tag-hide-transition:2s}</style><input value="a,b,a">', el => new Tagify(el, {
+            keepInvalidTags: true,
+            hooks: { beforeRemoveTag: () => new Promise(resolve => { window.agree = resolve }) },
+        }))
+
+        await t.run(tagify => { tagify.removeTags([tagify.getTagElms()[2], tagify.getTagElms()[1]], true) })
+        await t.tags.first().dblclick()
+        await page.keyboard.press('End')
+        await page.keyboard.type('z')
+        await page.keyboard.press('Enter')
+        await expect(t.invalidTags).toHaveCount(0)
+        await startEdit(t, page, 'b')
+        await page.keyboard.type('y')
+        await page.evaluate(() => { window.agree() })
+        await page.keyboard.press('Enter')
+
+        await expect(t.tags).toHaveText(['az', 'a'])
+    })
+
     // each row: what the edit does, its keys, and the tags left on screen
     for (const [title, keys, left] of [
         ['stays when an edit corrects it', ['b', 'Enter'], ['a', 'zzzb']],

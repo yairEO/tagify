@@ -452,6 +452,7 @@ test.describe('with `tagTextProp`, an edited text that is refused', () => {
         await expect(t.invalidTags).toHaveCount(0)
         await expect(t.tags).toHaveText(['bob'])
         expect(await saved(t)).toEqual([['1 bob'], ['1 bob']])
+        expect(await t.run(tagify => '__preInvalidData' in tagify.value[0])).toBe(false)
     })
 
     // each row: the mode, and the initial value of its field
@@ -530,6 +531,7 @@ test.describe('with `tagTextProp`, an edited text that is refused', () => {
         await expect(t.invalidTags).toHaveCount(0)
         await expect(editing(t)).toHaveCount(0)
         expect(await saved(t)).toEqual([['1 Ann'], ['1 Ann']])
+        expect(await t.run(tagify => tagify.state.editing)).toBe(false)
     })
 
     // each row: when the edit ends, the tags, which one is edited, and the keys pressed in it

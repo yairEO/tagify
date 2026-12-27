@@ -248,6 +248,91 @@ test.describe('`keepInvalidTags`', () => {
             expect(JSON.parse((await t.original.inputValue()).match(/{.*}/)[0])).toEqual(data)
         })
 
+    test('#1715 a kept duplicate that has the focus keeps it when it becomes valid', async ({ mount, page }) => {
+        const t = await mount('<input value="a,a">', el => new Tagify(el, { keepInvalidTags: true, a11y: { focusableTags: true } }))
+
+        await t.tags.first().locator(sel.tagText).dblclick()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.press('Delete')
+        await t.tags.nth(1).click()
+
+        await t.expectTags('a')
+        await expect(t.tags).toBeFocused()
+    })
+
+    // each row: the template. The reason takes no room: the × would move away from the mouse once it is gone
+    for (const [title, custom] of [['the default template', false], ['a template that shows the reason under a refused tag', true]])
+        test(`#1716 a click on the × of a kept duplicate removes it when the same click ends the edit that makes it valid, with ${title}`, async ({ mount, page }) => {
+            const t = await mount('<input value="a,a">', (el, custom) => new Tagify(el, {
+                keepInvalidTags: true,
+                templates: custom ? {
+                    tag(tagData) {
+                        const { tag, tagX, tagText } = this.settings.classNames
+
+                        return `<tag class="${tag} ${tagData.class || ''}" data-valid="${tagData.__isValid === true}">
+                            ${tagData.__isValid === true ? '' : `<b style="position:absolute; top:100%">${tagData.title}</b>`}<x class="${tagX}"></x><div><span class="${tagText}">${tagData.value}</span></div></tag>`
+                    },
+                } : {},
+            }), custom)
+
+            await t.tags.first().locator(sel.tagText).dblclick()
+            await page.keyboard.press('End')
+            await page.keyboard.type('z')
+            await t.tags.nth(1).locator(sel.tagX).click()
+
+            await t.expectTags('az')
+        })
+
+    test('a kept duplicate that becomes valid is shown as the template shows a valid tag', async ({ mount }) => {
+        const t = await mount('<input value="a,a">', el => new Tagify(el, {
+            keepInvalidTags: true,
+            templates: {
+                tag(tagData) {
+                    const { tag, tagText } = this.settings.classNames,
+                        isValid = tagData.__isValid === true
+
+                    return `<tag class="${tag} ${tagData.class || ''}" ${isValid ? 'data-valid="yes" @click="open()"' : `data-reason="${tagData.title}"`}>
+                        ${isValid ? '' : '<b>!</b>'}<span class="${tagText}">${tagData.value}</span><i>${isValid ? 'ok' : 'refused'}</i>${isValid ? '<u>new</u><s>old</s>' : ''}</tag>`
+                },
+            },
+        }))
+
+        await expect(t.invalidTags).toHaveText('!arefused')
+        const html = await t.run(tagify => {
+            const refused = tagify.getTagElms()[1]
+
+            tagify.removeTags(tagify.getTagElms()[0])
+            return new Promise(resolve => tagify.on('remove', () => resolve([
+                refused.isConnected,
+                refused.outerHTML,
+                tagify.createTagElem({ value: 'a', __isValid: true }).outerHTML,
+            ])))
+        })
+
+        expect(html[0]).toBe(true)
+        expect(html[1]).toBe(html[2])
+        await t.expectTags('a')
+    })
+
+    test('a kept duplicate that becomes valid gets the kind of element that the template gives a valid tag', async ({ mount }) => {
+        const t = await mount('<input value="a,a">', el => new Tagify(el, {
+            keepInvalidTags: true,
+            templates: {
+                tag(tagData) {
+                    const { tag, tagText } = this.settings.classNames,
+                        name = tagData.__isValid === true ? 'a' : 'span'
+
+                    return `<${name} class="${tag} ${tagData.class || ''}"><span class="${tagText}">${tagData.value}</span></${name}>`
+                },
+            },
+        }))
+
+        await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[0]) })
+
+        await t.expectTags('a')
+        expect(await t.tags.evaluate(tag => tag.nodeName)).toBe('A')
+    })
+
     // each row: how the app refuses the second tag, a duplicate of the first or not
     for (const [how, second, refuse] of [
         ['a tag', 'b', tagify => { tagify.replaceTag(tagify.getTagElms()[1], { value: 'b', __isValid: 'refused by the server' }) }],
@@ -439,6 +524,7 @@ test.describe('`keepInvalidTags`', () => {
         await t.run(tagify => { tagify.addTags('b') })
 
         await t.tag('a').dblclick()
+        await t.expectTags('a', 'b') // the start of an edit takes a tag that counts as refused out of the value
         await page.keyboard.type('c')
         await page.keyboard.press('Enter')
 
