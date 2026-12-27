@@ -17,13 +17,13 @@ The `Tab` case of `onWindowKeyDown` (`src/parts/events.js`) focuses the text of 
 
 Old and new code side by side in Chromium, Firefox and WebKit, up to five presses of Tab and of Shift+Tab, in the three modes, with and without `a11y.focusableTags`, `userInput: false` and `readonly`; from the text, the tag, the ×, the field, `<tags>` itself and after Enter; with an `<input>`, a `<button>`, an element with `contenteditable`, and nothing in the tag.
 
-- Normal and mix mode: Tab makes no difference. By reading, one was not in the comparison: in normal and mix mode, with a refused edit open in the first tag, Tab inside another tag no longer jumps to that edit.
+- Normal and mix mode: Tab goes where it went. Where it leaves the field from a ×, as in mix mode after a last tag, the focus state now ends. By reading, one was not in the comparison: in normal and mix mode, with a refused edit open in the first tag, Tab inside another tag no longer jumps to that edit.
 - Select mode with an `<input>` in the tag: stuck before, reaches the next field now.
 - Select mode with `a11y.focusableTags`: Shift+Tab was stuck on the ×, with the built-in template too. Tab from the ×, which used to skip the text, now stops on it.
 
 ## Left alone
 
-Three older faults, all also there without this change:
+Four older faults, all also there without this change:
 
 - The blur of the value's text reads the text of the whole tag, so with a `<button>` or other text in the tag, Tab into the text and on saves that text too: `Ann` becomes `Annedit`.
 - When the text was clicked, which starts an edit, Tab to the field in the tag ends the edit and replaces the tag, so the focus is lost to `<body>`. The next Tab reaches the field, and with this change the one after it leaves.
