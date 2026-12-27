@@ -219,6 +219,17 @@ When a `dropdown.sortby` function sorts the array it gets in place, opening the 
 - **WHEN** `sortby` returns the same array of `a`, `b` and `c` each time, and `dropdown.selectAll()` is called twice
 - **THEN** all three are added both times
 
+### Requirement: The typed text is not added to an array of the app
+In mix mode, when the typed text is offered as the first suggestion, Tagify SHALL leave as it was an array that the app set as `suggestedListItems` or returned from a `dropdown.sortby` function. The list SHALL offer the current text only, not the texts before it.
+
+#### Scenario: An array set when nothing matches (#1704)
+- **WHEN** the mode is `mix`, a listener of `dropdown:noMatch` sets `suggestedListItems` to an array the app keeps, which holds `default`, and `@x` and then `y` are typed
+- **THEN** the list offers `xy` and `default`, and the array still holds only `default`
+
+#### Scenario: An array returned by `sortby`
+- **WHEN** a `sortby` function returns that array each time, and the same is typed
+- **THEN** the list offers `xy` and `default`, and the array still holds only `default`
+
 ### Requirement: A suggestion picked during an edit ignores what `transformTag` returns
 When the user picks a suggestion while editing a tag, the suggestion SHALL replace the tag with the data as `transformTag` changed it, whatever that function returns (#1718).
 
