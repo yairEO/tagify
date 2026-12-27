@@ -184,7 +184,7 @@ With `a11y.focusableTags` in normal mode, Enter on a focused tag that can be edi
 - **THEN** the highlighted suggestion becomes the value, and Backspace removes it
 
 ### Requirement: The keys of a field inside a tag are for that field
-In a field of its own inside a tag (a custom template), Enter, Tab and ArrowRight SHALL choose and complete no suggestion, also when the focus moves before the `beforeKeyDown` hook answers (#1634). In mix mode Backspace, Delete and Enter there SHALL act only in that field, whatever the setting `backspace` (#1653). While the list is open, the keys that move its highlight (ArrowUp, ArrowDown, PageUp, PageDown, Home and End) SHALL act only on that field too (#1673). Tagify SHALL not prevent these keys. Escape there SHALL close the list. On the × of a tag, or a button inside it, the keys that move the highlight SHALL still do so.
+In a field of its own inside a tag (a custom template), Enter, Tab and ArrowRight SHALL choose and complete no suggestion, also when the focus moves before the `beforeKeyDown` hook answers (#1634). In mix mode Backspace, Delete and Enter there SHALL act only in that field, whatever the setting `backspace` (#1653). While the list is open, the keys that move its highlight (ArrowUp, ArrowDown, PageUp, PageDown, Home and End) SHALL act only on that field too (#1673). Tagify SHALL not prevent these keys. The same SHALL hold for a field or an editable element in the open shadow root of a web component inside a tag (#1686). Escape there SHALL close the list. On the × of a tag, or a button inside it, the keys that move the highlight SHALL still do so.
 
 #### Scenario: Enter with the list open
 - **WHEN** a field holds `a` and `b`, the tag `a` contains a `<textarea>`, that is clicked so that the list opens, and `12` and Enter are typed in it
@@ -205,6 +205,10 @@ In a field of its own inside a tag (a custom template), Enter, Tab and ArrowRigh
 #### Scenario: Escape with the list open
 - **WHEN** a field inside a tag has the focus, the list is open, and Escape is pressed
 - **THEN** the list closes, and the field keeps the focus
+
+#### Scenario: Navigation keys in a web component
+- **WHEN** the tag `a` contains a web component whose open shadow root holds an `<input type="number">` with the value `12`, that field has the focus, the list is open, and ArrowUp is pressed
+- **THEN** the field holds `13`, and the highlight of the list stays where it was
 
 ### Requirement: Leaving the field from a × ends its focus state
 In every mode, when the focus goes from the × of a tag to an element outside the field and its list, the field SHALL close its list and lose the class `tagify--focus` (#1674).
