@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
-### Requirement: Showing or adding the suggestions leaves the whitelist as it was
-Opening the list and `dropdown.selectAll()` SHALL NOT add, remove or reorder items of the whitelist, also when a `dropdown.sortby` function sorts the array it gets in place. `dropdown.selectAll()` SHALL NOT empty an array that the function returned.
+### Requirement: Sorting the suggestions leaves the whitelist as it was
+When a `dropdown.sortby` function sorts the array it gets in place, opening the list and `dropdown.selectAll()` SHALL leave the whitelist as it was. `dropdown.selectAll()` SHALL NOT empty an array that the function returned.
 
 #### Scenario: `selectAll()` with a function that sorts in place (#1701)
 - **WHEN** `duplicates` is `true`, the whitelist is `['b', 'a', 'c']`, `sortby` is `list => list.sort()`, and `dropdown.selectAll()` is called
