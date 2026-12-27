@@ -585,13 +585,24 @@ Tagify.prototype = {
         if( tagData instanceof Object && "editable" in tagData && !tagData.editable )
             return
 
+        // What the tag shows for its data. In select mode it is rendered again, since the user may have typed in the text already:
+        // Tab puts the caret there without starting an edit, and a click then starts it
+        const originalHTML = tagElm.cloneNode(true),
+            originalTextElm = isSelectMode ? this.getTagTextNode(this.createTagElem({...tagData})) : editableElm,
+            getText = elm => this.input.normalize.call(this, elm, { trim: true }), // as the end of the edit reads it, without an app's icon
+            originalText = getText(originalTextElm)
+
+        // The tag to go back to must not hold that typed text: when the user types `Annx` over `Ann`, clicks it and deletes the `x`,
+        // `Annx` would come back (#1707)
+        if( getText(editableElm) != originalText )
+            this.getTagTextNode(originalHTML).innerHTML = originalTextElm.innerHTML
+
         // cache the original data, on the DOM node, before any modification ocurs, for possible revert
         tagData = getSetTagData(tagElm, {
             __originalData: extend({}, tagData),
-            __originalHTML: tagElm.cloneNode(true),
-            // the text the tag shows for its data. The tag of `addEmptyTag()` counts as empty: a text its template shows is still to be saved.
-            // In select mode it is rendered again, since the user can type in the text before the edit starts (focus by Tab, then a click)
-            __originalText: tagData.value === '' ? '' : this.input.normalize.call(this, isSelectMode ? this.getTagTextNode(this.createTagElem({...tagData})) : editableElm, { trim: true })
+            __originalHTML: originalHTML,
+            // the tag of `addEmptyTag()` counts as empty: a text its template shows is still to be saved
+            __originalText: tagData.value === '' ? '' : originalText
         })
         // re-set the tagify custom-prop on the clones element (because cloning removed it)
         getSetTagData(tagData.__originalHTML, tagData.__originalData)
