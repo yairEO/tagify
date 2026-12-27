@@ -514,6 +514,29 @@ test.describe('text typed over the selected value, which Chromium blurs while it
     })
 })
 
+test.describe('#1674 Tab goes on from where the focus is in the value', () => {
+    // each row: what is in the tag, the settings, and what Tab, then Shift+Tab, stop on between the fields before and after Tagify
+    for (const [title, field, settings, stops, stopsBack] of [
+        ['a field in the tag', '<input class="field">', {}, [sel.tagText, '.field'], ['.field', sel.tagText]],
+        ['`a11y.focusableTags`', '', { a11y: { focusableTags: true } }, [sel.tag], [sel.tagText, sel.tagX, sel.tag]],
+    ])
+        test(`with ${title}, and Shift+Tab gets back out of the field`, async ({ mount, page }) => {
+            const t = await mount('<input value="a"><input id="next">', select, settings)
+
+            await page.evaluate(() => document.body.insertAdjacentHTML('afterbegin', '<input id="previous">'))
+            await t.tags.evaluate((tag, field) => tag.insertAdjacentHTML('beforeend', field), field)
+            await page.locator('#previous').focus()
+
+            for (const [key, elements] of [['Tab', [...stops, '#next']], ['Shift+Tab', [...stopsBack, '#previous']]])
+                for (const element of elements) {
+                    await page.keyboard.press(key)
+                    await expect(page.locator(element)).toBeFocused()
+                }
+
+            await t.expectTags('a')
+        })
+})
+
 test('Shift+Tab from a field in the header of the list goes to the field before Tagify, and closes the list', async ({ mount, page }) => {
     const t = await mount('<input value="Ann">', el => new Tagify(el, {
         mode: 'select',

@@ -446,7 +446,10 @@ export default {
                 }
 
                 case 'Tab': {
-                    tagText?.focus();
+                    // the browser goes on from the text. Not from another element in the tag, nor back from the tag itself:
+                    // the focus would return to the same place (#1674)
+                    if( !isBelong || !e.shiftKey && isNodeTag.call(this, focusedElm) )
+                        tagText?.focus();
                     break;
                 }
             }
