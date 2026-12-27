@@ -957,7 +957,7 @@ test('with `userInput: false`, nothing can be typed, and an item can still be ch
     await page.keyboard.type('x')
 
     await t.expectTags('a')
-    await expect(t.scope.locator('[contenteditable="true"]')).toHaveCount(0)
+    await expect(t.scope.locator('[contenteditable]:not([contenteditable="false"])')).toHaveCount(0)
 
     await t.suggestion('b').click()
     await t.expectTags('b')
@@ -1596,13 +1596,15 @@ test('#1700 with `tagTextProp`, text typed over a value that lacks that property
 })
 
 test.describe('#1707 text typed over the selected value before a click on it starts the edit', () => {
-    // creates the field with the value `Ann`, types `x` at its end and clicks the text
-    const typeThenClick = async (mount, page) => {
+    const typeX = page => page.keyboard.type('x')
+
+    // creates the field with the value `Ann`, puts `x` at its end and clicks the text
+    const typeThenClick = async (mount, page, putX = typeX) => {
         const t = await mount('<input value="Ann"><input id="outside">', el => new Tagify(el, { mode: 'select' }))
 
         await valueText(t).focus()
         await caretAtEndOfValue(t)
-        await page.keyboard.type('x')
+        await putX(page)
         await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
         await valueText(t).click()
         await expect(t.scope.locator(sel.tagEditing)).toHaveText('Annx')
@@ -1610,10 +1612,17 @@ test.describe('#1707 text typed over the selected value before a click on it sta
         return t
     }
 
-    // each row: how the user takes the text back, and the key for it
-    for (const [title, key] of [['is deleted', 'Backspace'], ['is dropped with Escape', 'Escape']])
+    // each row: how the user takes the text back, the key for it, and how the text got there
+    const cases = [
+        ['is deleted', 'Backspace'],
+        ['is dropped with Escape', 'Escape'],
+        // as a paste or a drop of formatted text inserts it. Ctrl+B makes no bold text in Playwright's Firefox
+        ['is deleted, when it was inserted as bold text (#1717)', 'Backspace', page => page.evaluate(() => document.execCommand('insertHTML', false, '<b>x</b>'))],
+    ]
+
+    for (const [title, key, putX] of cases)
         test(`does not come back once it ${title}, and the next click does not save it`, async ({ mount, page }) => {
-            const t = await typeThenClick(mount, page)
+            const t = await typeThenClick(mount, page, putX)
 
             await page.keyboard.press(key)
             await page.locator('#outside').click()
@@ -1625,6 +1634,78 @@ test.describe('#1707 text typed over the selected value before a click on it sta
             await t.expectTags('Ann')
             expect(await t.events('add', 'change')).toEqual([])
         })
+})
+
+test.describe('#1711 a selected value with `editable: false`', () => {
+    const FIELD = `<input id="before"><input class="field" value='[{"value":"Ann","editable":false}]'><input id="outside">`
+    const people = (_, wasLocked) => {
+        const field = document.querySelector('.field')
+
+        field.toggleAttribute('readonly', !!wasLocked)
+
+        const tagify = new Tagify(field, { mode: 'select', whitelist: ['Ann', 'Bob'] })
+
+        if (wasLocked) tagify.setReadonly(false)
+
+        return tagify
+    }
+
+    // each row: how the user gets to the text, and whether the field was created read-only and unlocked later
+    for (const [title, how, wasLocked] of [['a click', 'click'], ['Tab', 'Tab'], ['Tab, once a read-only field is unlocked', 'Tab', true]])
+        test(`cannot be typed in after ${title}`, async ({ mount, page }) => {
+            const t = await mount(FIELD, people, wasLocked)
+
+            if (how == 'Tab') {
+                await page.locator('#before').focus()
+                await page.keyboard.press('Tab')
+            }
+            else await valueText(t).click()
+
+            await expect(valueText(t)).toBeFocused()
+            await t.listReady()
+            await page.keyboard.press('Escape') // Backspace in the open list removes the whole value
+            await expect(t.dropdown).toHaveCount(0)
+            await caretAtEndOfValue(t)
+            for (const key of ['Backspace', 'x', 'Enter']) await page.keyboard.press(key)
+            expect(await valueText(t).textContent()).toBe('Ann')
+            await page.locator('#outside').click()
+
+            await expect(t.original).toHaveValue('[{"value":"Ann","editable":false}]')
+            expect(await t.events('add', 'change', 'remove')).toEqual([])
+        })
+
+    test('keeps from the browser the keys that would scroll the page, or go back a page', async ({ mount, page }) => {
+        const t = await mount(FIELD, people)
+
+        await valueText(t).click()
+        await t.listReady()
+        await page.keyboard.press('Escape')
+        await expect(t.dropdown).toHaveCount(0)
+        // the browser scrolls after the key: what it was told is read instead
+        await page.evaluate(() => {
+            window.prevented = []
+            window.addEventListener('keydown', e => window.prevented.push(e.key, e.defaultPrevented))
+        })
+        await expect.poll(() => t.run(tagify => !tagify.state.dropdown.visible)).toBe(true) // or ArrowDown opens no list
+        const keys = [' ', 'Backspace', 'Home', 'End', 'ArrowUp', 'ArrowDown']
+        for (const key of keys) await page.keyboard.press(key)
+
+        expect(await page.evaluate(() => window.prevented)).toEqual(keys.flatMap(key => [key, true]))
+        await expect(t.suggestions).toHaveCount(2)
+    })
+
+    test('can still be replaced from the list with the keyboard', async ({ mount, page }) => {
+        const t = await mount(FIELD, people)
+
+        await page.locator('#before').focus()
+        await page.keyboard.press('Tab')
+        await t.listReady()
+        await page.keyboard.press('ArrowUp')
+        await expect(t.suggestion('Bob')).toHaveClass(active)
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('Bob')
+    })
 })
 
 test('an icon that the app put next to the text of the value, with a text of its own, stays after a click with nothing typed', async ({ mount, page }) => {

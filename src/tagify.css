@@ -106,7 +106,7 @@
     max-width     : 100%; /* a tag that does not fit is cut, instead of the field growing out of its container */
     transition    : .1s, max-width 0s;
 
-    &:has([contenteditable='true']) {
+    &:has([contenteditable='true'], [contenteditable='plaintext-only']) {
         cursor: text;
     }
 

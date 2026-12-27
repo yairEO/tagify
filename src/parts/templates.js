@@ -34,6 +34,12 @@ export default {
     },
 
     tag(tagData, {settings: _s}){
+        // the text of a select-mode value can be typed in, as plain text: bold text would escape the edit (#1717).
+        // A value with `editable: false` cannot (#1711), but its text still takes the focus, or no key would open the list
+        const textAttrs = _s.mode !== 'select' || !_s.userInput ? ''
+            : tagData.editable === false ? "contenteditable='false' tabindex='0'"
+            : "contenteditable='plaintext-only'"
+
         return `<tag title="${(tagData.title || tagData.value)}"
                     contenteditable='false'
                     tabIndex="${_s.a11y.focusableTags ? 0 : -1}"
@@ -41,7 +47,7 @@ export default {
                     ${this.getAttributes(tagData)}>
             <x title='' tabIndex="${_s.a11y.focusableTags ? 0 : -1}" class="${_s.classNames.tagX}" role='button' aria-label='remove tag'></x>
             <div>
-                <span ${_s.mode === 'select' && _s.userInput ? "contenteditable='true'" : ''} autocapitalize="false" autocorrect="off" spellcheck='false' class="${_s.classNames.tagText}">${tagData[_s.tagTextProp] || tagData.value}</span>
+                <span ${textAttrs} autocapitalize="false" autocorrect="off" spellcheck='false' class="${_s.classNames.tagText}">${tagData[_s.tagTextProp] || tagData.value}</span>
             </div>
         </tag>`
     },

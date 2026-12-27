@@ -217,7 +217,7 @@ test('#1450 a double-click puts only that tag in edit mode, with the focus in it
     await t.tag('a').dblclick()
 
     await expect(t.tag('a')).toHaveClass(hasClass(sel.tagEditing))
-    await expect(t.tag('a').locator(sel.tagText)).toHaveAttribute('contenteditable', 'true')
+    await expect(t.tag('a').locator(sel.tagText)).toHaveAttribute('contenteditable', 'plaintext-only')
     await expect(t.tag('a').locator(sel.tagText)).toBeFocused()
     await expect(t.tag('b')).not.toHaveClass(hasClass(sel.tagEditing))
     expect(await t.events('edit:start')).toHaveLength(1)
@@ -230,7 +230,7 @@ for (const editTags of [1, { clicks: 1 }])
         await t.tag('a').click()
 
         await expect(t.tag('a')).toHaveClass(hasClass(sel.tagEditing))
-        await expect(t.tag('a').locator(sel.tagText)).toHaveAttribute('contenteditable', 'true')
+        await expect(t.tag('a').locator(sel.tagText)).toHaveAttribute('contenteditable', 'plaintext-only')
         await expect(t.tag('a').locator(sel.tagText)).toBeFocused()
         expect(await t.events('edit:start')).toHaveLength(1)
     })
@@ -242,9 +242,24 @@ test('#381 with `editTags: false` neither a double-click nor a click edits a tag
     await t.tag('a').click()
 
     await expect(editing(t)).toHaveCount(0)
-    await expect(t.tags.locator(sel.tagText + '[contenteditable="true"]')).toHaveCount(0)
+    await expect(t.tags.locator(sel.tagText + '[contenteditable]')).toHaveCount(0)
     expect(await t.events('edit:start')).toEqual([])
 })
+
+// Ctrl+B makes no bold text in Playwright's Firefox, so there this passes without the fix too
+for (const mode of [undefined, 'select'])
+    test(`#1717 text typed after Ctrl+B in an edit is saved, in ${mode ?? 'normal'} mode`, async ({ mount, page }) => {
+        const t = await mount('<input value="Ann">', (el, mode) => new Tagify(el, { mode, editTags: 1 }), mode)
+
+        await t.tag('Ann').locator(sel.tagText).click()
+        await expect(editing(t)).toHaveCount(1)
+        await page.keyboard.press('End')
+        await page.keyboard.press('ControlOrMeta+b')
+        await page.keyboard.type('x')
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('Annx')
+    })
 
 test('a tag with `editable: false` cannot be edited, and the other tags still can', async ({ mount }) => {
     const t = await mount(`<input value='[{"value":"foo","editable":false},{"value":"bar"}]'>`)
