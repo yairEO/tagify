@@ -373,8 +373,8 @@ export default {
 
             if( !this.state.hasFocus && (!isBelong || isReadyOnlyTag) || isInputNode || isInOtherField ) return;
 
-            // the text of a select-mode value with `editable: false` has the focus but takes no key: with these the browser would
-            // scroll the page, or go back a page
+            // the text of a select-mode value with `editable: false` or `readonly: true` has the focus but takes no key: with these
+            // the browser would scroll the page, or go back a page
             if( _s.mode == 'select' && focusedElm === tagText && tagText.contentEditable == 'false' && [' ', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Backspace'].includes(e.key) )
                 e.preventDefault()
 
@@ -676,7 +676,7 @@ export default {
                                     if( _s.backspace === true )
                                         tagBefore && this.removeTags(tagBefore)
                                     else if( _s.backspace == 'edit' )
-                                        tagBefore && setTimeout(() => this.editTag(tagBefore), 0) // timeout reason: when edited tag gets focused and the caret is placed at the end, the last character gets deletec (because of backspace)
+                                        tagBefore && !tagBefore.hasAttribute('readonly') && setTimeout(() => this.editTag(tagBefore), 0) // timeout reason: when edited tag gets focused and the caret is placed at the end, the last character gets deletec (because of backspace)
                                 }
                             }
                             break;

@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, isAllowed, fixCaretBetweenTags, getTransitionDuration, splitMixText, logger } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, isAllowed, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -1261,7 +1261,7 @@ Tagify.prototype = {
         if( this.settings.mode == 'select' )
             this.getTagElms().forEach(tagElm => {
                 var textElm = this.getTagTextNode(tagElm),
-                    isLockedValue = getSetTagData(tagElm)?.editable === false
+                    isLockedValue = isTextLocked(getSetTagData(tagElm))
 
                 if( !textElm ) return
 
