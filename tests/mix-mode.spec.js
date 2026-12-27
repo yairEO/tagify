@@ -3316,7 +3316,7 @@ test.describe('undo and redo', () => {
 
     // text pasted in an editable element stands in a <span> of its own in Chromium
     for (const html of ['<input class="qty">', '<div class="qty" contenteditable></div>'])
-        test(`#1679 text cut and pasted in ${html} of a web component inside a tag stays there, and undo changes only that text`, async ({ mount, page }) => {
+        test(`#1679 text cut and pasted in ${html} of a web component inside a tag stays there, and undo and redo change only that text`, async ({ mount, page }) => {
             const t = await mountWithField(mount, page, '<b class="qty">b</b>'), qty = t.tags.locator('x-field .qty'),
                 content = () => qty.evaluate(field => field.value ?? field.textContent)
 
@@ -3333,6 +3333,10 @@ test.describe('undo and redo', () => {
             await expect(t.original).toHaveValue(UNCHANGED)
             expect(await t.events('paste')).toEqual([])
 
+            await page.keyboard.press(UNDO)
+            await expect.poll(content).toBe('')
+            await page.keyboard.press(REDO[0].key)
+            await expect.poll(content).toBe('12')
             await page.keyboard.press(UNDO)
             await expect.poll(content).toBe('')
             for (let i = 0; i < 5; i++) await page.keyboard.press(UNDO)
