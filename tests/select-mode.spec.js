@@ -1570,6 +1570,31 @@ test.describe('a refused value with `createInvalidTags: false`', () => {
     })
 })
 
+test('#1700 with `tagTextProp`, text typed over a value that lacks that property is saved as the focus leaves', async ({ mount, page }) => {
+    const t = await mount(`<input value='[{"value":"Ann","id":7}]'><input id="outside">`, el => new Tagify(el, { mode: 'select', tagTextProp: 'name' }))
+
+    await valueText(t).click()
+    await caretAtEndOfValue(t)
+    await page.keyboard.type('x')
+    await page.locator('#outside').click()
+
+    await expect(t.original).toHaveValue('[{"value":"Ann","id":7,"name":"Annx"}]')
+    await expect(t.tags).toHaveText(['Annx'])
+})
+
+test('#1700 with `tagTextProp`, text typed over a value that lacks that property, before a click on it, is saved', async ({ mount, page }) => {
+    const t = await mount(`<input value='[{"value":"Ann","id":7}]'><input id="outside">`, el => new Tagify(el, { mode: 'select', tagTextProp: 'name' }))
+
+    await valueText(t).focus()
+    await caretAtEndOfValue(t)
+    await page.keyboard.type('x')
+    await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
+    await valueText(t).click()
+    await page.locator('#outside').click()
+
+    await expect(t.original).toHaveValue('[{"value":"Ann","id":7,"name":"Annx"}]')
+})
+
 test.describe('text typed over the selected value and refused', () => {
     const people = (el, settings) => new Tagify(el, { mode: 'select', tagTextProp: 'name', whitelist: [{ value: '1', name: 'Ann' }, { value: '2', name: 'Bob' }], blacklist: ['Annz'], ...settings })
     const typeAtEnd = async (t, text) => {
