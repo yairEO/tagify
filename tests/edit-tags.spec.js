@@ -556,6 +556,117 @@ test.describe('with `tagTextProp`, an edited text that is refused', () => {
             await t.expectTags('b')
         })
 
+    // each row: the text typed in the input, which is refused, the settings, the text it is corrected to, and the tag in the field after that
+    for (const [why, refused, settings, corrected, saved] of [
+        ['blacklisted', 'foo', { blacklist: ['foo'] }, 'Cid', { name: 'Cid', value: 'Cid' }],
+        ['not in the whitelist, and the new text is', 'foo', { enforceWhitelist: true }, 'Bob', { name: 'Bob', value: '2' }],
+    ])
+        test(`#1709 a typed tag that is ${why}, is allowed once its text is corrected, and the correction is its \`value\` too`, async ({ mount, page }) => {
+            const t = await mount('<input>', names, { keepInvalidTags: true, dropdown: { enabled: false }, ...settings })
+
+            await t.input.pressSequentially(refused)
+            await page.keyboard.press('Enter')
+            await expect(t.invalidTags).toHaveText([refused])
+
+            await retype(t, refused, corrected)
+            await page.keyboard.press('Enter')
+
+            await expect(editing(t)).toHaveCount(0)
+            await expect(t.invalidTags).toHaveCount(0)
+            await expect(t.tags).toHaveText([corrected])
+            expect(JSON.parse(await t.original.inputValue())).toEqual([saved])
+        })
+
+    test('#1709 a typed tag corrected to a whitelist item that is refused too, and then to another text, does not keep the `value` of that item', async ({ mount, page }) => {
+        const t = await mount('<input>', names, { keepInvalidTags: true, blacklist: ['foo', 'Bob'], dropdown: { enabled: false }, editTags: { keepInvalid: false } })
+
+        await t.input.pressSequentially('foo')
+        await page.keyboard.press('Enter')
+        for (const [text, corrected] of [['foo', 'Bob'], ['Bob', 'Cid']]) {
+            await retype(t, text, corrected)
+            await page.keyboard.press('Enter')
+            await expect(editing(t)).toHaveCount(0)
+        }
+
+        await expect(t.invalidTags).toHaveCount(0)
+        await expect(t.original).toHaveValue('[{"name":"Cid","value":"Cid"}]')
+    })
+
+    test('#1709 a typed tag whose `value` is changed by `transformTag` can be corrected after a refused edit', async ({ mount, page }) => {
+        const t = await mount('<input>', el => new Tagify(el, {
+            tagTextProp: 'name', keepInvalidTags: true, blacklist: ['foo', 'bar'], editTags: { keepInvalid: false }, transformTag: tagData => { tagData.value = tagData.value.toLowerCase() },
+        }))
+
+        await t.input.pressSequentially('foo')
+        await page.keyboard.press('Enter')
+        for (const [text, corrected] of [['foo', 'Bar'], ['Bar', 'Cid']]) {
+            await retype(t, text, corrected)
+            await page.keyboard.press('Enter')
+            await expect(editing(t)).toHaveCount(0)
+        }
+
+        await expect(t.invalidTags).toHaveCount(0)
+        await expect(t.original).toHaveValue('[{"name":"Cid","value":"cid"}]')
+    })
+
+    // each row: what the app refuses, the texts the refused "foo" is edited to, and the tag in the field after that
+    for (const [when, refused, texts, saved] of [
+        ['before the tag was ever allowed, the correction to another text does not keep the `value` of the whitelist item', 'Bob', ['Bob', 'Cid'], { name: 'Cid', value: 'Cid' }],
+        ['after the tag was allowed, an edit keeps its `value`', 'later', ['bar', 'Bob', 'Bobby'], { name: 'Bobby', value: '2' }],
+        ['and gives the tag an id, an edit keeps that id', 'id', ['bar', 'Dan'], { name: 'Dan', value: '17' }],
+    ])
+        test(`#1709 when the app refuses a tag ${when}`, async ({ mount, page }) => {
+            const t = await mount('<input>', (el, refused) => {
+                const tagify = new Tagify(el, {
+                    tagTextProp: 'name', keepInvalidTags: true, blacklist: ['foo', 'bar'], whitelist: [{ value: '2', name: 'Bob' }], dropdown: { enabled: false }, editTags: { keepInvalid: false },
+                })
+
+                tagify.on('edit:beforeUpdate', ({ detail: { data } }) => { if (data.name == refused) data.__isValid = 'taken' })
+                return tagify
+            }, refused)
+
+            await t.input.pressSequentially('foo')
+            await page.keyboard.press('Enter')
+            for (const text of texts) {
+                await retype(t, await t.tags.innerText(), text)
+                await page.keyboard.press('Enter')
+                await expect(editing(t)).toHaveCount(0)
+
+                // an answer of the server that comes after the edit
+                if (text == { later: 'Bob', id: 'bar' }[refused])
+                    await t.run((tagify, id) => {
+                        const tagElm = tagify.getTagElms()[0]
+
+                        tagify.replaceTag(tagElm, { ...tagElm.__tagifyTagData, ...id, __isValid: 'taken' })
+                    }, refused == 'id' && { value: '17' })
+            }
+
+            await expect(t.invalidTags).toHaveCount(0)
+            expect(JSON.parse(await t.original.inputValue())).toEqual([saved])
+        })
+
+    // each row: the tag, the texts it is edited to, and the tag in the field after that
+    for (const [what, tag, texts, saved] of [
+        ['an allowed tag', { value: 'Ann', name: 'Ann' }, ['Anna'], { value: 'Ann', name: 'Anna' }],
+        ['a refused tag that shows another text', { value: '9', name: 'foo' }, ['Cid'], { value: '9', name: 'Cid' }],
+        ['a refused tag without the text property', { value: '9' }, ['Cid'], { value: '9', name: 'Cid' }],
+        ['an allowed tag, also after a refused edit to its `value`', { value: '9', name: 'Ann' }, ['9', 'Cid'], { value: '9', name: 'Cid' }],
+    ])
+        test(`#1709 an edit leaves the \`value\` of ${what} as it is`, async ({ mount, page }) => {
+            const t = await mount(`<input value='${JSON.stringify([tag])}'>`, el => new Tagify(el, {
+                tagTextProp: 'name', keepInvalidTags: true, editTags: { keepInvalid: false }, validate: ({ name }) => !!name && !['foo', '9'].includes(name),
+            }))
+
+            for (const text of texts) {
+                await retype(t, await t.tags.innerText(), text)
+                await page.keyboard.press('Enter')
+                await expect(editing(t)).toHaveCount(0)
+            }
+
+            await expect(t.invalidTags).toHaveCount(0)
+            expect(JSON.parse(await t.original.inputValue())).toEqual([saved])
+        })
+
     test('#1624 is not looked for in a duplicate that was refused when it was added: it becomes valid by its `value`', async ({ mount }) => {
         const t = await mount('<input>', names, { keepInvalidTags: true, pattern: '^[0-9]$' })
 

@@ -1357,6 +1357,7 @@ export default {
                         : focusTarget != this.DOM.scope || (_s.focusable && _s.mode != 'mix' && _s.mode != 'select'))
                     && focusTarget,
                 hasMaxTags,
+                isTextValue,
                 newTagData;
 
             if( !textValue ){
@@ -1378,12 +1379,16 @@ export default {
             // only if the tag was already valid before editing, ignore this check (see a few lines below)
             hasMaxTags = this.hasMaxTags()
 
+            // With `tagTextProp` an edit changes the text and leaves the `value`, which may be an id. But a refused "foo" that the user typed
+            // has "foo" as its `value` too, and would be refused for it whatever the new text is (#1709). The tag of `addEmptyTag()` has none
+            isTextValue = originalData.value === '' || (!isAllowed(originalData) && originalData.value === (originalData.__textValue ?? originalData[_s.tagTextProp]))
+
             newTagData = extend(
                 {},
                 originalData,
                 {
-                    // the tag of `addEmptyTag()` has an empty `value`, which would be refused: it gets that of the whitelist item, or the text
-                    ...(originalData.value === '' && { value: this.getWhitelistItem(this.trim(textValue), _s.tagTextProp)?.value ?? this.trim(textValue) }),
+                    // the whitelist item with this text gives its `value`, or else the text is the `value`
+                    ...(isTextValue && { value: this.getWhitelistItem(this.trim(textValue), _s.tagTextProp)?.value ?? this.trim(textValue) }),
                     [_s.tagTextProp]: this.trim(textValue),
                     __isValid: isValid
                 }
@@ -1391,6 +1396,10 @@ export default {
 
             // pass through optional transformer defined in settings
             _s.transformTag.call(this, newTagData, originalData)
+
+            // for the next edit, if this one is refused: the `value` that came from the text, which may now be that of a whitelist item.
+            // `false`: it did not come from the text, and stays
+            newTagData.__textValue = isTextValue && newTagData.value
 
             // MUST re-validate after tag transformation
             // -- Scenarios: --
