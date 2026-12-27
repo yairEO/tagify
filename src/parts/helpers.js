@@ -104,11 +104,11 @@ export function escapeHTML( s ){
 }
 
 /**
- * Checks if an argument is a javascript Object
+ * Checks if an argument is a javascript Object. No function is one, `async` and generator functions included
  */
 export function isObject(obj) {
     var type = Object.prototype.toString.call(obj).split(' ')[1].slice(0, -1);
-    return obj === Object(obj) && type != 'Array' && type != 'Function' && type != 'RegExp' && type != 'HTMLUnknownElement';
+    return obj === Object(obj) && typeof obj != 'function' && type != 'Array' && type != 'RegExp' && type != 'HTMLUnknownElement';
 }
 
 /**

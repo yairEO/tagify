@@ -177,6 +177,8 @@ test('isObject() is true for objects other than arrays, functions, regular expre
         ['document.createElement("tags")', false],
         ['[]', false],
         ['() => {}', false],
+        ['async () => {}', false],
+        ['function*(){}', false],
         ['/a/', false],
         ['null', false],
         ['undefined', false],
