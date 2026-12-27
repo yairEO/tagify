@@ -153,6 +153,29 @@ When a user edits a tag, the edit SHALL be refused when its text or, with `tagTe
 - **WHEN** with `tagTextProp: 'name'`, `transformTag` derives the `value` from the name, and a tag is edited to the name of another
 - **THEN** `invalid` fires with "already exists", and both tags keep their data
 
+### Requirement: A tag that the app refused stays refused
+With `keepInvalidTags`, a tag that the app refused, by `__isValid` set to a reason through `replaceTag()` or in a listener of `edit:beforeUpdate`, SHALL stay refused with that reason, and out of `tagify.value` and the original field of normal mode, when other tags are removed or edited. It SHALL be checked by Tagify's own rules again once its text is edited, and SHALL become valid when `replaceTag()` is called with `__isValid: true`.
+
+#### Scenario: Another tag is removed (#1683)
+- **WHEN** a field with `keepInvalidTags: true` holds `a` and `b`, the app refuses `b` through `replaceTag()`, and the × of `a` is clicked
+- **THEN** `b` is still refused, with the app's reason as its title, and the original field is empty
+
+#### Scenario: A duplicate that the app refused too
+- **WHEN** the app refuses a kept duplicate through `replaceTag()`, and the tag it duplicates is removed
+- **THEN** the duplicate is still refused, with the app's reason
+
+#### Scenario: Refused at the end of an edit
+- **WHEN** a listener of `edit:beforeUpdate` sets `__isValid` to a reason
+- **THEN** the edited tag is refused with that reason
+
+#### Scenario: Another tag removed during its edit
+- **WHEN** text is typed in a tag that the app refused, another tag is removed, and Escape is pressed
+- **THEN** the tag has its text from before the edit, and is still refused with the app's reason
+
+#### Scenario: Edited to another text
+- **WHEN** a tag that the app refused is edited to a text that Tagify refuses as a duplicate, and the tag it duplicates is then edited
+- **THEN** the tag is valid
+
 ### Requirement: A refused tag that becomes valid keeps its data
 With `keepInvalidTags`, a refused tag that becomes valid SHALL keep all its data: its `value`, its text, its `class` and `title`, and every other property, in `tagify.value`, in the original field and on screen. While it is refused, its marks SHALL be on its element only and SHALL not change its data. A typed edit SHALL keep every property it does not change. A refused tag that becomes valid while it is being edited SHALL get its data from before the edit.
 
@@ -161,7 +184,7 @@ With `keepInvalidTags`, a refused tag that becomes valid SHALL keep all its data
 - **THEN** the second tag is valid, shows `Ann`, has the class `vip` and the title `The boss`, and the original field holds all its data
 
 #### Scenario: A tag refused through `replaceTag()`
-- **WHEN** `replaceTag()` is called with the data of a tag and `__isValid` set to a reason, and another tag is then removed
+- **WHEN** `replaceTag()` is called with the data of a tag and `__isValid` set to a reason, and then again with `__isValid: true`
 - **THEN** the tag first has the reason as its title, then is valid with its own `class` and `title`
 
 #### Scenario: A duplicate corrected by an edit
