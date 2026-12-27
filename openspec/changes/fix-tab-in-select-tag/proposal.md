@@ -26,6 +26,7 @@ None.
 ### Modified Capabilities
 
 - `select-mode`: Tab inside the tag of the value.
+- `keyboard-and-focus`: leaving the field from a ×.
 
 ## Impact
 
