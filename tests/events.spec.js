@@ -708,6 +708,18 @@ test('a "dblclick" function in the `callbacks` setting is called', async ({ moun
     await expect.poll(() => page.evaluate(() => window.calls)).toEqual({ callback: 1, on: 1 })
 })
 
+test('#1446 #1448 an `async` function in the `callbacks` setting is called', async ({ mount, page }) => {
+    const t = await mount('<input>', el => {
+        window.added = []
+
+        return new Tagify(el, { callbacks: { add: async event => { window.added.push(event.detail.data.value) } } })
+    })
+
+    await t.run(tagify => { tagify.addTags('a') })
+
+    await expect.poll(() => page.evaluate(() => window.added)).toEqual(['a'])
+})
+
 test('every event name works as a `callbacks` function, exactly like a listener added with on()', async ({ mount, page }) => {
     const t = await mount('<input value="a">', el => {
         const names = Tagify.prototype.customEventsList

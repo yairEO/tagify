@@ -1249,6 +1249,7 @@ var tagify = new Tagify(input,{
 ```
 </details>
 
+A hook returns a promise, or is an `async` function. An `async` hook *rejects* by throwing: in `beforeRemoveTag`, returning `false` does not keep the tag.
 
 Name                   | Parameters                                  | Info
 ---------------------- | ------------------------------------------- | --------------------------------------------------------------------------

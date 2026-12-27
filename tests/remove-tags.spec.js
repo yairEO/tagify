@@ -310,6 +310,24 @@ test.describe('the `beforeRemoveTag` hook', () => {
             expect(await t.events('remove')).toEqual([])
         })
 
+    test('#1714 that is an `async` function and throws keeps the tag, and the error is logged', async ({ mount }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, {
+            hooks: { beforeRemoveTag: async () => { throw new TypeError('bug in the hook') } },
+        }))
+
+        expect(await t.run(async tagify => {
+            const { warn } = console
+            const warnings = []
+
+            console.warn = (prefix, text, error) => warnings.push(error.message)
+            try { await tagify.removeTags('a') }
+            finally { console.warn = warn }
+            return warnings
+        })).toEqual(['bug in the hook'])
+        await t.expectTags('a', 'b')
+        expect(await t.events('remove')).toEqual([])
+    })
+
     for (const outcome of ['reject', 'resolve'])
         test(`#418 the tag stays while the promise of the hook is pending, and after it is settled with ${outcome}`, async ({ mount, page }) => {
             const t = await mount('<input value="a, b">', el => new Tagify(el, {

@@ -923,6 +923,48 @@ test('#550 the hooks `beforeRemoveTag` and `suggestionClick` get the tags, the e
     })
 })
 
+test('#1714 every hook can be an `async` function', async ({ mount, page }) => {
+    const t = await mount('<input>', el => {
+        window.asked = {}
+
+        const answerLater = (name, answer) => async (...args) => {
+            window.asked[name] = true
+            await new Promise(resolve => setTimeout(resolve))
+            return answer?.(...args)
+        }
+
+        return new Tagify(el, {
+            whitelist: ['b'],
+            dropdown: { enabled: 0 },
+            hooks: {
+                beforeKeyDown: answerLater('beforeKeyDown'),
+                beforePaste: answerLater('beforePaste', (event, { pastedText }) => pastedText.toUpperCase()),
+                suggestionClick: answerLater('suggestionClick'),
+                beforeRemoveTag: answerLater('beforeRemoveTag'),
+            },
+        })
+    })
+
+    await t.paste('a')
+    await t.expectTags('A')
+
+    await t.run(tagify => { tagify.dropdown.show() })
+    await t.listReady()
+    await t.suggestion('b').click()
+    await t.expectTags('A', 'b')
+    // Enter adds nothing while the list closes after a choice
+    await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible || tagify.state.actions.selectOption)).toBeFalsy()
+
+    await t.type('c')
+    await t.press('Enter')
+    await t.expectTags('A', 'b', 'c')
+
+    await t.tag('A').locator(sel.tagX).click()
+    await t.expectTags('b', 'c')
+
+    expect(await page.evaluate(() => window.asked)).toEqual({ beforeKeyDown: true, beforePaste: true, suggestionClick: true, beforeRemoveTag: true })
+})
+
 test.describe('the constructor', () => {
     test('on a field that is Tagify already, returns that instance and warns once', async ({ mount, page }) => {
         const t = await mount('<input value="a">')
