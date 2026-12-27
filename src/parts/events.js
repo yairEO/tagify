@@ -814,6 +814,12 @@ export default {
         onBeforeInput(e){
             if( isFormFieldInTag.call(this, e.target) ) return
 
+            // A mix field always ends with a <br>, except one created empty, until its first text. If the <br> came only after
+            // that text (`onInputDOMChange`), the undo below would take it for a change by Tagify, and stop (#1739).
+            // Not for Delete in an empty field: a <br> there hides the placeholder
+            if( this.settings.mode == 'mix' && !this.DOM.input.hasChildNodes() && /^insert/.test(e.inputType) )
+                this.DOM.input.appendChild(document.createElement('br'))
+
             var history = this.state.history,
                 content = historyContent(this.DOM.input);
 
