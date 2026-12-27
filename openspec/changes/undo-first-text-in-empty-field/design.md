@@ -27,7 +27,7 @@ Then random sequences of typing, deleting, Enter, tags, undo and redo, starting 
 
 - After the undo the original field holds a line break, not an empty string, as it does today after the text is deleted with Backspace. The field counts as empty.
 - In Chromium and Firefox, text inserted by a program with `document.execCommand('insertText')` as the first text still cannot be undone: no `beforeinput` fires for it.
-- When a program cancels `beforeinput` for the first text, the `<br>` stays in the empty field.
+- When a program cancels `beforeinput` for the first text, the `<br>` stays in the empty field. The placeholder is then hidden until the blur, and an `update()` would save a line break. New with this change. `defaultPrevented` does not tell: a program's listener runs after Tagify's, so a clean-up would need a timer. No text is lost.
 
 ## Not verified
 
