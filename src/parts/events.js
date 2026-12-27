@@ -7,10 +7,13 @@ function historyContent(input){
     return [...input.childNodes].map(node => node.nodeType == 3 ? node.data : node.nodeName + ':' + node.textContent).join('\n')
 }
 
-// is it a form field inside a tag (a custom template)? In mix mode the tags are inside the input, which gets its events too.
-// The browser pastes into it, and `beforeinput` tells its undo steps from those of the text (#1672). A `contenteditable` is not one
-function isFormFieldInTag(node){
-    return node.matches('input, textarea, select') && isFieldInTag.call(this, node)
+// is the event for a form field inside a tag (a custom template)? In mix mode the tags are inside the input, which gets its events too.
+// The browser pastes into it, and `beforeinput` tells its undo steps from those of the text (#1672). In a web component, "e.target"
+// is the component, so the field is read from the path (#1679). An editable element counts only there: elsewhere its text is
+// part of the input's. shortcut: a field in a closed shadow root can't be seen, so a paste in it still goes to the text
+function isForFieldInTag(e){
+    const field = e.composedPath()[0]
+    return (field.matches('input, textarea, select') || field != e.target && field.isContentEditable) && isFieldInTag.call(this, e.target)
 }
 
 // saves what a key changed in the mix-mode input, once `onInputDOMChange` has tidied the line breaks. Not from a microtask, nor
@@ -755,7 +758,7 @@ export default {
 
         onInput(e){
             // the input as the browser's edit left it, before Tagify changes it (see onBeforeInput)
-            if( !isFormFieldInTag.call(this, e.target) ){
+            if( !isForFieldInTag.call(this, e) ){
                 this.state.history.edited = historyContent(this.DOM.input)
                 this.state.history.typed = e.inputType != 'historyUndo'
             }
@@ -812,7 +815,7 @@ export default {
         // after adding a tag, replaced typed text with a tag), the steps before that change would replay in the wrong
         // place ("abcabc"), so undo stops at that change, and redo only gives back what undo took since
         onBeforeInput(e){
-            if( isFormFieldInTag.call(this, e.target) ) return
+            if( isForFieldInTag.call(this, e) ) return
 
             // A mix field always ends with a <br>, except one created empty, until its first text. If the <br> came only after
             // that text (`onInputDOMChange`), the undo below would take it for a change by Tagify, and stop (#1739).
@@ -1117,7 +1120,7 @@ export default {
 
         // special proccess is needed for pasted content in order to "clean" it
         onPaste(e){
-            if( isFormFieldInTag.call(this, e.target) ) return
+            if( isForFieldInTag.call(this, e) ) return
 
             e.preventDefault()
 

@@ -65,6 +65,17 @@ export class TagifyDriver {
         return this.suggestions.filter({ hasText: new RegExp(`^\\s*${escapeRegExp(text)}\\s*$`) })
     }
 
+    // puts a web component in the first tag, as a custom template may. `html` goes in its open shadow root; `isNested` puts
+    // one more component around it. Locators find what is inside
+    async addWebComponent(html, isNested) {
+        await this.run((tagify, [html, isNested]) => {
+            let parent = tagify.getTagElms()[0]
+            for (const name of isNested ? ['x-outer', 'x-field'] : ['x-field'])
+                parent = parent.appendChild(document.createElement(name)).attachShadow({ mode: 'open' })
+            parent.innerHTML = html
+        }, [html, isNested])
+    }
+
     // waits until the suggestions list that just opened can be used. Tagify draws the list before it binds the list's
     // key and click listeners, so a key or a click that comes at once can get lost; "dropdown:show" fires after the
     // binding. `count` is which opening to wait for, counted since mount() or the last forgetEvents()

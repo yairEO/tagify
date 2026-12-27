@@ -1327,6 +1327,41 @@ test.describe('accessibility', () => {
         await expect(t.dropdown).toBeVisible() // the list was there for the key
     })
 
+    // each row: the element in the web component, whether that is in one more component, the key, what is then typed,
+    // and what the element holds after it
+    const componentFields = [
+        ['<input class="qty" type="number" value="12">', false, 'ArrowUp', '', '13'],
+        ['<input class="qty" type="number" value="12">', true, 'ArrowUp', '', '13'],
+        ['<div class="qty" contenteditable>12</div>', false, 'Home', '0', '012'],
+    ]
+
+    for (const [html, isNested, key, text, content] of componentFields)
+        test(`#1686 with the list open, ${key} in ${html} of ${isNested ? 'a web component in another' : 'a web component'} inside a tag is for that field, and highlights no suggestion`, async ({ mount, page }) => {
+            const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0, highlightFirst: false } })), qty = t.tags.locator('.qty')
+
+            await t.input.click()
+            await t.listReady()
+            await t.addWebComponent(html, isNested)
+            await qty.click()
+            await page.keyboard.press(key)
+            await page.keyboard.type(text)
+
+            expect(await qty.evaluate(field => field.value ?? field.textContent)).toBe(content)
+            expect(await t.run(tagify => [tagify.DOM.dropdown.isConnected, tagify.state.ddItemData?.value])).toEqual([true, undefined])
+        })
+
+    test('with the list open, ArrowDown on a button in a web component inside a tag highlights a suggestion', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0, highlightFirst: false } }))
+
+        await t.input.click()
+        await t.listReady()
+        await t.addWebComponent('<button>+</button>')
+        await t.tags.locator('button').focus()
+        await page.keyboard.press('ArrowDown')
+
+        await expect.poll(() => t.run(tagify => tagify.state.ddItemData?.value)).toBe('x')
+    })
+
     test('with the list open, Escape in a field of its own inside a tag closes the list', async ({ mount, page }) => {
         const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0 } }))
 
