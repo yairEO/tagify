@@ -17,7 +17,7 @@ Text can be typed in the value without an edit being open, for example right aft
 
 A template that puts other text inside the element with the class `tagText`, such as `Ann (3)`, still has all of it saved: that element holds the text of the tag. The same for a template that prints another property there, such as `data.name`, without setting `tagTextProp`: Tab turns `{ value: 'us', name: 'United States' }` into `{ value: 'United States' }`. A click on the text, without typing, changes that value too, and so does a double click in normal mode, so comparing the text on Tab in another way would not be enough. Seen in the three engines.
 
-By reading, not run: in a template without the class `tagText` that has two editable elements, leaving the second saves its text as the value (before this change: the text of both).
+By reading, not run: when a template has the element with the class `tagText` and another editable element, text typed in the other one is not saved on blur (before this change it was saved together with the text of the whole tag). In a template without the class `tagText` that has two editable elements, leaving the second saves its text as the value (before this change: the text of both).
 
 ## Not verified
 
