@@ -740,6 +740,23 @@ Tagify.prototype = {
     },
 
     /**
+     * The data of a tag for `tagify.value` and the original field.
+     * While a tag is edited, `getSetTagData()` already holds the text typed so far, which may be refused or dropped with Escape.
+     * This gives the same data with the text from before the edit (#1675)
+     * @param {Node} tagElm
+     * @returns {Object}
+     */
+    getSavedTagData(tagElm){
+        const {classNames, tagTextProp} = this.settings,
+            tagData = getSetTagData(tagElm),
+            originalData = tagData?.__originalData
+
+        // being edited? Both checks are needed: `replaceTag()` may leave `__originalData` on a tag whose edit is over,
+        // and a saved tag may have the class in its own `class` property
+        return originalData && tagElm.classList.contains(classNames.tagEditing) ? {...tagData, [tagTextProp]: originalData[tagTextProp]} : tagData
+    },
+
+    /**
      * update "value" (Array of Objects) by traversing all valid tags
      */
     updateValueByDOMTags(){
@@ -752,7 +769,7 @@ Tagify.prototype = {
         [].forEach.call(this.getTagElms(), node => {
             if ([...node.classList].some(cls => skipNodesWithClassNames.includes(cls))) return;
 
-            const tagData = getSetTagData(node)
+            const tagData = this.getSavedTagData(node)
             tagData.value !== '' && this.value.push(tagData) // the tag of `addEmptyTag()` has no value until its text is allowed
         })
 
@@ -996,7 +1013,7 @@ Tagify.prototype = {
             isCaseSensitive = this.settings.dropdown.caseSensitive;
 
         this.getTagElms().forEach((tagElm, i) => {
-            if(  tagElm.__tagifyTagData && sameStr( this.trim(tagElm.__tagifyTagData.value), value, isCaseSensitive )  )
+            if(  tagElm.__tagifyTagData && sameStr( this.trim(this.getSavedTagData(tagElm).value), value, isCaseSensitive )  )
                 indices.push(i)
         })
 
@@ -2421,7 +2438,7 @@ Tagify.prototype = {
         function iterateChildren(rootNode){
             rootNode.childNodes.forEach((node) => {
                 if( node.nodeType == 1 ){
-                    const tagData = getSetTagData(node);
+                    const tagData = that.getSavedTagData(node);
 
                     if( node.tagName == 'BR'  ){
                         result += "\r\n";
