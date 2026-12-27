@@ -912,6 +912,392 @@ test('#1718 a suggestion chosen while editing replaces the tag, also when `trans
     await expect(editing(t)).toHaveCount(0)
 })
 
+// chooses a suggestion with a click, or with the arrow keys and Enter
+async function choose(t, text, how) {
+    await expect(t.suggestion(text)).toBeVisible()
+    await t.listReady()
+
+    if (how == 'click') return t.suggestion(text).click()
+
+    for (let i = 0; i < 5 && !hasClass(sel.dropdownItemActive).test(await t.suggestion(text).getAttribute('class')); i++) await t.page.keyboard.press('ArrowDown')
+    await t.page.keyboard.press('Enter')
+}
+
+for (const how of ['click', 'Enter']) {
+    test.describe(`a suggestion chosen with ${how} while editing`, () => {
+        // each row: the mode, the initial value, the value of the field afterwards
+        for (const [mode, value, saved] of [
+            [null, 'a', '[{"value":"zzz, y"}]'],
+            ['mix', 'hi [[{"value":"a"}]] bye', 'hi [[{"value":"zzz, y"}]] bye'],
+            ['select', 'a', '[{"value":"zzz, y"}]'],
+        ])
+            test(`#1726 the item of \`dropdownItemNoMatch\` saves the typed text, ${mode || 'normal'} mode`, async ({ mount, page }) => {
+                const t = await mount('<textarea></textarea>', (el, [mode, value]) => {
+                    el.value = value
+                    return new Tagify(el, {
+                        mode,
+                        whitelist: ['banana'],
+                        dropdown: { enabled: 1 },
+                        templates: { dropdownItemNoMatch: () => '<div class="tagify__dropdown__item" value="noMatch" tabindex="0">No match</div>' },
+                    })
+                }, [mode, value])
+
+                await (mode == 'select' ? t.tag('a').locator(sel.tagText).click() : t.tag('a').dblclick())
+                // not with Ctrl+A in mix mode, where it selects the whole field
+                await (mode == 'mix' ? page.keyboard.press('Backspace') : page.keyboard.press('ControlOrMeta+a'))
+                await page.keyboard.type('zzz, y')
+                await choose(t, 'No match', how)
+
+                await expect(t.tags).toHaveText(['zzz, y'])
+                await expect(editing(t)).toHaveCount(0)
+                await expect.poll(async () => (await t.original.inputValue()).trim()).toBe(saved)
+                expect(await t.events('remove', 'invalid')).toEqual([])
+            })
+
+        test('#1726 the item of `dropdownItemNoMatch` leaves the edit open when the typed text is refused', async ({ mount, page }) => {
+            const t = await mount(FIELD, el => new Tagify(el, {
+                whitelist: ['a', 'b', 'banana'],
+                enforceWhitelist: true,
+                dropdown: { enabled: 1 },
+                templates: { dropdownItemNoMatch: () => '<div class="tagify__dropdown__item" value="noMatch" tabindex="0">No match</div>' },
+            }))
+
+            await retype(t, 'b', 'zzz')
+            await choose(t, 'No match', how)
+
+            expect(await t.events('invalid')).toHaveLength(1)
+            await expect(editing(t)).toHaveText('zzz')
+            await page.keyboard.press('Escape')
+            await t.expectTags('a', 'b')
+        })
+
+        test('#1727 is saved whole when it has a comma and nothing was typed', async ({ mount, page }) => {
+            const t = await mount('<input value="abc">', el => new Tagify(el, { whitelist: ['New York, NY', 'abc'], enforceWhitelist: true, dropdown: { enabled: 0 } }))
+
+            await t.tag('abc').dblclick()
+            await page.keyboard.press('ControlOrMeta+a')
+            await page.keyboard.press('Backspace')
+            await choose(t, 'New York, NY', how)
+
+            await t.expectTags('New York, NY')
+        })
+
+        // each row: why it is refused, the settings, the tags, the refused suggestion, the saved values
+        for (const [reason, settings, tags, pick, saved] of [
+            ['`validate` refuses it', { refuse: 'bar' }, ['foo', 'abc'], 'bar', ['foo', 'abc']],
+            ['`transformTag` makes it a duplicate', { prefix: '#' }, ['#foo', '#abc'], 'foo', ['#foo', '#abc']],
+        ])
+            test(`#1728 leaves the edit open when ${reason}`, async ({ mount, page }) => {
+                const t = await mount('<input value="foo,abc">', (el, { refuse, prefix }) => new Tagify(el, {
+                    whitelist: ['foo', 'bar'],
+                    dropdown: { enabled: 1, includeSelectedTags: true },
+                    validate: d => d.value != refuse || 'not allowed',
+                    transformTag: d => { if (prefix && d.value[0] != prefix) d.value = prefix + d.value },
+                }), settings)
+
+                await retype(t, tags[1], pick.slice(0, 2))
+                await choose(t, pick, how)
+
+                expect(await t.events('invalid')).toHaveLength(1)
+                expect(await t.events('edit:updated')).toEqual([])
+                await expect(editing(t)).toHaveText(pick)
+                await expect(editing(t)).toHaveClass(hasClass(sel.tagInvalid))
+                await expect(editing(t)).toHaveAttribute('title', settings.refuse ? 'not allowed' : 'already exists')
+                expect(await t.run(tagify => tagify.getCleanValue().map(d => d.value))).toEqual(saved)
+
+                // the focus is still in the tag: typing corrects the text
+                await page.keyboard.type('x')
+                await expect(editing(t)).toHaveText(pick + 'x')
+                await page.keyboard.press('Escape')
+                await t.expectTags(...saved)
+            })
+
+        test('#1728 leaves the edit open when it is refused, in mix mode', async ({ mount, page }) => {
+            const field = 'hi [[{"value":"abc"}]] bye'
+            const t = await mount(`<textarea>${field}</textarea>`, el => new Tagify(el, {
+                mode: 'mix', whitelist: ['foo', 'bar'], dropdown: { enabled: 1 }, validate: d => d.value != 'bar' || 'not allowed',
+            }))
+
+            await t.tag('abc').dblclick()
+            for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+            await page.keyboard.type('ba')
+            await choose(t, 'bar', how)
+
+            expect(await t.events('invalid')).toHaveLength(1)
+            await expect.poll(async () => (await t.original.inputValue()).trim()).toBe(field)
+
+            await page.keyboard.type('x')
+            await expect(editing(t)).toHaveText('barx')
+            await page.keyboard.press('Escape')
+            await expect(t.tags).toHaveText(['abc'])
+            await expect.poll(async () => (await t.original.inputValue()).trim()).toBe(field)
+        })
+
+        test('#1728 is no duplicate of the edited tag itself', async ({ mount, page }) => {
+            const t = await mount(FIELD, el => new Tagify(el, { whitelist: ['a', 'b'], dropdown: { enabled: 0, includeSelectedTags: true } }))
+
+            await t.tag('b').dblclick()
+            await page.keyboard.press('ControlOrMeta+a')
+            await page.keyboard.press('Backspace')
+            await choose(t, 'b', how)
+
+            await t.expectTags('a', 'b')
+            await expect(editing(t)).toHaveCount(0)
+            expect(await t.events('invalid')).toEqual([])
+        })
+
+        test('#1728 is dropped when it is refused, with `editTags.keepInvalid: false`', async ({ mount }) => {
+            const t = await mount('<input value="foo,abc">', el => new Tagify(el, {
+                whitelist: ['foo', 'bar'], dropdown: { enabled: 1 }, editTags: { keepInvalid: false }, validate: d => d.value != 'bar' || 'not allowed',
+            }))
+
+            await retype(t, 'abc', 'ba')
+            await choose(t, 'bar', how)
+
+            await t.expectTags('foo', 'abc')
+            await expect(editing(t)).toHaveCount(0)
+            expect(await t.events('invalid')).toHaveLength(1)
+        })
+    })
+}
+
+test('a suggestion chosen while editing is checked by its `value` alone, as for a new tag', async ({ mount }) => {
+    const t = await mount('<input value=\'[{"value":1,"name":"Ann"}]\'>', el => new Tagify(el, {
+        tagTextProp: 'name',
+        pattern: /^\d+$/,
+        whitelist: [{ value: 1, name: 'Ann' }, { value: 2, name: 'Bob' }],
+        dropdown: { enabled: 1, searchKeys: ['name'], mapValueTo: 'name' },
+    }))
+
+    await retype(t, 'Ann', 'Bo')
+    await choose(t, 'Bob', 'click')
+
+    await expect(t.tags).toHaveText(['Bob'])
+    expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: '2', name: 'Bob' }])
+})
+
+test('#1728 a refused suggestion is not saved with the old `value` when the focus leaves the tag', async ({ mount, page }) => {
+    const t = await mount('<input value=\'[{"value":"1","name":"Ann"}]\'><button>out</button>', el => new Tagify(el, {
+        tagTextProp: 'name',
+        blacklist: ['2'],
+        whitelist: [{ value: '1', name: 'Ann' }, { value: '2', name: 'Bob' }],
+        dropdown: { enabled: 1, searchKeys: ['name'], mapValueTo: 'name' },
+    }))
+
+    await retype(t, 'Ann', 'Bo')
+    await choose(t, 'Bob', 'click')
+    await expect(editing(t).locator(sel.tagText)).toBeFocused()
+    await page.keyboard.press('Space') // a space at the end is no change
+    await page.locator('button').click()
+
+    expect(await t.events('invalid')).toHaveLength(2)
+    await expect(editing(t)).toHaveText(/^Bob\s*$/)
+    expect(await t.run(tagify => tagify.getCleanValue())).toEqual([{ value: '1', name: 'Ann' }])
+})
+
+test('#1726 `selectOption()` called with the item of `dropdownItemNoMatch` ends the edit too', async ({ mount }) => {
+    const t = await mount('<input value="a">', el => new Tagify(el, {
+        whitelist: ['banana'],
+        dropdown: { enabled: 1, highlightFirst: false },
+        templates: { dropdownItemNoMatch: () => '<div class="tagify__dropdown__item" value="noMatch" tabindex="0">No match</div>' },
+    }))
+
+    await retype(t, 'a', 'zzz')
+    await t.listReady()
+    await t.run(tagify => { tagify.dropdown.selectOption(tagify.dropdown.getAllSuggestionsRefs()[0]) })
+
+    await t.expectTags('zzz')
+    await expect(editing(t)).toHaveCount(0)
+})
+
+test('#1726 in select mode the item of `dropdownItemNoMatch` keeps the other data of the value, as Enter does', async ({ mount, page }) => {
+    const t = await mount('<input value=\'[{"value":"1","name":"Ann"}]\'>', el => new Tagify(el, {
+        mode: 'select',
+        tagTextProp: 'name',
+        whitelist: [{ value: '1', name: 'Ann' }, { value: '2', name: 'Bob' }],
+        dropdown: { enabled: 1, searchKeys: ['name'], mapValueTo: 'name' },
+        templates: { dropdownItemNoMatch: () => '<div class="tagify__dropdown__item" value="noMatch" tabindex="0">No match</div>' },
+    }))
+
+    await t.tag('Ann').locator(sel.tagText).click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('Anne')
+    await choose(t, 'No match', 'click')
+
+    await expect.poll(() => t.run(tagify => tagify.getCleanValue())).toEqual([{ value: '1', name: 'Anne' }])
+})
+
+test('#1726 in select mode the item of `dropdownItemNoMatch` keeps the typed text when the `suggestionClick` hook answers late', async ({ mount, page }) => {
+    const t = await mount('<input value="a">', el => new Tagify(el, {
+        mode: 'select',
+        whitelist: ['banana'],
+        dropdown: { enabled: 1 },
+        templates: { dropdownItemNoMatch: () => '<div class="tagify__dropdown__item" value="noMatch" tabindex="0">No match</div>' },
+        hooks: { suggestionClick: () => new Promise(resolve => window.answer = resolve) },
+    }))
+
+    await t.tag('a').locator(sel.tagText).click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('zzz')
+    await choose(t, 'No match', 'click')
+    await t.expectTags('zzz')
+    await page.evaluate(() => window.answer())
+    await t.settled(() => 0)
+
+    await t.expectTags('zzz')
+})
+
+test('#1728 a refused suggestion can be corrected when the focus never left the tag', async ({ mount, page }) => {
+    const t = await mount(FIELD, el => new Tagify(el, { whitelist: ['bar'], dropdown: { enabled: 1 }, validate: d => d.value != 'bar' || 'not allowed' }))
+
+    await retype(t, 'b', 'ba')
+    await t.listReady()
+    await t.run(tagify => { tagify.dropdown.selectOption(tagify.dropdown.getAllSuggestionsRefs()[0]) })
+    await t.settled(() => 0)
+    await page.keyboard.type('x')
+    await page.keyboard.press('Enter')
+
+    await t.expectTags('a', 'barx')
+    await expect(editing(t)).toHaveCount(0)
+})
+
+test('#1728 a refused suggestion fires `invalid` once when its listener focuses another field', async ({ mount }) => {
+    const t = await mount(FIELD + '<input id="other">', el => new Tagify(el, {
+        whitelist: ['bar'], dropdown: { enabled: 1 }, validate: d => d.value != 'bar' || 'not allowed',
+        callbacks: { invalid: () => document.querySelector('#other').focus() },
+    }))
+
+    await retype(t, 'b', 'ba')
+    await choose(t, 'bar', 'click')
+
+    expect(await t.events('invalid')).toHaveLength(1)
+})
+
+test('#1728 a refused duplicate kept by `keepInvalidTags` becomes valid when the other tag is removed', async ({ mount }) => {
+    const t = await mount('<input value=\'[{"value":"1","name":"Ann"},{"value":"2","name":"Bob"}]\'>', el => new Tagify(el, {
+        tagTextProp: 'name',
+        pattern: /^\d+$/, // for the ids: a suggestion is checked by its `value` alone, also later
+        keepInvalidTags: true,
+        editTags: { keepInvalid: false },
+        whitelist: [{ value: '1', name: 'Ann' }, { value: '2', name: 'Bob' }],
+        dropdown: { enabled: 1, includeSelectedTags: true, searchKeys: ['name'], mapValueTo: 'name' },
+    }))
+
+    await retype(t, 'Ann', 'Bo')
+    await choose(t, 'Bob', 'click')
+    await expect(t.invalidTags).toHaveText(['Bob'])
+    await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[1]) })
+
+    await expect(t.invalidTags).toHaveCount(0)
+    await expect.poll(() => t.run(tagify => tagify.getCleanValue())).toEqual([{ value: '2', name: 'Bob' }])
+})
+
+test('a suggestion chosen while editing writes nothing into the whitelist, also with the value 0', async ({ mount, page }) => {
+    const t = await mount('<input value="1">', el => new Tagify(el, { whitelist: [{ value: 0 }, { value: 1 }], dropdown: { enabled: 0 } }))
+
+    await t.tag('1').dblclick()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Backspace')
+    await choose(t, '0', 'click')
+
+    await expect(t.tags).toHaveText(['0'])
+    expect(await t.run(tagify => tagify.settings.whitelist)).toEqual([{ value: 0 }, { value: 1 }])
+})
+
+test('an edit that a listener of "edit:updated" starts after a suggestion was chosen ends when the focus leaves it', async ({ mount }) => {
+    const t = await mount(FIELD, el => new Tagify(el, { whitelist: ['bar'], dropdown: { enabled: 1 } }))
+
+    await t.run(tagify => { tagify.on('edit:updated', () => tagify.editTag(tagify.getTagElms()[0])) })
+    await retype(t, 'b', 'ba')
+    await choose(t, 'bar', 'click')
+
+    await t.expectTags('a', 'bar')
+    await expect(editing(t)).toHaveCount(0)
+})
+
+test('#1728 a number of the whitelist chosen while editing reaches `validate` as text, as for a new tag', async ({ mount }) => {
+    const t = await mount(FIELD, el => new Tagify(el, { whitelist: [10, 200], dropdown: { enabled: 1 }, validate: d => d.value.trim().length <= 3 || 'too long' }))
+
+    await retype(t, 'b', '2')
+    await choose(t, '200', 'click')
+
+    await t.expectTags('a', '200')
+})
+
+test('a suggestion chosen while editing leaves the edit as it was when `transformTag` throws', async ({ mount, page }) => {
+    const t = await mount(FIELD, el => new Tagify(el, {
+        whitelist: ['bar'], dropdown: { enabled: 1 }, transformTag: d => { if (d.value == 'bar') throw Error('app') },
+    }))
+
+    await retype(t, 'b', 'ba')
+    await choose(t, 'bar', 'click')
+
+    // the click ends the edit with the typed text
+    await t.expectTags('a', 'ba')
+    await expect(editing(t)).toHaveCount(0)
+})
+
+test('#1728 a refused suggestion whose tag a listener removes leaves the focus in the input', async ({ mount }) => {
+    const t = await mount(FIELD, el => new Tagify(el, {
+        whitelist: ['bar'], dropdown: { enabled: 1 }, validate: d => d.value != 'bar' || 'not allowed',
+        callbacks: { invalid: e => e.detail.tagify.removeTags(e.detail.tag) },
+    }))
+
+    await retype(t, 'b', 'ba')
+    await choose(t, 'bar', 'click')
+
+    await t.expectTags('a')
+    await expect(t.input).toBeFocused()
+})
+
+test('#1726 the item of `dropdownItemNoMatch` chosen after the text was deleted leaves the focus in the input', async ({ mount, page }) => {
+    const t = await mount(FIELD, el => new Tagify(el, {
+        whitelist: ['banana'],
+        dropdown: { enabled: 1 },
+        templates: { dropdownItemNoMatch: () => '<div class="tagify__dropdown__item" value="noMatch" tabindex="0">No match</div>' },
+        hooks: { beforeRemoveTag: () => new Promise(resolve => window.answer = resolve) },
+    }))
+
+    await retype(t, 'b', 'z')
+    await expect(t.suggestion('No match')).toBeVisible()
+    await page.keyboard.press('Backspace')
+    await choose(t, 'No match', 'click')
+
+    await expect(t.input).toBeFocused()
+    await page.evaluate(() => window.answer())
+    await t.expectTags('a')
+    await expect(t.input).toBeFocused()
+    expect(await t.events('edit:updated')).toHaveLength(1)
+})
+
+for (const data of [undefined, { value: 'x' }])
+    test(`with \`maxTags\` reached, the text typed in the tag of \`addEmptyTag(${data ? '{ value }' : ''})\` is refused`, async ({ mount, page }) => {
+        const t = await mount(FIELD, el => new Tagify(el, { maxTags: 2 }))
+
+        await t.run((tagify, data) => { tagify.addEmptyTag(data) }, data)
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('c')
+        await page.keyboard.press('Enter')
+
+        expect(await t.events('invalid')).toHaveLength(1)
+
+        // a second try is refused as well
+        await editing(t).locator(sel.tagText).click()
+        await page.keyboard.press('Enter')
+        expect(await t.events('invalid')).toHaveLength(2)
+        expect(await t.run(tagify => tagify.getCleanValue())).not.toContainEqual({ value: 'c' })
+    })
+
+test('with `maxTags` reached, a suggestion replaces an edited tag that the app replaced before', async ({ mount }) => {
+    const t = await mount('<input value="foo,abc">', el => new Tagify(el, { maxTags: 2, whitelist: ['foo', 'bar'], dropdown: { enabled: 1 } }))
+
+    await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[1], { value: 'abc' }) })
+    await retype(t, 'abc', 'ba')
+    await choose(t, 'bar', 'click')
+
+    await t.expectTags('foo', 'bar')
+})
+
 test('#987 #926 a suggestion clicked while editing replaces the tag once', async ({ mount, page }) => {
     const t = await mount('<input value="aaa">', el => new Tagify(el, { whitelist: ['aaa', 'bbb', 'ccc'], dropdown: { enabled: 0 } }))
 

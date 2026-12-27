@@ -626,6 +626,8 @@ Tagify.prototype = {
             isValid = this.editTagToggleValidity(tagElm)
 
         editableElm.originalIsValid = isValid
+        // for `maxTags`: false for a refused tag and for that of `addEmptyTag()`. Read now, since a refused edit may bring the latter into the value
+        editableElm.wasCounted = this.value.some(({__tagId}) => __tagId == tagData.__tagId)
 
         // in select mode a click on the value opens the list: that is not an edit (decision 18)
         !isSelectMode && this.trigger("edit:start", { tag:tagElm, index:tagIdx, data:tagData, isValid })

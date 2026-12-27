@@ -1,4 +1,4 @@
-import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag, isFieldInTag } from './helpers'
+import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag, isFieldInTag, getSetTagData } from './helpers'
 
 
 /**
@@ -387,18 +387,35 @@ export default {
         }
 
         // in select mode the value is in edit mode while the list is open: a choice replaces it, as in an empty field (decision 18)
-        if( this.state.editing && _s.mode == 'select' )
+        if( this.state.editing && _s.mode == 'select' && tagData != null )
             this.state.editing = false
 
-        if( this.state.editing ) {
-            tagData = this.normalizeTags([tagData])[0]
-            _s.transformTag.call(this, tagData) // changes the data itself; what it returns is ignored, as everywhere else (#1718)
+        const {scope: editedTag, input: editedText} = this.state.editing
 
-            // normalizing value, because "tagData" might be a string, and therefore will not be able to extend the object
-            this.onEditTagDone(null, extend({__isValid: true}, tagData))
+        // the "no match" item stands for the typed text, which is saved as with Enter and no list (#1726)
+        if( editedTag && tagData == null )
+            editedText.blur()
+
+        else if( editedTag ){
+            // without delimiters: a string of the whitelist would be split by them, and an edit has room for one tag only (#1727).
+            // With the id of the edited tag, which is no duplicate of itself, and the value as text, as `transformTag` and `validate` get it for a new tag
+            tagData = {...this.normalizeTags([tagData], null)[0], __tagId: getSetTagData(editedTag).__tagId}
+            tagData.value = tagData.value?.toString()
+
+            const data = {...tagData} // as picked
+            _s.transformTag.call(this, tagData, getSetTagData(editedTag).__originalData) // changes the data itself; what it returns is ignored, as everywhere else (#1718)
+
+            // for when it is refused: the open edit shows it, and leaving the tag checks it again (see "onEditTagBlur")
+            this.setTagTextNode(editedTag, data[_s.tagTextProp] ?? data.value ?? '')
+            editedText.pickedSuggestion = {data, text: this.input.normalize.call(this, editedText, {trim: true})}
+
+            // before the events, whose listeners may start another edit. The blur that follows does not end this edit a second time
+            this.state.editing = false
+            this.events.callbacks.saveEditedTag.call(this, editedTag, tagData, this.validateTag)
         }
         // Tagify instances should re-focus to the input element once an option was selected, to allow continuous typing
-        else {
+        // The "no match" item adds the typed text. There is none when a late "suggestionClick" hook let the blur save an edit
+        else if( tagData != null || this.input.raw.call(this) ){
             // a string of the whitelist (listed as `{value}` after typing) is split by its delimiters, typed or not (#208),
             // unless `enforceWhitelist` allows only whole items, or select mode keeps one value
             let item = isObject(tagData) ? tagData.value : tagData
@@ -418,19 +435,22 @@ export default {
             // element while the focus is outside its host
             var selectedTag = _s.mode == 'select' && this.getTagElms()[0],
                 activeElm = this.DOM.scope.getRootNode().activeElement || document.activeElement,
+                // a refused choice left the edit open. Not an emptied tag, nor one that a listener removes: both stay until their removal is done
+                isStillEdited = editedTag?.isConnected && this.trim(editedText.textContent) && !editedTag.classList.contains(_s.classNames.tagHide),
                 // without user input, or with `enforceWhitelist` (#880), the text of the value is not typed into: the tag
                 // itself takes the focus, and handles Backspace
-                focusElm = selectedTag ? (_s.userInput && !_s.enforceWhitelist ? this.getTagTextNode(selectedTag) : selectedTag) : this.DOM.input
+                focusElm = isStillEdited ? editedText : selectedTag ? (_s.userInput && !_s.enforceWhitelist ? this.getTagTextNode(selectedTag) : selectedTag) : this.DOM.input
 
             if( selectedTag && activeElm != document.body && !this.DOM.scope.contains(activeElm) )
                 return
 
+            isStillEdited && this.events.callbacks.onEditTagFocus.call(this, editedTag) // no "focus" fires when the focus never left it
             focusElm.focus()
 
             // text can stay in the input after a choice (a refused value, or "clearOnSelect: false"), and "focus()" puts
             // the caret at its start: put it at the end, so typing goes on after it. Not in mix mode, where the caret
             // is already placed after the new tag, and not into a select-mode element that is not typed into
-            if( !isMixMode && (_s.mode != 'select' || focusElm.isContentEditable) )
+            if( isStillEdited || !isMixMode && (_s.mode != 'select' || focusElm.isContentEditable) )
                 this.setRangeAtStartEnd(false, focusElm)
 
             this.toggleFocusClass(true)
