@@ -373,6 +373,11 @@ export default {
 
             if( !this.state.hasFocus && (!isBelong || isReadyOnlyTag) || isInputNode || isInOtherField ) return;
 
+            // the text of a select-mode value with `editable: false` has the focus but takes no key: with these the browser would
+            // scroll the page, or go back a page
+            if( _s.mode == 'select' && focusedElm === tagText && tagText.contentEditable == 'false' && [' ', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Backspace'].includes(e.key) )
+                e.preventDefault()
+
             var targetIsRemoveBtn = focusedElm.matches(_s.classNames.tagXSelector),
                 isLocked = _s.readonly || _s.disabled; // its tags still get the focus with "a11y.focusableTags"
 

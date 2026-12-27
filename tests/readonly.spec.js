@@ -23,7 +23,7 @@ const lockedBy = (el, [method, settings]) => {
 const mountLocked = (mount, [html, method], settings = {}) => mount(html, lockedBy, [method, settings])
 
 // no element of Tagify can be typed into
-const expectNothingEditable = t => expect(t.scope.locator('[contenteditable="true"]')).toHaveCount(0)
+const expectNothingEditable = t => expect(t.scope.locator('[contenteditable]:not([contenteditable="false"])')).toHaveCount(0)
 const isFocusInside = t => t.run(tagify => tagify.DOM.scope.contains(document.activeElement))
 const editEvents = async t => (await t.events()).map(event => event.type).filter(type => type.startsWith('edit:'))
 
@@ -204,7 +204,7 @@ test('#671 setReadonly(true) ends an edit and keeps the tags from being edited, 
     await expect(t.scope).toHaveAttribute('readonly')
     await expect(t.scope.locator(sel.tagEditing)).toHaveCount(0)
     expect(await t.input.evaluate(input => input.contentEditable)).toBe('false')
-    expect(await t.tag('b').evaluate(tag => tag.querySelector('[contenteditable="true"]') == null)).toBe(true)
+    expect(await t.tag('b').evaluate(tag => tag.querySelector('[contenteditable]:not([contenteditable="false"])') == null)).toBe(true)
 
     await t.run(tagify => { tagify.setReadonly(false) })
     await expect(t.scope).not.toHaveAttribute('readonly')
@@ -377,22 +377,23 @@ for (const [way, html, setReadonly] of readonlySelect)
         await expect(t.suggestions).toHaveCount(0)
     })
 
-test('a select field after setDisabled(true) cannot be focused with Tab, and its value stays', async ({ mount, page }) => {
-    const t = await mount('<button>before</button><input value="a">', el => {
-        const tagify = new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] })
+for (const [title, value] of [['', 'a'], [', nor with a value that has `editable: false` (#1711)', '[{"value":"a","editable":false}]']])
+    test(`a select field after setDisabled(true) cannot be focused with Tab, and its value stays${title}`, async ({ mount, page }) => {
+        const t = await mount(`<button>before</button><input value='${value}'>`, el => {
+            const tagify = new Tagify(el, { mode: 'select', whitelist: ['a', 'b'] })
 
-        tagify.setDisabled(true)
+            tagify.setDisabled(true)
 
-        return tagify
+            return tagify
+        })
+
+        await page.getByRole('button', { name: 'before' }).focus()
+        await page.keyboard.press('Tab')
+        await page.keyboard.type('xyz')
+
+        expect(await isFocusInside(t)).toBe(false)
+        await t.expectTags('a')
     })
-
-    await page.getByRole('button', { name: 'before' }).focus()
-    await page.keyboard.press('Tab')
-    await page.keyboard.type('xyz')
-
-    expect(await isFocusInside(t)).toBe(false)
-    await t.expectTags('a')
-})
 
 test('an empty field with the `disabled` attribute cannot be focused with Tab', async ({ mount, page }) => {
     const t = await mount('<button>before</button><input disabled placeholder="type here"><button>after</button>')
@@ -710,7 +711,7 @@ test.describe('a select field locked after its creation', () => {
 
             await unlock(t, attribute)
 
-            await expect(t.tag('a').locator(sel.tagText)).toHaveAttribute('contenteditable', 'true')
+            await expect(t.tag('a').locator(sel.tagText)).toHaveAttribute('contenteditable', 'plaintext-only')
         })
 
     test('`tagify.userInput = false` makes the value uneditable', async ({ mount }) => {

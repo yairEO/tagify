@@ -607,7 +607,7 @@ Tagify.prototype = {
         // re-set the tagify custom-prop on the clones element (because cloning removed it)
         getSetTagData(tagData.__originalHTML, tagData.__originalData)
 
-        editableElm.setAttribute('contenteditable', true)
+        editableElm.setAttribute('contenteditable', 'plaintext-only') // bold text would not be saved (#1717)
         tagElm.classList.add( _s.classNames.tagEditing )
 
         // because "editTag" method can be called manually, make sure that "state.editing" is set correctly
@@ -1258,11 +1258,16 @@ Tagify.prototype = {
             elm.tabIndex = focusable ? 0 : -1;
         })
 
-        // the text of a select-mode value is editable as the input is (templates.tag)
+        // the text of a select-mode value is editable as the input is, unless its data says no (templates.tag)
         if( this.settings.mode == 'select' )
             this.getTagElms().forEach(tagElm => {
-                var textElm = this.getTagTextNode(tagElm)
-                if( textElm ) textElm.contentEditable = state
+                var textElm = this.getTagTextNode(tagElm),
+                    isLockedValue = getSetTagData(tagElm)?.editable === false
+
+                if( !textElm ) return
+
+                textElm.setAttribute('contenteditable', state && !isLockedValue ? 'plaintext-only' : false)
+                if( isLockedValue ) textElm.tabIndex = state ? 0 : -1
             })
     },
 
