@@ -86,7 +86,7 @@ export default {
             // then add a custom suggestion item to the dropdown
             if( this.suggestedListItems.length ){
                 if( value   &&   allowNewTags   &&   !this.state.editing.scope  &&  !sameStr(this.suggestedListItems[0].value, value) )
-                    this.suggestedListItems.unshift({value})
+                    this.suggestedListItems = [{value}, ...this.suggestedListItems] // a new array: this one may be the app's own
             }
             else{
                 if( value   &&   allowNewTags  &&  !this.state.editing.scope ){

@@ -1517,6 +1517,27 @@ test.describe('`sortby`', () => {
     })
 })
 
+test.describe('in mix mode, the typed text is listed first, and is not added to an array the app keeps', () => {
+    // each row: how the app gives that array to Tagify
+    for (const way of ['set as `suggestedListItems` on "dropdown:noMatch"', 'returned by a `sortby` function'])
+        test(`#1704 ${way}`, async ({ mount }) => {
+            const t = await mount('<textarea></textarea>', (el, isSortby) => {
+                const items = window.appItems = [{ value: 'default' }],
+                    tagify = new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['aaa'], dropdown: { enabled: 1, sortby: isSortby && (() => items) } })
+
+                isSortby || tagify.on('dropdown:noMatch', () => tagify.suggestedListItems = items)
+
+                return tagify
+            }, way.includes('sortby'))
+
+            await t.type('@x')
+            await expect(t.suggestions).toHaveText(['x', 'default'])
+            await t.type('y')
+            await expect(t.suggestions).toHaveText(['xy', 'default'])
+            expect(await t.run(() => window.appItems)).toEqual([{ value: 'default' }])
+        })
+})
+
 test.describe('where the list is placed', () => {
     test('by default, the list is in the body, below the field', async ({ mount, page }) => {
         const t = await mount('<input>', withWhitelist, ['a', 'b', 'c'])
