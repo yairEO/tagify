@@ -35,9 +35,9 @@ export default {
 
     tag(tagData, {settings: _s}){
         // the text of a select-mode value can be typed in, as plain text: bold text would escape the edit (#1717).
-        // A value with `editable: false` or `readonly: true` cannot, but its text still takes the focus, or no key would open the list
+        // A locked one (see isTextLocked) cannot, but its text still takes the focus, or no key would open the list
         const textAttrs = _s.mode !== 'select' || !_s.userInput ? ''
-            : isTextLocked(tagData) ? "contenteditable='false' tabindex='0'"
+            : isTextLocked(tagData, _s) ? "contenteditable='false' tabindex='0'"
             : "contenteditable='plaintext-only'"
 
         return `<tag title="${(tagData.title || tagData.value)}"

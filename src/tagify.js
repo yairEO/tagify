@@ -676,7 +676,7 @@ Tagify.prototype = {
      * Ends the edit of a tag and saves it
      * @param {Node} tagElm
      * @param {Object} tagData the data to save
-     * @param {Element|false} focusMovedOn the other element the user went on to, which keeps the focus
+     * @param {Element|false} focusMovedOn the other element the user went on to, which keeps the focus. It may be a field inside this tag
      */
     onEditTagDone(tagElm, tagData, focusMovedOn){
         tagElm = tagElm || this.state.editing.scope
@@ -721,8 +721,14 @@ Tagify.prototype = {
 
         if( tagElm && tagElm.parentNode ){
             if( veryfyTagTextProp() ){
+                const isFocusInTag = focusMovedOn && tagElm.contains(focusMovedOn)
+
                 tagElm = this.replaceTag(tagElm, tagData, focusMovedOn)
                 this.editTagToggleValidity(tagElm, tagData)
+
+                // the template made another field for the new text, so the focus is gone
+                if( isFocusInTag && !focusMovedOn.isConnected )
+                    focusMovedOn = false
 
                 if( !focusMovedOn ){
                     if( _s.a11y.focusableTags )
@@ -759,6 +765,7 @@ Tagify.prototype = {
      * @param {Object} tagElm  [DOM node to replace]
      * @param {Object} tagData [data to create new tag from]
      * @param {Element|false} focusMovedOn [internal, see "onEditTagDone"]
+     * @returns {Object} the new tag, or the same one when "focusMovedOn" is inside it
      */
     replaceTag(tagElm, tagData, focusMovedOn){
         if( !tagData || tagData.value === '' || tagData.value === undefined )
@@ -784,6 +791,36 @@ Tagify.prototype = {
             this.state.editing = false
 
         // update DOM
+        newTagElm = this.swapTagElm(tagElm, newTagElm, focusMovedOn)
+
+        this.updateValueByDOMTags()
+        return newTagElm
+    },
+
+    /**
+     * Puts a new element in the place of a tag, once its edit is over
+     * @param {Node} tagElm
+     * @param {Node} newTagElm
+     * @param {Element|false} focusMovedOn [see "onEditTagDone"]
+     * @returns {Node} the element that is now in the field
+     */
+    swapTagElm(tagElm, newTagElm, focusMovedOn){
+        const newTextElm = this.getTagTextNode(newTagElm)
+
+        // the user went on to a field or a button inside this tag: replaced with its tag, it would lose the focus, or the click that
+        // has just begun (#1697). So the tag stays, and gets a new text, without the listeners of the edit.
+        // Not when the template gives the new text another kind of element, or none for the text
+        if( focusMovedOn && tagElm.contains(focusMovedOn) && newTagElm.nodeName == tagElm.nodeName && newTextElm ){
+            this.getTagTextNode(tagElm).replaceWith(newTextElm.cloneNode(true))
+            updateElement(tagElm, newTagElm)
+            getSetTagData(tagElm, getSetTagData(newTagElm), true)
+            tagElm.isNewTag = false // the tag of "addEmptyTag" has its value now
+            // the browser's undo steps belong to the old text. For a replaced tag "onInputDOMChange" does this
+            if( this.settings.mode == 'mix' )
+                this.state.history.redos = this.state.history.typed = 0
+            return tagElm
+        }
+
         tagElm.__tagifyReplacedBy = newTagElm // see "removeTags" and "onFocusBlur"
         // Removing the old tag moves a caret inside it to the place of that tag. In mix mode the new tag is inserted first, so that
         // this place is after it: a button of the page that ended the edit may insert something there.
@@ -795,7 +832,6 @@ Tagify.prototype = {
         else
             tagElm.parentNode.replaceChild(newTagElm, tagElm)
 
-        this.updateValueByDOMTags()
         return newTagElm
     },
 
@@ -1281,11 +1317,11 @@ Tagify.prototype = {
             elm.tabIndex = focusable ? 0 : -1;
         })
 
-        // the text of a select-mode value is editable as the input is, unless its data says no (templates.tag)
+        // the text of a select-mode value is editable as the input is, unless it is locked (templates.tag)
         if( this.settings.mode == 'select' )
             this.getTagElms().forEach(tagElm => {
                 var textElm = this.getTagTextNode(tagElm),
-                    isLockedValue = isTextLocked(getSetTagData(tagElm))
+                    isLockedValue = isTextLocked(getSetTagData(tagElm), this.settings)
 
                 if( !textElm ) return
 
