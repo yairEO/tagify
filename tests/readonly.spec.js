@@ -836,6 +836,39 @@ test.describe('read-only tags', () => {
         await t.expectTags('TAG 2')
     })
 
+    // two ways to get a tag with `readonly: false` that do not go through `addTags()`
+    const NOT_READONLY = [
+        ['that `replaceTag()` changed to `readonly: false`', `<input value='[{"value":"a","readonly":true}]'>`, true, '[{"value":"ab","readonly":false}]'],
+        ['with `readonly: false` in a mix-mode field', '<textarea>[[{"value":"a","readonly":false}]]</textarea>', false, /^\u200b?\[\[{"value":"ab","readonly":false}]]\s*$/],
+    ]
+
+    for (const [name, html, isReplaced, saved] of NOT_READONLY)
+        test(`#1735 a tag ${name} has a × and is edited with a double-click`, async ({ mount, page }) => {
+            const t = await mount(html, el => new Tagify(el, { mode: el.matches('textarea') ? 'mix' : null }))
+
+            if (isReplaced)
+                await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[0], { value: 'a', readonly: false }) })
+
+            await expect(t.tag('a').locator(sel.tagX)).not.toHaveCSS('display', 'none')
+            await t.tag('a').locator(sel.tagText).dblclick()
+            await expect(t.tag('a')).toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+            await page.keyboard.press('End')
+            await page.keyboard.type('b')
+            await page.keyboard.press('Enter')
+
+            await expect(t.original).toHaveValue(saved)
+        })
+
+    test("#1735 Backspace with `backspace: 'edit'` edits a tag that `replaceTag()` changed to `readonly: false`", async ({ mount }) => {
+        const t = await mount(`<input value='[{"value":"a","readonly":true}]'>`, el => new Tagify(el, { backspace: 'edit' }))
+
+        await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[0], { value: 'a', readonly: false }) })
+        await t.input.click()
+        await t.press('Backspace')
+
+        await expect(t.tag('a')).toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+    })
+
     test('a read-only tag cannot be edited while the others can', async ({ mount, page }) => {
         const t = await mount(A_READONLY)
 
