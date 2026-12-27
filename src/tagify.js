@@ -48,6 +48,7 @@ function Tagify( input, settings ){
         mixMode : {},
         dropdown: {},
         history : {redos: 0}, // what onBeforeInput knows of the browser's undo history of the input
+        ownReasons: new Set(), // the reasons for which Tagify's own checks refused a tag
         flaggedTags: {} // in mix-mode, when a string is detetced as potential tag, and the user has chocen to close the suggestions dropdown, keep the record of the tasg here
     }
 
@@ -723,6 +724,12 @@ Tagify.prototype = {
         if( !tagData || tagData.value === '' || tagData.value === undefined )
             tagData = tagElm.__tagifyTagData
 
+        const { __originalData: beforeEdit } = tagData
+
+        // the edit of a refused tag is open, and "editTagToggleValidity" wrote `false` over the reason
+        if( tagData.__isValid === false && beforeEdit && !isAllowed(beforeEdit) )
+            tagData.__isValid = beforeEdit.__isValid
+
         // if tag is invalid, mark the newly created element. Not the data, where the marks would stay once the tag is valid
         var newTagElm = this.createTagElem(tagData, !isAllowed(tagData) && this.getInvalidTagAttrs(tagData, tagData.__isValid))
 
@@ -1085,23 +1092,31 @@ Tagify.prototype = {
 
         // check for definitive empty value
         if( !(tagData[prop]+"").trim() )
-            return this.TEXTS.empty;
+            return this.ownReason(this.TEXTS.empty)
 
         // check if pattern should be used and if so, use it to test the value
         if( _s.mode != 'mix' && _s.pattern && _s.pattern instanceof RegExp && !(_s.pattern.test(v)) )
-            return this.TEXTS.pattern;
+            return this.ownReason(this.TEXTS.pattern)
 
         // check for duplicates
         if( !_s.duplicates && this.isTagDuplicate(v, _s.dropdown.caseSensitive, tagData.__tagId) )
-            return this.TEXTS.duplicate;
+            return this.ownReason(this.TEXTS.duplicate)
 
         if( this.isTagBlacklisted(v) || (_s.enforceWhitelist && !this.isTagWhitelisted(v)) )
-            return this.TEXTS.notAllowed;
+            return this.ownReason(this.TEXTS.notAllowed)
 
         if( _s.validate )
-            return _s.validate(tagData)
+            return this.ownReason(_s.validate(tagData))
 
         return true
+    },
+
+    /**
+     * notes a reason that Tagify's own checks gave: any other one is the app's (see "reCheckInvalidTags")
+     */
+    ownReason( reason ){
+        this.state.ownReasons.add(reason)
+        return reason
     },
 
     /**
@@ -1124,7 +1139,7 @@ Tagify.prototype = {
 
     hasMaxTags(){
         return this.value.length >= this.settings.maxTags
-            ? this.TEXTS.exceed
+            ? this.ownReason(this.TEXTS.exceed)
             : false
     },
 
@@ -2076,6 +2091,9 @@ Tagify.prototype = {
             // the text of an open edit is unchecked
             if( tagElm.classList.contains(_s.classNames.tagEditing) )
                 tagData = tagData.__originalData
+
+            // refused by the app (see "replaceTag" in the README), for a reason these checks do not know (#1683)
+            if( typeof tagData.__isValid == 'string' && !this.state.ownReasons.has(tagData.__isValid) ) return
 
             // the text is checked too once an edit was refused
             tagValidation = tagData.__preInvalidData ? this.validateEditedTag(tagData) : this.validateTag(tagData)
