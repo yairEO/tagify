@@ -214,7 +214,7 @@ Tagify.prototype = {
             _s.dropdown.enabled = _s.disabled ? false : 0
         }
 
-        // the merge of the settings copies objects, and a DOM node does not survive the copy
+        // the merge of the settings copies objects, and a DOM node that is not an element (a shadow root, a text node) does not survive the copy
         _s.dropdown.appendTarget = settings.dropdown?.appendTarget;
 
         if( settings.mixMode?.insertAfterTag instanceof Node )
