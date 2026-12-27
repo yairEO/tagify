@@ -12,6 +12,9 @@ const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 // A tag that Tagify inserts (a chosen suggestion, addTags()) is followed by a no-break space: " " in the expected text
 const fieldValue = (text, { zws = false } = {}) => new RegExp(`^${zws ? '​?' : ''}${escapeRegExp(text)}\n?$`)
 
+// a readonly tag, as the field holds it
+const RO = '[[{"value":"ro","readonly":true}]]'
+
 // the field holds `text` somewhere
 const containing = text => new RegExp(escapeRegExp(text))
 
@@ -1170,6 +1173,61 @@ test.describe('removing tags', () => {
         await t.expectTags('ro', 'x')
         await expect(t.original).toHaveValue(containing(']]and [['))
     })
+
+    // each row: the field, where the caret is, and the field after Delete and then "|", which shows where the caret was left
+    for (const { what, field = `x ${RO} z`, caret, expected } of [
+        { what: 'right after a tag, with a readonly tag later,', field: `x [[a]] w ${RO} z`, caret: { after: 'a' }, expected: `x [[{"value":"a"}]]|w ${RO} z` },
+        { what: 'right after the last tag, a readonly one,', caret: { after: 'ro' }, expected: `x ${RO}|z` },
+        { what: 'at the start of the text after a readonly tag', caret: { text: ' z', offset: 0 }, expected: `x ${RO}|z` },
+        { what: 'at the start of the field, with a readonly tag later,', caret: 'start', expected: `| ${RO} z` },
+    ])
+        test(`#1690 Delete ${what} deletes the next character`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${field}</textarea>`, el => new Tagify(el, { mode: 'mix' }))
+
+            await t.caret(caret)
+            await page.keyboard.press('Delete')
+            await page.keyboard.type('|')
+
+            await expect(t.original).toHaveValue(fieldValue(expected))
+        })
+
+    // each row: what is before the readonly tag. Between two tags Tagify puts a zero-width space
+    for (const [what, before, saved] of [['text', 'x ', 'x '], ['another tag', 'x [[a]]', 'x [[{"value":"a"}]]']])
+        test(`#1690 Delete right before a readonly tag, after ${what}, changes nothing`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${before}${RO} z</textarea>`, el => new Tagify(el, { mode: 'mix' }))
+
+            await t.run(tagify => { tagify.readonlyTag = tagify.getTagElms().at(-1) })
+            await t.caret(what == 'text' ? { text: 'x ' } : { after: 'a' })
+            await page.keyboard.press('Delete')
+            await page.keyboard.type('|')
+
+            await expect.poll(async () => (await t.original.inputValue()).replaceAll('\u200B', '')).toMatch(fieldValue(`${saved}|${RO} z`))
+            expect(await t.run(tagify => tagify.readonlyTag.isConnected)).toBe(true) // it was not replaced by a new element
+        })
+
+    // each row: where the selection ends in the text after the tag (it starts right before the tag), and the field after Delete
+    for (const [what, end, expected] of [
+        ['right before a readonly tag leaves the tag', null, fieldValue(`x ${RO} z`)],
+        ['deletes the selected text after a readonly tag', 2, /^x [^z]*$/],
+    ])
+        test(`#1690 in a shadow root, Delete ${what}`, async ({ mount, page }) => {
+            const t = await mount(`<div id="host"></div><textarea>x ${RO} z</textarea>`, el => {
+                const style = document.createElement('style')
+
+                // without the styles the browser joins the spaces around the tag, and moves the caret
+                style.textContent = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]).map(rule => rule.cssText).join('')
+                document.querySelector('#host').attachShadow({ mode: 'open' }).append(style, el)
+                return new Tagify(el, { mode: 'mix' })
+            })
+
+            await t.input.focus()
+            // not t.caret(), which places no caret in a shadow root in WebKit
+            await t.run(({ DOM: { input } }, end) => { getSelection().setBaseAndExtent(input, 1, end ? input.childNodes[2] : input, end ?? 1) }, end)
+            await page.keyboard.press('Delete')
+            expect(await t.events('keydown')).toHaveLength(1)
+
+            await expect(t.original).toHaveValue(expected)
+        })
 
     test('Backspace right after a tag that is still hiding does not remove it a second time', async ({ mount, page }) => {
         // the tag is hidden for 300 ms before it leaves the input: the clock keeps the key inside that time
