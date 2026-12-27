@@ -423,6 +423,25 @@ test.describe('in mix mode', () => {
 
     const [aa, bb] = ['aa', 'bb'].map(value => `[[{"value":"${value}","prefix":"@"}]]`)
 
+    // each row: where the mention is pasted, the field, the key pressed first, the pasted text, and the field after a typed "Z"
+    for (const [where, html, key, pasted, field] of [
+        ['into an empty field', '', 'End', '@aa', `${aa}Z`],
+        ['into an empty field, after pasted text', '', 'End', 'hi @aa', `hi ${aa}Z`],
+        ['right before another tag', '[[cc]]', 'Home', '@aa', `${aa}Z[[{"value":"cc"}]]`],
+        ['before the text of a new line', 'hi yo', 'Enter', '@aa', `hi \n${aa}Zyo`],
+    ])
+        test(`#1723 text typed after a mention pasted ${where} goes on right after its tag`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${html}</textarea>`, el => new Tagify(el, { mode: 'mix', pasteAsTags: true, pattern: /@/, whitelist: ['aa'] }))
+
+            await t.caret(key == 'Enter' ? { text: 'hi ' } : 'end')
+            await page.keyboard.press(key)
+            await t.settled(() => {}) // Enter saves the field from a timer
+            await t.paste(pasted)
+            await page.keyboard.type('Z')
+
+            await expect.poll(() => fieldText(t).then(value => value.replace(/\u200B/g, ''))).toBe(field)
+        })
+
     // each row: what is pasted, the field, the caret in it, the pasted text, the tags, the field afterwards, the refused
     // values, and extra settings. `maxTags` is 1
     const limited = [

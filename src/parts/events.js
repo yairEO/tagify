@@ -103,7 +103,8 @@ export default {
         }
 
         // observers
-        var inputMutationObserver = this.listeners.main.inputMutationObserver || new MutationObserver(_CB.onInputDOMChange.bind(this));
+        // not in `listeners.main`, which is cleared below: `placeCaretAfterInsert()` needs it
+        var inputMutationObserver = this.listeners.inputMutationObserver ||= new MutationObserver(_CB.onInputDOMChange.bind(this));
 
         // cleaup just-in-case
         inputMutationObserver.disconnect()

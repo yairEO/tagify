@@ -869,17 +869,29 @@ Tagify.prototype = {
 
         injectAtCaret(injectedNode, range)
 
-        const caretTarget = insertedNodes[insertedNodes.length - 1] || injectedNode
-
-        if( caretTarget?.parentNode )
-            placeCaretAfterNode(caretTarget)
-
-        this.setStateSelection()
-
         this.updateValueByDOMTags() // updates internal "this.value"
         this.update() // updates original input/textarea
+        this.placeCaretAfterInsert(insertedNodes)
 
         return this
+    },
+
+    /**
+     * puts the caret after nodes that were just inserted in the mix-mode input, and saves it. First it lets `onInputDOMChange()`
+     * add what belongs around a tag (a zero-width space, the last <br>), which the observer would do only after this call: then
+     * the text typed next would land before the tag, or on a new line (#1723).
+     * Call it after `update()`, which would save the last <br> as a line break
+     * @param {Array} nodes
+     */
+    placeCaretAfterInsert( nodes ){
+        // a field created readonly or disabled has no observer. Outside mix mode it reports nothing, and no <br> belongs there
+        const changes = this.listeners.inputMutationObserver?.takeRecords()
+
+        if( changes?.length )
+            this.events.callbacks.onInputDOMChange.call(this, changes)
+
+        placeCaretAfterNode(nodes.findLast(node => node.nodeValue !== '')) // `onInputDOMChange()` removes an empty text at the end
+        this.setStateSelection()
     },
 
     /**
@@ -1974,12 +1986,7 @@ Tagify.prototype = {
             this.updateValueByDOMTags() // updates internal "this.value"
             this.update() // updates original input/textarea
 
-            const caretTarget = insertedNodes[insertedNodes.length - 1]
-
-            if( caretTarget?.parentNode )
-                placeCaretAfterNode(caretTarget)
-
-            this.setStateSelection()
+            this.placeCaretAfterInsert(insertedNodes)
         }
 
         addedTags?.forEach(({tagElm, tagData}) =>
