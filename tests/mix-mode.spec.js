@@ -608,6 +608,43 @@ test.describe('choosing a suggestion', () => {
         expect(await t.events('add')).toHaveLength(1)
     })
 
+    // each row: how the item is chosen, `enforceWhitelist`
+    for (const [how, enforceWhitelist] of [['click', false], ['Enter', false], ['click', true], ['Enter', true]])
+        test(`#1741 the item of \`dropdownItemNoMatch\` chosen with ${how} makes a tag of the typed mention alone, ${enforceWhitelist ? 'a refused one ' : ''}with \`enforceWhitelist: ${enforceWhitelist}\``, async ({ mount, page }) => {
+            const t = await mount('<textarea>Hello dear  bye</textarea>', (el, enforceWhitelist) => new Tagify(el, {
+                mode: 'mix', whitelist: ['banana'], enforceWhitelist, keepInvalidTags: true, dropdown: { enabled: 1 },
+                templates: { dropdownItemNoMatch: () => '<div class="tagify__dropdown__item" value="noMatch">No match</div>' },
+            }), enforceWhitelist)
+
+            await t.caret('end')
+            for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft')
+            await page.keyboard.type('@zzz')
+            await listShown(t)
+            await expect(t.suggestion('No match')).toHaveClass(active)
+            await (how == 'click' ? t.suggestion('No match').click() : page.keyboard.press('Enter'))
+
+            await expect(t.tags).toHaveText(['zzz'])
+            await expect(t.invalidTags).toHaveCount(enforceWhitelist ? 1 : 0)
+            await expect.poll(() => t.run(tagify => tagify.DOM.input.textContent.replace(/[\s\u200B]+/g, ' ').trim())).toBe('Hello dear zzz bye')
+            if (!enforceWhitelist) await expect(t.original).toHaveValue(/^Hello dear \[\[\{"value":"zzz","prefix":"@"\}\]\]\s+bye\s*$/)
+        })
+
+    test('#1741 the item of `dropdownItemNoMatch` leaves the text as it is when no mention is typed', async ({ mount }) => {
+        const t = await mount('<textarea>Hello dear</textarea>', el => new Tagify(el, {
+            mode: 'mix', whitelist: ['banana'], dropdown: { enabled: 1 },
+            templates: { dropdownItemNoMatch: () => '<div class="tagify__dropdown__item" value="noMatch">No match</div>' },
+        }))
+
+        await t.caret('end')
+        await t.run(tagify => { tagify.dropdown.show('zzz') })
+        await t.listReady()
+        await t.suggestion('No match').click()
+
+        await listClosed(t)
+        await expect(t.tags).toHaveCount(0)
+        await expect(t.original).toHaveValue(/^Hello dear\s*$/)
+    })
+
     test('#812 #332 a click on a suggestion closes the list and keeps the focus in the input', async ({ mount, page }) => {
         const t = await mount('<textarea></textarea>',
             el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['alice', 'bob'], enforceWhitelist: true, dropdown: { enabled: 1, closeOnSelect: true } }))
