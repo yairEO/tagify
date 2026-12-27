@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 
 // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the attributes,
@@ -544,7 +544,6 @@ export default {
                                     prevAnchorSibling = sel.anchorNode.previousSibling,
                                     isCaretAfterTag = sel.anchorNode.nodeType == 1 || !sel.anchorOffset && prevAnchorSibling && prevAnchorSibling.nodeType == 1 && sel.anchorNode.previousSibling,
                                     lastInputValue = decode(this.DOM.input.innerHTML),
-                                    lastTagElems = this.getTagElms(),
                                     isZWS = sel.anchorNode.length === 1 && sel.anchorNode.nodeValue == String.fromCharCode(8203),
                                     //  isCaretInsideTag = sel.anchorNode.parentNode('.' + _s.classNames.tag),
                                     tagElmToBeDeleted;
@@ -569,20 +568,12 @@ export default {
                                 if( sel.anchorNode.nodeName == 'BR')
                                     return
 
-                                if( (deleteKeyTagDetected || isCaretAfterTag) && sel.anchorNode.nodeType == 1 )
-                                    if( sel.anchorOffset == 0 ) // caret is at the very begining, before a tag
-                                        tagElmToBeDeleted = deleteKeyTagDetected // delete key pressed
-                                            ? lastTagElems[0]
-                                            : null;
-                                    else
-                                        // Delete keeps its old pick: the node before the caret is what Backspace acts on
-                                        tagElmToBeDeleted = e.key == 'Delete'
-                                            ? lastTagElems[Math.min(lastTagElems.length, sel.anchorOffset) - 1]
-                                            : isNodeTag.call(this, nodeBeforeCaret) ? nodeBeforeCaret : null
-
                                 // find out if a tag *might* be a candidate for deletion, and if so, which
-                                else if( deleteKeyTagDetected )
-                                    tagElmToBeDeleted = sel.anchorNode.nextElementSibling;
+                                if( e.key == 'Delete' )
+                                    tagElmToBeDeleted = getNodeAfterCaret(this.DOM.scope)
+
+                                else if( sel.anchorNode.nodeType == 1 )
+                                    tagElmToBeDeleted = isNodeTag.call(this, nodeBeforeCaret) ? nodeBeforeCaret : null
 
                                 else if( isCaretAfterTag instanceof Element )
                                     tagElmToBeDeleted = isCaretAfterTag;
@@ -605,7 +596,13 @@ export default {
                                     return
                                 }
 
-                                if( sel.type != 'Range' && tagElmToBeDeleted && tagElmToBeDeleted.hasAttribute('readonly') ){
+                                if( sel.type != 'Range' && tagElmToBeDeleted?.hasAttribute?.('readonly') ){
+                                    // the browser would delete the tag, which is not always put back in a shadow root
+                                    if( e.key == 'Delete' ){
+                                        e.preventDefault()
+                                        return
+                                    }
+
                                     // allows the continuation of deletion by placing the caret on the first previous textNode.
                                     // since a few readonly-tags might be one after the other, iteration is needed:
 

@@ -500,6 +500,22 @@ export function getNodeBeforeCaret( scope ){
 }
 
 /**
+ * the node right after the caret, past the zero-width spaces that mix mode puts between tags
+ * @returns {Node|null|undefined} the text node of the caret itself when text follows in it
+ */
+export function getNodeAfterCaret( scope ){
+    let { startContainer: node, startOffset: offset } = getCaretRange(scope) || {}
+
+    if( node?.nodeType == 1 )
+        node = node.childNodes[offset], offset = 0
+
+    while( node?.nodeType == 3 && !node.data.slice(offset).replaceAll(ZERO_WIDTH_CHAR, '') )
+        node = node.nextSibling, offset = 0
+
+    return node
+}
+
+/**
  * the character before a place in the DOM, also when it is in an earlier text node: the text nodes of mix mode are not joined
  * @returns {String} empty after anything but text (a tag, a line break) and at the start
  */
