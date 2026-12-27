@@ -1356,7 +1356,9 @@ export default {
                     && (_s.mode == 'mix' && focusTarget == this.DOM.input ? isPressed
                         : focusTarget != this.DOM.scope || (_s.focusable && _s.mode != 'mix' && _s.mode != 'select'))
                     && focusTarget,
-                hasMaxTags,
+                // the text is still that of a suggestion that was refused: it is checked again as that suggestion. As typed text it
+                // would be saved with the `value` from before the edit: the name of one person with the id of another
+                picked = editableElm.pickedSuggestion?.text === this.trim(textValue) && editableElm.pickedSuggestion.data,
                 isTextValue,
                 newTagData;
 
@@ -1374,16 +1376,11 @@ export default {
                 return
             }
 
-            // need to know this because if "keepInvalidTags" setting is "true" and an invalid tag is edited as a valid one,
-            // but the maximum number of tags have alreay been reached, so it should not allow saving the new valid value.
-            // only if the tag was already valid before editing, ignore this check (see a few lines below)
-            hasMaxTags = this.hasMaxTags()
-
             // With `tagTextProp` an edit changes the text and leaves the `value`, which may be an id. But a refused "foo" that the user typed
             // has "foo" as its `value` too, and would be refused for it whatever the new text is (#1709). The tag of `addEmptyTag()` has none
             isTextValue = originalData.value === '' || (!isAllowed(originalData) && originalData.value === (originalData.__textValue ?? originalData[_s.tagTextProp]))
 
-            newTagData = extend(
+            newTagData = picked ? {...picked} : extend(
                 {},
                 originalData,
                 {
@@ -1399,13 +1396,34 @@ export default {
 
             // for the next edit, if this one is refused: the `value` that came from the text, which may now be that of a whitelist item.
             // `false`: it did not come from the text, and stays
-            newTagData.__textValue = isTextValue && newTagData.value
+            if( !picked )
+                newTagData.__textValue = isTextValue && newTagData.value
+
+            this.events.callbacks.saveEditedTag.call(this, tagElm, newTagData, picked ? this.validateTag : this.validateEditedTag, focusMovedOn)
+        },
+
+        /**
+         * Ends the edit of a tag with the text the user typed, or with the suggestion they picked, if it is allowed.
+         * A refused one leaves the edit open, or ends it as `keepInvalidTags` says (see `editTags.keepInvalid` in the README)
+         * @param {Node} tagElm
+         * @param {Object} newTagData  after "transformTag"
+         * @param {Function} validate  "validateEditedTag" for typed text. "validateTag" for a suggestion, as when it is picked for a new tag
+         * @param {Element|false} focusMovedOn see "onEditTagDone"
+         */
+        saveEditedTag( tagElm, newTagData, validate, focusMovedOn ){
+            var _s = this.settings,
+                originalData = getSetTagData(tagElm).__originalData, // pre-edit data
+                // need to know this because if "keepInvalidTags" setting is "true" and an invalid tag is edited as a valid one,
+                // but the maximum number of tags have alreay been reached, so it should not allow saving the new valid value.
+                // only if the tag was already counted before editing, ignore this check (see a few lines below)
+                hasMaxTags = this.hasMaxTags(),
+                isValid;
 
             // MUST re-validate after tag transformation
             // -- Scenarios: --
             // 1. max 3 tags allowd. there are 4 tags, one has invalid input and is edited to a valid one, and now should be marked as "not allowed" because limit of tags has reached
             // 2. max 3 tags allowed. there are 3 tags, one is edited, and so max-tags vaildation should be OK
-            isValid = hasMaxTags && originalData.__isValid !== true ? hasMaxTags : this.validateEditedTag(newTagData)
+            isValid = hasMaxTags && !this.getTagTextNode(tagElm).wasCounted ? hasMaxTags : validate.call(this, newTagData)
             newTagData.__isValid = isValid // the text alone was checked before
 
             if( isValid !== true ){
@@ -1430,12 +1448,15 @@ export default {
                         delete getSetTagData(tagElm)[_s.tagTextProp]
 
                     getSetTagData(tagElm, originalData)
+                    // shown as refused, as while typing: a picked suggestion was not checked before (#1728)
+                    tagElm.classList.add(_s.classNames.tagInvalid)
+                    tagElm.title = isValid
                     this.updateValueByDOMTags()
                     return
                 }
 
                 if( _s.keepInvalidTags )
-                    newTagData.__preInvalidData = true // see "reCheckInvalidTags"
+                    newTagData.__preInvalidData = validate == this.validateEditedTag // see "reCheckInvalidTags"
                 else
                     // revert back if not specified to keep
                     newTagData = originalData
