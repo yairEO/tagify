@@ -6,7 +6,7 @@ A read-only tag stayed read-only after `replaceTag()` gave it `readonly: false`:
 
 ## What Changes
 
-- The `tag` template no longer gets a `readonly` that is false, whatever makes the tag, so no `readonly="false"` attribute is written. `addTags()` in normal and select mode already worked that way.
+- The `tag` template no longer gets a `readonly` that is false, whatever makes the tag, so no `readonly="false"` attribute is written. `addTags()` already worked that way.
 
 It works when the tests "#1735 ..." in `tests/readonly.spec.js` pass in the three engines. No mark is removed: none recorded this.
 
