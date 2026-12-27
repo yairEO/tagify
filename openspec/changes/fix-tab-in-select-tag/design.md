@@ -11,22 +11,24 @@ The `Tab` case of `onWindowKeyDown` (`src/parts/events.js`) focuses the text of 
 - **Removing the case** was rejected for the two cases above.
 - **Leaving every key inside the tag to the browser, the tag itself included** (the first version) was rejected: after a choice with `enforceWhitelist`, Tab stopped on the text, and the test of #903 failed.
 
+- **A × that loses the focus to an element outside the field now ends the focus state** (`onFocusBlur`), in every mode. In a custom template that puts the × last, Tab can only now leave from it, and the list stayed open: Enter in the next field would have replaced the value. A × that loses the focus inside the field, or to nothing (the click that removes its tag), changes nothing, as before. The rest of `onFocusBlur` (`blur`, adding the text) stays skipped for a ×: `blur` already fired when the focus came to the ×, and adding the text could put back a value whose removal waits for a `beforeRemoveTag` hook that focuses a dialog. A version that ran it was rejected in review. The same line repairs the built-in template with `userInput: false`, where the field kept `tagify--focus`.
+
 ## The situations
 
 Old and new code side by side in Chromium, Firefox and WebKit, up to five presses of Tab and of Shift+Tab, in the three modes, with and without `a11y.focusableTags`, `userInput: false` and `readonly`; from the text, the tag, the ×, the field, `<tags>` itself and after Enter; with an `<input>`, a `<button>`, an element with `contenteditable`, and nothing in the tag.
 
-- Normal and mix mode: no difference. By reading, one was not in the comparison: in normal mode, with a refused edit open in the first tag, Tab inside another tag no longer jumps to that edit.
+- Normal and mix mode: Tab makes no difference. By reading, one was not in the comparison: in normal and mix mode, with a refused edit open in the first tag, Tab inside another tag no longer jumps to that edit.
 - Select mode with an `<input>` in the tag: stuck before, reaches the next field now.
 - Select mode with `a11y.focusableTags`: Shift+Tab was stuck on the ×, with the built-in template too. Tab from the ×, which used to skip the text, now stops on it.
 
 ## Left alone
 
-Four older faults, all also there without this change:
+Three older faults, all also there without this change:
 
 - The blur of the value's text reads the text of the whole tag, so with a `<button>` or other text in the tag, Tab into the text and on saves that text too: `Ann` becomes `Annedit`.
 - When the text was clicked, which starts an edit, Tab to the field in the tag ends the edit and replaces the tag, so the focus is lost to `<body>`. The next Tab reaches the field, and with this change the one after it leaves.
-- When the × is the last element of the tag in a custom template, with `a11y.focusableTags`, Tab from it leaves the field, but `onFocusBlur` returns early for a ×: the field keeps `tagify--focus` and its list stays open. Before this change Tab never left such a ×. The built-in template keeps the class the same way with `userInput: false`.
 - A Tagify inside the tag of another one stays stuck, as `isBelong` is false for the outer one. By reading.
+- Tab from a last × to the browser's own toolbar (the field is the last on the page) gives no `relatedTarget`, as does a window switch: the list stays open. By reading.
 
 ## Not verified
 

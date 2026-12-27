@@ -257,6 +257,12 @@ export default {
                 }
             }
 
+            // the focus went from a × to an element outside the field: keys pressed there are not for the list (#1674)
+            if( isTargetXBtn && lostFocus && e.relatedTarget && !this.DOM.scope.contains(e.relatedTarget) && !this.DOM.dropdown?.contains(e.relatedTarget) ){
+                this.toggleFocusClass(this.state.hasFocus = false)
+                this.dropdown.hide()
+            }
+
             if( isTargetSelectOption || isTargetAddNewBtn || isTargetXBtn ) {
                 return;
             }
