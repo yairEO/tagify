@@ -7,8 +7,9 @@ Two handlers open the list on ArrowDown. `onKeydown`, on the input, returns at o
 ## Decisions
 
 - `onWindowKeyDown` takes ArrowDown on the input when `userInput` is off. Its case already skips mix mode and an open list, and `dropdown.show()` already refuses a locked field, an empty whitelist and `dropdown.enabled: false` set later.
-- The page scrolls on ArrowDown when the focused element is not editable, as the input is then. The key is prevented only when the list did open, so that a field without suggestions still scrolls. The same for a focused tag or its × (#1756), found by the review: with `userInput: false` in select mode it has the focus after every choice. Not in an editable text, where the key also moves the caret, nor for other elements inside a tag: a web component may hold a field that uses the key.
+- The page scrolls on ArrowDown when the focused element is not editable, as the input is then. The key is prevented only when the list did open, so that a field without suggestions still scrolls (a locked text of a select-mode value never did). The same for a focused tag or its × (#1756), found by the review: with `userInput: false` in select mode it has the focus after every choice. Only on elements of Tagify itself that have no use for the key (the input without user input, the frame, a tag, its ×): a text moves its caret, and a web component may hold a field that Tagify cannot see.
 - What counts as a field inside a tag is what the open list already leaves the key to (#1673): the condition moved into `usesArrowKeys()`, used by both. In select mode, an editable element of a tag without the class of the text is the value's own text (`isValueText`), as in `onFocusBlur`: there ArrowDown goes on opening the list. `/code-review` found that the first version stopped it.
+- "The focus is in another field" (`isInOtherField`, #1649) also looks into an open shadow root. After an edit, a listener may focus a web component outside Tagify: ArrowDown there opened the list, Tab went to the text of a tag, and the first version of this change also kept the key from the field. `/code-review` found it after the rebase.
 
 Rejected:
 
@@ -21,7 +22,7 @@ The change of #1636 was compared before and after in the three engines, with rea
 
 ## Left alone
 
-- A field of a web component inside a tag: the focused element read there is the component, so ArrowDown still opens the list. Its key still reaches the field. #1686 is the same limit for the open list.
+- A field of a web component with a closed shadow root: Tagify cannot see it, so ArrowDown still opens the list. That key still reaches the field; then the open list takes the keys that move its highlight, and Escape. Outside Tagify, after an edit, Backspace in such a field then also removes the last tag, as before: #1774. With an open shadow root it opens none (`getFocusedInside()`, which came with #1686 while this was open).
 - On a button inside a tag, ArrowDown opens the list and also scrolls the page, as before.
 - The modifier keys are ignored, as everywhere ArrowDown opens the list: Ctrl or Cmd with ArrowDown on the input without user input opens the list too, where it only scrolled the page.
 - With `dropdown.position: 'manual'` the list counts as open once it was shown, so ArrowDown then opens nothing and scrolls the page, as before.
@@ -32,7 +33,7 @@ The change of #1636 was compared before and after in the three engines, with rea
 
 ## Can the tests fail?
 
-The `#1636` tests about the reopened list, the `#1685` tests about a field and the `#1756` tests fail on the code before the fix. Each condition was taken out in turn, and a test went red for it. These guard what already worked: the button and the web component inside a tag, the value in select mode, the hook that rejects, Tab, and the fields that show no list.
+The `#1636` tests about the reopened list, the `#1685` tests about a field and the `#1756` tests fail on the code before the fix. Each condition was taken out in turn, and a test went red for it. These guard what already worked: the button and the web component with a closed shadow root, inside a tag or outside Tagify, the value in select mode, the hook that rejects, Tab, and the fields that show no list.
 
 ## Not verified
 
