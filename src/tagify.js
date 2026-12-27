@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, isAllowed, fixCaretBetweenTags, getTransitionDuration, splitMixText, logger } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, isAllowed, fixCaretBetweenTags, getTransitionDuration, splitMixText, logger } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -742,10 +742,9 @@ Tagify.prototype = {
         if( this.settings.keepInvalidTags )
             this.reCheckInvalidTags()
 
-        // the user clicked a refused tag, which has just become valid and was replaced: focus the new one. Not when a listener has focused
-        // another field, nor after a click on a field inside the tag: the next Backspace would remove the whole tag
+        // the user clicked another tag, and since then it was replaced, for example by a listener: focus the new one. Not when a listener has
+        // focused another field, nor after a click on a field inside the tag: the next Backspace would remove the whole tag
         if( focusMovedOn?.__tagifyReplacedBy && document.activeElement == document.body ){
-            // more than once, when a listener replaced it too
             while( focusMovedOn.__tagifyReplacedBy )
                 focusMovedOn = focusMovedOn.__tagifyReplacedBy
 
@@ -2161,11 +2160,12 @@ Tagify.prototype = {
             if( tagElm.classList.contains(_s.classNames.tagHide) ) return
 
             var tagData = getSetTagData(tagElm),
+                isEdited = tagElm.classList.contains(_s.classNames.tagEditing),
                 hasMaxTags = this.hasMaxTags(),
                 tagValidation, isValid;
 
             // the text of an open edit is unchecked
-            if( tagElm.classList.contains(_s.classNames.tagEditing) )
+            if( isEdited )
                 tagData = tagData.__originalData
 
             // refused by the app (see "replaceTag" in the README), for a reason these checks do not know (#1683)
@@ -2179,8 +2179,20 @@ Tagify.prototype = {
                 this.toggleScopeValidation(tagValidation)
 
             // if the tag has become valid
-            if( isValid )
-                return this.replaceTag(tagElm, {...omit(tagData, this.dataProps), __isValid: true})
+            if( isValid ){
+                tagData = {...omit(tagData, this.dataProps), __isValid: true}
+
+                const validTagElm = !isEdited && this.createTagElem(tagData)
+
+                // an open edit ends with its element, and a template may give a valid tag another kind of element
+                if( isEdited || validTagElm.nodeName != tagElm.nodeName )
+                    return this.replaceTag(tagElm, tagData)
+
+                // the same element stays, or it would lose the focus (#1715), and a click on its × that has just begun (#1716)
+                updateElement(tagElm, validTagElm)
+                getSetTagData(tagElm, tagData, true)
+                return this.updateValueByDOMTags()
+            }
 
             // if the tag is still invaild, set its title as such (reson of invalid might have changed)
             tagElm.title = hasMaxTags || tagValidation
@@ -2261,22 +2273,24 @@ Tagify.prototype = {
                 const errors = [],
                       attempt = step => { try { step() } catch(err){ errors.push(err) } }
 
-                // an edit that ended meanwhile put another element in the place of the tag (#1627)
-                tagsToRemove.forEach(tag => {
-                    let node = tag.node
-
-                    while( node.__tagifyReplacedBy )
-                        node = node.__tagifyReplacedBy
-
-                    if( node == tag.node ) return
-
-                    if( !node.classList.contains(_s.classNames.tagNotAllowed) ){
-                        if( staysIfValid.includes(tag) ) return
-                        silent = isSilentCall
+                tagsToRemove = tagsToRemove.filter(tag => {
+                    // an edit that ended meanwhile put another element in the place of the tag (#1627)
+                    while( tag.node.__tagifyReplacedBy ){
+                        tag.node = tag.node.__tagifyReplacedBy
+                        tag.data = getSetTagData(tag.node)
                     }
 
-                    tag.node = node
-                    tag.data = getSetTagData(node)
+                    // valid by now, after an edit or because the tag it duplicated is gone
+                    if( !tag.node.classList.contains(_s.classNames.tagNotAllowed) ){
+                        if( staysIfValid.includes(tag) ) return false
+                        silent = isSilentCall
+
+                        // it became valid in its own element, with new data: the "remove" event should not tell that it is refused
+                        if( tag.data.__tagId != getSetTagData(tag.node).__tagId )
+                            tag.data = this.getSavedTagData(tag.node)
+                    }
+
+                    return true
                 })
 
                 // because the DOM node might be removed by async animation, the state will be updated while
@@ -2343,7 +2357,7 @@ Tagify.prototype = {
                 // so the "remove" event is triggered after the tag is removed from the DOM.
                 // A tag that is being edited goes at once: an edit that ends during the transition would bring it back (#1627).
                 // Not a refused tag that is taken back: there the end of the edit saves the correction
-                if( tranDuration && tranDuration > 10 && tagsToRemove.length == 1 && (staysIfValid.length || this.state.editing?.scope != tagsToRemove[0].node) )
+                if( tranDuration && tranDuration > 10 && tagsToRemove.length == 1 && (staysIfValid.includes(tagsToRemove[0]) || this.state.editing?.scope != tagsToRemove[0].node) )
                     animation.call(this, tagsToRemove[0])
                 else {
                     // all before the first goes: what its removal sets off reads the tags on screen (#1681).

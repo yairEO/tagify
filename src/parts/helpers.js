@@ -384,6 +384,36 @@ export function getSetTagData(tagElm, data, override){
 }
 
 /**
+ * Makes an element look like another one, without replacing it: only the attributes and the children that differ are changed
+ * @param {Element} elm
+ * @param {Element} source [its children may be moved into "elm"]
+ */
+export function updateElement(elm, source){
+    for( const {name} of [...elm.attributes] )
+        source.hasAttribute(name) || elm.removeAttribute(name)
+
+    // cloned, because `setAttribute` throws on a name such as "@click", which a template may have
+    for( const attribute of source.attributes )
+        elm.getAttribute(attribute.name) == attribute.value || elm.setAttributeNode(attribute.cloneNode())
+
+    // an equal child stays where it is: taken out, even for a moment, it would lose the focus, or a click that has just begun
+    let rest = [...elm.childNodes] // the old children that have no place yet
+
+    for( const child of [...source.childNodes] ){
+        const index = rest.findIndex(node => node.isEqualNode(child))
+
+        if( index < 0 )
+            elm.insertBefore(child, rest[0] || null)
+        else {
+            rest.slice(0, index).forEach(node => node.remove())
+            rest = rest.slice(index + 1)
+        }
+    }
+
+    rest.forEach(node => node.remove())
+}
+
+/**
  * How long a CSS transition lasts inside an element, in milliseconds. The browser itself parses the value, so every valid
  * one works, and one that is not valid gives 0
  * @param {HTMLElement} parent
