@@ -1361,6 +1361,8 @@ export default {
                 {},
                 originalData,
                 {
+                    // the tag of `addEmptyTag()` has an empty `value`, which would be refused: it gets that of the whitelist item, or the text
+                    ...(originalData.value === '' && { value: this.getWhitelistItem(this.trim(textValue), _s.tagTextProp)?.value ?? this.trim(textValue) }),
                     [_s.tagTextProp]: this.trim(textValue),
                     __isValid: isValid
                 }
@@ -1393,6 +1395,10 @@ export default {
                 // stay in edit-mode until corrected or reverted by presssing esc. Until then the data of the tag is what it was:
                 // typing wrote the refused text into it, and the next change of another tag would save that
                 if( _s.editTags.keepInvalid ){
+                    // the next line merges: it cannot take the refused text out of a tag that lacked the property before the edit (#1700)
+                    if( !(_s.tagTextProp in originalData) )
+                        delete getSetTagData(tagElm)[_s.tagTextProp]
+
                     getSetTagData(tagElm, originalData)
                     this.updateValueByDOMTags()
                     return

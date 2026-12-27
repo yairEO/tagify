@@ -573,6 +573,104 @@ test.describe('with `tagTextProp`, an edited text that is refused', () => {
     })
 })
 
+test.describe('with `tagTextProp`, a tag that lacks that property', () => {
+    const ANN = `<input value='[{"value":"Ann","id":7}]'><button id="outside">outside</button>`
+    const init = (el, settings) => new Tagify(el, { tagTextProp: 'name', ...settings })
+
+    // each row: how the edit is confirmed, the field, and the field after it
+    for (const [how, html, field] of [
+        ['Enter', ANN, '[{"value":"Ann","id":7,"name":"Annx"}]'],
+        ['a click outside', ANN, '[{"value":"Ann","id":7,"name":"Annx"}]'],
+        ['Enter, in mix mode', '<textarea>[[{"value":"Ann","id":7}]]</textarea>', /\[\[{"value":"Ann","id":7,"name":"Annx"}\]\]/],
+    ])
+        test(`#1700 keeps the text of an edit confirmed with ${how}`, async ({ mount, page }) => {
+            const t = await mount(html, init, how.endsWith('mix mode') ? { mode: 'mix' } : {})
+
+            await t.tag('Ann').dblclick()
+            await page.keyboard.type('x')
+            how == 'a click outside' ? await page.locator('#outside').click() : await page.keyboard.press('Enter')
+
+            await expect(t.original).toHaveValue(field)
+            await expect(t.tags).toHaveText(['Annx'])
+            expect(await editEvents(t)).toEqual(['edit:start', 'edit:beforeUpdate', 'edit:updated'])
+        })
+
+    // each row: what the tag shows, the field, and the template of its text
+    for (const [what, field, label] of [
+        ['its `value`', '[{"value":"Ann","id":7}]'],
+        ['another property, by a custom template', '[{"value":"7","nick":"Ann"}]', 'nick'],
+    ])
+        test(`#1700 is left as it was when no text was changed, with a tag that shows ${what}`, async ({ mount, page }) => {
+            const t = await mount(`<input value='${field}'>`, (el, label) => new Tagify(el, {
+                tagTextProp: 'name',
+                ...(label && { templates: { tag: data => `<tag class="tagify__tag"><div><span class="tagify__tag-text">${data[label]}</span></div></tag>` } }),
+            }), label)
+
+            await t.tag('Ann').dblclick()
+            await page.keyboard.type('x')
+            await page.keyboard.press('Backspace')
+            await page.keyboard.press('Enter')
+
+            await expect(editing(t)).toHaveCount(0)
+            await expect(t.tags).toHaveText(['Ann'])
+            expect(await editEvents(t)).toEqual(['edit:start'])
+            await expect(t.original).toHaveValue(field)
+        })
+
+    test('#1700 keeps the text of an edit when the template of the tag is a <div>', async ({ mount, page }) => {
+        const t = await mount(ANN, el => new Tagify(el, {
+            tagTextProp: 'name',
+            templates: { tag: data => `<div class="tagify__tag"><div><span class="tagify__tag-text">${data.name || data.value}</span></div></div>` },
+        }))
+
+        await t.tag('Ann').dblclick()
+        await page.keyboard.type('x')
+        await page.keyboard.press('Enter')
+
+        await expect(t.original).toHaveValue('[{"value":"Ann","id":7,"name":"Annx"}]')
+    })
+
+    test('#1700 stays when its `value` is 0 and its edit is refused', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[{"value":0}]]</textarea>', init, { mode: 'mix', blacklist: ['0x'], editTags: { clicks: 2, keepInvalid: false } })
+
+        await t.tag('0').dblclick()
+        await page.keyboard.type('x')
+        await page.keyboard.press('Enter')
+
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await expect(editing(t)).toHaveCount(0)
+        await expect(t.tags).toHaveText(['0'])
+        await expect(t.original).toHaveValue(/\[\[{"value":0}\]\]/)
+    })
+
+    test('#1700 a refused edit with the default `tagTextProp` leaves the original field as it was', async ({ mount, page }) => {
+        const t = await mount(ANN, init, { tagTextProp: 'value', blacklist: ['Annx'] })
+
+        await t.tag('Ann').dblclick()
+        await page.keyboard.type('x')
+        await page.keyboard.press('Enter')
+
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        expect(await t.changes()).toEqual([])
+        await expect(t.original).toHaveValue('[{"value":"Ann","id":7}]')
+    })
+
+    test('#1700 does not get a refused text, also when `replaceTag()` ends the edit', async ({ mount, page }) => {
+        const t = await mount(ANN, init, { blacklist: ['Annx'] })
+
+        await t.tag('Ann').dblclick()
+        await page.keyboard.type('x')
+        await page.keyboard.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).map(event => event.data.name)).toEqual(['Annx'])
+        await expect(editing(t)).toHaveText('Annx')
+        expect(await t.run(tagify => 'name' in tagify.value[0])).toBe(false)
+        await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[0]) })
+
+        await expect(t.tags).toHaveText(['Ann'])
+        await expect(t.original).toHaveValue('[{"value":"Ann","id":7}]')
+    })
+})
+
 test('#972 #839 #196 #1288 a tag can be edited when `maxTags` is reached', async ({ mount, page }) => {
     const t = await mount(FIELD, el => new Tagify(el, { maxTags: 2 }))
 
@@ -905,6 +1003,42 @@ test.describe('addEmptyTag()', () => {
         await page.keyboard.press('Enter')
         await t.expectTags('a', 'badge')
     })
+
+    test('#1700 with `tagTextProp`, the text typed in the empty tag is saved as its `value` too, as for a tag typed in the input', async ({ mount, page }) => {
+        const t = await mount('<input>', el => new Tagify(el, { tagTextProp: 'name' }))
+
+        await t.run(tagify => { tagify.addEmptyTag() })
+        await page.keyboard.type('Ann')
+        await page.keyboard.press('Enter')
+
+        await expect(t.original).toHaveValue('[{"value":"Ann","name":"Ann"}]')
+        await expect(editing(t)).toHaveCount(0)
+    })
+
+    test('#1700 with `tagTextProp`, the name of a whitelist item typed in the empty tag is saved with the `value` of that item, not of one whose `value` is that text', async ({ mount, page }) => {
+        const t = await mount('<input>', el => new Tagify(el, { tagTextProp: 'name', enforceWhitelist: true, whitelist: [{ value: 'Ann', name: 'Bob' }, { value: '1', name: 'Ann' }], dropdown: { enabled: false } }))
+
+        await t.run(tagify => { tagify.addEmptyTag() })
+        await page.keyboard.type('Ann')
+        await page.keyboard.press('Enter')
+
+        await expect(t.original).toHaveValue('[{"value":"1","name":"Ann"}]')
+    })
+
+    // each row: the text property, and the field once the text that the template shows is accepted
+    for (const [tagTextProp, field] of [['value', '[{"value":"New"}]'], ['name', '[{"value":"New","name":"New"}]']])
+        test(`#1700 a text that the template shows in the empty tag is saved with Enter, with \`tagTextProp: '${tagTextProp}'\``, async ({ mount, page }) => {
+            const t = await mount('<input>', (el, tagTextProp) => new Tagify(el, {
+                tagTextProp,
+                // a <div>, not a <tag>
+                templates: { tag: data => `<div class="tagify__tag"><div><span class="tagify__tag-text">${data.value || 'New'}</span></div></div>` },
+            }), tagTextProp)
+
+            await t.run(tagify => { tagify.addEmptyTag() })
+            await page.keyboard.press('Enter')
+
+            await expect(t.original).toHaveValue(field)
+        })
 
     test('#1312 a click on the empty tag itself removes it and closes the suggestions', async ({ mount }) => {
         const t = await mount('<input>', el => new Tagify(el, { whitelist: ['a', 'b'], dropdown: { enabled: 0 } }))

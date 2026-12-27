@@ -78,7 +78,7 @@ Tagify.prototype = {
     helpers: {sameStr, removeCollectionProp, omit, isObject, parseHTML, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag},
 
     customEventsList : ['change', 'add', 'remove', 'invalid', 'input', 'paste', 'click', 'dblclick', 'keydown', 'focus', 'blur', 'edit:input', 'edit:beforeUpdate', 'edit:updated', 'edit:start', 'edit:keydown', 'dropdown:show', 'dropdown:hide', 'dropdown:select', 'dropdown:updated', 'dropdown:noMatch', 'dropdown:scroll'],
-    dataProps: ['__isValid', '__removed', '__originalData', '__originalHTML', '__preInvalidData', '__tagId'], // internal-uasge props
+    dataProps: ['__isValid', '__removed', '__originalData', '__originalHTML', '__originalText', '__preInvalidData', '__tagId'], // internal-uasge props
 
     trim(text){
         return this.settings.trim && text && typeof text == "string" ? text.trim() : text
@@ -526,7 +526,12 @@ Tagify.prototype = {
     // compares all "__originalData" property values with the current "tagData" properties
     // and returns "true" if something changed.
     editTagChangeDetected(tagData) {
-        var originalData = tagData.__originalData;
+        var originalData = tagData.__originalData,
+            { tagTextProp } = this.settings;
+
+        // a tag without the `tagTextProp` property shows another text, such as its `value`: the typed text is compared with that (#1700)
+        if( originalData && !(tagTextProp in originalData) && tagData[tagTextProp] != tagData.__originalText )
+            return true
 
         for( var prop in originalData )
             if( !this.dataProps.includes(prop) && tagData[prop] != originalData[prop] )
@@ -583,7 +588,10 @@ Tagify.prototype = {
         // cache the original data, on the DOM node, before any modification ocurs, for possible revert
         tagData = getSetTagData(tagElm, {
             __originalData: extend({}, tagData),
-            __originalHTML: tagElm.cloneNode(true)
+            __originalHTML: tagElm.cloneNode(true),
+            // the text the tag shows for its data. The tag of `addEmptyTag()` counts as empty: a text its template shows is still to be saved.
+            // In select mode it is rendered again, since the user can type in the text before the edit starts (focus by Tab, then a click)
+            __originalText: tagData.value === '' ? '' : this.input.normalize.call(this, isSelectMode ? this.getTagTextNode(this.createTagElem({...tagData})) : editableElm, { trim: true })
         })
         // re-set the tagify custom-prop on the clones element (because cloning removed it)
         getSetTagData(tagData.__originalHTML, tagData.__originalData)
@@ -670,6 +678,7 @@ Tagify.prototype = {
 
         delete tagData.__originalData
         delete tagData.__originalHTML
+        delete tagData.__originalText
 
         // a refused tag that the hook kept was left out of the field of mix mode: a valid edit brings it in
         if( tagData.__isValid === true )
@@ -688,7 +697,7 @@ Tagify.prototype = {
             }
 
             if( !(_s.tagTextProp in tagData) )
-                return !!tagData.value
+                return !!tagData.value || tagData.value === 0
         }
 
         if( tagElm && tagElm.parentNode ){
@@ -760,7 +769,11 @@ Tagify.prototype = {
 
         // being edited? Both checks are needed: `replaceTag()` may leave `__originalData` on a tag whose edit is over,
         // and a saved tag may have the class in its own `class` property
-        return originalData && tagElm.classList.contains(classNames.tagEditing) ? {...tagData, [tagTextProp]: originalData[tagTextProp]} : tagData
+        if( !originalData || !tagElm.classList.contains(classNames.tagEditing) )
+            return tagData
+
+        // a tag that lacked the property stays without it: with an empty one, `addTags(tagify.value)` would skip the tag
+        return tagTextProp in originalData ? {...tagData, [tagTextProp]: originalData[tagTextProp]} : omit(tagData, [tagTextProp])
     },
 
     /**
