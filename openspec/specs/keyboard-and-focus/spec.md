@@ -212,3 +212,10 @@ In every mode, when the focus goes from the × of a tag to an element outside th
 #### Scenario: A × that stands last in the tag
 - **WHEN** in select mode, with `a11y.focusableTags`, a custom template puts the × after the text, the list is open, and Tab moves the focus from the × to the next field, where ArrowDown and Enter are pressed
 - **THEN** the list is closed and the value does not change
+
+### Requirement: Backspace does not edit a read-only tag
+With `backspace: 'edit'`, in normal and select mode, Backspace SHALL NOT start an edit of a tag whose data has `readonly: true`, whether the list is open or closed (#1722).
+
+#### Scenario: Backspace, then typing
+- **WHEN** a field with `backspace: 'edit'` holds `{ value: 'a', readonly: true }`, its input (in select mode the text of the value) is clicked, the list opens, and Backspace is pressed
+- **THEN** no tag is being edited, and the tag stays `a`
