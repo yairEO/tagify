@@ -2143,6 +2143,206 @@ test.describe('Chrome on Android', () => {
             await expect(t.original).toHaveValue(containing('[[{"value":"a"}]]xy'))
             await t.expectTags('a')
         })
+
+    // the keyboard on the screen: Chrome deletes, but does not say which key was pressed
+    const screenBackspace = async page => {
+        const cdp = await page.context().newCDPSession(page)
+        await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Unidentified', windowsVirtualKeyCode: 229, commands: ['deleteBackward'] })
+        await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Unidentified', windowsVirtualKeyCode: 229 })
+    }
+
+    // the same, but Chrome deletes nothing, as it does on a phone right after a tag (#628). Only the events show it here
+    const screenBackspaceInVain = page => page.evaluate(() => ['beforeinput', 'input'].forEach(type =>
+        document.activeElement.dispatchEvent(new InputEvent(type, { inputType: 'deleteContentBackward', bubbles: true }))))
+
+    test('#1692 Backspace on the character after a tag keeps the tag', async ({ mount, page, browserName }) => {
+        test.skip(browserName != 'chromium', 'the code path needs a Chrome-on-Android user agent, so the test is for chromium only')
+
+        const t = await mount('<textarea>z [[a]][[b]]x w</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret({ text: 'x', offset: 1 })
+        await screenBackspace(page)
+
+        await expect(t.original).toHaveValue(containing(']] w'))
+        await t.expectTags('a', 'b')
+        expect(await t.events('remove')).toEqual([])
+    })
+
+    test('#1692 right after a tag, Backspace of a keyboard that reports its keys removes the tag and no text', async ({ mount, page, browserName }) => {
+        test.skip(browserName != 'chromium', 'the code path needs a Chrome-on-Android user agent, so the test is for chromium only')
+
+        const t = await mount('<textarea>z [[a]]x</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret({ text: 'x', offset: 0 })
+        await page.keyboard.press('Backspace')
+
+        await expect(t.original).toHaveValue(fieldValue('z x'))
+        await t.expectTags()
+        expect((await t.events('remove')).map(({ data }) => data.value)).toEqual(['a'])
+    })
+
+    test('#1692 a character that a program deletes after a tag leaves the tag', async ({ mount, page, browserName }) => {
+        test.skip(browserName != 'chromium', 'the code path needs a Chrome-on-Android user agent, so the test is for chromium only')
+
+        const t = await mount('<textarea>z [[a]] w</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret({ text: ' w', offset: 0 })
+        await page.keyboard.type('x')
+        await page.evaluate(() => document.execCommand('delete')) // Chrome fires no "beforeinput" for it
+
+        await expect(t.original).toHaveValue(fieldValue('z [[{"value":"a"}]] w'))
+        await t.expectTags('a')
+    })
+
+    test("#1692 with `backspace: 'edit'`, Backspace on the character after a tag edits no tag", async ({ mount, page, browserName }) => {
+        test.skip(browserName != 'chromium', 'the code path needs a Chrome-on-Android user agent, so the test is for chromium only')
+
+        const t = await mount('<textarea>[[a]]x w</textarea>', el => new Tagify(el, { mode: 'mix', backspace: 'edit' }))
+
+        await t.caret({ text: 'x', offset: 1 })
+        await screenBackspace(page)
+
+        await expect(t.original).toHaveValue(containing(']] w'))
+        expect(await t.events('edit:start')).toEqual([])
+    })
+
+    test('#1692 `backspace: false` keeps the tag before the caret, with a keyboard that reports its keys', async ({ mount, page, browserName }) => {
+        test.skip(browserName != 'chromium', 'the code path needs a Chrome-on-Android user agent, so the test is for chromium only')
+
+        const t = await mount('<textarea>z [[a]]x</textarea>', el => new Tagify(el, { mode: 'mix', backspace: false }))
+
+        await t.caret({ text: 'x', offset: 0 })
+        await page.keyboard.press('Backspace')
+
+        expect(await t.events('keydown')).toHaveLength(1)
+        await t.expectTags('a')
+    })
+
+    test.describe('when Chrome deletes nothing right after a tag', () => {
+        test.beforeEach(({ browserName }) => {
+            test.skip(browserName != 'chromium', 'the code path needs a Chrome-on-Android user agent, so the test is for chromium only')
+        })
+
+        test('#628 #1692 the tag is removed, with one "remove", and the caret goes to its place', async ({ mount, page }) => {
+            const t = await mount('<textarea>z [[a]]x</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+            await t.caret({ text: 'x', offset: 0 })
+            await screenBackspaceInVain(page)
+
+            await t.expectTags()
+            expect((await t.events('remove')).map(({ data }) => data.value)).toEqual(['a'])
+
+            await page.keyboard.type('k')
+            await expect(t.original).toHaveValue(fieldValue('z kx'))
+        })
+
+        test('a readonly tag stays, and the caret goes before it', async ({ mount, page }) => {
+            const t = await mount('<textarea>z [[{"value":"a","readonly":true}]]x</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+            await t.caret({ text: 'x', offset: 0 })
+            await screenBackspaceInVain(page)
+            await t.settled(() => {})
+            await page.keyboard.type('k')
+
+            await expect(t.original).toHaveValue(containing('z k[['))
+        })
+
+        test("with `backspace: 'edit'` the tag is edited", async ({ mount, page }) => {
+            const t = await mount('<textarea>z [[a]]x</textarea>', el => new Tagify(el, { mode: 'mix', backspace: 'edit' }))
+
+            await t.caret({ text: 'x', offset: 0 })
+            await screenBackspaceInVain(page)
+
+            expect(await t.events('edit:start')).toHaveLength(1)
+            await t.expectTags('a')
+        })
+
+        test('#1692 with `backspace: false` the tag stays', async ({ mount, page }) => {
+            const t = await mount('<textarea>z [[a]]x</textarea>', el => new Tagify(el, { mode: 'mix', backspace: false }))
+
+            await t.caret({ text: 'x', offset: 0 })
+            await screenBackspaceInVain(page)
+
+            expect(await t.events('keydown')).toHaveLength(1)
+            await t.expectTags('a')
+        })
+
+        // each row: what the user does before the hook answers
+        for (const { action, backspace, act, expected } of [
+            { action: 'text typed', backspace: false, act: page => page.keyboard.type('k'), expected: 'z [[{"value":"a"}]]kx' },
+            { action: 'a click on another field', backspace: true, act: page => page.locator('#next').click(), expected: 'z x' },
+        ])
+            test(`#1692 with \`backspace: ${backspace}\`, and ${action} before \`beforeKeyDown\` answers, the setting and the focus hold`, async ({ mount, page }) => {
+                const t = await mount('<textarea>z [[a]]x</textarea><input id="next">', (el, backspace) => new Tagify(el, {
+                    mode: 'mix',
+                    backspace,
+                    hooks: { beforeKeyDown: () => new Promise(resolve => { window.answers = [...(window.answers || []), resolve] }) },
+                }), backspace)
+
+                await t.caret({ text: 'x', offset: 0 })
+                await screenBackspaceInVain(page)
+                await act(page)
+                const focused = await page.evaluate(() => document.activeElement.id)
+                await page.evaluate(() => window.answers.forEach(answer => answer()))
+                await t.settled(() => {})
+
+                await expect(t.original).toHaveValue(fieldValue(expected))
+                expect(await page.evaluate(() => document.activeElement.id)).toBe(focused)
+            })
+
+        test('#1692 a dialog of `beforeRemoveTag` keeps the focus, and the tag stays when the hook rejects', async ({ mount, page }) => {
+            const t = await mount('<textarea>z [[a]]x</textarea><button id="keep">', el => new Tagify(el, {
+                mode: 'mix',
+                hooks: {
+                    beforeRemoveTag: () => new Promise((_, reject) => {
+                        const button = document.querySelector('#keep')
+                        button.focus()
+                        button.onclick = () => { button.remove(); reject() }
+                    })
+                },
+            }))
+
+            await t.caret({ text: 'x', offset: 0 })
+            await screenBackspaceInVain(page)
+            await t.settled(() => {})
+            await expect(page.locator('#keep')).toBeFocused()
+
+            await page.locator('#keep').click()
+            await t.caret({ text: 'x', offset: 0 })
+            await page.keyboard.type('k')
+
+            await expect(t.original).toHaveValue(fieldValue('z [[{"value":"a"}]]kx'))
+        })
+
+        test('#1692 for a tag that is already being removed, `beforeRemoveTag` is not asked again', async ({ mount, page }) => {
+            const t = await mount('<textarea>z [[a]]x</textarea>', el => new Tagify(el, {
+                mode: 'mix',
+                hooks: { beforeRemoveTag: () => { window.timesAsked = (window.timesAsked || 0) + 1; return Promise.resolve() } },
+            }))
+
+            await t.caret({ text: 'x', offset: 0 })
+            await t.run(tagify => { tagify.removeTags('a') })
+            await screenBackspaceInVain(page)
+
+            await t.expectTags()
+            expect(await t.events('remove')).toHaveLength(1)
+            expect(await page.evaluate(() => window.timesAsked)).toBe(1)
+        })
+
+        test('#1692 a "remove" listener that moves the focus to another field keeps it there', async ({ mount, page }) => {
+            const t = await mount('<textarea>z [[a]]x</textarea><input id="next">', el => new Tagify(el, {
+                mode: 'mix',
+                callbacks: { remove: () => document.querySelector('#next').focus() },
+            }))
+
+            await t.caret({ text: 'x', offset: 0 })
+            await screenBackspaceInVain(page)
+
+            await t.expectTags()
+            await t.settled(() => {})
+            await expect(page.locator('#next')).toBeFocused()
+        })
+    })
 })
 
 test.describe('a refused tag', () => {
