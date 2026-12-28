@@ -792,6 +792,12 @@ Tagify.prototype = {
         if( this.state.editing && this.state.editing.scope == tagElm )
             this.state.editing = false
 
+        // In mix mode, undo must not go further back than an edit that ends here. The tags are inside the field, so `edited` (the field
+        // after the last key) already has the text typed in this one, and does not show that Tagify replaces it (see "onBeforeInput"):
+        // Ctrl+Z took away text from before the tag, and redo brought back the "@k" that the tag was made from (#1764)
+        if( this.settings.mode == 'mix' && tagElm.classList.contains(this.settings.classNames.tagEditing) )
+            this.state.history.edited = null
+
         // update DOM
         newTagElm = this.swapTagElm(tagElm, newTagElm, focusMovedOn)
 
