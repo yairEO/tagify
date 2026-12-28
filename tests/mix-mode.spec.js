@@ -1680,6 +1680,51 @@ test.describe('removing tags', () => {
             expect(await askedFor(page)).toEqual([])
         })
 
+    for (const [key, caret] of [['Backspace', { after: 'a' }], ['Delete', 'start']])
+        test(`#1767 a field whose only tag was removed with ${key} is empty, and shows its placeholder`, async ({ mount, page }) => {
+            const t = await mount('<textarea placeholder="write">[[a]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+            await t.caret(caret)
+            await page.keyboard.press(key)
+
+            await t.expectTags()
+            await expect(t.original).toHaveValue('')
+            await expect(t.scope).toHaveClass(new RegExp(sel.empty.slice(1)))
+            await t.input.blur()
+            await expect.poll(() => t.input.evaluate(input => getComputedStyle(input, '::before').opacity)).toBe('1')
+        })
+
+    test('#1767 a field whose only tag was added and then removed with its × shows its placeholder', async ({ mount }) => {
+        const t = await mount('<textarea></textarea>', mix)
+
+        await t.run(tagify => { tagify.addTags('kenny') }) // a no-break space follows it
+        await t.expectTags('kenny')
+        await t.tag('kenny').locator(sel.tagX).click()
+
+        await t.expectTags()
+        await expect(t.scope).toHaveClass(new RegExp(sel.empty.slice(1)))
+    })
+
+    test('#1767 in integrated mix mode, a field whose only tag was removed is empty', async ({ mount, page }) => {
+        // mount() makes Tagify on an <input> only: the integrated one is made here, on an element of its own
+        await mount('<input><div contenteditable>[[a]]</div>')
+
+        const isEmpty = await page.evaluate(() => {
+            const tagify = new Tagify(document.querySelector('div'), { mode: 'mix', mixMode: { integrated: true } })
+            const isEmpty = () => { tagify.postUpdate(); return tagify.DOM.scope.classList.contains(tagify.settings.classNames.empty) }
+            const before = isEmpty()
+
+            tagify.getTagElms()[0].before('\u200B')
+            tagify.getTagElms()[0].remove()
+
+            const result = [before, isEmpty()]
+            try { tagify.destroy() } catch (error) {} // it stops an interval that throws, and then throws itself (#1068)
+            return result
+        })
+
+        expect(isEmpty).toEqual([false, true])
+    })
+
     test('#1751 Delete on a selection that starts between two tags deletes all of it', async ({ mount, page }) => {
         const t = await mount('<textarea>[[a]][[b]] z</textarea>', el => new Tagify(el, { mode: 'mix' }))
 
