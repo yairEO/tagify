@@ -16,7 +16,7 @@ function historyContent(input){
 // shortcut: a field in a closed shadow root can't be seen, so a paste in it still lands outside that field
 function isForFieldInTag(e){
     const field = e.composedPath()[0]
-    return (field.matches('input, textarea, select') || field != e.target && field.isContentEditable) && isFieldInTag.call(this, e.target)
+    return (field.matches('input, textarea, select') || field != e.target && field.isContentEditable) && isFieldInTag.call(this, e.target, field)
 }
 
 // saves what a key changed in the mix-mode input, once `onInputDOMChange` has tidied the line breaks. Not from a microtask, nor
@@ -390,6 +390,8 @@ export default {
                 isBelong = withinTag && this.DOM.scope.contains(focusedElm),
                 // the input takes its own keys (see "onKeydown"). Without user input it takes none, and ArrowDown is handled here (#1636)
                 isInputKey = focusedElm === this.DOM.input && (_s.userInput || e.key != 'ArrowDown'),
+                // not when the tag is a web component, and a field in it has the focus (#1758)
+                isTagFocused = isNodeTag.call(this, focusedElm) && !isFieldInTag.call(this, focusedElm),
                 isReadyOnlyTag = isBelong && focusedElm.hasAttribute('readonly'),
                 // "hasFocus" may still be set: after an edit that Enter ended, a listener may focus another field (#1649).
                 // Not any element: <body>, or a box around the field, gets the focus when the focused element is gone
@@ -422,7 +424,7 @@ export default {
                         // the tag itself, or what stands for it: its ×, or the text of a value that is chosen, never typed (#1724).
                         // Any other element inside a tag (a custom template) keeps the key
                         let standsForTag = targetIsRemoveBtn || (_s.mode == 'select' && _s.enforceWhitelist && focusedElm === tagText),
-                            tagElm = standsForTag ? focusedElm.closest(_s.classNames.tagSelector) : isNodeTag.call(this, focusedElm) ? focusedElm : null
+                            tagElm = standsForTag ? focusedElm.closest(_s.classNames.tagSelector) : isTagFocused ? focusedElm : null
                         if( !tagElm ) break
 
                         // the focus may then land on another tag, which is not editable: WebKit would go back a page
@@ -462,7 +464,7 @@ export default {
                     }
 
                     // not a held Enter: its repeats reach the tag that took the focus from a removed one
-                    if( e.key == 'Enter' && _s.a11y.focusableTags && !isLocked && isNodeTag.call(this, focusedElm) && !e.repeat ){
+                    if( e.key == 'Enter' && _s.a11y.focusableTags && !isLocked && isTagFocused && !e.repeat ){
                         // only a tag that a double-click would edit
                         if( _s.editTags && _s.userInput && !focusedElm.hasAttribute('readonly') && getSetTagData(focusedElm)?.editable !== false ){
                             // in select mode the open list gets the key: its highlighted suggestion replaces the value
@@ -494,7 +496,7 @@ export default {
 
                         // the list opened, so the key does not also scroll the page. Only on these: any other element may use the key,
                         // as a text or a web component does
-                        if( this.state.dropdown.query != null && ([this.DOM.input, this.DOM.scope].includes(focusedElm) || isNodeTag.call(this, focusedElm) || targetIsRemoveBtn) )
+                        if( this.state.dropdown.query != null && ([this.DOM.input, this.DOM.scope].includes(focusedElm) || isTagFocused || targetIsRemoveBtn) )
                             e.preventDefault()
                     }
                     break;
@@ -503,7 +505,7 @@ export default {
                 case 'Tab': {
                     // the browser goes on from the text. Not from another element in the tag, nor back from the tag itself:
                     // the focus would return to the same place (#1674)
-                    if( !isBelong || !e.shiftKey && isNodeTag.call(this, focusedElm) )
+                    if( !isBelong || !e.shiftKey && isTagFocused )
                         tagText?.focus();
                     break;
                 }
@@ -1619,6 +1621,7 @@ export default {
 
             var tagData = getSetTagData(tagElm),
                 _s = this.settings,
+                clickedElm = e.composedPath?.()[0] || e.target, // in a web component "e.target" is the component (#1758)
                 isEditingTag,
                 isReadyOnlyTag,
                 isInOwnField;
@@ -1630,7 +1633,7 @@ export default {
 
             // a field of a custom template: the edit would take the focus from it to the text of the tag (#1697).
             // `closest`, because a click in a list box is on its <option>
-            isInOwnField = !e.target.closest(_s.classNames.tagTextSelector) && (e.target.closest('input, textarea, select') || e.target.isContentEditable)
+            isInOwnField = !e.target.closest(_s.classNames.tagTextSelector) && (clickedElm.closest('input, textarea, select') || clickedElm.isContentEditable || e.target.isContentEditable)
 
             if( !_s.readonly && !isEditingTag && !isReadyOnlyTag && this.settings.editTags && _s.userInput && !isInOwnField ) {
                 this.events.callbacks.onEditTagFocus.call(this, tagElm)

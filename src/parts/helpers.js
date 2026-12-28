@@ -225,12 +225,14 @@ export function isWithinNodeTag(node){
 }
 
 // is the element inside a tag, as a field of a custom template or the × is? Not the text of the tag being edited, nor that of a
-// select-mode value, which stands for the input. A refused edit stays open while the focus is elsewhere
-export function isFieldInTag(node){
+// select-mode value, which stands for the input. A refused edit stays open while the focus is elsewhere.
+// When the tag itself is a web component, "node" is the tag also for a field in its shadow root, and only "inner", the element
+// inside it that has the focus, tells the two apart (#1758)
+export function isFieldInTag(node, inner = getFocusedInside(node)){
     const {mode, classNames} = this.settings,
           isTypedText = () => node.matches(classNames.tagTextSelector) && (mode == 'select' || this.state.editing.scope?.contains(node))
 
-    return this.getTagElms().some(tag => tag != node && tag.contains(node)) && !isTypedText()
+    return this.getTagElms().some(tag => tag != inner && tag.contains(node)) && !isTypedText()
 }
 
 // for a focused web component, the element inside it that has the focus (#1686). Any other element is returned as it is.

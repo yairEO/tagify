@@ -1451,6 +1451,158 @@ test.describe('accessibility', () => {
         await expect.poll(() => t.run(tagify => tagify.state.ddItemData?.value)).toBe('x')
     })
 
+    // a custom template that makes every tag a web component, with a field that holds `12` in its shadow root
+    const mountComponentTags = async (mount, settings, value = 'a,b') => {
+        const t = await mount(`<textarea>${value}</textarea>`, (el, settings) => {
+            customElements.get('x-tag') || customElements.define('x-tag', class extends HTMLElement {
+                constructor(){
+                    super()
+                    this.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot><input class="qty" value="12">'
+                }
+            })
+
+            return new Tagify(el, { ...settings, templates: {
+                tag(data, { settings: { classNames, a11y, mode } }){
+                    return `<x-tag class="${classNames.tag}" contenteditable="false" tabindex="${a11y.focusableTags ? 0 : -1}" ${this.getAttributes(data)}><div><span ${mode == 'select' ? 'contenteditable="true"' : ''} class="${classNames.tagText}">${data.value}</span></div></x-tag>`
+                }
+            } })
+        }, settings), qty = t.tags.locator('.qty').first()
+
+        // only in select mode does a click on the field open the list
+        if (settings.dropdown && settings.mode != 'select') await t.input.click()
+        await qty.click()
+        if (settings.dropdown) await t.listReady()
+        return { t, qty }
+    }
+
+    const LIST = { whitelist: ['x', 'y'], dropdown: { enabled: 0, highlightFirst: false } },
+          MIX_VALUE = 'hi [[{"value":"a"}]] yo'
+
+    // each row: the settings, the original value, the keys, and what the field in the tag holds after them
+    const componentTagKeys = [
+        ['Backspace', {}, 'a,b', ['End', 'Backspace'], '1'],
+        ['Backspace in select mode', { mode: 'select', ...LIST }, 'a', ['End', 'Backspace'], '1'],
+        ['Backspace in mix mode', { mode: 'mix' }, MIX_VALUE, ['End', 'Backspace'], '1'],
+        ['Enter with `a11y.focusableTags`', { a11y: { focusableTags: true } }, 'a,b', ['End', 'Enter', '3'], '123'],
+        ['Home with the list open', LIST, 'a,b', ['Home', '0'], '012'],
+    ]
+
+    for (const [what, settings, value, keys, content] of componentTagKeys)
+        test(`#1758 ${what} in a field of a tag that is itself a web component is for that field`, async ({ mount, page }) => {
+            const { t, qty } = await mountComponentTags(mount, settings, value),
+                  tags = await t.run(tagify => tagify.value.map(tag => tag.value))
+
+            for (const key of keys) await page.keyboard.press(key)
+
+            await expect(qty).toHaveValue(content)
+            await expect(qty).toBeFocused()
+            expect(await t.events('remove', 'edit:start')).toEqual([])
+            expect(await t.run(tagify => [tagify.value.map(tag => tag.value), tagify.state.ddItemData?.value])).toEqual([tags, undefined])
+        })
+
+    test('#1758 ArrowDown in a number field of a tag that is itself a web component changes the number and does not open the closed list', async ({ mount, page }) => {
+        const { t, qty } = await mountComponentTags(mount, { whitelist: ['x', 'y'] })
+
+        await qty.evaluate(field => { field.type = 'number' })
+        await page.keyboard.press('ArrowDown')
+
+        await expect(qty).toHaveValue('11')
+        expect(await t.settled(tagify => tagify.state.dropdown.query != null)).toBe(false)
+    })
+
+    test('#1758 ArrowDown on a slider of its own in a tag that is itself a web component is not prevented', async ({ mount, page }) => {
+        const { t } = await mountComponentTags(mount, { whitelist: ['x', 'y'] })
+
+        await t.run(tagify => {
+            const root = tagify.getTagElms()[0].shadowRoot
+
+            root.innerHTML = '<slot></slot><b role="slider" tabindex="0">12</b>'
+            root.querySelector('b').focus()
+            window.addEventListener('keydown', e => { window.wasPrevented = e.defaultPrevented }, { once: true })
+        })
+        await page.keyboard.press('ArrowDown')
+
+        expect(await page.evaluate(() => window.wasPrevented)).toBe(false)
+        await t.listReady() // Tagify got the key
+    })
+
+    test('#1758 in mix mode, text cut and pasted in a field of a tag that is itself a web component stays there, and undo changes only that text', async ({ mount, page }) => {
+        const { t, qty } = await mountComponentTags(mount, { mode: 'mix' }, MIX_VALUE),
+              original = await t.original.inputValue()
+
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.press('ControlOrMeta+x')
+        await expect(qty).toHaveValue('')
+        await page.keyboard.press('ControlOrMeta+v')
+        await expect(qty).toHaveValue('12')
+        await expect(qty).toBeFocused()
+
+        await page.keyboard.press('ControlOrMeta+z')
+        await expect(qty).toHaveValue('')
+        expect(await t.events('paste')).toEqual([])
+        expect((await t.original.inputValue()).trim()).toBe(original.trim())
+    })
+
+    test('#1758 in mix mode, undo from the input takes back what was typed last, in a field of a tag that is itself a web component', async ({ mount, page, browserName }) => {
+        const { t, qty } = await mountComponentTags(mount, { mode: 'mix' }, MIX_VALUE)
+
+        await page.keyboard.press('End')
+        await page.keyboard.insertText('3')
+        await t.input.focus()
+        await page.keyboard.press('ControlOrMeta+z')
+
+        // in Firefox a form field has an undo history of its own
+        await expect(qty).toHaveValue(browserName == 'firefox' ? '123' : '12')
+        expect((await t.original.inputValue()).trim()).toBe(MIX_VALUE)
+    })
+
+    test('#1758 in select mode, Tab from a field of a value that is itself a web component leaves the tag', async ({ mount, page }) => {
+        const { t, qty } = await mountComponentTags(mount, { mode: 'select' }, 'a')
+
+        await expect(qty).toBeFocused()
+        await page.keyboard.press('Tab')
+
+        await expect.poll(() => t.run(tagify => tagify.DOM.scope.contains(document.activeElement))).toBe(false)
+    })
+
+    test('#1758 Backspace on a focused tag that is itself a web component removes it', async ({ mount, page }) => {
+        const { t } = await mountComponentTags(mount, { a11y: { focusableTags: true } })
+
+        await page.keyboard.press('Shift+Tab') // from the field to its tag
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags('b')
+    })
+
+    test('in select mode with the list closed, a click on the frame of the field starts the edit of the value', async ({ mount }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, { mode: 'select', whitelist: ['x', 'y'], dropdown: { enabled: 0 } }))
+
+        await t.run(tagify => { tagify.DOM.scope.click() }) // by script: a real press also gives the focus, which opens the list first
+
+        await expect(t.tags).toHaveClass(/tagify__tag--editable/)
+    })
+
+    // each row: what is clicked, what is in the value, and what is in the shadow root of a web component in it
+    const clicksInComponents = [
+        ['a field of a web component inside the value', '<x-field></x-field>', '<input class="qty" value="12">'],
+        ['an editable element of a web component inside the value', '<x-field></x-field>', '<div class="qty" contenteditable>12</div>'],
+        ['text of a web component in an editable element inside the value', '<div contenteditable><x-field></x-field></div>', '<b class="qty">12</b>'],
+    ]
+
+    for (const [what, html, shadowHtml] of clicksInComponents)
+        test(`#1758 in select mode, a click on ${what} starts no edit`, async ({ mount }) => {
+            const t = await mount('<input value="a">', el => new Tagify(el, { mode: 'select' }))
+
+            await t.run((tagify, [html, shadowHtml]) => {
+                tagify.getTagElms()[0].insertAdjacentHTML('beforeend', html)
+                document.querySelector('x-field').attachShadow({ mode: 'open' }).innerHTML = shadowHtml
+            }, [html, shadowHtml])
+            await t.tags.locator('.qty').click()
+
+            expect((await t.events('click')).length).toBe(1) // the click reached Tagify
+            await expect(t.tags).not.toHaveClass(/tagify__tag--editable/)
+        })
+
     test('with the list open, Escape in a field of its own inside a tag closes the list', async ({ mount, page }) => {
         const t = await mount('<input value="a,b">', el => new Tagify(el, { whitelist: ['x', 'y'], dropdown: { enabled: 0 } }))
 
