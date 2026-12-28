@@ -458,10 +458,9 @@ test.describe('keys pressed in another field, after the text of the value was ed
             await expectNothingChanges(t, 'Annx')
         })
 
-    // Tagify cannot see the field in a closed shadow root, and opens the list
     for (const mode of ['open', 'closed'])
-        test(`ArrowDown pressed in a field of a web component that a listener of "change" focuses after Enter reaches that field, with its shadow root ${mode}`, async ({ mount, page }) => {
-            const t = await mount('<input value="a"><x-next></x-next>', (el, mode) => {
+        test(`#1774 ArrowDown and Backspace pressed in a field of a web component that a listener of "change" focuses after Enter reach only that field, with its shadow root ${mode}`, async ({ mount, page }) => {
+            const t = await mount('<input value="a,b"><x-next></x-next>', (el, mode) => {
                 const root = document.querySelector('x-next').attachShadow({ mode })
 
                 root.innerHTML = '<input type="number" value="12">'
@@ -476,7 +475,50 @@ test.describe('keys pressed in another field, after the text of the value was ed
             await page.keyboard.press('ArrowDown')
 
             await expect.poll(() => page.evaluate(() => window.field.value)).toBe('11')
-            if (mode == 'open') expect(await t.settled(tagify => tagify.state.dropdown.query != null)).toBe(false)
+            expect(await t.settled(tagify => tagify.state.dropdown.query != null)).toBe(false)
+
+            await page.keyboard.press('End')
+            await page.keyboard.press('Backspace')
+
+            await expect.poll(() => page.evaluate(() => window.field.value)).toBe('1')
+            await t.expectTags('az', 'b')
+        })
+
+    test('ArrowDown opens the list when a web component that shows Tagify in its <slot> has the focus after Enter', async ({ mount, page }) => {
+        const t = await mount('<x-dialog><input value="a"></x-dialog>', el => {
+            const root = document.querySelector('x-dialog').attachShadow({ mode: 'open' })
+
+            root.innerHTML = '<x-panel tabindex="-1"><slot></slot></x-panel>'
+            return new Tagify(el, { whitelist: ['x', 'y'], callbacks: { change: () => root.firstChild.focus() } })
+        })
+
+        await t.tag('a').dblclick()
+        await page.keyboard.type('z')
+        await page.keyboard.press('Enter')
+        await expect(page.locator('x-panel')).toBeFocused()
+        await page.keyboard.press('ArrowDown')
+
+        await expect(t.dropdown).toBeVisible()
+    })
+
+    // each row: where Tagify is. The browser names the web component when a box in its closed shadow root has the focus
+    for (const [where, nested] of [['in the web component', false], ['in the shadow root of another one inside it', true]])
+        test(`ArrowDown opens the list when a box in a closed shadow root around Tagify has the focus after Enter, with Tagify ${where}`, async ({ mount, page }) => {
+            const t = await mount('<x-dialog><x-form><input value="a"></x-form></x-dialog>', (el, nested) => {
+                const root = document.querySelector('x-dialog').attachShadow({ mode: 'closed' })
+
+                root.innerHTML = '<div tabindex="-1"><slot></slot></div>'
+                nested && document.querySelector('x-form').attachShadow({ mode: 'open' }).append(el)
+                return new Tagify(el, { whitelist: ['x', 'y'], callbacks: { change: () => root.firstChild.focus() } })
+            }, nested)
+
+            await t.tag('a').dblclick()
+            await page.keyboard.type('z')
+            await page.keyboard.press('Enter')
+            await expect(page.locator('x-dialog')).toBeFocused()
+            await page.keyboard.press('ArrowDown')
+
+            await expect(t.dropdown).toBeVisible()
         })
 
     // each row: the text typed, and the value it leaves: "Annz" is refused

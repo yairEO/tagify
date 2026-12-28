@@ -249,6 +249,16 @@ export function getFocusedInside(elm){
     return elm
 }
 
+// as `elm.contains(node)`, but as the page shows it: also when "node" is in a shadow root inside "elm", or in a <slot> of it
+export function isAround(elm, node){
+    while( node && node != elm )
+        // a <form> with a field named "parentNode" or "host" gives that field for `form.parentNode` or `form.host`, and the loop would
+        // never end: so the parent is read past the form's fields, and `host` only of a shadow root (type 11)
+        node = node.assignedSlot || Reflect.get(Node.prototype, 'parentNode', node) || (node.nodeType == 11 && node.host)
+
+    return !!node
+}
+
 // a number field changes its number with the arrow keys, a text moves its caret. A button has no use for them
 export function usesArrowKeys(elm){
     return elm.matches('input, textarea, select') || elm.isContentEditable
