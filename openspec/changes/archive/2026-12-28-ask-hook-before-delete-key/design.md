@@ -31,6 +31,10 @@ Rejected:
 - When a refused tag that goes by itself after a second leaves the field while the hook has not answered, the content counts as changed: the tags go, and the selected text stays.
 - A late answer leaves the line breaks of a selected `<div>` or `<p>`, which only a program or an old browser puts in; Enter makes a `<br>`.
 - In a shadow root, with a late `beforeKeyDown` hook, Backspace right after a tag asks this hook and does not follow the `backspace` setting, since `onKeydown()` finds no tag before the caret there.
+- When the page cancels a Backspace right after a tag, and its `beforeKeyDown` hook rejects too, the next deletion of that tag without a key (the browser's menu) does nothing, once. No text is lost. By reading.
+- When an earlier key's late `beforeKeyDown` hook resolves between the `keydown` of such a Backspace and its `beforeinput`, `beforeRemoveTag` is asked at once, whatever the `backspace` setting says. By reading.
+- Firefox, several selections at once (Ctrl and drag): only the first is looked at, so the hook is not asked about a tag in another one, and when it is asked, only the first is deleted. By reading.
+- When the user went on before a late answer, and the selection held a refused tag beside an allowed one, `remove` fires for the refused tag too, as `removeTags()` does for the two together. By reading.
 - With a late `beforeKeyDown` hook, Backspace at the start of the text after a tag does not follow the `backspace` setting, as before.
 - With `mixMode.integrated`, the no-break space after a tag that was added and removed keeps the field from counting as empty, as before.
 - Redo no longer works after a Delete that the hook refused: Tagify counts it as a new edit, as it does one that the page cancels.

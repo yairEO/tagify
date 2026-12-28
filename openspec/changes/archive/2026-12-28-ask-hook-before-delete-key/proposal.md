@@ -28,6 +28,6 @@ None.
 
 ## Impact
 
-- **Source**: `onMixTagsBeforeInput()` and the new `askBeforeDeletingTags()`, `deleteMixRange()` and `keepPlaceBeforeTag()` in `src/parts/events.js`, with `deleteTextInRange()` and `noteInvalidTags()`; `removeTags()` in `src/tagify.js` gets an internal argument for a removal that is agreed already; the warning about a failed hook moves from `removeTags()` to `warnOfHookError()` in `src/parts/helpers.js`. `dist/` is rebuilt at the next release as usual.
+- **Source**: `onMixTagsBeforeInput()` and the new `askBeforeDeletingTags()`, `deleteMixRange()` and `keepPlaceBeforeTag()` in `src/parts/events.js`, with `deleteTextInRange()` and `noteTags()`; `removeTags()` in `src/tagify.js` gets an internal argument for a removal that is agreed already; the warning about a failed hook moves from `removeTags()` to `warnOfHookError()` in `src/parts/helpers.js`. `dist/` is rebuilt at the next release as usual.
 - **README**: the row of `beforeRemoveTag`.
 - **Issues**: resolves #1766.
