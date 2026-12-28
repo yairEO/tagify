@@ -13,13 +13,13 @@ const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const fieldValue = (text, { zws = false } = {}) => new RegExp(`^${zws ? '​?' : ''}${escapeRegExp(text)}\n?$`)
 
 // an `init` that creates a mix-mode field inside the shadow root of `<div id="host">`
-const mixInShadowRoot = el => {
+const mixInShadowRoot = (el, settings) => {
     const style = document.createElement('style')
 
     // without the styles the browser joins the spaces around a tag, and moves the caret
     style.textContent = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]).map(rule => rule.cssText).join('')
     document.querySelector('#host').attachShadow({ mode: 'open' }).append(style, el)
-    return new Tagify(el, { mode: 'mix' })
+    return new Tagify(el, { mode: 'mix', ...settings })
 }
 
 // a readonly tag, as the field holds it
@@ -2819,6 +2819,102 @@ test.describe('typing after the pattern character', () => {
         })
 })
 
+test.describe('#1780 in a shadow root', () => {
+    const settings = { whitelist: ['kenny', 'kyle'], dropdown: { enabled: 0 } }
+
+    // the caret after the first `offset` characters of the text. Not t.caret(), which places none in a shadow root in WebKit
+    const caretAt = (t, offset) => t.run(({ DOM: { input } }, offset) => {
+        input.focus()
+        getSelection().collapse(input.firstChild, offset)
+    }, offset)
+
+    // each row: how the suggestion is chosen
+    for (const [how, choose] of [
+        ['Enter', t => t.page.keyboard.press('Enter')],
+        ['a click', t => t.suggestion('kenny').click()],
+    ])
+        test(`typing the pattern opens the list at the caret, and ${how} puts the tag in the place of the typed text`, async ({ mount, page }) => {
+            const t = await mount('<div id="host"></div><textarea>one two</textarea>', mixInShadowRoot, { ...settings, enforceWhitelist: true })
+
+            await caretAt(t, 4)
+            await page.keyboard.type('@k')
+            await listShown(t)
+            await expect.poll(() => activeSuggestion(t)).toBe('kenny')
+            expect(await t.run(({ DOM }) => DOM.dropdown.getAttribute('position'))).toBe('text')
+            await choose(t)
+
+            await t.expectTags('kenny')
+            await expect(t.original).toHaveValue(/^one \[\[\{"value":"kenny","prefix":"@"\}\]\]\s?two\s*$/)
+        })
+
+    test('after a click in the field, the keys choose from the list', async ({ mount, page }) => {
+        const t = await mount('<div id="host"></div><textarea>one </textarea>', mixInShadowRoot, { ...settings, enforceWhitelist: true })
+
+        await t.input.click()
+        await page.keyboard.type('@k')
+        await listShown(t)
+        await expect.poll(() => activeSuggestion(t)).toBe('kenny')
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('Enter')
+
+        await t.expectTags('kyle')
+        await expect(t.original).toHaveValue(/^one \[\[\{"value":"kyle","prefix":"@"\}\]\]\s*$/)
+    })
+
+    // each row: what leaves the list closed, settings, what the user does after typing the value
+    for (const [what, more, act] of [
+        ['with the list turned off', { dropdown: { enabled: false } }, () => {}],
+        ['after Escape closed the list', {}, async t => { await listShown(t); await t.settled(() => {}); await t.page.keyboard.press('Escape'); await listClosed(t) }],
+    ])
+        test(`${what}, addTags() puts the tag in the place of the typed text`, async ({ mount, page }) => {
+            const t = await mount('<div id="host"></div><textarea>one two</textarea>', mixInShadowRoot, { ...settings, ...more })
+
+            await caretAt(t, 4)
+            await page.keyboard.type('@ke')
+            await act(t)
+            await t.settled(tagify => { tagify.addTags(['kenny']) })
+
+            await t.expectTags('kenny')
+            await expect(t.original).toHaveValue(/^one \[\[\{"value":"kenny","prefix":"@"\}\]\]\s?two\s*$/)
+        })
+
+    test('a delimiter typed after a value makes it a tag in its place', async ({ mount, page }) => {
+        const t = await mount('<div id="host"></div><textarea>one two</textarea>', mixInShadowRoot, { ...settings, delimiters: ',' })
+
+        await caretAt(t, 4)
+        await page.keyboard.type('@foo,')
+
+        await t.expectTags('foo')
+        await expect(t.original).toHaveValue(fieldValue('one [[{"value":"foo","prefix":"@"}]],two'))
+    })
+
+    test('after Escape closed the list, typing on keeps it closed', async ({ mount, page }) => {
+        const t = await mount('<div id="host"></div><textarea>one two</textarea>', mixInShadowRoot, settings)
+
+        await caretAt(t, 4)
+        await page.keyboard.type('@k')
+        await listShown(t)
+        await t.settled(() => {})
+        await page.keyboard.press('Escape')
+        await t.forgetEvents()
+        await page.keyboard.type('e')
+
+        expect(await t.events('input')).toHaveLength(1)
+        expect(await t.events('dropdown:show')).toEqual([])
+    })
+
+    test('addTags() adds the tag at the caret, also when it moved since the last tag was added', async ({ mount }) => {
+        const t = await mount('<div id="host"></div><textarea>one two</textarea>', mixInShadowRoot, settings)
+
+        await caretAt(t, 7)
+        await t.run(tagify => { tagify.addTags(['a']) })
+        await caretAt(t, 4)
+        await t.run(tagify => { tagify.addTags(['b']) })
+
+        await expect(t.original).toHaveValue(/^one \[\[\{"value":"b"\}\]\]\s?two\[\[\{"value":"a"\}\]\]\s*$/)
+    })
+})
+
 test.describe('the initial value and the whitelist', () => {
     // each case: the setting, the tags, the text of the input and the field
     const duplicates = [
@@ -3672,6 +3768,54 @@ test.describe('a value that is no longer typed', () => {
 
         expect(await t.events('dropdown:show')).toEqual([])
         expect(await t.settled(tagify => tagify.DOM.dropdown.isConnected)).toBe(false)
+    })
+
+    test('with the list turned off, addTags() replaces a value typed after the field got the focus again', async ({ mount, page }) => {
+        const t = await mount('<textarea>one</textarea>', mix, { dropdown: { enabled: false } })
+
+        await t.caret('start')
+        await t.run(({ DOM }) => DOM.input.blur())
+        await t.caret({ text: 'one' })
+        await page.keyboard.type(' @ke')
+        await t.settled(tagify => { tagify.addTags(['kenny']) })
+
+        await t.expectTags('kenny')
+        await expect(t.original).toHaveValue(/^one \[\[\{"value":"kenny","prefix":"@"\}\]\]\s*$/)
+    })
+
+    for (const inShadowRoot of [false, true])
+        test(`${inShadowRoot ? '#1780 in a shadow root, ' : ''}after Escape closed its list, addTags() replaces the whole value, also when its last letter is selected backwards`, async ({ mount, page }) => {
+            const settings = { whitelist: ['kenny'], dropdown: { enabled: 0 } }
+            const t = await (inShadowRoot ? mount('<div id="host"></div><textarea></textarea>', mixInShadowRoot, settings) : mount('<textarea></textarea>', mix, settings))
+
+            await t.input.focus()
+            await page.keyboard.type('hi @ke')
+            await listShown(t)
+            await t.settled(() => {})
+            await page.keyboard.press('Escape')
+            await page.keyboard.press('Shift+ArrowLeft')
+            // in a page also in a browser that does not tell the direction, as Chrome before 137
+            if (!inShadowRoot) await t.run(() => { Object.defineProperty(Selection.prototype, 'direction', { value: undefined }) })
+            await t.run(tagify => { tagify.addTags(['kenny']) })
+
+            await t.expectTags('kenny')
+            await expect(t.original).toHaveValue(/^hi \[\[\{"value":"kenny","prefix":"@"\}\]\]\s*$/)
+        })
+
+    test('after Escape closed its list, another value that starts with the same letter opens the list', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.type('hi @ke')
+        await listShown(t)
+        await t.settled(() => {})
+        await page.keyboard.press('Escape')
+        await page.keyboard.type(' and ')
+        await t.settled(() => {})
+        await t.forgetEvents()
+        await page.keyboard.insertText('@ke')
+
+        await listShown(t)
     })
 
     test('after "@zzz and @", Backspace opens no list for the first value', async ({ mount, page }) => {

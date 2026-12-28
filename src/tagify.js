@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, updateAttributes, applyDifference, isAllowed, isAround, isInFieldElsewhere, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger, warnOfHookError, isSameData } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, updateAttributes, applyDifference, isAllowed, isAround, isInFieldElsewhere, getCaretRange, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger, warnOfHookError, isSameData } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -267,13 +267,17 @@ Tagify.prototype = {
     },
 
     setStateSelection(){
-        var selection = window.getSelection()
+        const { anchorNode, anchorOffset, direction } = window.getSelection(),
+            range = getCaretRange(this.DOM.scope),
+            // where the selection began: at its end, when text was selected backwards. In a shadow root "anchorNode" is the host, in
+            // Chromium and WebKit, and only "direction" tells it (#1780). Not every browser has that
+            anchor = direction == 'backward' || anchorNode == range?.endContainer && anchorOffset == range?.endOffset ? 'end' : 'start'
 
         // save last selection place to be able to inject anything from outside to that specific place
         var sel = {
-            anchorOffset: selection.anchorOffset,
-            anchorNode  : selection.anchorNode,
-            range       : selection.getRangeAt && selection.rangeCount && selection.getRangeAt(0)
+            anchorOffset: range?.[anchor + 'Offset'],
+            anchorNode  : range?.[anchor + 'Container'],
+            range
         }
 
         this.state.selection = sel
@@ -286,12 +290,11 @@ Tagify.prototype = {
      * @returns {Range|null} [null: at the end of the text]
      */
     getMixInsertRange(){
-        var selection = window.getSelection(),
-            isInInput = range => !!range && this.DOM.input.contains(range.startContainer)
+        const isInInput = range => !!range && this.DOM.input.contains(range.startContainer)
                 && !(range.startContainer.nodeType == 1 ? range.startContainer : range.startContainer.parentElement).closest(this.settings.classNames.tagSelector);
 
         // a saved Range stays where it was when the caret moves
-        if( selection.rangeCount && isInInput(selection.getRangeAt(0)) )
+        if( isInInput(getCaretRange(this.DOM.scope)) )
             this.setStateSelection()
 
         return isInInput(this.state.selection?.range) ? this.state.selection.range : null
@@ -1789,7 +1792,7 @@ Tagify.prototype = {
 
         strToReplace = strToReplace || this.state.tag.prefix + this.state.tag.value;
         var idx, nodeToReplace,
-            selection = this.state.selection || window.getSelection(),
+            selection = this.state.selection || this.setStateSelection(), // `hide()` clears the saved one
             nodeAtCaret = selection.anchorNode,
             firstSplitOffset = this.state.tag.delimiters ? this.state.tag.delimiters.length : 0;
 

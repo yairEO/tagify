@@ -2127,6 +2127,25 @@ test.describe('the list in special places', () => {
         await expect(t.dropdown).toHaveCount(0)
     })
 
+    test('a click in a field of a web component in a tag leaves the list open', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', el => {
+            customElements.get('x-box') || customElements.define('x-box', class extends HTMLElement {
+                connectedCallback() { this.shadowRoot || (this.attachShadow({ mode: 'open' }).innerHTML = '<input>') }
+            })
+
+            return new Tagify(el, {
+                whitelist: ['b'], dropdown: { enabled: 0 }, editTags: false,
+                templates: { tag(data) { return `<tag class="${this.settings.classNames.tag}" ${this.getAttributes(data)}><x-box></x-box><span class="${this.settings.classNames.tagText}">${data.value}</span></tag>` } },
+            })
+        })
+
+        await t.input.focus()
+        await t.listReady()
+        await page.locator('x-box input').click()
+
+        expect(await t.settled(tagify => [!!tagify.state.hasFocus, tagify.DOM.dropdown.isConnected])).toEqual([true, true])
+    })
+
     test('#1222 in a modal dialog inside a shadow root, `dropdown.hide()` removes the list', async ({ mount }) => {
         const t = await mount('<div id="root"></div><input>', el => {
             const dialog = document.createElement('dialog')
