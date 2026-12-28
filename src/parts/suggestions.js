@@ -365,7 +365,8 @@ export default {
             typedIn = mention && selection?.anchorNode || textElm,
             // not trimmed in mix mode: a space before the mention moves it
             getText = () => mention ? typedIn.textContent : this.trim(typedIn.textContent),
-            pick = {text: getText()}
+            // the text may already wait, for an earlier pick (see "onFocusBlur")
+            pick = {text: getText(), addTypedText: textElm.pendingPick?.addTypedText}
 
         // before the hook is called: it may open a dialog, which takes the focus at once
         if( tagData )
