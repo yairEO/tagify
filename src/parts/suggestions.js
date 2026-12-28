@@ -365,8 +365,13 @@ export default {
             typedIn = mention && selection?.anchorNode || textElm,
             // not trimmed in mix mode: a space before the mention moves it
             getText = () => mention ? typedIn.textContent : this.trim(typedIn.textContent),
-            // the text may already wait, for an earlier pick (see "onFocusBlur")
-            pick = {tagData, text: getText(), addTypedText: textElm.pendingPick?.addTypedText}
+            {pendingPick} = textElm,
+            // a double click picks the same suggestion again: that is one pick, with two answers to wait for.
+            // For another suggestion, the text may already wait since the earlier pick (see "onFocusBlur")
+            pick = !edit && tagData && pendingPick?.tagData === tagData ? pendingPick
+                : {tagData, text: getText(), addTypedText: pendingPick?.addTypedText, waiting: 0}
+
+        pick.waiting++
 
         // before the hook is called: it may open a dialog, which takes the focus at once
         if( tagData )
@@ -378,12 +383,15 @@ export default {
         // Picked in the input. A tag that is edited by the time the hook answers is not the one to replace (#1762).
         // In select mode it is: the suggestion always replaces the value
         const resumeInput = choose => {
-            const newerPick = textElm.pendingPick != pick && textElm.pendingPick
+            pick.waiting--
 
-            // the same suggestion again, as with a double click: the last pick counts, as in an edit
-            if( newerPick && newerPick.tagData === tagData ) return
+            // one agreement is enough, and only the last refusal counts
+            if( pick.isChosen || !choose && pick.waiting ) return
+
+            pick.isChosen = !!choose
 
             const _s = this.settings,
+                newerPick = textElm.pendingPick != pick && textElm.pendingPick,
                 otherEdit = _s.mode != 'select' && this.state.editing.scope != pickedIn?.scope && this.state.editing,
                 // the user typed nothing since. An empty input is fine too: its blur added what was typed. Typing in another tag clears `state.tag`
                 isTextKept = this.DOM.input.contains(typedIn) && (getText() === pick.text || !mention && !getText())

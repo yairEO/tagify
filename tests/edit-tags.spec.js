@@ -1981,25 +1981,28 @@ test('#1762 the typed text is not added when the `suggestionClick` hook refuses 
     await t.expectTags('a', 'b', 'banana')
 })
 
-test('#1762 the typed text is added when the `suggestionClick` hook refuses two suggestions chosen for it, the last one with a click', async ({ mount, page }) => {
-    const t = await mount(FIELD + '<input id="other">', el => new Tagify(el, {
-        whitelist: ['banana'],
-        dropdown: { enabled: 0 },
-        hooks: { suggestionClick: () => new Promise((resolve, reject) => (window.answers ||= []).push(reject)) },
-    }))
+for (const added of ['ban', 'banana'])
+    test(`#1762 \`${added}\` is added when a suggestion is chosen again for a text that waits, and the \`suggestionClick\` hook refuses ${added == 'ban' ? 'both times' : 'the first time only'}`, async ({ mount, page }) => {
+        const t = await mount(FIELD + '<input id="other">', el => new Tagify(el, {
+            whitelist: ['banana'],
+            dropdown: { enabled: 0 },
+            hooks: { suggestionClick: () => new Promise((resolve, reject) => (window.answers ||= []).push(ok => ok ? resolve() : reject())) },
+        }))
 
-    for (const how of ['Enter', 'click']) {
-        if (how == 'Enter') await t.type('ban')
-        else await t.input.click()
-        await choose(t, 'banana', how)
-        await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
-        await page.locator('#other').click()
-        await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
-    }
-    await page.evaluate(() => window.answers.forEach(reject => reject()))
+        for (const how of ['Enter', 'click']) {
+            if (how == 'Enter') await t.type('ban')
+            else await t.input.click()
+            await choose(t, 'banana', how)
+            await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
+            await page.locator('#other').click()
+            await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
+        }
+        await page.evaluate(() => window.answers[0](false))
+        await t.settled(() => 0)
+        await page.evaluate(ok => window.answers[1](ok), added == 'banana')
 
-    await t.expectTags('a', 'b', 'ban')
-})
+        await t.expectTags('a', 'b', added)
+    })
 
 test('#1762 typed text that the app cleared does not come back when the `suggestionClick` hook refuses', async ({ mount, page }) => {
     const t = await mount('<input><input id="other">', lateHook, { dropdown: { enabled: 0 } })
@@ -2030,6 +2033,25 @@ test('#1762 text that Tab completed after a suggestion was chosen is added when 
     await t.settled(() => 0)
     await t.expectTags('a', 'b', 'banana')
 })
+
+for (const [title, order] of [['first', [1, 0]], ['last', [0, 1]]])
+    test(`#1762 a suggestion chosen twice is added when the \`suggestionClick\` hook agrees to the first click and refuses the second, which it answers ${title}`, async ({ mount, page }) => {
+        const t = await mount(FIELD, el => new Tagify(el, {
+            whitelist: ['banana'],
+            dropdown: { enabled: 1 },
+            hooks: { suggestionClick: () => new Promise((resolve, reject) => (window.answers ||= []).push(window.answers.length ? reject : resolve)) },
+        }))
+
+        await pickInInput(t, 'click')
+        await t.suggestion('banana').click()
+        await expect.poll(() => page.evaluate(() => window.answers.length)).toBe(2)
+        for (const i of order) {
+            await page.evaluate(i => window.answers[i](), i)
+            await t.settled(() => 0)
+        }
+
+        await t.expectTags('a', 'b', 'banana')
+    })
 
 test('#1762 text typed later is added on blur, also when the `suggestionClick` hook never answered for the same text', async ({ mount, page }) => {
     const t = await mount(FIELD + '<input id="other">', lateHook)
