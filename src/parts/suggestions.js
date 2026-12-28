@@ -363,7 +363,8 @@ export default {
             {scope: tagElm, input: textElm = this.DOM.input} = edit || {},
             // what holds the text that the suggestion was picked for. In mix mode that text is a mention, such as `@ban`
             typedIn = mention && selection?.anchorNode || textElm,
-            getText = () => this.trim(typedIn.textContent),
+            // not trimmed in mix mode: a space before the mention moves it
+            getText = () => mention ? typedIn.textContent : this.trim(typedIn.textContent),
             pick = {text: getText()}
 
         // before the hook is called: it may open a dialog, which takes the focus at once
@@ -378,12 +379,14 @@ export default {
         const resumeInput = choose => {
             const _s = this.settings,
                 otherEdit = _s.mode != 'select' && this.state.editing.scope != pickedIn?.scope && this.state.editing,
-                isLastPick = textElm.pendingPick == pick,
                 // the user typed nothing since. An empty input is fine too: its blur added what was typed. Typing in another tag clears `state.tag`
                 isTextKept = this.DOM.input.contains(typedIn) && (getText() === pick.text || !mention && !getText())
-                    && (this.state.tag ?? mention)?.value === mention?.value
+                    && (this.state.tag ?? mention)?.value === mention?.value,
+                // by a first click on the same suggestion, for one
+                isAdded = !_s.duplicates && this.isTagDuplicate(tagData?.value, _s.dropdown.caseSensitive)
 
-            if( isLastPick )
+            // since then the user may have picked another suggestion
+            if( textElm.pendingPick == pick )
                 textElm.pendingPick = null
 
             // with another edit, text typed since the pick is the user's last word. The "no match" item of an edit was saved by its blur
@@ -392,14 +395,11 @@ export default {
                 if( isTextKept && mention )
                     Object.assign(this.state, {tag: mention, selection})
 
-                // not when a first click on the same suggestion has added it already
-                const isAdded = !_s.duplicates && this.isTagDuplicate(tagData?.value, _s.dropdown.caseSensitive)
-
                 choose(isTextKept && !isAdded ? tagData : undefined, otherEdit)
             }
 
-            // the text is still there (refused, or `clearOnSelect: false`), and its blur has left it to this pick (see "onFocusBlur")
-            if( isLastPick && (!choose || otherEdit) && getText() === pick.text && this.dropdown.getFocusedElm() != textElm )
+            // the text is still there (refused, added already, or `clearOnSelect: false`), and its blur has left it to this pick (see "onFocusBlur")
+            if( (!choose || otherEdit || isAdded) && getText() === pick.text && this.dropdown.getFocusedElm() != textElm )
                 pick.addTypedText?.()
         }
 

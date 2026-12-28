@@ -370,7 +370,7 @@ export default {
                         pick = this.DOM.input.pendingPick
 
                     // a suggestion was chosen for this text, and the "suggestionClick" hook has yet to agree (see "askSuggestionClick") (#1762)
-                    if( pick?.text === text )
+                    if( pick )
                         pick.addTypedText = addTypedText
                     else
                         addTypedText()
@@ -824,6 +824,8 @@ export default {
             // for IE; since IE doesn't have an "input" event so "keyDown" is used instead to trigger the "onInput" callback,
             // and so many keys do not change the input, and for those do not continue.
             if( this.state.inputText == value ) return;
+
+            this.DOM.input.pendingPick = null // text typed from now on does not wait for the "suggestionClick" hook, which may never answer (#1762)
 
             // save the value on the input's State object
             this.input.set.call(this, value, false); // update the input with the normalized value and run validations
