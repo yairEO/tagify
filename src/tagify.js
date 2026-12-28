@@ -1530,6 +1530,9 @@ Tagify.prototype = {
                 (!enforceWhitelist || this.isTagWhitelisted(tagData.value))   &&
                 !isDuplicate ){
 
+                // copied, since two tags of the same whitelist item ("[[a]] and [[a]]") would otherwise share its data, and so one `__tagId` (#1779)
+                tagData = {...tagData}
+
                 // in case "tagTextProp" setting is set to other than "value" and this tag does not have this prop
                 textProp = tagData[tagTextProp] ? tagTextProp : 'value'
                 tagData[textProp] = this.trim(tagData[textProp])
