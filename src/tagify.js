@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, applyDifference, isAllowed, isAround, isInFieldElsewhere, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger, warnOfHookError, isSameData } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, updateAttributes, applyDifference, isAllowed, isAround, isInFieldElsewhere, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger, warnOfHookError, isSameData } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -812,46 +812,39 @@ Tagify.prototype = {
      * @returns {Node} the element that is now in the field
      */
     swapTagElm(tagElm, newTagElm, focusMovedOn){
-        let newTextElm = this.getTagTextNode(newTagElm)
+        const newTextElm = this.getTagTextNode(newTagElm)
 
         // the user went on to a field or a button inside this tag: replaced with its tag, it would lose the focus, or the click that
         // has just begun (#1697). So the tag stays, and gets a new text, without the listeners of the edit.
         // Not when the template gives the new text another kind of element, or none for the text
         if( focusMovedOn && isAround(tagElm, focusMovedOn) && newTagElm.nodeName == tagElm.nodeName && newTextElm ){
-            const newTagData = getSetTagData(newTagElm),
-                shownData = this.getShownData(tagElm, newTagData)
-
-            if( !isSameData(shownData, newTagData) ){
-                newTagElm = this.renderTag(shownData)
-                newTextElm = this.getTagTextNode(newTagElm)
-            }
+            const {__originalHTML} = getSetTagData(tagElm)
 
             this.getTagTextNode(tagElm).replaceWith(newTextElm.cloneNode(true))
 
-            // A web component may change its own tag: write `role` to it, or a `quantity` that it shows in its field, or add an icon.
-            // It would not do that again, so only what the template gives differently for the new text is changed (#1771)
+            // A web component may change its own tag: write `role` to it, or a `quantity` that it shows in its field. It would not do that
+            // again, so only what the edit itself changed is taken back here (#1771)
             if( tagElm.shadowRoot || tagElm.nodeName.includes('-') ){
-                const {__originalHTML, __originalData} = getSetTagData(tagElm),
-                      {tagEditing, tagInvalid} = this.settings.classNames,
+                const {tagEditing, tagInvalid} = this.settings.classNames,
                       title = __originalHTML.getAttribute('title')
 
-                // what the edit itself changed on the tag
                 tagElm.classList.remove(tagEditing, tagInvalid)
                 title == null ? tagElm.removeAttribute('title') : tagElm.setAttribute('title', title)
-
-                // else nothing was typed, and the template gives the same
-                if( newTagElm != __originalHTML ){
-                    const before = this.createTagElem({...__originalData})
-
-                    // none for a new, empty tag, if the web component makes it then
-                    this.getTagTextNode(before)?.replaceWith(newTextElm.cloneNode(true))
-                    applyDifference(tagElm, before, newTagElm)
-                }
             }
             else
-                updateElement(tagElm, newTagElm)
+                updateAttributes(tagElm, newTagElm)
 
-            getSetTagData(tagElm, newTagData, true)
+            // In the tag, only what the template gives differently for the new text is changed, else nothing was typed. The rest may differ from
+            // what the template gives: the number in a field was typed after the field was rendered (#1793)
+            if( newTagElm != __originalHTML ){
+                const before = this.createTagElem(this.getDataWithoutEdit(tagElm))
+
+                // none for a new, empty tag, if a web component makes it then
+                this.getTagTextNode(before)?.replaceWith(newTextElm.cloneNode(true))
+                applyDifference(tagElm, before, newTagElm)
+            }
+
+            getSetTagData(tagElm, getSetTagData(newTagElm), true)
             tagElm.isNewTag = false // the tag of "addEmptyTag" has its value now
             // the browser's undo steps belong to the old text. For a replaced tag "onInputDOMChange" does this
             if( this.settings.mode == 'mix' )
@@ -896,32 +889,13 @@ Tagify.prototype = {
 
     /**
      * The data that a tag being edited goes back to: that of before the edit, with what the app has set on the tag since, such as a
-     * `quantity` from a field of its own in the tag (#1786)
+     * `quantity` from a field of its own in the tag (#1786). `getSavedTagData()` differs: it keeps what typing says of the validity
      * @param {Node} tagElm
      * @returns {Object}
      */
     getDataWithoutEdit(tagElm){
         const {__originalData, ...tagData} = getSetTagData(tagElm)
         return {...__originalData, ...omit(tagData, [...this.dataProps, this.settings.tagTextProp])}
-    },
-
-    /**
-     * The data to render a tag with that stays in the field when its edit ends: all but what the app has set on it since the edit started.
-     * `getSetTagData()` never renders the tag. Rendered for the number that was typed in the field the user went on to, that field would
-     * be replaced, and lose the focus (#1786)
-     * @param {Node} tagElm
-     * @param {Object} newTagData [the data to save]
-     * @returns {Object}
-     */
-    getShownData(tagElm, newTagData){
-        const {__originalData} = getSetTagData(tagElm),
-            shownData = {...newTagData}
-
-        for( const [prop, data] of Object.entries(this.getDataWithoutEdit(tagElm)) )
-            if( !isSameData(data, __originalData[prop]) )
-                shownData[prop] = __originalData[prop]
-
-        return shownData
     },
 
     /**

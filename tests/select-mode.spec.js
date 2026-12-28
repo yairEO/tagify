@@ -729,14 +729,15 @@ test.describe('#1697 a field of a custom template, inside the tag', () => {
         await expect(t.tags).toBeFocused()
     })
 
-    test('gives the focus to the tag, with `a11y.focusableTags`, when the app changed the field during an edit that typed nothing', async ({ mount, page }) => {
+    test('keeps the focus, with `a11y.focusableTags`, when the app changed it during an edit that typed nothing', async ({ mount, page }) => {
         const t = await mountWithField(mount, { a11y: { focusableTags: true } })
 
         await editValue(t, page, '')
         await page.locator('.field').evaluate(field => field.setAttribute('aria-label', 'note'))
         await page.keyboard.press('Tab')
 
-        await expect(t.tags).toBeFocused()
+        await expect(page.locator('.field')).toBeFocused()
+        await expect(page.locator('.field')).toHaveAttribute('aria-label', 'note')
     })
 
     test('is left once: the value can then be edited again, and is saved once', async ({ mount, page }) => {
