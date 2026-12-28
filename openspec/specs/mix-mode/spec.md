@@ -404,7 +404,7 @@ In mix mode, the original field SHALL hold every edit the user makes in the text
 - **THEN** the original field holds the tag `a`, and no `change` with the typed text fires
 
 ### Requirement: Paste and undo in a form field inside a tag are for that field
-In mix mode, a paste in an `<input>` or `<textarea>` inside a tag (a custom template) SHALL go into that field, without `beforePaste` and without a `paste` event. Undo and redo SHALL work on what the user did in that field, and SHALL NOT bring back a step of the text from before Tagify changed that text (#1672). The same SHALL hold for such a field, or an editable element, in the open shadow root of a web component inside a tag (#1679).
+In mix mode, a paste in an `<input>` or `<textarea>` inside a tag (a custom template) SHALL go into that field, without `beforePaste` and without a `paste` event. Undo and redo SHALL work on what the user did in that field, and SHALL NOT bring back a step of the text from before Tagify changed that text (#1672). The same SHALL hold for such a field, or an editable element, in the open shadow root of a web component inside a tag (#1679), or of a tag that is itself a web component (#1758).
 
 #### Scenario: Paste
 - **WHEN** `12` is cut and pasted in an `<input>` inside a tag
