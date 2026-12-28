@@ -328,3 +328,17 @@ When the user picks a suggestion for text typed in the input, and the `suggestio
 #### Scenario: The tag before it takes the last place
 - **WHEN** suggestions are chosen for two typed tags, `maxTags` is `1`, and the hook resolves for both
 - **THEN** the typed tag answered last stays text
+
+### Requirement: A list placed next to the caret finds it in a shadow root
+With `dropdown.position: 'text'`, the list SHALL be placed next to the caret also when the field is in a shadow root (#1780).
+
+#### Scenario: Mix mode in a shadow root
+- **WHEN** the pattern is typed in a mix-mode field in a shadow root
+- **THEN** the list is shown next to the caret, not below the field
+
+### Requirement: A click in a web component inside a tag is a click inside
+A click in a field of a web component inside a tag SHALL leave the open list open.
+
+#### Scenario: A field in an open shadow root
+- **WHEN** the list is open, and a field in the shadow root of a web component inside a tag is clicked
+- **THEN** the list stays open
