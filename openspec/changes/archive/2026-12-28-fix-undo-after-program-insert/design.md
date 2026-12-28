@@ -31,6 +31,7 @@ Old and new code ran side by side in Chromium, Firefox and WebKit: 120 random se
 - When a program takes the element of a tag away with a bare `.remove()` and inserts text in one go, undo may go past an earlier tag. New, but only when the tag was added in that same go, and not with `removeTags()`.
 - An undo button of the page that runs `execCommand('undo')` moves the point where undo stops, when Tagify changed the field since the last edit. In one long sequence with such a button and the keys, undo went past a tag where it stopped before.
 - In a field created empty, the first text that a program inserts cannot be undone, as before. Text it inserts next can. Until now undo took both away, and redo then added a line break.
+- Firefox, old and new code alike: undo of text that a program inserted before a tag at the end of the field may leave a line break there (2 of 120 sequences).
 - WebKit joins text that a listener of `add` inserts with the text typed before the tag, and undoes both in one step, as before.
 - WebKit, old and new code alike: after an undo and a redo that Tagify cancelled, undo may take back text from before the tag. An older bug, opened as #1789.
 - Normal mode with `createInvalidTags: false`, old and new code alike: after a refused text was put back, undo and redo of the text after it put it in the input several times, also when the user types. An older bug, opened as #1792.

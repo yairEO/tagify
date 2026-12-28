@@ -6,4 +6,4 @@ Planned and applied in one session, so no applier was used.
 - [x] 2. Fix `src/parts/events.js` and `src/tagify.js`, and compare old and new code with random sequences.
 - [x] 3. Review with `/code-review`, `tagify-review` and `ponytail-review`. (By agents that did not write the change, four rounds, the last one on the code as it was pushed, 532864d. The first three each found faults that changed the fix: see "Rejected" in `design.md`. The last found two rare cases, recorded there.)
 - [x] 4. Run all tests on CI, and the new ones 40 times in the three engines. (Green; 1,280 passed, 40 skipped.)
-- [ ] 5. Open the pull request into `next`, read its CI run, and archive this change in it.
+- [x] 5. Open the pull request into `next` (#1788), read its CI run, and archive this change in it.
