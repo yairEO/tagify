@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, applyDifference, isAllowed, isAround, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, applyDifference, isAllowed, isAround, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger, warnOfHookError } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -2299,9 +2299,10 @@ Tagify.prototype = {
      * @param  {Array|Node|String}  tagElms         [DOM element(s) or a String value. if undefined or null, remove last added tag]
      * @param  {Boolean}            silent          [A flag, which when turned on, does not remove any value and does not update the original input value but simply removes the tag from tagify]
      * @param  {Number}             tranDuration    [Transition duration in MS]
+     * @param  {Boolean}            isAgreed        [internal: the `beforeRemoveTag` hook has agreed already, see `askBeforeDeletingTags()`]
      * TODO: Allow multiple tags to be removed at-once
      */
-    removeTags( tagElms, silent, tranDuration ){
+    removeTags( tagElms, silent, tranDuration, isAgreed ){
         var tagsToRemove,
             _s = this.settings;
 
@@ -2362,7 +2363,7 @@ Tagify.prototype = {
         if( !tagsToRemove.length )
             return;
 
-        const removing = _s.hooks.beforeRemoveTag(tagsToRemove, {tagify:this})
+        const removing = (isAgreed ? Promise.resolve() : _s.hooks.beforeRemoveTag(tagsToRemove, {tagify:this}))
             .then(() => {
                 // an error in one step does not stop the next ones, so that the value and the tags on screen still agree (#1563)
                 const errors = [],
@@ -2464,10 +2465,7 @@ Tagify.prototype = {
                 // the first error rejects the promise, and the others are not lost
                 errors.slice(1).forEach(err => logger.warn(err))
                 if( errors.length ) throw errors[0]
-            }, reason => {
-                // a hook that rejects cancels the removal. An error may also be a bug in the hook, so it is not hidden (#1563)
-                if( reason instanceof Error ) logger.warn('The "beforeRemoveTag" hook failed, so no tag is removed:', reason)
-            })
+            }, warnOfHookError)
 
         // the hook may return a promise of a library, which can lack `finally()`
         return Promise.resolve(removing)

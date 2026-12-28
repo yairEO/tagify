@@ -1,5 +1,6 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed, warnOfHookError } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
+import DEFAULTS from './defaults'
 
 // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the attributes,
 // which Tagify changes from timers without editing anything (`tagNoAnimation`, `flashTag`), nor the zero-width spaces it
@@ -49,6 +50,103 @@ function focusInputOnceRemoved(removing){
         // older name of `visibilityProperty`, which Chrome before 121 and Firefox before 122 don't know
         if( otherField == this.DOM.originalInput || !otherField?.checkVisibility?.({ checkVisibilityCSS: true }) )
             this.DOM.input.focus()
+    })
+}
+
+// when nothing is left before a tag, at the start of a line or after another tag, the browser puts a <br> there, which
+// would be saved as a line break. With a zero-width space before the tag it does not (#1751)
+function keepPlaceBeforeTag(range){
+    const nextNode = getNodeAfter(range.endContainer, range.endOffset)
+
+    if( isNodeTag.call(this, nextNode) && ['', '\n'].includes(getCharBefore(range.startContainer, range.startOffset)) )
+        nextNode.before(ZERO_WIDTH_CHAR)
+}
+
+// notes the tags kept by `keepInvalidTags` before the browser edits the input: they are not in the value, so
+// onMixTagsInput can tell which of them the edit removed only from this list
+function noteTags(){
+    this.state.mixInvalidTags = this.settings.keepInvalidTags ? this.getTagElms(this.settings.classNames.tagNotAllowed) : []
+    this.state.mixTags = this.getTagElms() // for the readonly ones that the edit removes
+}
+
+// lets the browser delete a part of the mix-mode input, so that its undo brings it back
+function deleteMixRange(range){
+    noteTags.call(this)
+    keepPlaceBeforeTag.call(this, range)
+    window.getSelection().setBaseAndExtent(range.startContainer, range.startOffset, range.endContainer, range.endOffset)
+    this.state.mixMode.isDeleting = true // WebKit fires "beforeinput" for this too, and the hook would be asked again
+    document.execCommand('forwardDelete')
+    this.state.mixMode.isDeleting = false
+}
+
+// asks the `beforeRemoveTag` hook before the browser deletes tags of the mix-mode input: "x [[a]]" and Delete before "a", or
+// a selection that is deleted or cut (#1766). Without a hook of the program there is nothing to ask, and the browser goes on
+// @returns {Boolean} true when the hook was asked: the deletion waits for its answer
+function askBeforeDeletingTags(e, range){
+    const _s = this.settings,
+          { input, scope } = this.DOM,
+          tagElms = this.getTagElms().filter(node => range.comparePoint(node, 0) == 0
+              && !node.hasAttribute('readonly') && !node.classList.contains(_s.classNames.tagHide))
+
+    // Backspace on the screen of an Android phone, right after a tag, is for "onMixTagsInput", which asks the hook too
+    if( !tagElms.length || !e.cancelable || _s.hooks.beforeRemoveTag == DEFAULTS.hooks.beforeRemoveTag
+        || isChromeAndroidBrowser() && e.inputType == 'deleteContentBackward' && getCaretRange(scope)?.collapsed )
+        return false
+
+    e.preventDefault()
+
+    // a late "beforeKeyDown" hook: once it resolves, "onKeydown" removes or edits the tag, as the `backspace` setting says
+    if( tagElms.includes(this.state.mixMode.backspacedTag) ){
+        this.state.mixMode.backspacedTag = null
+        return true
+    }
+
+    const content = historyContent(input),
+          caret = getCaretRange(scope),
+          tags = tagElms.map(node => ({ node, idx:this.getTagIdx(getSetTagData(node)), data:getSetTagData(node) }))
+
+    _s.hooks.beforeRemoveTag(tags, {tagify:this}).then(() => {
+        const nodes = tagElms.map(node => {
+            while( node.__tagifyReplacedBy ) node = node.__tagifyReplacedBy // edited meanwhile, as in "removeTags" (#1627)
+            return node
+        }).filter(node => input.contains(node) && !node.classList.contains(_s.classNames.tagHide))
+
+        const isSameContent = tagElms.every(node => nodes.includes(node)) && historyContent(input) == content,
+              caretNow = getCaretRange(scope),
+              isSameCaret = ['startContainer', 'startOffset', 'endContainer', 'endOffset'].every(key => caretNow?.[key] == caret?.[key])
+
+        if( isSameContent && isSameCaret && scope.contains(scope.getRootNode().activeElement) )
+            return deleteMixRange.call(this, range)
+
+        // the user went on before the answer, maybe to another field: a script deletes, which leaves the caret alone. No undo
+        // here. After an edit of the content only the tags go, since what was typed may be in the range
+        if( isSameContent )
+            deleteTextInRange.call(this, range)
+
+        return this.removeTags(nodes, false, 0, true)
+    }, warnOfHookError)
+
+    return true
+}
+
+// deletes the text and the line breaks of a range of the mix-mode input, also inside a <b> or a <div>, and leaves its tags
+function deleteTextInRange(range){
+    const { startContainer, startOffset, endContainer, endOffset } = range,
+          notInTag = node => isNodeTag.call(this, node) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+          walker = document.createTreeWalker(this.DOM.input, NodeFilter.SHOW_ALL, notInTag),
+          nodes = []
+
+    while( walker.nextNode() )
+        range.intersectsNode(walker.currentNode) && nodes.push(walker.currentNode)
+
+    nodes.forEach(node => {
+        if( node.nodeName == 'BR' )
+            node.remove()
+
+        else if( node.nodeType == 3 ){
+            const start = node == startContainer ? startOffset : 0
+            node.deleteData(start, (node == endContainer ? endOffset : node.length) - start)
+        }
     })
 }
 
@@ -554,6 +652,9 @@ export default {
             // What the key must not do by itself is prevented here, at once. Further down it is prevented again, but only
             // after the "beforeKeyDown" hook has resolved, and a browser may have done the key's own action by then
             if( _s.mode == 'mix' ){
+                // "onKeydown" itself handles it below, see `askBeforeDeletingTags()`
+                this.state.mixMode.backspacedTag = e.key == 'Backspace' && isNodeTag.call(this, nodeBeforeCaret) ? nodeBeforeCaret : null
+
                 // Enter belongs to the list of the text typed after the pattern: while it is open, about to be drawn, or loading.
                 // With the list turned off it is left to the program, which may show suggestions of its own
                 var listHandlesEnter = this.state.tag && (_s.dropdown.enabled === false || this.state.dropdown.query != null || this.state.mixMode.isListPending || this.state.isLoading)
@@ -577,6 +678,8 @@ export default {
                      * ONLY FOR MIX-MODE:
                      */
                     if( _s.mode == 'mix' ){
+                        this.state.mixMode.backspacedTag = null // or a later deletion without a key would be taken for this one
+
                         // the tags are inside the input, and so are their fields: the key is for the field (#1653)
                         if( isInField ) return
 
@@ -903,36 +1006,40 @@ export default {
                 this.events.callbacks.onMixTagsBeforeInput.call(this, e)
         },
 
-        // notes the tags kept by `keepInvalidTags` before the browser edits the input: they are not in the value, so
-        // onMixTagsInput can tell which of them the edit removed only from this list
         onMixTagsBeforeInput(e){
-            this.state.mixInvalidTags = this.settings.keepInvalidTags ? this.getTagElms(this.settings.classNames.tagNotAllowed) : []
-            this.state.mixTags = this.getTagElms() // for the readonly ones that the edit removes
+            noteTags.call(this)
 
-            if( e.defaultPrevented ) return // the page cancelled it: nothing is deleted
+            // the page cancelled it: nothing is deleted. Or it comes from `deleteMixRange()`
+            if( e.defaultPrevented || this.state.mixMode.isDeleting ) return
 
             // a zero-width space between the caret and a tag cannot be seen, so Delete should delete the tag with it, not the space
             // alone (#1751). The browser does it, so that undo works. Not a tag that Delete must leave: a late hook cannot stop the key
             const _s = this.settings,
                   caret = /^delete(Content|Word)Forward$/.test(e.inputType) && getCaretRange(this.DOM.scope),
-                  tagElm = caret?.collapsed && _s.backspace && getNodeAfterCaret(this.DOM.scope)
+                  tagElm = caret?.collapsed && _s.backspace && getNodeAfterCaret(this.DOM.scope),
+                  isPastSpace = isNodeTag.call(this, tagElm) && tagElm != getNodeAfter(caret.startContainer, caret.startOffset)
+                      && !tagElm.hasAttribute('readonly') && !tagElm.classList.contains(_s.classNames.tagHide),
+                  // what the browser is about to delete
+                  deleted = e.inputType?.startsWith('delete') && e.getTargetRanges()[0],
+                  range = isPastSpace ? caret : document.createRange()
 
-            if( isNodeTag.call(this, tagElm) && tagElm != getNodeAfter(caret.startContainer, caret.startOffset)
-                && !tagElm.hasAttribute('readonly') && !tagElm.classList.contains(_s.classNames.tagHide) ){
-                e.preventDefault()
-                caret.setEndAfter(tagElm)
-                window.getSelection().setBaseAndExtent(caret.startContainer, caret.startOffset, caret.endContainer, caret.endOffset)
-                document.execCommand('forwardDelete')
-                return
+            if( isPastSpace )
+                range.setEndAfter(tagElm)
+            else if( deleted ){
+                range.setStart(deleted.startContainer, deleted.startOffset)
+                range.setEnd(deleted.endContainer, deleted.endOffset)
             }
+            else return
 
-            // when nothing is left before a tag, at the start of a line or after another tag, the browser puts a <br> there, which
-            // would be saved as a line break. With a zero-width space before the tag it does not (#1751)
-            const deleted = e.inputType?.startsWith('delete') && e.getTargetRanges()[0],
-                  nextNode = deleted && getNodeAfter(deleted.endContainer, deleted.endOffset)
+            // a dragged selection is moved, not deleted
+            if( e.inputType != 'deleteByDrag' && askBeforeDeletingTags.call(this, e, range) ) return
 
-            if( isNodeTag.call(this, nextNode) && ['', '\n'].includes(getCharBefore(deleted.startContainer, deleted.startOffset)) )
-                nextNode.before(ZERO_WIDTH_CHAR)
+            if( isPastSpace ){
+                e.preventDefault()
+                deleteMixRange.call(this, range)
+            }
+            else
+                keepPlaceBeforeTag.call(this, range)
         },
 
         onMixTagsInput( e ){
