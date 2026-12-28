@@ -35,7 +35,8 @@ A suggestion is picked for `ban` in the input, by click and by Enter. Each was r
 ## Recorded, not coded
 
 - A hook that never answers leaves the typed text in the input, as it leaves an edit waiting (#1740).
-- A late answer still moves the focus to the input when the user went on to another field. Older. In mix mode it is new, since the suggestion was lost there before.
+- A late answer still moves the focus to the input when the user went on to another field. Older, opened as #1784. In mix mode a clicked suggestion was lost there before, so for that the jump is new.
+- Two suggestions are picked for the same text, and the hook refuses the last one before it agrees to the first: the typed text and the first suggestion are both added. So it was.
 - With `dropdown.enabled: 0`, the list of the edited tag is filtered by the text that still waits in the input. So it was with `addTagOnBlur: false`.
 - A suggestion that the hook allows and `validate` or the blacklist refuses: the typed text is gone, as with a fast hook. Before, a late hook let the blur save it. So it is with `includeSelectedTags`, when the suggestion is a tag by the time the hook answers.
 - In mix mode, a suggestion picked twice is shown a second time, as refused: older.
