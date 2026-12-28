@@ -154,11 +154,12 @@ export function extend( o, o1, o2) {
     return o
 }
 
-/** Whether two tags' data hold the same. "extend" copies the objects and arrays in them, so these are compared by what they hold */
-export function isSameData(a, b){
-    const areBoth = check => check(a) && check(b)
+/** Whether two tags' data hold the same. "extend" copies the objects and arrays in them, so these are compared by what they hold.
+ * What is deeper, and a date, is the same object in both, or counts as changed: it may hold itself */
+export function isSameData(a, b, depth = 3){
+    const [kind, otherKind] = [a, b].map(item => Object.prototype.toString.call(item))
 
-    return Object.is(a, b) || ((areBoth(isObject) || areBoth(Array.isArray)) && Object.keys({...a, ...b}).every(key => isSameData(a[key], b[key])))
+    return Object.is(a, b) || (depth > 0 && kind == otherKind && ['[object Object]', '[object Array]'].includes(kind) && Object.keys({...a, ...b}).every(key => isSameData(a[key], b[key], depth - 1)))
 }
 
 /**
@@ -456,14 +457,17 @@ export function getSetTagData(tagElm, data, override){
  * @param {Element} source [its children may be moved into "elm"]
  */
 export function updateElement(elm, source){
+    updateAttributes(elm, source)
+    updateChildren(elm, source)
+}
+
+export function updateAttributes(elm, source){
     for( const {name} of [...elm.attributes] )
         source.hasAttribute(name) || elm.removeAttribute(name)
 
     // cloned, because `setAttribute` throws on a name such as "@click", which a template may have
     for( const attribute of source.attributes )
         elm.getAttribute(attribute.name) == attribute.value || elm.setAttributeNode(attribute.cloneNode())
-
-    updateChildren(elm, source)
 }
 
 function updateChildren(elm, source){
@@ -494,14 +498,24 @@ export function applyDifference(elm, before, after){
     for( const {name} of before.attributes )
         after.hasAttribute(name) || elm.removeAttribute(name)
 
-    // cloned, see "updateElement"
+    // cloned, see "updateAttributes"
     for( const attribute of after.attributes )
         attribute.name == 'class' || before.getAttribute(attribute.name) == attribute.value || elm.setAttributeNode(attribute.cloneNode())
 
     before.classList.forEach(name => after.classList.contains(name) || elm.classList.remove(name))
     after.classList.forEach(name => before.classList.contains(name) || elm.classList.add(name))
 
-    before.innerHTML == after.innerHTML || updateChildren(elm, after)
+    if( before.innerHTML == after.innerHTML ) return
+
+    const [children, oldChildren, newChildren] = [elm, before, after].map(node => [...node.childNodes]),
+        getKinds = nodes => nodes.map(node => node.nodeName + node.className).join()
+
+    // By their place, and not by what they hold: a number in a field was typed after the field was rendered (#1793).
+    // Not when the app added, moved or took away a child, or the new text gives other ones
+    if( getKinds(children) == getKinds(oldChildren) && getKinds(oldChildren) == getKinds(newChildren) )
+        newChildren.forEach((child, i) => child.isEqualNode(oldChildren[i]) || children[i].replaceWith(child))
+    else
+        updateChildren(elm, after)
 }
 
 /**

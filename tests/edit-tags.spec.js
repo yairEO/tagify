@@ -3947,6 +3947,31 @@ test.describe('#1786 data that the app sets on a tag while it is edited, with `g
         expect(await saved(t)).toEqual([{ value: 'a', quantity: '3' }])
     })
 
+    for (const mode of [undefined, 'mix', 'select'])
+        test(`#1793 leaves the focus in the field that is clicked at the end of the next edit, in ${mode ?? 'normal'} mode`, async ({ mount, page }) => {
+            const tag = '{"value":"a","quantity":"3"}'
+            const t = await mountQuantityTags(mount, mode == 'mix' ? `[[${tag}]]` : `[${tag}]`, { mode })
+
+            await qty(t).click()
+            await page.keyboard.press('End')
+            await page.keyboard.type('8')
+
+            for (const value of ['ay', 'ayz']) {
+                await text(t).dblclick()
+                await page.keyboard.press('End')
+                await page.keyboard.type(value.at(-1))
+                await qty(t).click()
+
+                await expect(text(t)).toHaveText(value)
+                await expect(qty(t)).toBeFocused()
+                await page.keyboard.press('End')
+                await page.keyboard.type('9')
+                await page.keyboard.press('Backspace')
+                await expect(qty(t)).toHaveValue('38')
+                expect(await saved(t)).toEqual([{ value, quantity: '38' }])
+            }
+        })
+
     // each row: what else the template prints in the tag
     for (const [what, html] of [
         ['the text a second time', data => `<button aria-label="remove ${data.value}"></button>`],
@@ -4010,6 +4035,133 @@ test.describe('#1786 data that the app sets on a tag while it is edited, with `g
             expect(await saved(t)).toEqual([{ value: 'a', refusals: 2 }])
         })
 
+    test('gives the focus to the tag, with `a11y.focusableTags`, when the template then makes it another kind of element', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, { a11y: { focusableTags: true }, templates: {
+            tag(data, { settings: { classNames } }){
+                const name = data.link ? 'a' : 'tag'
+                return `<${name} class="${classNames.tag}" tabindex="-1" contenteditable="false"><div><span class="${classNames.tagText}">${data.value}</span></div><input class="qty"></${name}>`
+            }
+        } }))
+
+        await text(t).dblclick()
+        await t.run(tagify => { tagify.getSetTagData(tagify.getTagElms()[0], { link: '/a' }) })
+        await qty(t).click()
+
+        await expect(t.tags).toBeFocused()
+        expect(await t.tags.evaluate(tag => tag.nodeName)).toBe('A')
+        expect(await saved(t)).toEqual([{ value: 'a', link: '/a' }])
+    })
+
+    // each row: what the template prints beside the text and the field, and its texts once the tag `a` is edited to `ay`, after the number
+    // of the tag has changed from 1 to 38 without a new rendering
+    for (const [what, html, texts] of [
+        ['equal elements that change with the text', '<b>${data.value.length}</b><b>${data.value.length + 1}</b>', ['2', '3']],
+        ['an element for the text with an equal one for the number', '<b>${data.quantity}</b><b>${data.value.length}</b>', ['1', '2']],
+        ['an element for both the text and the number', '<b>${data.quantity} ${data.value}</b>', ['38 ay']],
+        ['elements that the text puts in another order', '${data.value.length > 1 ? "<i></i><b>long</b>" : "<b>short</b><i></i>"}', ['long']],
+    ])
+        test(`does not mix up ${what}, when its field is clicked`, async ({ mount, page }) => {
+            const t = await mount('<input>', (el, html) => {
+                el.value = '[{"value":"a","quantity":"1"}]'
+                return new Tagify(el, { templates: {
+                    tag(data, { settings: { classNames } }){
+                        return `<tag class="${classNames.tag}" contenteditable="false">
+                            ${new Function('data', 'return `' + html + '`')(data)}<div><span class="${classNames.tagText}">${data.value}</span></div><input class="qty" value="${data.quantity}">
+                        </tag>`
+                    }
+                } })
+            }, html)
+
+            // that order is for another path, on which a changed number counts as another field
+            if (texts[0] != 'long') await t.run(tagify => { tagify.getSetTagData(tagify.getTagElms()[0], { quantity: '38' }) })
+            await text(t).dblclick()
+            await page.keyboard.press('End')
+            await page.keyboard.type('y')
+            await qty(t).click()
+
+            await t.expectTags('ay')
+            await expect(qty(t)).toBeFocused()
+            await expect(t.tags.locator('b')).toHaveText(texts)
+        })
+
+    test('before the edit is shown on the tag, when its field is clicked', async ({ mount, page }) => {
+        const t = await mountQuantityTags(mount, '[{"value":"a","quantity":"3","class":"low"}]')
+
+        await t.run(tagify => { tagify.getSetTagData(tagify.getTagElms()[0], { quantity: '38', class: 'high' }) })
+        await text(t).dblclick()
+        await page.keyboard.press('End')
+        await page.keyboard.type('y')
+        await qty(t).click()
+
+        await t.expectTags('ay')
+        await expect(qty(t)).toBeFocused()
+        await expect(t.tags).toHaveClass(/high/)
+        await expect(t.tags).not.toHaveClass(/low|editable/)
+        await expect(t.tags).toHaveAttribute('quantity', '38')
+    })
+
+    test('leaves an icon that the app added to the tag, when its field is clicked', async ({ mount, page }) => {
+        const t = await mountQuantityTags(mount, 'a')
+
+        await t.run(tagify => { tagify.getTagElms()[0].prepend(document.createElement('i')) })
+        await qty(t).click()
+        await page.keyboard.type('38')
+        await text(t).dblclick()
+        await page.keyboard.press('End')
+        await page.keyboard.type('y')
+        await qty(t).click()
+
+        await t.expectTags('ay')
+        await expect(qty(t)).toBeFocused()
+        await expect(qty(t)).toHaveValue('38')
+        await expect(t.tags.locator('i')).toHaveCount(1)
+    })
+
+    // each row: what the app did with the first child of the tag, whose text is that of the tag again
+    for (const [what, change] of [
+        ['took away a child and added another', tag => { tag.querySelector('b').remove(); tag.append(document.createElement('i')) }],
+        ['moved a child behind the text', tag => { tag.querySelector('.text').after(tag.querySelector('b')) }],
+    ])
+        test(`leaves the text and the field in the tag, when the app ${what}`, async ({ mount, page }) => {
+            const t = await mount('<input value="a">', el => new Tagify(el, { templates: {
+                tag(data, { settings: { classNames } }){
+                    return `<tag class="${classNames.tag}" contenteditable="false">
+                        <b class="length">${data.value.length}</b><b class="text"><span class="${classNames.tagText}">${data.value}</span></b><input class="qty">
+                    </tag>`
+                }
+            } }))
+
+            await t.run((tagify, change) => { new Function(`return (${change})`)()(tagify.getTagElms()[0]) }, change.toString())
+            await text(t).dblclick()
+            await page.keyboard.press('End')
+            await page.keyboard.type('y')
+            await qty(t).click()
+
+            await t.expectTags('ay')
+            await expect(qty(t)).toBeFocused()
+        })
+
+    for( const [what, getData] of [
+        ['holds itself', year => { const parent = {}; parent.children = [{ parent }]; return { parent, year } }],
+        ['is a date in a list', year => ({ year: [new Date(year, 5)] })],
+    ])
+        test(`is kept after Escape when it ${what}`, async ({ mount, page }) => {
+            const t = await mount('<input value="a">', el => new Tagify(el, { originalInputValueFormat: tags => tags.map(tag => tag.value).join() }))
+            const setYear = year => t.run((tagify, [getData, year]) => {
+                tagify.getSetTagData(tagify.getTagElms()[0], new Function(`return ${getData}`)()(year))
+            }, [getData.toString(), year])
+
+            await setYear(2001)
+            await text(t).dblclick()
+            await page.keyboard.type('x')
+            await setYear(2026)
+            await page.keyboard.press('Escape')
+
+            await expect(editing(t)).toHaveCount(0)
+            await expect(text(t)).toHaveText('a')
+            expect(await t.run(tagify => JSON.stringify(tagify.value[0].year))).toContain('2026')
+        })
+
     test('leaves the tag removable by its old element after Escape', async ({ mount, page }) => {
         const t = await mountQuantityTags(mount, 'a,b')
 
@@ -4039,7 +4191,9 @@ test.describe('#1786 data that the app sets on a tag while it is edited, with `g
 
         await t.run(tagify => { tagify.getTagElms()[0].dataset.mark = 'app' })
         await text(t).dblclick()
+        await page.keyboard.press('End')
         await page.keyboard.type('x')
+        await refuseAgain(t, page)
         await page.keyboard.press('Escape')
 
         await expect(editing(t)).toHaveCount(0)
