@@ -1140,6 +1140,23 @@ test.describe('removing tags', () => {
             expect(await t.run(tagify => tagify.readonlyTag.isConnected)).toBe(true)
         })
 
+    // each row: how the field holds the two tags. In the second, both come from the same item of the whitelist
+    for (const { what, tag } of [
+        { what: 'saved with their data', tag: RO },
+        { what: 'found in the whitelist', tag: '[[ro]]' },
+    ])
+        test(`#1779 Backspace on a selection with one of two equal readonly tags, ${what}, keeps both`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>x ${tag} y ${tag} z</textarea>`, el => new Tagify(el, { mode: 'mix', duplicates: true, whitelist: [{ value: 'ro', readonly: true }] }))
+
+            await t.input.focus()
+            await t.run(({ DOM: { input } }) => { getSelection().setBaseAndExtent(input.childNodes[2], 2, input.childNodes[4], 0) }) // " " and the second tag
+            await page.keyboard.press('Backspace')
+
+            await expect(t.original).toHaveValue(fieldValue(`x ${RO} y${RO} z`))
+            await t.expectTags('ro', 'ro')
+            expect(await t.events('remove')).toEqual([])
+        })
+
     // where no caret is found in a shadow root, as in Safari before 17, the tag is lost
     test('#1753 in a shadow root, without `getComposedRanges()`, a deleted readonly tag does not land outside the field', async ({ mount, page }) => {
         await page.addInitScript(() => { delete Selection.prototype.getComposedRanges })

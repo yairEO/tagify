@@ -1016,7 +1016,7 @@ export default {
                 range = selection.rangeCount ? selection.getRangeAt(0) : null,
                 // in a shadow root, Chromium and WebKit say that the selection is at the host, outside the field
                 fieldRange = this.DOM.input.contains(range?.startContainer) ? range : getCaretRange(this.DOM.scope),
-                remainingTagsValues = [].map.call(tagsElems, node => getSetTagData(node).value);
+                remainingTagIds = tagsElems.map(node => getSetTagData(node).__tagId);
 
             // a kept invalid tag that the browser removed fires "remove" as its × does; one Tagify removes itself is `__removed`
             this.state.mixInvalidTags?.forEach(tagElm => {
@@ -1046,7 +1046,8 @@ export default {
             // re-add "readonly" tags which might have been removed. The same elements, never new ones: the browser's undo of the deletion
             // puts its own back, and only moves them then, while new ones would stay beside them (#1760)
             this.value.slice().forEach(item => {
-                if( item.readonly && !remainingTagsValues.includes(item.value) )
+                // compared by id: with `duplicates`, a tag that is left may have the same value (#1779)
+                if( item.readonly && !remainingTagIds.includes(item.__tagId) )
                     fragment.appendChild( this.state.mixTags?.find(tagElm => getSetTagData(tagElm)?.__tagId == item.__tagId) || this.createTagElem(item) )
             })
 
