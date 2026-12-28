@@ -890,6 +890,7 @@ export default {
         // onMixTagsInput can tell which of them the edit removed only from this list
         onMixTagsBeforeInput(e){
             this.state.mixInvalidTags = this.settings.keepInvalidTags ? this.getTagElms(this.settings.classNames.tagNotAllowed) : []
+            this.state.mixTags = this.getTagElms() // for the readonly ones that the edit removes
 
             if( e.defaultPrevented ) return // the page cancelled it: nothing is deleted
 
@@ -959,18 +960,33 @@ export default {
             // or if two tags are next to each-other, add a zero-space width character (For the caret to appear)
             fixCaretBetweenTags(this.getTagElms())
 
-            // re-add "readonly" tags which might have been removed
+            // re-add "readonly" tags which might have been removed. The same elements, never new ones: the browser's undo of the deletion
+            // puts its own back, and only moves them then, while new ones would stay beside them (#1760)
             this.value.slice().forEach(item => {
                 if( item.readonly && !remainingTagsValues.includes(item.value) )
-                    fragment.appendChild( this.createTagElem(item) )
+                    fragment.appendChild( this.state.mixTags?.find(tagElm => getSetTagData(tagElm)?.__tagId == item.__tagId) || this.createTagElem(item) )
             })
 
-            if( fragment.childNodes.length && this.DOM.input.contains(fieldRange?.startContainer) ){
+            const firstReadonly = fragment.firstChild
+
+            if( firstReadonly && this.DOM.input.contains(fieldRange?.startContainer) ){
                 fieldRange.insertNode(fragment)
 
-                // a caret where the text was deleted. Without it, typing and then undoing adds the deleted tags again in WebKit
-                if( fieldRange != range && this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement) )
+                // the caret goes before the tags. Otherwise they stay selected, and the next typed character replaces them (#1760)
+                if( this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement) ){
+                    // first what the observer would add around the tags only later, which moves the caret (as in "placeCaretAfterInsert")
+                    this.events.callbacks.onInputDOMChange.call(this, this.listeners.inputMutationObserver.takeRecords())
+
+                    // in the text before them, if there is one: from a caret between it and the tag, Backspace in Firefox deletes the tag
+                    const nodeBefore = firstReadonly.previousSibling
+
+                    if( nodeBefore?.nodeType == 3 )
+                        fieldRange.setStart(nodeBefore, nodeBefore.length)
+                    else
+                        fieldRange.setStartBefore(firstReadonly)
+
                     selection.collapse(fieldRange.startContainer, fieldRange.startOffset)
+                }
             }
 
             // check if tags were "magically" added/removed (browser redo/undo or CTRL-A -> delete)
