@@ -1099,16 +1099,16 @@ export default {
             this.state.tag = null
 
             if( window.getSelection ){
-                selection = window.getSelection()
+                // read again: a listener of "remove" above may have moved the caret
+                range = getCaretRange(this.DOM.scope)
 
                 // only detect tags if selection is inside a textNode (not somehow on already-existing tag)
-                if( selection.rangeCount > 0 && selection.anchorNode.nodeType == 3 ){
-                    range = selection.getRangeAt(0).cloneRange()
+                if( range?.startContainer.nodeType == 3 ){
                     range.collapse(true)
-                    range.setStart(selection.focusNode, 0)
+                    range.setStart(range.startContainer, 0)
 
                     rangeText = range.toString().slice(0, range.endOffset)  // slice the range so everything AFTER the caret will be trimmed
-                    tagStarts = this.getMixTagStarts(rangeText, getCharBefore(selection.focusNode, 0))
+                    tagStarts = this.getMixTagStarts(rangeText, getCharBefore(range.startContainer, 0))
                     matchedPatternCount = tagStarts.length
 
                     match = tagStarts.at(-1)
@@ -1122,9 +1122,10 @@ export default {
                         }
                         // the place of its prefix (see "askSuggestionClick"). Not in `state.tag`, which the "input" event passes on
                         this.state.tagStart = range.cloneRange()
-                        this.state.tagStart.setStart(selection.focusNode, match.index + match[0].length)
+                        this.state.tagStart.setStart(range.startContainer, match.index + match[0].length)
                         this.state.tagStart.collapse(true)
-                        this.state.tag.baseOffset = selection.baseOffset - this.state.tag.value.length
+                        this.state.tag.baseOffset = range.endOffset - this.state.tag.value.length
+                        this.setStateSelection() // where the tag goes. One saved earlier is from before the last character (#1249)
 
                         // without the setting "delimiters" is null, and match(null) would look for the word "null"
                         matchDelimiters = _s.delimiters && this.state.tag.value.match(_s.delimiters)
@@ -1132,7 +1133,6 @@ export default {
                         if( matchDelimiters ){
                             this.state.tag.value = this.state.tag.value.replace(_s.delimiters, '')
                             this.state.tag.delimiters = matchDelimiters[0]
-                            this.setStateSelection() // the one saved when the list was shown is from before the delimiter (#1249)
                             this.addTags(this.state.tag.value, _s.dropdown.clearOnSelect)
                             this.dropdown.hide()
                             return
@@ -1207,15 +1207,15 @@ export default {
         },
 
         onClickAnywhere(e){
-            if (e.target != this.DOM.scope && !this.DOM.scope.contains(e.target)) {
+            const path = e.composedPath() // for a field in a shadow root "e.target" is the host (#1780)
+
+            if( !path.includes(this.DOM.scope) ){
                 this.toggleFocusClass(false)
                 this.state.hasFocus = false
 
-                let closestTagifyDropdownElem = e.target.closest(this.settings.classNames.dropdownSelector);
-
                 // do not hide the dropdown if a click was initiated within it and that dropdown belongs to this Tagify instance,
                 // or if it is yet to be drawn: the "mouseup" of this same click may have opened it
-                if( closestTagifyDropdownElem?.__tagify != this && this.DOM.dropdown?.parentNode )
+                if( !path.includes(this.DOM.dropdown) && this.DOM.dropdown?.parentNode )
                     this.dropdown.hide()
             }
         },

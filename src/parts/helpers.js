@@ -309,15 +309,13 @@ function isNodeBelongsToThisTagifyInstance(node) {
 * @returns {object} left, top, bottom distance in pixels, or undefined when the caret is not inside "scope"
 */
 export function getCaretGlobalPosition( scope ){
-   const sel = document.getSelection()
+   const r = getCaretRange(scope)
 
-   if( sel.rangeCount ){
-       const r = sel.getRangeAt(0)
+   if( r ){
        const node = r.startContainer
        const offset = r.startOffset
        let rect,  r2;
 
-       // shortcut: in a shadow root Chromium and WebKit report the host, so no caret is found; use "getCaretRange" once #1614 is merged
        if( !scope.contains(node) ) return
 
        // the character before the caret or, at the start of a text, the one after it
@@ -567,8 +565,11 @@ export function getCaretRange( scope ){
     const composed = root instanceof ShadowRoot && selection.getComposedRanges?.(root)[0]
 
     if( composed && range ){
-        range.setStart(composed.startContainer, composed.startOffset)
-        range.setEnd(composed.endContainer, composed.endOffset)
+        // the text may be shorter by now: these places do not move with the DOM, and one past the end of a node throws (#1780)
+        const within = (node, offset) => Math.min(offset, (node.data ?? node.childNodes).length)
+
+        range.setStart(composed.startContainer, within(composed.startContainer, composed.startOffset))
+        range.setEnd(composed.endContainer, within(composed.endContainer, composed.endOffset))
     }
 
     return range

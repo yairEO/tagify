@@ -2194,14 +2194,26 @@ test('#1784 the input gets the focus when the button of a dialog, which stays on
 })
 
 // a mix-mode field where each pick waits: `answers[0]()` agrees to the first one, `answers[0](false)` refuses it
-const mountTwoPicks = (mount, { value = 'hi ', after = '', settings } = {}) => mount(`<textarea>${value}</textarea>${after}`, (el, settings) => new Tagify(el, {
-    ...settings,
-    mode: 'mix',
-    whitelist: ['banana', 'cherry', 'ban me'],
-    dropdown: { enabled: 1 },
-    ...(settings?.dropdownItemNoMatch && { templates: { dropdownItemNoMatch: data => `<div class="tagify__dropdown__item" value="noMatch">add ${data.value}</div>` } }),
-    hooks: { suggestionClick: () => new Promise((resolve, reject) => (window.answers ||= []).push((ok = true) => ok ? resolve() : reject())) },
-}), settings)
+const mountTwoPicks = (mount, { value = 'hi ', after = '', settings, inShadowRoot } = {}) => mount(`<textarea>${value}</textarea>${after}`, (el, [settings, inShadowRoot]) => {
+    if (inShadowRoot) {
+        const host = document.createElement('div'),
+            style = document.createElement('style')
+
+        // without the styles the browser joins the spaces around a tag, and moves the caret
+        style.textContent = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]).map(rule => rule.cssText).join('')
+        el.before(host)
+        host.attachShadow({ mode: 'open' }).append(style, el)
+    }
+
+    return new Tagify(el, {
+        ...settings,
+        mode: 'mix',
+        whitelist: ['banana', 'cherry', 'ban me'],
+        dropdown: { enabled: 1 },
+        ...(settings?.dropdownItemNoMatch && { templates: { dropdownItemNoMatch: data => `<div class="tagify__dropdown__item" value="noMatch">add ${data.value}</div>` } }),
+        hooks: { suggestionClick: () => new Promise((resolve, reject) => (window.answers ||= []).push((ok = true) => ok ? resolve() : reject())) },
+    })
+}, [settings, inShadowRoot])
 
 const typeAndPick = async (t, text, value, how) => {
     await t.settled(() => 0) // the list of the typed tag before closes from a timer
@@ -2277,20 +2289,23 @@ test('#1787 in mix mode, the suggestion for a typed tag is added when the user w
     await expect(t.original).toHaveValue(/^@chhi \[\[\{"value":"banana","prefix":"@"\}\]\]\s*$/)
 })
 
-test('#1787 in mix mode, a typed tag that the user typed on after, with a space, is replaced when the `suggestionClick` hook answers, and typing goes on', async ({ mount, page }) => {
-    const t = await mountTwoPicks(mount)
+for (const inShadowRoot of [false, true])
+    test(`#1787 ${inShadowRoot ? '#1780 in a shadow root, ' : ''}in mix mode, a typed tag that the user typed on after, with a space, is replaced when the \`suggestionClick\` hook answers, and typing goes on`, async ({ mount, page }) => {
+        const t = await mountTwoPicks(mount, { inShadowRoot })
 
-    await t.caret('end')
-    await typeAndPick(t, '@ban', 'banana', 'Enter')
-    await page.keyboard.type(' and')
-    await page.evaluate(() => window.answers[0]())
-    await expect(t.tags).toHaveText(['banana'])
-    await t.settled(() => 0)
-    await page.keyboard.type(' so on')
+        // not t.caret(), which places none in a shadow root in WebKit
+        await t.input.focus()
+        await page.keyboard.press('End')
+        await typeAndPick(t, '@ban', 'banana', 'Enter')
+        await page.keyboard.type(' and')
+        await page.evaluate(() => window.answers[0]())
+        await expect(t.tags).toHaveText(['banana'])
+        await t.settled(() => 0)
+        await page.keyboard.type(' so on')
 
-    await expect(t.original).toHaveValue(/^hi \[\[\{"value":"banana","prefix":"@"\}\]\] and so on\s*$/)
-    await expect(t.dropdown).toHaveCount(0)
-})
+        await expect(t.original).toHaveValue(/^hi \[\[\{"value":"banana","prefix":"@"\}\]\] and so on\s*$/)
+        await expect(t.dropdown).toHaveCount(0)
+    })
 
 test('#1787 in mix mode, a tag being typed is not replaced by the suggestion chosen for one that was deleted before the `suggestionClick` hook answers', async ({ mount, page }) => {
     const t = await mountTwoPicks(mount)

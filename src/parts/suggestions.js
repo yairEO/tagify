@@ -1,4 +1,4 @@
-import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag, isFieldInTag, getFocusedInside, isInFieldElsewhere, usesArrowKeys, getSetTagData } from './helpers'
+import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag, isFieldInTag, getFocusedInside, isInFieldElsewhere, usesArrowKeys, getCaretRange, getSetTagData } from './helpers'
 
 
 // In mix mode, a "typed tag" is the text of a tag that the user is typing, such as `@ban`: `tag` is its `state.tag`, and `start` a Range right after
@@ -28,13 +28,13 @@ const getTypedTag = state => state.tag && state.tagStart && {tag: state.tag, sta
  */
 function replaceTypedTag( typedTag, isSpaceTyped, otherTypedTag, choose ){
     const {start, tag} = typedTag,
-        selected = window.getSelection(),
+        selected = getCaretRange(this.DOM.scope),
         getFocused = () => this.DOM.scope.getRootNode().activeElement,
         focusedElm = getFocused(),
-        isCaretInTypedTag = selected.anchorNode == start.startContainer && selected.anchorOffset <= getTypedTagEnd(typedTag)
-            && selected.anchorOffset > start.startOffset - tag.prefix.length,
+        isCaretInTypedTag = selected?.startContainer == start.startContainer && selected.startOffset <= getTypedTagEnd(typedTag)
+            && selected.startOffset > start.startOffset - tag.prefix.length,
         // also while a button has the focus, such as one that answers the hook
-        caret = this.DOM.input.contains(selected.anchorNode) && !isCaretInTypedTag && !isInFieldElsewhere.call(this) && selected.getRangeAt(0).cloneRange(),
+        caret = this.DOM.input.contains(selected?.startContainer) && !isCaretInTypedTag && !isInFieldElsewhere.call(this) && selected,
         otherSelection = this.state.selection
 
     Object.assign(this.state, {tag: {...tag, isSpaceTyped, keepsCaret: !!caret}, selection: getSelectionAfter(typedTag)})
@@ -43,7 +43,7 @@ function replaceTypedTag( typedTag, isSpaceTyped, otherTypedTag, choose ){
     // WebKit loses the caret when its text node is split, and Chromium types elsewhere. Not when a listener has moved the focus
     if( caret && getFocused() == focusedElm ){
         this.handleInputChanges() // it would move the caret later
-        selected.setBaseAndExtent(caret.startContainer, caret.startOffset, caret.endContainer, caret.endOffset)
+        window.getSelection().setBaseAndExtent(caret.startContainer, caret.startOffset, caret.endContainer, caret.endOffset)
     }
 
     this.state.selection = null // the place of the typed tag is gone
@@ -54,7 +54,7 @@ function replaceTypedTag( typedTag, isSpaceTyped, otherTypedTag, choose ){
     if( this.hasMaxTags() )
         return this.dropdown.hide()
 
-    // `null` while it has no list: then the caret of the moment counts
+    // `null` once its list was closed: then the caret of the moment counts
     Object.assign(this.state, {tag: otherTypedTag.tag, selection: otherSelection && getSelectionAfter(otherTypedTag)})
     this.state.mixMode.matchedPatternCount = 0 // the text before the caret has a typed tag less, which would close the list
 }
