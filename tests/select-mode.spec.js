@@ -2011,6 +2011,154 @@ test.describe('#1724 a selected value with `enforceWhitelist`, reached with Tab'
             })
 })
 
+test.describe('#1763 the focus once a slow `beforeRemoveTag` hook answers', () => {
+    // a select field whose hook answers when `window.answer()` is called
+    const slowHook = (el, settings) => new Tagify(el, {
+        mode: 'select',
+        whitelist: ['a', 'b'],
+        ...settings,
+        hooks: { beforeRemoveTag: () => new Promise(resolve => { window.answer = resolve }) },
+    })
+    const isAsked = page => expect.poll(() => page.evaluate(() => !!window.answer)).toBe(true)
+    const clickX = t => t.tags.locator(sel.tagX).click()
+
+    // each row: how the user removes the value, and the settings it needs
+    const REMOVALS = [
+        ['a click on the ×', clickX],
+        ['Backspace after a click on an enforced value', async (t, page) => {
+            await valueText(t).click()
+            await listListens(t)
+            await page.keyboard.press('Backspace')
+        }, { enforceWhitelist: true }],
+        ['Backspace on the focused ×', async (t, page) => {
+            await t.tags.locator(sel.tagX).focus()
+            await page.keyboard.press('Backspace')
+        }, { a11y: { focusableTags: true } }],
+        ['Enter on the focused ×', async (t, page) => {
+            await t.tags.locator(sel.tagX).focus()
+            await page.keyboard.press('Enter')
+        }, { a11y: { focusableTags: true } }],
+    ]
+
+    for (const [name, remove, settings] of REMOVALS)
+        test(`after ${name}, the next field keeps the focus when the user went on to it`, async ({ mount, page }) => {
+            const t = await mount('<input value="a"><input id="next">', slowHook, settings)
+
+            await remove(t, page)
+            await isAsked(page)
+            await page.locator('#next').click()
+            await page.keyboard.type('one')
+            await page.evaluate(() => window.answer())
+            await t.expectTags()
+            await page.keyboard.type('two')
+
+            await expect(page.locator('#next')).toHaveValue('onetwo')
+            await t.expectTags()
+        })
+
+    // each row: another field, and how to put it in `<div id="host">`
+    for (const [name, add] of [
+        ['a field in a web component', host => { host.attachShadow({ mode: 'open' }).innerHTML = '<input id="next">' }],
+        ['an editor in an iframe', host => {
+            host.innerHTML = '<iframe></iframe>'
+            host.firstChild.contentDocument.body.innerHTML = '<input id="next">'
+        }],
+    ])
+        test(`${name} keeps the focus too`, async ({ mount, page }) => {
+            const t = await mount('<input value="a"><div id="host"></div>', slowHook)
+
+            await page.evaluate(add => { new Function(`return (${add})`)()(document.querySelector('#host')) }, add.toString())
+            const next = (name.includes('iframe') ? page.frameLocator('iframe') : page).locator('#next')
+
+            await clickX(t)
+            await isAsked(page)
+            await next.click()
+            await page.evaluate(() => window.answer())
+            await t.expectTags()
+            await page.keyboard.type('x')
+
+            await expect(next).toHaveValue('x')
+        })
+
+    test('a select field without user input keeps the focus too', async ({ mount, page }) => {
+        const t = await mount('<input value="a"><input>', () => {
+            const [first, second] = document.querySelectorAll('input')
+            const settings = { mode: 'select', whitelist: ['a', 'b'] }
+
+            return [
+                new Tagify(first, { ...settings, hooks: { beforeRemoveTag: () => new Promise(resolve => { window.answer = resolve }) } }),
+                new Tagify(second, { ...settings, userInput: false }),
+            ]
+        })
+
+        await clickX(t)
+        await isAsked(page)
+        await t.other(1).input.click()
+        await expect(t.other(1).input).toBeFocused()
+        await page.evaluate(() => window.answer())
+        await t.expectTags()
+
+        await expect(t.other(1).input).toBeFocused()
+    })
+
+    test('after a click on the label of the field itself, its input gets the focus', async ({ mount, page }) => {
+        const t = await mount('<label for="field">Name</label><input id="field" value="a">', slowHook)
+
+        await clickX(t)
+        await isAsked(page)
+        await page.locator('label').click()
+        await expect(t.original).toBeFocused()
+        await page.evaluate(() => window.answer())
+        await t.expectTags()
+
+        await expect(t.input).toBeFocused()
+    })
+
+    test('of two select fields whose values are removed one after the other, the second gets the focus', async ({ mount, page }) => {
+        const t = await mount('<input value="a"><input value="a">', () => {
+            window.answers = []
+            return [...document.querySelectorAll('input')].map(el => new Tagify(el, {
+                mode: 'select',
+                hooks: { beforeRemoveTag: () => new Promise(resolve => { window.answers.push(resolve) }) },
+            }))
+        })
+
+        for (const [index, field] of [t, t.other(1)].entries()) {
+            await clickX(field)
+            await expect.poll(() => page.evaluate(() => window.answers.length)).toBe(index + 1)
+        }
+
+        await page.evaluate(() => window.answers[0]())
+        await t.expectTags()
+        await page.evaluate(() => window.answers[1]())
+        await t.other(1).expectTags()
+
+        await expect(t.other(1).input).toBeFocused()
+    })
+
+    // each row: what in the dialog answers the hook, and what becomes of the dialog
+    for (const [name, html, close] of [
+        ['a button in a dialog that stays', '<button>Yes</button>', () => {}],
+        ['an `<input type="button">` in a dialog that stays', '<input type="button" value="Yes">', () => {}],
+        ['a text box in a dialog that is then hidden with `display`', '<input>', dialog => { dialog.style.display = 'none' }],
+        ['a text box in a dialog that is then hidden with `visibility`', '<input>', dialog => { dialog.style.visibility = 'hidden' }],
+    ])
+        test(`${name} answers the hook, and the focus goes back to the select field`, async ({ mount, page }) => {
+            const t = await mount(`<input value="a"><div id="dialog">${html}</div>`, slowHook)
+
+            await clickX(t)
+            await isAsked(page)
+            await page.locator('#dialog > *').click()
+            await page.evaluate(close => {
+                new Function(`return (${close})`)()(document.querySelector('#dialog'))
+                window.answer()
+            }, close.toString())
+
+            await t.expectTags()
+            await expect(t.input).toBeFocused()
+        })
+})
+
 // each row: the issue, how the title says it, and the data of the value
 for (const [issue, name, data] of [['#1711', '`editable: false`', '{"value":"Ann","editable":false}'], ['#1722', '`readonly: true`', '{"value":"Ann","readonly":true}']])
     test.describe(`${issue} a selected value with ${name}`, () => {
