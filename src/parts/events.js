@@ -1,10 +1,13 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 
 // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the attributes,
-// which Tagify changes from timers without editing anything (`tagNoAnimation`, `flashTag`)
+// which Tagify changes from timers without editing anything (`tagNoAnimation`, `flashTag`), nor the zero-width spaces it
+// puts before tags in text nodes of their own: undo works on beside them (#1751)
 function historyContent(input){
-    return [...input.childNodes].map(node => node.nodeType == 3 ? node.data : node.nodeName + ':' + node.textContent).join('\n')
+    return [...input.childNodes]
+        .map(node => node.nodeType == 3 ? node.data.replaceAll(ZERO_WIDTH_CHAR, '') : node.nodeName + ':' + node.textContent)
+        .filter(Boolean).map(line => '\n' + line).join('') // also before the first, see the end of `onInputDOMChange`
 }
 
 // is the event for a form field inside a tag (a custom template)? In mix mode the input gets its events too, but the browser must
@@ -548,7 +551,6 @@ export default {
                                     prevAnchorSibling = sel.anchorNode.previousSibling,
                                     isCaretAfterTag = sel.anchorNode.nodeType == 1 || !sel.anchorOffset && prevAnchorSibling && prevAnchorSibling.nodeType == 1 && sel.anchorNode.previousSibling,
                                     lastInputValue = decode(this.DOM.input.innerHTML),
-                                    isZWS = sel.anchorNode.length === 1 && sel.anchorNode.nodeValue == String.fromCharCode(8203),
                                     //  isCaretInsideTag = sel.anchorNode.parentNode('.' + _s.classNames.tag),
                                     tagElmToBeDeleted;
 
@@ -627,10 +629,6 @@ export default {
                                         this.setStateSelection() // a "remove" listener may inject at the caret (#1366)
                                         this.removeTags(tagToRemove, false, 0)
                                     }
-                                }
-
-                                if ( e.key == 'Delete' && isZWS && getSetTagData(sel.anchorNode.nextSibling) ) {
-                                    this.removeTags(sel.anchorNode.nextSibling)
                                 }
 
                                 // update regarding https://github.com/yairEO/tagify/issues/762#issuecomment-786464317:
@@ -853,13 +851,38 @@ export default {
                 history.redos = 0 // a new edit empties the browser's redo history
 
             if( this.settings.mode == 'mix' )
-                this.events.callbacks.onMixTagsBeforeInput.call(this)
+                this.events.callbacks.onMixTagsBeforeInput.call(this, e)
         },
 
         // notes the tags kept by `keepInvalidTags` before the browser edits the input: they are not in the value, so
         // onMixTagsInput can tell which of them the edit removed only from this list
-        onMixTagsBeforeInput(){
+        onMixTagsBeforeInput(e){
             this.state.mixInvalidTags = this.settings.keepInvalidTags ? this.getTagElms(this.settings.classNames.tagNotAllowed) : []
+
+            if( e.defaultPrevented ) return // the page cancelled it: nothing is deleted
+
+            // a zero-width space between the caret and a tag cannot be seen, so Delete should delete the tag with it, not the space
+            // alone (#1751). The browser does it, so that undo works. Not a tag that Delete must leave: a late hook cannot stop the key
+            const _s = this.settings,
+                  caret = /^delete(Content|Word)Forward$/.test(e.inputType) && getCaretRange(this.DOM.scope),
+                  tagElm = caret?.collapsed && _s.backspace && getNodeAfterCaret(this.DOM.scope)
+
+            if( isNodeTag.call(this, tagElm) && tagElm != getNodeAfter(caret.startContainer, caret.startOffset)
+                && !tagElm.hasAttribute('readonly') && !tagElm.classList.contains(_s.classNames.tagHide) ){
+                e.preventDefault()
+                caret.setEndAfter(tagElm)
+                window.getSelection().setBaseAndExtent(caret.startContainer, caret.startOffset, caret.endContainer, caret.endOffset)
+                document.execCommand('forwardDelete')
+                return
+            }
+
+            // when nothing is left before a tag, at the start of a line or after another tag, the browser puts a <br> there, which
+            // would be saved as a line break. With a zero-width space before the tag it does not (#1751)
+            const deleted = e.inputType?.startsWith('delete') && e.getTargetRanges()[0],
+                  nextNode = deleted && getNodeAfter(deleted.endContainer, deleted.endOffset)
+
+            if( isNodeTag.call(this, nextNode) && ['', '\n'].includes(getCharBefore(deleted.startContainer, deleted.startOffset)) )
+                nextNode.before(ZERO_WIDTH_CHAR)
         },
 
         onMixTagsInput( e ){
@@ -1660,13 +1683,6 @@ export default {
                     // an edit of a tag ended, maybe without a change of the text: the browser's undo steps belong to the old element
                     if( removedNode.__tagifyReplacedBy )
                         this.state.history.redos = this.state.history.typed = 0
-
-                    // when trying to delete a tag which is in a new line and there's nothing else there (caret is after the tag)
-                    // (the <br> followed that tag: a content replaced as a whole, by parseMixTags, has no previous sibling)
-                    if( removedNode && removedNode.nodeName == 'BR' && isNodeTag.call(this, lastInputChild) && record.previousSibling == lastInputChild ){
-                        this.removeTags(lastInputChild)
-                        this.fixFirefoxLastTagNoCaret()
-                    }
                 })
             })
 
