@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, isAllowed, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, applyDifference, isAllowed, isInsideTag, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -621,6 +621,8 @@ Tagify.prototype = {
         editableElm.addEventListener('keydown'          , e => _CB.onEditTagkeydown.call(this, e, tagElm))
         editableElm.addEventListener('compositionstart' , _CB.onCompositionStart.bind(this))
         editableElm.addEventListener('compositionend'   , _CB.onCompositionEnd.bind(this))
+        // the tag may stay for many edits: the same function is never added twice
+        tagElm.shadowRoot?.addEventListener('blur'      , _CB.onShadowRootBlur, true)
 
         if( !opts.skipValidation )
             isValid = this.editTagToggleValidity(tagElm)
@@ -721,7 +723,7 @@ Tagify.prototype = {
 
         if( tagElm && tagElm.parentNode ){
             if( veryfyTagTextProp() ){
-                const isFocusInTag = focusMovedOn && tagElm.contains(focusMovedOn)
+                const isFocusInTag = focusMovedOn && isInsideTag(tagElm, focusMovedOn)
 
                 tagElm = this.replaceTag(tagElm, tagData, focusMovedOn)
                 this.editTagToggleValidity(tagElm, tagData)
@@ -810,9 +812,32 @@ Tagify.prototype = {
         // the user went on to a field or a button inside this tag: replaced with its tag, it would lose the focus, or the click that
         // has just begun (#1697). So the tag stays, and gets a new text, without the listeners of the edit.
         // Not when the template gives the new text another kind of element, or none for the text
-        if( focusMovedOn && tagElm.contains(focusMovedOn) && newTagElm.nodeName == tagElm.nodeName && newTextElm ){
+        if( focusMovedOn && isInsideTag(tagElm, focusMovedOn) && newTagElm.nodeName == tagElm.nodeName && newTextElm ){
             this.getTagTextNode(tagElm).replaceWith(newTextElm.cloneNode(true))
-            updateElement(tagElm, newTagElm)
+
+            // A web component may change its own tag: write `role` to it, or a `quantity` that it shows in its field, or add an icon.
+            // It would not do that again, so only what the template gives differently for the new text is changed (#1771)
+            if( tagElm.shadowRoot || tagElm.nodeName.includes('-') ){
+                const {__originalHTML, __originalData} = getSetTagData(tagElm),
+                      {tagEditing, tagInvalid} = this.settings.classNames,
+                      title = __originalHTML.getAttribute('title')
+
+                // what the edit itself changed on the tag
+                tagElm.classList.remove(tagEditing, tagInvalid)
+                title == null ? tagElm.removeAttribute('title') : tagElm.setAttribute('title', title)
+
+                // else nothing was typed, and the template gives the same
+                if( newTagElm != __originalHTML ){
+                    const before = this.createTagElem({...__originalData})
+
+                    // none for a new, empty tag, if the web component makes it then
+                    this.getTagTextNode(before)?.replaceWith(newTextElm.cloneNode(true))
+                    applyDifference(tagElm, before, newTagElm)
+                }
+            }
+            else
+                updateElement(tagElm, newTagElm)
+
             getSetTagData(tagElm, getSetTagData(newTagElm), true)
             tagElm.isNewTag = false // the tag of "addEmptyTag" has its value now
             // the browser's undo steps belong to the old text. For a replaced tag "onInputDOMChange" does this

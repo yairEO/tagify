@@ -390,7 +390,7 @@ export default {
             finally {
                 // nothing was chosen, and the focus has left the tag: now the typed text is saved
                 if( this.state.editing == edit && focusedElm != textElm )
-                    this.events.callbacks.onEditTagBlur.call(this, textElm, {target: textElm, relatedTarget: focusedElm, isLate: true})
+                    this.events.callbacks.onEditTagBlur.call(this, textElm, {target: textElm, relatedTarget: focusedElm, focusTarget: tagElm.shadowRoot?.activeElement, isLate: true})
 
                 // the user went on to the input, or to edit another tag. Not when a listener has started an edit
                 if( otherEdit.scope != tagElm && (!this.state.editing || this.state.editing == edit) )

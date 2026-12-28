@@ -2604,3 +2604,286 @@ test.describe('#1677 the end of an edit', () => {
         await expect(nextField(t)).toBeFocused()
     })
 })
+
+test.describe('#1771 the field of a tag that is itself a web component, clicked while the tag is edited', () => {
+    // every tag is a web component, with a field that holds `12` in its shadow root. It keeps the text of the field in an attribute
+    // of its own, `quantity`, and shows what that says. The tag of the text `link` is an <a>, that of `ano` has other classes and an <i> more
+    const mountComponentTags = (mount, settings, value = 'a') => mount(`<textarea>${value}</textarea>`, (el, settings) => {
+        customElements.get('qty-tag') || customElements.define('qty-tag', class extends HTMLElement {
+            static observedAttributes = ['quantity']
+
+            constructor(){
+                super()
+                this.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot><input class="qty" value="12">'
+                this.field = this.shadowRoot.querySelector('.qty')
+                this.field.oninput = () => this.setAttribute('quantity', this.field.value)
+            }
+
+            attributeChangedCallback(name, before, quantity){
+                if( this.field.value != quantity ) this.field.value = quantity
+            }
+        })
+
+        return new Tagify(el, {
+            whitelist: ['banana'],
+            ...settings,
+            hooks: { suggestionClick: () => new Promise((resolve, reject) => window.refuse = reject) },
+            templates: {
+                tag(data, { settings: { classNames, mode } }){
+                    const name = data.value == 'link' ? 'a' : 'qty-tag'
+                    return `<${name} class="${classNames.tag} loading ${data.value == 'ano' ? 'no' : 'yes'}" contenteditable="false" tabindex="-1" ${data.value == 'ano' ? '' : 'data-yes'} ${this.getAttributes(data)}><div style="padding: 0 20px"><span ${mode == 'select' ? 'contenteditable="true"' : ''} class="${classNames.tagText}">${data.value}</span></div>${data.value == 'ano' ? '<i>!</i>' : ''}</${name}>`
+                },
+            },
+        })
+    }, settings)
+
+    const qty = t => t.tags.locator('.qty')
+
+    // fills the field, and then starts an edit of the tag and types `typed` at the end of its text
+    const fillAndEdit = async (t, typed) => {
+        const text = t.tags.locator(sel.tagText)
+
+        await qty(t).evaluate(field => {
+            field.value = '777'
+            field.dispatchEvent(new Event('input'))
+        })
+        await (await t.run(tagify => tagify.settings.mode) == 'select' ? text.click() : text.dblclick())
+        await expect(editing(t)).toHaveCount(1)
+        // a click on the text of a select-mode value does not put the caret at its end in every engine
+        await text.evaluate(text => getSelection().collapse(text, text.childNodes.length))
+        await t.page.keyboard.type(typed)
+    }
+
+    const MIX = 'hi [[{"value":"a"}]] yo',
+          SELECT = { mode: 'select', dropdown: { enabled: false } }
+
+    // each row: the settings, the original value, and what is typed in the tag
+    for (const [what, settings, value, typed] of [
+        ['a changed text', {}, 'a', 'x'],
+        ['nothing changed', {}, 'a', ''],
+        ['a changed text, in mix mode', { mode: 'mix' }, MIX, 'x'],
+        ['a changed text, in select mode', SELECT, 'a', 'x'],
+        ['nothing changed, in select mode', SELECT, 'a', ''],
+    ])
+        test(`keeps its text and gets the focus, with ${what}`, async ({ mount, page }) => {
+            const t = await mountComponentTags(mount, settings, value)
+
+            // twice: the tag is still the same element in the second edit
+            for (const [more, content, text] of [['8', '7778', 'a' + typed], ['9', '7779', 'a' + typed + typed]]) {
+                await fillAndEdit(t, typed)
+                await qty(t).click()
+                await expect(editing(t)).toHaveCount(0)
+                await expect(qty(t)).toBeFocused()
+                await page.keyboard.press('End')
+                await page.keyboard.type(more)
+
+                await expect(qty(t)).toHaveValue(content)
+                await expect(t.tags.locator(sel.tagText)).toHaveText(text)
+                expect(await t.settled(tagify => tagify.value.map(tag => tag.value))).toEqual([text])
+            }
+        })
+
+    for (const typed of ['x', ''])
+        test(`the tag keeps what the web component changed on it, with ${typed ? 'a changed text' : 'nothing changed'}`, async ({ mount }) => {
+            const t = await mountComponentTags(mount)
+
+            await t.tags.evaluate(tag => {
+                tag.classList.replace('loading', 'ready')
+                tag.setAttribute('role', 'group')
+                tag.removeAttribute('tabindex')
+                tag.insertAdjacentHTML('beforeend', '<small>kg</small>')
+            })
+            await fillAndEdit(t, typed)
+            await qty(t).click()
+
+            await t.expectTags('a' + typed)
+            await expect(t.tags).toHaveClass(/ready/)
+            await expect(t.tags).not.toHaveClass(/loading/)
+            await expect(t.tags).toHaveAttribute('role', 'group')
+            await expect(t.tags).not.toHaveAttribute('tabindex')
+            await expect(t.tags.locator('small')).toHaveText('kg')
+            await expect(t.tags).toHaveAttribute('title', 'a' + typed)
+        })
+
+    test('the tag gets what the template gives only for the new text, and keeps the class of the web component', async ({ mount }) => {
+        const t = await mountComponentTags(mount)
+
+        await t.tags.evaluate(tag => tag.classList.add('ready'))
+        await fillAndEdit(t, 'no')
+        await qty(t).click()
+
+        await t.expectTags('ano')
+        await expect(t.tags).toHaveClass(/ready/)
+        await expect(t.tags).toHaveClass(hasClass('.no'))
+        await expect(t.tags).not.toHaveClass(hasClass('.yes'))
+        await expect(t.tags).not.toHaveAttribute('data-yes')
+        await expect(t.tags.locator('i')).toHaveText('!')
+        await expect(qty(t)).toHaveValue('777')
+    })
+
+    // each row: the mode, and its settings
+    for (const [mode, settings] of [['normal', {}], ['select', SELECT]])
+        test(`a × of the web component's own gets the first click, in ${mode} mode`, async ({ mount, page }) => {
+            const t = await mountComponentTags(mount, settings)
+
+            await t.tags.evaluate((tag, tagX) => {
+                const button = tag.shadowRoot.appendChild(document.createElement('button'))
+
+                window.clicks = 0
+                button.className = tagX
+                button.textContent = 'x'
+                button.onclick = () => window.clicks++
+            }, sel.tagX.slice(1))
+            await fillAndEdit(t, 'x')
+            await t.tags.locator(sel.tagX).click()
+
+            expect(await page.evaluate(() => window.clicks)).toBe(1)
+            await expect(qty(t)).toHaveValue('777')
+        })
+
+    test('a text element that the web component makes itself: an edit that changes nothing ends', async ({ mount }) => {
+        const t = await mount('<input value="a">', el => {
+            customElements.get('self-tag') || customElements.define('self-tag', class extends HTMLElement {
+                connectedCallback(){
+                    this.firstChild || (this.innerHTML = `<div><span class="tagify__tag-text">${this.title}</span></div><input class="qty">`)
+                }
+            })
+
+            return new Tagify(el, { templates: {
+                tag(data, { settings: { classNames } }){
+                    return `<self-tag class="${classNames.tag}" contenteditable="false" ${this.getAttributes(data)}></self-tag>`
+                },
+            } })
+        })
+
+        await fillAndEdit(t, '')
+        await qty(t).click()
+
+        await expect(editing(t)).toHaveCount(0)
+        await expect(qty(t)).toBeFocused()
+        await expect(qty(t)).toHaveValue('777')
+    })
+
+    test('a new tag of `addEmptyTag()`, whose text element the web component makes only while there is no text, is saved', async ({ mount, page }) => {
+        const t = await mount('<input>', el => {
+            customElements.get('empty-tag') || customElements.define('empty-tag', class extends HTMLElement {
+                connectedCallback(){
+                    this.querySelector('.tagify__tag-text') || (this.firstElementChild.innerHTML = '<span class="tagify__tag-text"></span>')
+                    this.querySelector('.qty') || this.insertAdjacentHTML('beforeend', '<input class="qty">')
+                }
+            })
+
+            return new Tagify(el, { templates: {
+                tag(data, { settings: { classNames } }){
+                    return `<empty-tag class="${classNames.tag}" contenteditable="false"><div>${data.value ? `<span class="${classNames.tagText}">${data.value}</span>` : ''}</div></empty-tag>`
+                },
+            } })
+        })
+
+        await t.run(tagify => { tagify.addEmptyTag() })
+        await expect(editing(t)).toHaveCount(1)
+        await page.keyboard.type('new')
+        await qty(t).click()
+
+        await t.expectTags('new')
+        await expect(editing(t)).toHaveCount(0)
+    })
+
+    // each: the `title` that the template prints on the tag, if any
+    for (const title of ['note', null])
+        test(`without a shadow root, a field that the web component adds to its tag keeps its text and gets the focus, with ${title ? 'a' : 'no'} \`title\` in the template`, async ({ mount, page }) => {
+            const t = await mount('<input value="a">', (el, title) => {
+                customElements.get('light-tag') || customElements.define('light-tag', class extends HTMLElement {
+                    connectedCallback(){
+                        this.querySelector('.qty') || this.insertAdjacentHTML('beforeend', '<input class="qty">')
+                    }
+                })
+
+                return new Tagify(el, { templates: {
+                    tag(data, { settings: { classNames } }){
+                        return `<light-tag class="${classNames.tag}" contenteditable="false" ${title ? `title="${title}"` : ''}><div><span class="${classNames.tagText}">${data.value}</span></div></light-tag>`
+                    },
+                } })
+            }, title)
+
+            await fillAndEdit(t, 'x')
+            await qty(t).click()
+            await page.keyboard.press('End')
+            await page.keyboard.type('8')
+
+            await expect(qty(t)).toHaveValue('7778')
+            await t.expectTags('ax')
+            expect(await t.tags.getAttribute('title')).toBe(title)
+        })
+
+    // each row: how the refused text is corrected, and the text it leaves
+    for (const [how, keys, text] of [['another text', ['Backspace', 'y'], 'ay'], ['the text from before', ['Backspace'], 'a']])
+        test(`keeps what was typed in it while a refused edit was open, corrected to ${how}`, async ({ mount, page }) => {
+            const t = await mountComponentTags(mount, { blacklist: ['ax'] })
+
+            await fillAndEdit(t, 'x')
+            await qty(t).click()
+            await page.keyboard.press('End')
+            await page.keyboard.type('8')
+            await expect(editing(t)).toHaveCount(1)
+            await t.tags.locator(sel.tagText).click()
+            await page.keyboard.press('End')
+            for (const key of keys) await page.keyboard.press(key)
+            await qty(t).click()
+
+            await t.expectTags(text)
+            await expect(editing(t)).toHaveCount(0)
+            await expect(qty(t)).toHaveValue('7778')
+            await expect(t.tags).not.toHaveClass(hasClass(sel.tagInvalid))
+            await expect(t.tags).toHaveAttribute('title', text)
+        })
+
+    test('keeps its text when a late `suggestionClick` hook refuses the suggestion chosen before', async ({ mount, page }) => {
+        const t = await mountComponentTags(mount, { dropdown: { enabled: 1 } }, 'b')
+
+        await fillAndEdit(t, 'an')
+        await choose(t, 'banana', 'click')
+        await qty(t).click()
+        await page.evaluate(() => window.refuse())
+
+        await t.expectTags('ban')
+        await expect(qty(t)).toHaveValue('777')
+        await expect(qty(t)).toBeFocused()
+    })
+
+    test('a refused tag, corrected and left for that field, is not taken away', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mountComponentTags(mount, { blacklist: ['b'] }, '')
+
+        await t.pauseClock()
+        await t.run(tagify => { tagify.addTags('b') })
+        await fillAndEdit(t, 'x')
+        await qty(t).click()
+        await page.clock.runFor(1500)
+        await t.resumeClock()
+
+        await t.expectTags('bx')
+    })
+
+    test('gives the focus to the tag, with `a11y.focusableTags`, when the template gives the new text another kind of element', async ({ mount }) => {
+        const t = await mountComponentTags(mount, { a11y: { focusableTags: true } }, 'lin')
+
+        await fillAndEdit(t, 'k')
+        await qty(t).click()
+
+        await t.expectTags('link')
+        await expect(t.tags).toBeFocused()
+    })
+
+    test('a click on the edge of the tag, in mix mode, still puts the caret after the tag', async ({ mount, page }) => {
+        const t = await mountComponentTags(mount, { mode: 'mix' }, MIX)
+
+        await fillAndEdit(t, 'x')
+        await t.tags.click({ position: { x: 4, y: 8 } })
+        await expect(t.input).toBeFocused()
+        await page.keyboard.type('Q')
+
+        await expect(t.original).toHaveValue(/"value":"ax"[^\]]*\]\]Q/)
+    })
+})

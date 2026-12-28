@@ -235,6 +235,11 @@ export function isFieldInTag(node, inner = getFocusedInside(node)){
     return this.getTagElms().some(tag => tag != inner && tag.contains(node)) && !isTypedText()
 }
 
+// is the element in the tag, or in the shadow root of a tag that is itself a web component? `contains` stops at a shadow root
+export function isInsideTag(tagElm, elm){
+    return tagElm.contains(elm) || !!tagElm.shadowRoot?.contains(elm)
+}
+
 // for a focused web component, the element inside it that has the focus (#1686). Any other element is returned as it is.
 // shortcut: so is a component with a closed shadow root, which can't be looked into
 export function getFocusedInside(elm){
@@ -417,6 +422,10 @@ export function updateElement(elm, source){
     for( const attribute of source.attributes )
         elm.getAttribute(attribute.name) == attribute.value || elm.setAttributeNode(attribute.cloneNode())
 
+    updateChildren(elm, source)
+}
+
+function updateChildren(elm, source){
     // an equal child stays where it is: taken out, even for a moment, it would lose the focus, or a click that has just begun
     let rest = [...elm.childNodes] // the old children that have no place yet
 
@@ -432,6 +441,26 @@ export function updateElement(elm, source){
     }
 
     rest.forEach(node => node.remove())
+}
+
+/**
+ * Changes in an element only what differs between two others, so that what it changed on itself stays
+ * @param {HTMLElement} elm
+ * @param {HTMLElement} before
+ * @param {HTMLElement} after
+ */
+export function applyDifference(elm, before, after){
+    for( const {name} of before.attributes )
+        after.hasAttribute(name) || elm.removeAttribute(name)
+
+    // cloned, see "updateElement"
+    for( const attribute of after.attributes )
+        attribute.name == 'class' || before.getAttribute(attribute.name) == attribute.value || elm.setAttributeNode(attribute.cloneNode())
+
+    before.classList.forEach(name => after.classList.contains(name) || elm.classList.remove(name))
+    after.classList.forEach(name => before.classList.contains(name) || elm.classList.add(name))
+
+    before.innerHTML == after.innerHTML || updateChildren(elm, after)
 }
 
 /**
