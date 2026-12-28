@@ -347,6 +347,10 @@ What the app sets on a tag with `getSetTagData()` while the tag is edited, apart
 - **WHEN** the same is done, and instead of the correction Escape is pressed, or the old text is typed again
 - **THEN** the tag shows `38`, and the original field holds `{ value: 'a', quantity: '38' }`
 
+#### Scenario: The number was typed before the edit (#1793)
+- **WHEN** `8` is typed in that field, the text of the tag is edited to `ay`, and the field is clicked, in normal, mix or select mode
+- **THEN** the field has the focus and holds `38`
+
 #### Scenario: The user goes on in that field
 - **WHEN** the text is corrected and the field in the tag is clicked, which ends the edit, and `9` is typed there
 - **THEN** the field has the focus and holds `389`
