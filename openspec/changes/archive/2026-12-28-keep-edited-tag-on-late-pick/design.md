@@ -41,6 +41,8 @@ A suggestion is picked for `ban` in the input, by click and by Enter. Each was r
 - With `dropdown.enabled: 0`, the list of the edited tag is filtered by the text that still waits in the input. So it was with `addTagOnBlur: false`.
 - A suggestion that the hook allows and `validate` or the blacklist refuses: the typed text is gone, as with a fast hook. Before, a late hook let the blur save it. So it is with `includeSelectedTags`, when the suggestion is a tag by the time the hook answers.
 - With `duplicates: true`, text that Tab completed to the picked suggestion is added on blur, and the suggestion after it. So it was.
+- A suggestion is picked twice, and the hook refuses the second click but never answers the first: the typed text stays in the input.
+- With `duplicates: true` and `closeOnSelect: false`, a suggestion picked again after a different one is added twice.
 - The user deletes the typed text after the pick: the suggestion is still added. So it was, unless another tag is edited: then it replaced that tag.
 - The app calls `removeAllTags()` or `destroy()` while the text waits, and the hook then refuses: the text, which these leave in the input, is added.
 - In mix mode with `createInvalidTags: false`, a refused suggestion throws: the known gap named in `tagify-internals`.

@@ -366,10 +366,10 @@ export default {
             // not trimmed in mix mode: a space before the mention moves it
             getText = () => mention ? typedIn.textContent : this.trim(typedIn.textContent),
             {pendingPick} = textElm,
-            // a double click picks the same suggestion again: that is one pick, with two answers to wait for.
+            // a double click picks the same suggestion again for the same text: that is one pick, with two answers to wait for.
             // For another suggestion, the text may already wait since the earlier pick (see "onFocusBlur")
-            pick = !edit && tagData && pendingPick?.tagData === tagData ? pendingPick
-                : {tagData, text: getText(), addTypedText: pendingPick?.addTypedText, waiting: 0}
+            isSamePick = !edit && tagData && pendingPick?.tagData === tagData && pendingPick.typedIn == typedIn && pendingPick.text === getText(),
+            pick = isSamePick ? pendingPick : {tagData, typedIn, text: getText(), addTypedText: pendingPick?.addTypedText, waiting: 0}
 
         pick.waiting++
 

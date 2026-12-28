@@ -2053,6 +2053,47 @@ for (const [title, order] of [['first', [1, 0]], ['last', [0, 1]]])
         await t.expectTags('a', 'b', 'banana')
     })
 
+test('#1762 only the suggestion is added when it was chosen twice, the user left the field, and the `suggestionClick` hook refuses the second time first', async ({ mount, page }) => {
+    const t = await mount(FIELD + '<input id="other">', el => new Tagify(el, {
+        whitelist: ['banana'],
+        dropdown: { enabled: 1 },
+        hooks: { suggestionClick: () => new Promise((resolve, reject) => (window.answers ||= []).push(window.answers.length ? reject : resolve)) },
+    }))
+
+    await pickInInput(t, 'Enter')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => page.evaluate(() => window.answers.length)).toBe(2)
+    await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
+    await page.locator('#other').click()
+    await page.evaluate(() => window.answers[1]())
+    await t.settled(() => 0)
+    await t.expectTags('a', 'b')
+    await page.evaluate(() => window.answers[0]())
+
+    await t.expectTags('a', 'b', 'banana')
+})
+
+test('#1762 in mix mode, the same suggestion chosen for two mentions before the `suggestionClick` hook answers is added for both', async ({ mount, page }) => {
+    const t = await mount('<textarea>hi </textarea>', el => new Tagify(el, {
+        mode: 'mix',
+        duplicates: true,
+        whitelist: [{ value: 'banana' }],
+        dropdown: { enabled: 1 },
+        hooks: { suggestionClick: () => new Promise(resolve => (window.answers ||= []).push(resolve)) },
+    }))
+
+    await pickInInput(t, 'click', 'mix')
+    await t.caret('end')
+    await page.keyboard.type(' and ')
+    await pickInInput(t, 'click', 'mix')
+    await expect.poll(() => page.evaluate(() => window.answers.length)).toBe(2)
+    await page.evaluate(() => window.answers[1]())
+    await expect(t.tags).toHaveCount(1)
+    await page.evaluate(() => window.answers[0]())
+
+    await expect(t.tags).toHaveText(['banana', 'banana'])
+})
+
 test('#1762 text typed later is added on blur, also when the `suggestionClick` hook never answered for the same text', async ({ mount, page }) => {
     const t = await mount(FIELD + '<input id="other">', lateHook)
 
