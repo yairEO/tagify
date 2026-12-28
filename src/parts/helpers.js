@@ -584,6 +584,36 @@ export function getCharBefore(node, offset) {
     return ''
 }
 
+// when nothing is left before a tag, at the start of a line or after another tag, the browser puts a <br> there, which
+// would be saved as a line break. With a zero-width space before the tag it does not (#1751)
+export function keepPlaceBeforeTag(range){
+    const nextNode = getNodeAfter(range.endContainer, range.endOffset)
+
+    if( isNodeTag.call(this, nextNode) && ['', '\n'].includes(getCharBefore(range.startContainer, range.startOffset)) )
+        nextNode.before(ZERO_WIDTH_CHAR)
+}
+
+// deletes the text and the line breaks of a range of the mix-mode input, also inside a <b> or a <div>, and leaves its tags
+export function deleteTextInRange(range){
+    const { startContainer, startOffset, endContainer, endOffset } = range,
+          notInTag = node => isNodeTag.call(this, node) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+          walker = document.createTreeWalker(this.DOM.input, NodeFilter.SHOW_ALL, notInTag),
+          nodes = []
+
+    while( walker.nextNode() )
+        range.intersectsNode(walker.currentNode) && nodes.push(walker.currentNode)
+
+    nodes.forEach(node => {
+        if( node.nodeName == 'BR' )
+            node.remove()
+
+        else if( node.nodeType == 3 ){
+            const start = node == startContainer ? startOffset : 0
+            node.deleteData(start, (node == endContainer ? endOffset : node.length) - start)
+        }
+    })
+}
+
 /**
  * iterate all tags, checking if multiple ones are close-siblings and if so, add a zero-space width character between them,
  * which forces the caret to be rendered when the selection is between tags.
