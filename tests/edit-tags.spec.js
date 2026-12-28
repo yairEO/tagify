@@ -1927,6 +1927,56 @@ test('#1762 in select mode, a suggestion replaces the value and it has the focus
     await expect(t.dropdown).toHaveCount(0)
 })
 
+test('#1762 in mix mode, a suggestion is not added without an element when the mention has moved before the `suggestionClick` hook answers', async ({ mount, page }) => {
+    const t = await mount('<textarea>hi [[{"value":"a"}]] </textarea>', lateHook, { mode: 'mix' })
+
+    await t.caret({ after: 'a' })
+    await page.keyboard.type('@ban')
+    await choose(t, 'banana', 'Enter')
+    await t.caret({ after: 'a' })
+    await page.keyboard.press('Space')
+    await t.tag('a').dblclick()
+    await page.evaluate(() => window.answer())
+    await t.settled(() => 0)
+
+    await expect(t.tags).toHaveText(['a'])
+    expect(await t.run(tagify => tagify.value.length)).toBe(1)
+})
+
+test('#1762 text typed later is added on blur, also when the `suggestionClick` hook never answered for the same text', async ({ mount, page }) => {
+    const t = await mount(FIELD + '<input id="other">', lateHook)
+
+    await pickInInput(t, 'Enter')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('foo')
+    await page.keyboard.press('Enter')
+    await t.expectTags('a', 'b', 'foo')
+    await page.keyboard.type('ban')
+    await page.locator('#other').click()
+
+    await t.expectTags('a', 'b', 'foo', 'ban')
+})
+
+// each row: whether duplicates are allowed, whether another tag is edited by then, and what is added once the hook agreed
+for (const [duplicates, isEditing, added] of [[false, false, 'ban'], [false, true, 'ban'], [true, true, 'banana']])
+    test(`#1762 with \`duplicates: ${duplicates}\`, a suggestion that is a tag by the time the \`suggestionClick\` hook answers adds \`${added}\`${isEditing ? ', while another tag is edited' : ''}`, async ({ mount, page }) => {
+        const t = await mount(FIELD, lateHook, { duplicates })
+
+        await pickInInput(t, 'Enter')
+        await t.tag('a').dblclick() // takes the focus out of the input
+        await page.keyboard.press('Escape')
+        await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[0], { value: 'banana' }) })
+        await t.expectTags('banana', 'b')
+        if (isEditing) {
+            await t.tag('b').dblclick()
+            await page.keyboard.type('x')
+        }
+        await page.evaluate(() => window.answer())
+
+        await expect(t.tags).toHaveText(['banana', isEditing ? 'bx' : 'b', added])
+        expect(await t.events('invalid')).toEqual([])
+    })
+
 test('#1762 the list of the tag that is being edited stays open when the `suggestionClick` hook answers for the input', async ({ mount, page }) => {
     const t = await mount(FIELD, lateHook, { whitelist: ['banana', 'axe'] })
 
