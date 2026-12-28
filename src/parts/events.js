@@ -369,8 +369,9 @@ export default {
                     const addTypedText = () => this.addTags(this.input.autocomplete.completed.call(this, text) || text, true, false, true),
                         pick = this.DOM.input.pendingPick
 
-                    // a suggestion was chosen for this text, and the "suggestionClick" hook has yet to agree (see "askSuggestionClick") (#1762)
-                    if( pick )
+                    // a suggestion was chosen for this text (not for one completed with Tab since), and the "suggestionClick" hook has yet
+                    // to agree (see "askSuggestionClick") (#1762)
+                    if( pick?.text === text )
                         pick.addTypedText = addTypedText
                     else
                         addTypedText()
