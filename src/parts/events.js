@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, isInsideTag, getFocusedInside, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, isInsideTag, getFocusedInside, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 
 // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the attributes,
@@ -403,9 +403,14 @@ export default {
                 // not when the tag is a web component, and a field in it has the focus (#1758)
                 isTagFocused = isNodeTag.call(this, focusedElm) && !isFieldInTag.call(this, focusedElm),
                 isReadyOnlyTag = isBelong && focusedElm.hasAttribute('readonly'),
+                innerElm = getFocusedInside(focusedElm),
+                // a focused web component elsewhere on the page keeps its keys: for a field in its closed shadow root, the browser
+                // names only the component (#1774).
+                // shortcut: one around Tagify does not, since a box in it, such as a <dialog>, can't be told from such a field
+                isOtherComponent = innerElm.localName.includes('-') && !isAround(innerElm, this.DOM.scope),
                 // "hasFocus" may still be set: after an edit that Enter ended, a listener may focus another field (#1649).
                 // Not any element: <body>, or a box around the field, gets the focus when the focused element is gone
-                isInOtherField = getFocusedInside(focusedElm).matches('input, textarea, select, button, [contenteditable]')
+                isInOtherField = (isOtherComponent || innerElm.matches('input, textarea, select, button, [contenteditable]'))
                     && !this.DOM.scope.contains(focusedElm) && !this.DOM.dropdown?.contains(focusedElm),
                 tagText = this.DOM.scope.querySelector(this.settings.classNames.tagTextSelector),
                 nextTag;

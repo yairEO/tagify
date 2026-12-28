@@ -387,3 +387,14 @@ test('logger.log() and logger.warn() print with the prefix "[Tagify]:", and prin
         expect(printed, `TAGIFY_DEBUG ${debug}`).toEqual(prints ? [['log', '[Tagify]:', 'a', 1], ['warn', '[Tagify]:', 'b', { c: 2 }]] : [])
     }
 })
+
+// each row: the name of a field, which `form[name]` gives in place of what the browser defines there
+for (const name of ['host', 'parentNode'])
+    test(`isAround() gives false in a removed form that has a field named "${name}"`, async ({ page }) => {
+        expect(await page.evaluate(name => import('/src/parts/helpers.js').then(({ isAround }) => {
+            const form = document.createElement('form')
+
+            form.innerHTML = `<input name="${name}"><p></p>`
+            return isAround(document.createElement('x-next'), form.lastChild)
+        }), name)).toBe(false)
+    })
