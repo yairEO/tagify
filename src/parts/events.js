@@ -11,6 +11,24 @@ function historyContent(input){
         .filter(Boolean).map(line => '\n' + line).join('') // also before the first, see the end of `onInputDOMChange`
 }
 
+// notes how Tagify left the mix-mode input. The observer ("onInputDOMChange") does it after every change, but only later: call
+// this too where a program may insert text at once, as in a listener of "add" or "remove". See "onInput"
+export function noteContent(){
+    if( this.settings.mode == 'mix' )
+        this.state.history.seen = historyContent(this.DOM.input)
+}
+
+// when the input differs from what the browser's last edit left, Tagify changed it since: undo and redo stop here (see "onBeforeInput")
+function noteOwnChange(content){
+    const history = this.state.history
+
+    if( content != history.edited ){
+        history.base = content
+        history.redos = 0
+        history.typed = false
+    }
+}
+
 // is the event for a form field inside a tag (a custom template)? In mix mode the input gets its events too, but the browser must
 // handle its paste and undo (#1672). For a field in a web component "e.target" is the component, and the path starts with the
 // field (#1679). A `contenteditable` counts only in a web component: elsewhere its text is part of the input's.
@@ -878,8 +896,17 @@ export default {
         onInput(e){
             // the input as the browser's edit left it, before Tagify changes it (see onBeforeInput)
             if( !isForFieldInTag.call(this, e) ){
-                this.state.history.edited = historyContent(this.DOM.input)
-                this.state.history.typed = e.inputType != 'historyUndo'
+                const history = this.state.history,
+                      content = historyContent(this.DOM.input)
+
+                // Text that a program inserts with `execCommand`, as an emoji button does, comes without a "beforeinput" in Chromium
+                // and Firefox. A tag made right before it is noticed only here, or undo would go on past that tag (#1781).
+                // When the two are equal, a listener of the page got this event first, and the observer has seen this very edit
+                if( history.seen != content )
+                    noteOwnChange.call(this, history.seen)
+
+                history.edited = history.seen = content
+                history.typed = e.inputType != 'historyUndo'
             }
 
             this.postUpdate() // toggles "tagify--empty" class
@@ -947,14 +974,8 @@ export default {
             var history = this.state.history,
                 content = historyContent(this.DOM.input);
 
-            history.before = content
-
-            // the input differs from what the browser's last edit left: Tagify changed it since
-            if( content != history.edited ){
-                history.base = content
-                history.redos = 0
-                history.typed = false
-            }
+            history.before = history.seen = content
+            noteOwnChange.call(this, content)
 
             if( e.inputType == 'historyUndo' ){
                 // WebKit moves even a cancelled step to its redo history, so nothing after it can be redone either
@@ -1856,6 +1877,8 @@ export default {
 
                 this.DOM.input.appendChild(removedBr || document.createElement('br'))
             }
+
+            noteContent.call(this)
         },
     }
 }

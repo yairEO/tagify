@@ -4101,6 +4101,198 @@ test.describe('undo and redo', () => {
         await expect(t.original).toHaveValue(/^hello hi \[\[\{"value":"kenny","prefix":"@","id":1\}\]\]\s*$/)
     })
 
+    // each row: who makes the tag right before the text. A program does both in one go. The caret comes after a suggestion's tag
+    // only later, so a listener of "add" inserts the text before it
+    for (const { who, tag, before = '', make } of [
+        { who: 'a suggestion', tag: 'kenny', make: async (t, page) => {
+            await page.keyboard.insertText(' hi @k')
+            await listShown(t)
+            await t.suggestion('kenny').click()
+            await caretAfterTag(t, 'kenny')
+            await t.run(() => { document.execCommand('insertText', false, 'E') })
+        } },
+        { who: 'addTags()', tag: 'stan', make: async (t, page) => {
+            await page.keyboard.insertText(' hi ')
+            await t.run(tagify => {
+                tagify.addTags(['stan'])
+                document.execCommand('insertText', false, 'E')
+            })
+        } },
+        { who: 'a suggestion, from a listener of "add",', tag: 'kenny', before: 'E', make: async (t, page) => {
+            await t.run(tagify => { tagify.on('add', () => document.execCommand('insertText', false, 'E')) })
+            await page.keyboard.insertText(' hi @k')
+            await listShown(t)
+            await t.suggestion('kenny').click()
+        } },
+    ])
+        test(`#1781 undo of text that a program inserted next to a tag made by ${who} takes back only that text, and redo gives it back`, async ({ mount, page, browserName }) => {
+            test.skip(!!before && browserName == 'webkit', 'WebKit undoes the typed and the inserted text in one step')
+            const t = await mount('<textarea>hello</textarea>', mix)
+            const field = new RegExp(`^hello hi ${tag}\\s*$`)
+            const withText = new RegExp(before ? `^hello hi E${tag}\\s*$` : `^hello hi ${tag}\\s*E\\s*$`)
+
+            await t.caret('end')
+            await make(t, page)
+            await expect(t.input).toHaveText(withText)
+
+            await page.keyboard.press(UNDO)
+            await expect(t.input).toHaveText(field)
+            await page.keyboard.press(REDO[0].key)
+            await expect(t.input).toHaveText(withText)
+
+            // further undo steps are those from before the tag, and redo would bring back the "@k"
+            for (let i = 0; i < 4; i++) await page.keyboard.press(UNDO)
+            for (let i = 0; i < 5; i++) await page.keyboard.press(REDO[0].key)
+            await t.events() // settled
+            await expect(t.input).toHaveText(field)
+            await t.expectTags(tag)
+            expect(await t.original.inputValue()).not.toContain('@k')
+        })
+
+    test('#1781 undo of two texts that a program inserted shortly after each other stops at the tag before them', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello</textarea>', mix, { mixMode: { insertAfterTag: '' } })
+
+        await t.caret('end')
+        await page.keyboard.insertText(' hi ')
+        await t.run(async tagify => {
+            tagify.addTags(['stan'])
+            document.execCommand('insertText', false, 'E')
+            await null // Tagify puts back the last <br>, which Chromium took away
+            document.execCommand('insertText', false, 'F')
+        })
+        await expect(t.input).toHaveText('hello hi stanEF')
+
+        for (let i = 0; i < 5; i++) await page.keyboard.press(UNDO)
+
+        await t.events() // settled
+        await expect(t.input).toHaveText('hello hi stan')
+    })
+
+    test('#1781 undo stops at a tag also when another one was added and removed after the user typed', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello</textarea>', mix, { mixMode: { insertAfterTag: '' } })
+
+        await t.caret('end')
+        await page.keyboard.insertText(' hi @k')
+        await listShown(t)
+        await t.suggestion('kenny').click()
+        await caretAfterTag(t, 'kenny')
+        await page.keyboard.insertText(' abc')
+        await t.run(tagify => { tagify.addTags(['stan']) })
+        await t.tag('stan').locator(sel.tagX).click()
+        await expect(t.tag('stan')).toHaveCount(0)
+        await t.caret('end')
+
+        for (let i = 0; i < 4; i++) await page.keyboard.press(UNDO)
+
+        await t.events() // settled
+        await expect(t.input).toHaveText(/^hello hi kenny\s*$/)
+        await t.expectTags('kenny')
+    })
+
+    // each row: when the program inserts the text
+    for (const { when, isListener } of [{ when: 'after a tag was removed' }, { when: 'in a listener of "remove"', isListener: true }])
+        test(`#1781 undo of text that a program inserted ${when} brings back nothing from before the removal, nor does redo`, async ({ mount, page }) => {
+            const t = await mount('<textarea>hello [[kenny]]</textarea>', mix)
+
+            await t.caret('end')
+            await page.keyboard.insertText(' abc')
+            if (isListener) await t.run(tagify => { tagify.on('remove', () => document.execCommand('insertText', false, 'E')) })
+            await t.tag('kenny').locator(sel.tagX).click()
+            await expect(t.tag('kenny')).toHaveCount(0)
+            if (!isListener) {
+                await t.caret('end')
+                await t.run(() => { document.execCommand('insertText', false, 'E') })
+            }
+            await expect(t.input).toHaveText(/E/)
+
+            for (let i = 0; i < 4; i++) await page.keyboard.press(UNDO)
+            for (let i = 0; i < 5; i++) await page.keyboard.press(REDO[0].key)
+
+            await t.events() // settled
+            await expect(t.input).toHaveText(/^hello\s+abc$/)
+            await expect(t.original).toHaveValue(/^hello\s+abc\s*$/)
+        })
+
+    test('#1781 undo of text that a program inserted right after it loaded a value leaves that value', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello</textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.insertText(' abc')
+        await t.run(tagify => {
+            tagify.loadOriginalValues('new')
+            getSelection().collapse(tagify.DOM.input.firstChild, 3)
+            document.execCommand('insertText', false, 'E')
+        })
+        await expect(t.input).toHaveText('newE')
+
+        for (let i = 0; i < 4; i++) await page.keyboard.press(UNDO)
+        for (let i = 0; i < 5; i++) await page.keyboard.press(REDO[0].key)
+
+        await t.events() // settled
+        await expect(t.input).toHaveText('new')
+    })
+
+    test('#1781 undo of typed text stops at a tag also when the page changed the text in the tag', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello</textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.insertText(' hi @k')
+        await listShown(t)
+        await t.suggestion('kenny').click()
+        await caretAfterTag(t, 'kenny')
+        await t.events() // settled
+        await t.run(tagify => { tagify.getTagTextNode(tagify.getTagElms()[0]).textContent = 'Kenny M' })
+        await page.keyboard.insertText('E')
+
+        for (let i = 0; i < 4; i++) await page.keyboard.press(UNDO)
+        for (let i = 0; i < 5; i++) await page.keyboard.press(REDO[0].key)
+
+        await t.events() // settled
+        await expect(t.input).toHaveText(/^hello hi Kenny M\s*$/)
+        await expect(t.original).toHaveValue(/^hello hi \[\[/)
+    })
+
+    test('#1781 undo of text that a program inserted after a tag at the start of a line stops at the tag', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello</textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.insertText(' hi')
+        await page.keyboard.press('Enter')
+        await expect(t.original).toHaveValue(/^hello hi\n/)
+        await t.run(tagify => { tagify.addTags(['stan']) })
+        await t.expectTags('stan')
+        await t.run(() => { document.execCommand('insertText', false, 'E') })
+        await expect(t.input).toHaveText(/^hello hi[\s\u200B]*stan\s*E\s*$/)
+
+        for (let i = 0; i < 4; i++) await page.keyboard.press(UNDO)
+
+        await t.events() // settled
+        await expect(t.input).toHaveText(/^hello hi[\s\u200B]*stan\s*$/)
+    })
+
+    test('#1781 undo and redo of text typed after a tag change only that text, also when a listener of the page gets the "input" event first', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello</textarea>', mix, { mixMode: { insertAfterTag: '' } })
+        const field = /^hello hi stan\s*$/
+        const withText = /^hello hi stan\s*abc\s*$/
+
+        await t.run(tagify => { tagify.DOM.scope.addEventListener('input', () => {}, true) })
+        await t.caret('end')
+        await page.keyboard.insertText(' hi ')
+        await t.run(tagify => { tagify.addTags(['stan']) })
+        await page.keyboard.insertText(' abc')
+        await expect(t.input).toHaveText(withText)
+
+        await page.keyboard.press(UNDO)
+        await expect(t.input).toHaveText(field)
+        await page.keyboard.press(REDO[0].key)
+        await expect(t.input).toHaveText(withText)
+        for (let i = 0; i < 4; i++) await page.keyboard.press(UNDO)
+
+        await t.events() // settled
+        await expect(t.input).toHaveText(field)
+        await t.expectTags('stan')
+    })
+
     test('#1731 redo after an edit that left a tag unchanged loses no text', async ({ mount, page }) => {
         const t = await mount('<textarea>hi [[kenny]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
 

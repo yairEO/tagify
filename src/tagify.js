@@ -5,7 +5,7 @@ import { getPersistedData, setPersistedData, clearPersistedData } from './parts/
 import TEXTS from './parts/texts'
 import templates from './parts/templates'
 import EventDispatcher from './parts/EventDispatcher'
-import events, { triggerChangeEvent } from './parts/events'
+import events, { triggerChangeEvent, noteContent } from './parts/events'
 import { UPDATE_DELAY, ZERO_WIDTH_CHAR } from './parts/constants'
 
 // the key of the template data that holds what is already escaped. A symbol, so that no tag data from JSON can have it
@@ -381,6 +381,8 @@ Tagify.prototype = {
                 // fixes a Chrome bug, when the last node in `mix-mode` is a tag, the caret appears at the far-top-top, outside the field
                 if( !lastChild || lastChild.tagName != 'BR' )
                     this.DOM.input.insertAdjacentHTML('beforeend', '<br>')
+
+                noteContent.call(this)
             }
 
             else{
@@ -2424,6 +2426,8 @@ Tagify.prototype = {
                         }
                     }
                     finally { // the tag is gone, so its event fires also after an error (#1563)
+                        noteContent.call(this)
+
                         if( !silent )
                             this.trigger('remove', { tag:tag.node, index:tag.idx, data:tag.data })
                         else if( _s.keepInvalidTags )
@@ -2579,6 +2583,8 @@ Tagify.prototype = {
 
         var inputValue = this.getInputValue();
         this.setOriginalInputValue(inputValue)
+
+        noteContent.call(this)
 
         function reallyUpdate() {
             this.pendingUpdate = null
