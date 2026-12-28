@@ -35,6 +35,23 @@ function saveMixKey(target){
     }, 10)
 }
 
+// in select mode the input is hidden until the value is removed (#1322), so it gets the focus once the "beforeRemoveTag" hook has
+// answered. Not when the user is by then in another field that can be seen (#1763). Another Tagify counts too: its tags and their ×
+// are in a `contenteditable="false"`, and its input has `data-can-editable`, also with `userInput: false`.
+// This Tagify's own original field, which a click on its <label> focuses, does not count.
+// shortcut: a button or a link the user went on to loses the focus: it can't be told from the button of a dialog that answers the hook
+function focusInputOnceRemoved(removing){
+    removing?.finally(() => {
+        const focusedElm = getFocusedInside(this.DOM.scope.getRootNode().activeElement || document.activeElement),
+              otherField = focusedElm.closest('input:not([type=button], [type=submit]), textarea, select, iframe, [contenteditable], [data-can-editable]')
+
+        // a browser without `checkVisibility()` gives the input the focus in any case. `checkVisibilityCSS` is the
+        // older name of `visibilityProperty`, which Chrome before 121 and Firefox before 122 don't know
+        if( otherField == this.DOM.originalInput || !otherField?.checkVisibility?.({ checkVisibilityCSS: true }) )
+            this.DOM.input.focus()
+    })
+}
+
 export function triggerChangeEvent(){
     if( this.settings.mixMode.integrated ) return;
 
@@ -425,8 +442,7 @@ export default {
 
                         var removing = this.removeTags(tagElm);
 
-                        // in select mode the next element is the input, which is hidden until the value is removed (#1322)
-                        _s.mode == 'select' ? removing?.finally(() => this.DOM.input.focus()) : (nextTag ? nextTag : this.DOM.input).focus()
+                        _s.mode == 'select' ? focusInputOnceRemoved.call(this, removing) : (nextTag ? nextTag : this.DOM.input).focus()
                     }
 
                     break;
@@ -441,7 +457,7 @@ export default {
                         this.dropdown.hide() // an open list would add its highlighted suggestion on the same key (#1634)
                         nextTag = focusedElm.parentNode.nextElementSibling
                         let removing = this.removeTags( focusedElm.parentNode )
-                        _s.mode == 'select' ? removing?.finally(() => this.DOM.input.focus()) : (nextTag ? nextTag : this.DOM.input).focus()
+                        _s.mode == 'select' ? focusInputOnceRemoved.call(this, removing) : (nextTag ? nextTag : this.DOM.input).focus()
                         return
                     }
 
@@ -1114,10 +1130,9 @@ export default {
             if( e.target.matches(_s.classNames.tagXSelector) ){
                 var removing = this.removeTags( e.target.parentNode )
 
-                // on the click, not when the × gets the focus: with `a11y.focusableTags` Tab and Shift+Tab stop on it.
-                // In select mode the input is hidden until the value is removed (#1322)
+                // on the click, not when the × gets the focus: with `a11y.focusableTags` Tab and Shift+Tab stop on it
                 if( _s.mode != 'mix' && _s.focusInputOnRemove )
-                    _s.mode == 'select' ? removing?.finally(() => this.DOM.input.focus()) : this.DOM.input.focus()
+                    _s.mode == 'select' ? focusInputOnceRemoved.call(this, removing) : this.DOM.input.focus()
                 return
             }
 
@@ -1552,7 +1567,7 @@ export default {
                     // the list's own Backspace handler, on window, would remove the value a second time
                     e.stopPropagation()
                     this.state.editing = false
-                    this.removeTags(tagElm)?.finally(() => this.DOM.input.focus())
+                    focusInputOnceRemoved.call(this, this.removeTags(tagElm))
                 }
 
                 return
