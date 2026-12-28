@@ -1,0 +1,9 @@
+# Tasks
+
+Planned and applied in one session, so no applier was used.
+
+- [x] 1. Add the tests "#1786 …" to `tests/edit-tags.spec.js`, and see them fail without the fix.
+- [x] 2. Fix the ends of an edit, and correct `tagify-internals`.
+- [x] 3. Review with `/code-review`, `tagify-review` and `ponytail-review`, and work in what they find. (Round 1, on d14670b, by three agents. In the fix itself: Escape saved the typed text of a tag without a `value`, and of a tag whose class the app had written over; a kept duplicate with its old text could not leave its edit; the clicked field lost the focus when the template prints the text twice; a `class` set by the app was not shown; `removeTags()` did not find the tag by its old element. All fixed, each with a test. Round 2, on e1bb4f9: the tag lost its text when the template adds an element for the new data, or the app had added one, and the user clicked the field in it; data that the app set back after a refusal stayed in the original field. Both fixed, with tests. Round 3, on 188fcf1: Escape without any new data lost what the app had written into `tagify.value`; the clicked field still lost the focus, or took the place of a badge, with some templates. The first is fixed with a test. For the second, the matching of children was taken out: a tag that stays is rendered without the new data. Round 4, on f5634f0: what a listener of `invalid` set was undone; Escape after an earlier refusal lost what the app had written into `tagify.value`; the clicked field lost the focus when `transformTag` changed the app's number. All fixed, the first two with tests. Round 5, on 4df1adc, by `/code-review` and an agent with `tagify-review` and `ponytail-review`: only rare cases, which are in design.md.)
+- [x] 4. Run all tests in the three engines and against the build, on CI, and the new tests 10 times in each engine.
+- [x] 5. Open the pull request into `next`, read its CI run, and archive this change in it.
