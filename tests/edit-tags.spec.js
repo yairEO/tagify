@@ -3727,3 +3727,323 @@ test.describe('#1771 the field of a tag that is itself a web component, clicked 
         await expect(t.original).toHaveValue(/"value":"ax"[^\]]*\]\]Q/)
     })
 })
+
+test.describe('#1786 data that the app sets on a tag while it is edited, with `getSetTagData()`,', () => {
+    // each tag has a field of its own, whose number the app keeps in the tag's data. The class shows whether a tag was rendered again
+    const mountQuantityTags = (mount, value, settings) => mount('<input>', (el, [value, settings]) => {
+        el.value = value
+
+        const tagify = new Tagify(el, { blacklist: ['ax'], ...settings, templates: {
+            tag(data, { settings: { classNames } }){
+                return `<tag class="${classNames.tag} ${data.class ?? ''}" contenteditable="false" ${this.getAttributes(data)}>
+                    <div><span class="${classNames.tagText}">${data.name ?? data.value}</span></div><input class="qty" value="${data.quantity ?? ''}">
+                </tag>`
+            }
+        } })
+
+        tagify.DOM.scope.addEventListener('input', e => {
+            if (e.target.className == 'qty') tagify.getSetTagData(e.target.closest('tag'), { quantity: e.target.value })
+        })
+        return tagify
+    }, [value, settings])
+
+    const qty = t => t.scope.locator('.qty').last()
+    const text = t => t.tags.last().locator(sel.tagText)
+
+    // the tags as the original field holds them, which are the same in `tagify.value`
+    async function saved(t) {
+        const [field, value] = await t.settled(tagify => [tagify.DOM.originalInput.value, tagify.getCleanValue()])
+        const tags = [JSON.parse(field.match(/\[\[(.*)\]\]/)?.[1] ?? field)].flat()
+
+        expect(value).toEqual(tags)
+        return tags
+    }
+
+    // the user types an `x` in the text of the last tag, which is refused, and then a number in its field, which leaves the edit open
+    async function refuseAndCount(t, page) {
+        await text(t).dblclick()
+        await page.keyboard.press('End')
+        await page.keyboard.type('x')
+        await qty(t).click()
+        await page.keyboard.press('End')
+        await page.keyboard.type('8')
+        await expect(editing(t)).toHaveCount(1)
+        await text(t).click()
+        await page.keyboard.press('End')
+    }
+
+    const refuseAgain = async (t, page) => {
+        await page.keyboard.press('Enter')
+        await expect(text(t)).not.toBeFocused()
+        await text(t).click()
+        await page.keyboard.press('End')
+    }
+
+    // each row: how the refused edit ends, what the user does, and the text it leaves
+    const ends = [
+        ['is corrected', ['Backspace', 'y', 'Enter'], 'ay'],
+        ['is refused again and then corrected', [refuseAgain, 'Backspace', 'y', 'Enter'], 'ay'],
+        ['gets its old text back', ['Backspace', 'Enter'], 'a'],
+        ['is dropped with Escape', ['Escape'], 'a'],
+    ]
+
+    for (const mode of [undefined, 'mix'])
+        for (const [before, after] of mode ? [['3', '38']] : [['3', '38'], [undefined, '8']])
+            for (const [how, actions, value] of ends)
+                test(`is saved when a refused edit ${how}, in ${mode ?? 'normal'} mode, on a tag ${before ? 'with' : 'without'} such data before`, async ({ mount, page }) => {
+                    const tag = JSON.stringify({ value: 'a', quantity: before })
+                    const t = await mountQuantityTags(mount, mode ? `[[${tag}]]` : `[${tag}]`, { mode })
+
+                    await refuseAndCount(t, page)
+                    for (const action of actions) typeof action == 'string' ? await page.keyboard.press(action) : await action(t, page)
+
+                    await expect(editing(t)).toHaveCount(0)
+                    await expect(qty(t)).toHaveValue(after)
+                    expect(await saved(t)).toEqual([{ value, quantity: after }])
+                })
+
+    // each row: how the refused text is corrected, and the text it leaves
+    for (const [how, keys, value] of [['another text', ['Backspace', 'y'], 'ay'], ['the text from before', ['Backspace'], 'a']])
+        test(`is saved, and its field keeps the focus, when a refused edit is corrected to ${how} and left for that field`, async ({ mount, page }) => {
+            const t = await mountQuantityTags(mount, '[{"value":"a","quantity":"3"}]')
+
+            await refuseAndCount(t, page)
+            for (const key of keys) await page.keyboard.press(key)
+            await qty(t).click()
+            await expect(editing(t)).toHaveCount(0)
+            await expect(qty(t)).toBeFocused()
+            await page.keyboard.press('End')
+            await page.keyboard.type('9')
+
+            await expect(qty(t)).toHaveValue('389')
+            expect((await t.run(tagify => tagify.getCleanValue([tagify.getSetTagData(tagify.getTagElms()[0])])))[0]).toEqual({ value, quantity: '389' })
+            await expect(t.tags).not.toHaveClass(hasClass(sel.tagInvalid))
+            await expect(t.tags).toHaveAttribute('title', value)
+        })
+
+    // each row: the mode, and the text that is typed after the `a` while the app sets the data. An `x` is refused
+    for (const [mode, typed, value] of [[undefined, 'y', 'ay'], [undefined, 'x', 'a'], ['select', 'y', 'ay'], ['select', 'x', 'a']])
+        test(`is saved with \`editTags: { keepInvalid: false }\` when the text is ${typed == 'x' ? 'refused' : 'allowed'}, in ${mode ?? 'normal'} mode`, async ({ mount, page }) => {
+            const t = await mountQuantityTags(mount, '[{"value":"a","quantity":"3"}]', { mode, editTags: { keepInvalid: false } })
+
+            await text(t).dblclick()
+            await page.keyboard.press('End')
+            await page.keyboard.type(typed)
+            await t.run(tagify => { tagify.getSetTagData(tagify.getTagElms()[0], { quantity: '38' }) })
+            await page.keyboard.press('Enter')
+
+            await expect(editing(t)).toHaveCount(0)
+            await expect(qty(t)).toHaveValue('38')
+            expect(await saved(t)).toEqual([{ value, quantity: '38' }])
+        })
+
+    test('is saved when a duplicate whose refused edit is open becomes allowed', async ({ mount, page }) => {
+        const t = await mountQuantityTags(mount, 'a', { keepInvalidTags: true })
+
+        await t.run(tagify => { tagify.addTags('a') })
+        await refuseAndCount(t, page)
+        await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[0]) })
+
+        await t.expectTags('a')
+        expect(await saved(t)).toEqual([{ value: 'a', quantity: '8' }])
+    })
+
+    test('is given to `transformTag` when a suggestion is chosen', async ({ mount, page }) => {
+        const t = await mount('<input>', el => {
+            el.value = '[{"value":"a","quantity":"3"}]'
+            return new Tagify(el, {
+                whitelist: ['banana'],
+                dropdown: { enabled: 1 },
+                transformTag(data, before) { if (before) data.quantity = before.quantity },
+            })
+        })
+
+        await text(t).dblclick()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('ban')
+        await t.run(tagify => { tagify.getSetTagData(tagify.getTagElms()[0], { quantity: '38' }) })
+        await choose(t, 'banana', 'click')
+
+        await t.expectTags('banana')
+        expect(await saved(t)).toEqual([{ value: 'banana', quantity: '38' }])
+    })
+
+    test('leaves the `value` that the app set while the text was edited, with `tagTextProp`', async ({ mount, page }) => {
+        const t = await mountQuantityTags(mount, '[{"value":"new","name":"a"}]', { tagTextProp: 'name' })
+
+        await text(t).dblclick()
+        await page.keyboard.press('End')
+        await page.keyboard.type('y')
+        await t.run(tagify => { tagify.getSetTagData(tagify.getTagElms()[0], { value: 'id-7' }) })
+        await page.keyboard.press('Enter')
+
+        await expect(editing(t)).toHaveCount(0)
+        expect(await saved(t)).toEqual([{ value: 'id-7', name: 'ay' }])
+    })
+
+    test('is saved when Escape drops the text of a tag without a `value`, in mix mode', async ({ mount, page }) => {
+        const t = await mountQuantityTags(mount, '[[{"name":"a","quantity":"3"}]]', { mode: 'mix', tagTextProp: 'name' })
+
+        await refuseAndCount(t, page)
+        await page.keyboard.press('Escape')
+
+        await expect(text(t)).toHaveText('a')
+        expect(await saved(t)).toEqual([{ name: 'a', quantity: '38' }])
+    })
+
+    test('does not keep the edit of a kept duplicate open when its text is as before', async ({ mount, page }) => {
+        const t = await mountQuantityTags(mount, '[{"value":"a"}]', { keepInvalidTags: true })
+
+        await t.run(tagify => { tagify.addTags([{ value: 'a', quantity: '3' }]) })
+        await refuseAndCount(t, page)
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press('Enter')
+
+        await expect(editing(t)).toHaveCount(0)
+        await expect(t.invalidTags.locator('.qty')).toHaveValue('38')
+        await t.expectTags('a')
+    })
+
+    for (const hasClass of [true, false])
+        test(`leaves a kept duplicate refused, with its reason, after Escape, when the template prints ${hasClass ? 'its' : 'no'} \`class\``, async ({ mount, page }) => {
+            const t = await mount('<input value="a">', (el, hasClass) => new Tagify(el, { keepInvalidTags: true, templates: {
+                tag(data, { settings: { classNames } }){
+                    return `<tag class="${classNames.tag} ${hasClass && data.class || ''}" title="${data.title}" contenteditable="false">
+                        <div><span class="${classNames.tagText}">${data.value}</span></div>
+                    </tag>`
+                }
+            } }), hasClass)
+
+            await t.run(tagify => {
+                tagify.addTags('a')
+                // Tagify marks the tag by its template only
+                tagify.getTagElms()[1].classList.add(tagify.settings.classNames.tagNotAllowed)
+            })
+            const title = await t.tags.last().getAttribute('title')
+
+            await text(t).dblclick()
+            await t.run(tagify => { tagify.getSetTagData(tagify.getTagElms()[1], { quantity: '38' }) })
+            await page.keyboard.press('Escape')
+
+            await expect(editing(t)).toHaveCount(0)
+            await expect(t.invalidTags).toHaveCount(1)
+            await expect(t.invalidTags).toHaveAttribute('title', title)
+            await t.expectTags('a')
+        })
+
+    test('and set back after a refusal, is saved as it was when Escape ends the edit', async ({ mount, page }) => {
+        const t = await mountQuantityTags(mount, '[{"value":"a","quantity":"3"}]')
+
+        await refuseAndCount(t, page)
+        await refuseAgain(t, page)
+        expect(await saved(t)).toEqual([{ value: 'a', quantity: '38' }])
+        await qty(t).click()
+        await page.keyboard.press('End')
+        await page.keyboard.press('Backspace')
+        await text(t).click()
+        await page.keyboard.press('Escape')
+
+        await expect(qty(t)).toHaveValue('3')
+        expect(await saved(t)).toEqual([{ value: 'a', quantity: '3' }])
+    })
+
+    // each row: what else the template prints in the tag
+    for (const [what, html] of [
+        ['the text a second time', data => `<button aria-label="remove ${data.value}"></button>`],
+        ['a badge for the new data', data => data.quantity ? '<div>many</div>' : ''],
+    ])
+        test(`leaves the text in the tag, and the focus in the clicked field, when the template prints ${what}`, async ({ mount, page }) => {
+            const t = await mount('<input value="a">', (el, html) => new Tagify(el, { templates: {
+                tag(data, { settings: { classNames } }){
+                    return `<tag class="${classNames.tag}" contenteditable="false">
+                        ${new Function(`return (${html})`)()(data)}<div><input class="qty" value="${data.quantity ?? ''}"></div><div><span class="${classNames.tagText}">${data.value}</span></div>
+                    </tag>`
+                }
+            } }), html.toString())
+
+            await text(t).dblclick()
+            await page.keyboard.press('End')
+            await page.keyboard.type('y')
+            await t.run(tagify => { tagify.getSetTagData(tagify.getTagElms()[0], { quantity: '38' }) })
+            await qty(t).click()
+
+            await t.expectTags('ay')
+            await expect(qty(t)).toBeFocused()
+            expect(await saved(t)).toEqual([{ value: 'ay', quantity: '38' }])
+        })
+
+    for (const wasRefused of [false, true])
+        test(`does not make Escape lose what the app wrote into \`tagify.value\` before the edit${wasRefused ? ', after an earlier edit that was refused' : ''}`, async ({ mount, page }) => {
+            const t = await mountQuantityTags(mount, 'a')
+
+            if (wasRefused) {
+                await text(t).dblclick()
+                await page.keyboard.press('End')
+                await page.keyboard.type('x')
+                await refuseAgain(t, page)
+                await page.keyboard.press('Escape')
+            }
+            await t.run(tagify => { tagify.value[0].quantity = '5'; tagify.update() })
+            await text(t).dblclick()
+            await page.keyboard.press('Escape')
+
+            await expect(editing(t)).toHaveCount(0)
+            await t.expectTags('a')
+            expect(await saved(t)).toEqual([{ value: 'a', quantity: '5' }])
+        })
+
+    for (const keepInvalid of [true, false])
+        test(`is saved when a listener of "invalid" sets it at each refusal, with \`editTags: { keepInvalid: ${keepInvalid} }\``, async ({ mount, page }) => {
+            const t = await mountQuantityTags(mount, 'a', { blacklist: ['ax', 'axx'], editTags: { keepInvalid } })
+
+            await t.run(tagify => {
+                tagify.on('invalid', ({ detail: { tag } }) => tagify.getSetTagData(tag, { refusals: (tagify.getSetTagData(tag).refusals || 0) + 1 }))
+            })
+            for (let i = 0; i < 2; i++) {
+                await text(t).dblclick()
+                await page.keyboard.press('End')
+                await page.keyboard.type('x')
+                await page.keyboard.press('Enter')
+                await expect.poll(async () => (await t.events('invalid')).length).toBe(i + 1)
+            }
+
+            expect(await saved(t)).toEqual([{ value: 'a', refusals: 2 }])
+        })
+
+    test('leaves the tag removable by its old element after Escape', async ({ mount, page }) => {
+        const t = await mountQuantityTags(mount, 'a,b')
+
+        await t.run(tagify => { window.oldTag = tagify.getTagElms()[1] })
+        await text(t).dblclick()
+        await t.run(tagify => { tagify.getSetTagData(window.oldTag, { quantity: '38' }) })
+        await page.keyboard.press('Escape')
+        await expect(qty(t)).toHaveValue('38')
+        await t.run(tagify => { tagify.removeTags(window.oldTag) })
+
+        await t.expectTags('a')
+    })
+
+    test('and a class that the app writes over that of the edit, do not let Escape save the typed text', async ({ mount, page }) => {
+        const t = await mountQuantityTags(mount, 'a')
+
+        await refuseAndCount(t, page)
+        await t.run(tagify => { tagify.getTagElms()[0].className = tagify.settings.classNames.tag })
+        await page.keyboard.press('Escape')
+
+        await t.expectTags('a')
+        expect(await saved(t)).toEqual([{ value: 'a', quantity: '8' }])
+    })
+
+    test('is needed to render the tag again on Escape: without it the tag comes back with what the app changed on its element', async ({ mount, page }) => {
+        const t = await mountQuantityTags(mount, '[{"value":"a","meta":{"ids":[1,2]}}]')
+
+        await t.run(tagify => { tagify.getTagElms()[0].dataset.mark = 'app' })
+        await text(t).dblclick()
+        await page.keyboard.type('x')
+        await page.keyboard.press('Escape')
+
+        await expect(editing(t)).toHaveCount(0)
+        await t.expectTags('a')
+        await expect(t.tags).toHaveAttribute('data-mark', 'app')
+    })
+})

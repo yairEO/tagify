@@ -585,7 +585,7 @@ export default {
             tagData.value = tagData.value?.toString()
 
             const data = {...tagData} // as picked
-            _s.transformTag.call(this, tagData, getSetTagData(editedTag).__originalData) // changes the data itself; what it returns is ignored, as everywhere else (#1718)
+            _s.transformTag.call(this, tagData, this.getDataWithoutEdit(editedTag)) // changes the data itself; what it returns is ignored, as everywhere else (#1718)
 
             // for when it is refused: the open edit shows it, and leaving the tag checks it again (see "onEditTagBlur")
             this.setTagTextNode(editedTag, data[_s.tagTextProp] ?? data.value ?? '')

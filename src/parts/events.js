@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, omit } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 import DEFAULTS from './defaults'
 
@@ -1533,8 +1533,10 @@ export default {
                 tagData      = getSetTagData(tagElm),
                 textValue    = this.input.normalize.call(this, editableElm),
                 dataForChangedProp = {[_s.tagTextProp]: textValue, __tagId: tagData.__tagId}, // "__tagId" is needed so validation will skip current tag when checking for dups
-                originalData = tagData.__originalData, // pre-edit data
-                hasChanged   = this.editTagChangeDetected(extend(tagData, dataForChangedProp, {[_s.tagTextProp]: this.trim(textValue)})), // compared as it would be saved: spaces around the text are no change
+                originalData = this.getDataWithoutEdit(tagElm),
+                typedData    = extend(tagData, dataForChangedProp, {[_s.tagTextProp]: this.trim(textValue)}), // compared as it would be saved: spaces around the text are no change
+                // the text alone: what the app has set on the tag is kept either way
+                hasChanged   = this.editTagChangeDetected({...typedData, ...omit(originalData, [_s.tagTextProp]), __originalData: originalData}),
                 isValid      = this.validateTag(dataForChangedProp), // "__tagId" is needed so validation will skip current tag when checking for dups
                 // a mouse press moves the focus at once. An older one is left over from a right-click, or a drag that ended outside
                 isPressed    = e.isLate || new Date() - this.state.pressedAt < 100,
@@ -1563,8 +1565,7 @@ export default {
             // if nothing changed revert back to how it was before editing, as Escape does: no edit event fires.
             // The tag of `addEmptyTag({ value: 'x' })` is not saved yet, so its given value is
             if( !hasChanged && !tagElm.isNewTag ){
-                this.state.editing = false
-                tagElm = this.swapTagElm(tagElm, tagData.__originalHTML, focusMovedOn)
+                tagElm = this.revertEditedTag(tagElm, focusMovedOn)
                 _s.a11y.focusableTags && !focusMovedOn?.isConnected && tagElm.focus()
                 return
             }
@@ -1605,7 +1606,7 @@ export default {
          */
         saveEditedTag( tagElm, newTagData, validate, focusMovedOn ){
             var _s = this.settings,
-                originalData = getSetTagData(tagElm).__originalData, // pre-edit data
+                originalData = this.getDataWithoutEdit(tagElm),
                 // need to know this because if "keepInvalidTags" setting is "true" and an invalid tag is edited as a valid one,
                 // but the maximum number of tags have alreay been reached, so it should not allow saving the new valid value.
                 // only if the tag was already counted before editing, ignore this check (see a few lines below)
@@ -1640,7 +1641,8 @@ export default {
                     if( !(_s.tagTextProp in originalData) )
                         delete getSetTagData(tagElm)[_s.tagTextProp]
 
-                    getSetTagData(tagElm, originalData)
+                    // read again: a listener of "invalid" may have set data
+                    getSetTagData(tagElm, this.getDataWithoutEdit(tagElm))
                     // shown as refused, as while typing: a picked suggestion was not checked before (#1728)
                     tagElm.classList.add(_s.classNames.tagInvalid)
                     tagElm.title = isValid
@@ -1652,7 +1654,7 @@ export default {
                     newTagData.__preInvalidData = validate == this.validateEditedTag // see "reCheckInvalidTags"
                 else
                     // revert back if not specified to keep. A new tag has nothing to go back to, and is removed
-                    newTagData = tagElm.isNewTag ? undefined : originalData
+                    newTagData = tagElm.isNewTag ? undefined : this.getDataWithoutEdit(tagElm)
             }
 
             // tagElm.classList.toggle(_s.classNames.tagInvalid, true)
@@ -1692,11 +1694,8 @@ export default {
                     // only a tag that `addEmptyTag()` just made goes. Others may have no value either, or the number 0 (#1708)
                     var hasValueToRevertTo = !tagElm.isNewTag
 
-                    if( hasValueToRevertTo ){
-                        // revert the tag to how it was before editing
-                        // replace current tag with original one (pre-edited one)
-                        this.swapTagElm(tagElm, tagElm.__tagifyTagData.__originalHTML)
-                    }
+                    if( hasValueToRevertTo )
+                        this.revertEditedTag(tagElm)
                     else
                         tagElm.remove()
 
