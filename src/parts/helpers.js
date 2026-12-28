@@ -154,6 +154,13 @@ export function extend( o, o1, o2) {
     return o
 }
 
+/** Whether two tags' data hold the same. "extend" copies the objects and arrays in them, so these are compared by what they hold */
+export function isSameData(a, b){
+    const areBoth = check => check(a) && check(b)
+
+    return Object.is(a, b) || ((areBoth(isObject) || areBoth(Array.isArray)) && Object.keys({...a, ...b}).every(key => isSameData(a[key], b[key])))
+}
+
 /**
  * concatenates N arrays without dups.
  * If an array's item is an Object, compare by `value`

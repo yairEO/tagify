@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, applyDifference, isAllowed, isAround, isInFieldElsewhere, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger, warnOfHookError } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, applyDifference, isAllowed, isAround, isInFieldElsewhere, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger, warnOfHookError, isSameData } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -783,8 +783,7 @@ Tagify.prototype = {
         if( isAllowed(tagData) )
             delete tagData.__textValue
 
-        // if tag is invalid, mark the newly created element. Not the data, where the marks would stay once the tag is valid
-        var newTagElm = this.createTagElem(tagData, !isAllowed(tagData) && this.getInvalidTagAttrs(tagData, tagData.__isValid))
+        var newTagElm = this.renderTag(tagData)
 
         // The tag is being edited: leave edit mode before it is swapped. Removing the focused element makes Chromium fire
         // "blur" inside `replaceChild`; the blur handler would then finish the edit by replacing the tag itself, and
@@ -813,12 +812,20 @@ Tagify.prototype = {
      * @returns {Node} the element that is now in the field
      */
     swapTagElm(tagElm, newTagElm, focusMovedOn){
-        const newTextElm = this.getTagTextNode(newTagElm)
+        let newTextElm = this.getTagTextNode(newTagElm)
 
         // the user went on to a field or a button inside this tag: replaced with its tag, it would lose the focus, or the click that
         // has just begun (#1697). So the tag stays, and gets a new text, without the listeners of the edit.
         // Not when the template gives the new text another kind of element, or none for the text
         if( focusMovedOn && isAround(tagElm, focusMovedOn) && newTagElm.nodeName == tagElm.nodeName && newTextElm ){
+            const newTagData = getSetTagData(newTagElm),
+                shownData = this.getShownData(tagElm, newTagData)
+
+            if( !isSameData(shownData, newTagData) ){
+                newTagElm = this.renderTag(shownData)
+                newTextElm = this.getTagTextNode(newTagElm)
+            }
+
             this.getTagTextNode(tagElm).replaceWith(newTextElm.cloneNode(true))
 
             // A web component may change its own tag: write `role` to it, or a `quantity` that it shows in its field, or add an icon.
@@ -844,7 +851,7 @@ Tagify.prototype = {
             else
                 updateElement(tagElm, newTagElm)
 
-            getSetTagData(tagElm, getSetTagData(newTagElm), true)
+            getSetTagData(tagElm, newTagData, true)
             tagElm.isNewTag = false // the tag of "addEmptyTag" has its value now
             // the browser's undo steps belong to the old text. For a replaced tag "onInputDOMChange" does this
             if( this.settings.mode == 'mix' )
@@ -885,6 +892,67 @@ Tagify.prototype = {
 
         // a tag that lacked the property stays without it: with an empty one, `addTags(tagify.value)` would skip the tag
         return tagTextProp in originalData ? {...tagData, [tagTextProp]: originalData[tagTextProp]} : omit(tagData, [tagTextProp])
+    },
+
+    /**
+     * The data that a tag being edited goes back to: that of before the edit, with what the app has set on the tag since, such as a
+     * `quantity` from a field of its own in the tag (#1786)
+     * @param {Node} tagElm
+     * @returns {Object}
+     */
+    getDataWithoutEdit(tagElm){
+        const {__originalData, ...tagData} = getSetTagData(tagElm)
+        return {...__originalData, ...omit(tagData, [...this.dataProps, this.settings.tagTextProp])}
+    },
+
+    /**
+     * The data to render a tag with that stays in the field when its edit ends: all but what the app has set on it since the edit started.
+     * `getSetTagData()` never renders the tag. Rendered for the number that was typed in the field the user went on to, that field would
+     * be replaced, and lose the focus (#1786)
+     * @param {Node} tagElm
+     * @param {Object} newTagData [the data to save]
+     * @returns {Object}
+     */
+    getShownData(tagElm, newTagData){
+        const {__originalData} = getSetTagData(tagElm),
+            shownData = {...newTagData}
+
+        for( const [prop, data] of Object.entries(this.getDataWithoutEdit(tagElm)) )
+            if( !isSameData(data, __originalData[prop]) )
+                shownData[prop] = __originalData[prop]
+
+        return shownData
+    },
+
+    /**
+     * Ends the edit of a tag without saving its text
+     * @param {Node} tagElm
+     * @param {Element|false} focusMovedOn [see "onEditTagDone"]
+     * @returns {Node} the element that is now in the field
+     */
+    revertEditedTag(tagElm, focusMovedOn){
+        const {__originalHTML, __originalData} = getSetTagData(tagElm),
+            tagData = this.getDataWithoutEdit(tagElm),
+            isValueStale = this.value.some(data => data.__tagId == tagData.__tagId && data.__originalData)
+
+        this.state.editing = false
+
+        if( isSameData(tagData, __originalData) ){
+            tagElm = this.swapTagElm(tagElm, __originalHTML, focusMovedOn)
+            // saved during the edit, after a refusal, with data that the app has set back since
+            isValueStale && this.updateValueByDOMTags()
+            return tagElm
+        }
+
+        // the app set data on the tag meanwhile, which the copy from before the edit does not show (#1786).
+        // Not with "replaceTag": the tag keeps its `__tagId`, and one without a `value` would get the typed text
+        const newTagElm = this.renderTag({...tagData})
+
+        getSetTagData(newTagElm, tagData, true)
+        newTagElm.classList.toggle(this.settings.classNames.tagNotAllowed, !isAllowed(tagData)) // the template may leave out `class`
+        tagElm = this.swapTagElm(tagElm, newTagElm, focusMovedOn)
+        this.updateValueByDOMTags()
+        return tagElm
     },
 
     /**
@@ -2255,6 +2323,15 @@ Tagify.prototype = {
     },
 
     /**
+     * Creates the element of a tag, marked when the tag is refused. Not its data, where the marks would stay once the tag is valid
+     * @param {Object} tagData
+     * @returns {HTMLElement}
+     */
+    renderTag(tagData){
+        return this.createTagElem(tagData, !isAllowed(tagData) && this.getInvalidTagAttrs(tagData, tagData.__isValid))
+    },
+
+    /**
      * re-check all invalid tags.
      * called after a tag was edited or removed
      */
@@ -2272,7 +2349,7 @@ Tagify.prototype = {
 
             // the text of an open edit is unchecked
             if( isEdited )
-                tagData = tagData.__originalData
+                tagData = this.getDataWithoutEdit(tagElm)
 
             // refused by the app (see "replaceTag" in the README), for a reason these checks do not know (#1683)
             if( typeof tagData.__isValid == 'string' && !this.state.ownReasons.has(tagData.__isValid) ) return
