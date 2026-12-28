@@ -3592,6 +3592,88 @@ test.describe('undo and redo', () => {
         await expect(t.input).toHaveText(/^hello hi kenny\s*$/)
     })
 
+    // each row: what ends the edit. A click on a field inside the tag keeps the tag element, Enter puts another in its place
+    for (const { how, end } of [
+        { how: 'Enter ended', end: page => page.keyboard.press('Enter') },
+        { how: 'a click on a field inside the tag ended', end: page => page.locator('.field').click() },
+        { how: 'a program ended with `replaceTag()`', end: page => page.evaluate(() => { tagify.replaceTag(tagify.getTagElms()[0]) }) },
+    ]) {
+        test(`#1764 undo and redo after an edit that changed a tag, and that ${how}, bring back nothing from before the edit`, async ({ mount, page }) => {
+            const t = await mount('<textarea>hello</textarea>', el => new Tagify(el, { mode: 'mix', pattern: '@', whitelist: ['kenny', 'stan'], dropdown: { enabled: 1 }, templates: {
+                tag(data, { settings: { classNames } }) {
+                    return `<tag contenteditable="false" tabindex="-1" class="${classNames.tag}" ${this.getAttributes(data)}>
+                        <div><span class="${classNames.tagText}">${data.value}</span></div><input class="field">
+                    </tag>`
+                },
+            } }))
+
+            await t.caret('end')
+            await page.keyboard.insertText(' hi @k')
+            await listShown(t)
+            await t.suggestion('kenny').click()
+            await caretAfterTag(t, 'kenny')
+            await t.tag('kenny').locator(sel.tagText).dblclick()
+            await expect(t.tag('kenny')).toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+            await page.keyboard.press('End')
+            await page.keyboard.insertText('x')
+            await end(page)
+            await expect(t.tag('kennyx')).not.toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+            await t.caret({ after: 'kennyx' })
+
+            for (let i = 0; i < 3; i++) await page.keyboard.press(UNDO)
+            for (let i = 0; i < 3; i++) await page.keyboard.press(REDO[0].key)
+
+            await t.events() // settled
+            await expect(t.input).toHaveText(/^hello hi kennyx\s*$/)
+            await expect(t.original).toHaveValue(/^hello hi \[\[\{"value":"kennyx","prefix":"@"\}\]\]\s*$/)
+
+            // text typed after the edit can still be undone
+            await page.keyboard.insertText('Z')
+            await expect(t.input).toHaveText(/^hello hi kennyx\s*Z\s*$/)
+            await page.keyboard.press(UNDO)
+            await expect(t.input).toHaveText(/^hello hi kennyx\s*$/)
+        })
+    }
+
+    test('#1764 text typed before a tag was opened and left unchanged can still be undone', async ({ mount, page }) => {
+        const t = await mount('<textarea>hi [[kenny]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret('end')
+        await page.keyboard.insertText(' abc')
+        await t.tag('kenny').dblclick()
+        await expect(t.tag('kenny')).toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+        await page.keyboard.press('Enter')
+        await expect(t.tag('kenny')).not.toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+        await t.caret('end')
+        await expect(t.input).toHaveText('hi kenny abc')
+
+        for (let i = 0; i < 2; i++) await page.keyboard.press(UNDO)
+
+        await t.events() // settled
+        await expect(t.input).toHaveText('hi kenny')
+        await expect(t.original).toHaveValue(fieldValue('hi [[{"value":"kenny"}]]'))
+    })
+
+    test('#1764 undo stops right after a tag that a program replaced with the same text while the user was typing', async ({ mount, page }) => {
+        const t = await mount('<textarea>hello</textarea>', mix)
+
+        await t.caret('end')
+        await page.keyboard.insertText(' hi @k')
+        await listShown(t)
+        await t.suggestion('kenny').click()
+        await caretAfterTag(t, 'kenny')
+        await page.keyboard.type('abc')
+        await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[0], { value: 'kenny', prefix: '@', id: 1 }) }) // as after a request
+        await page.keyboard.type('d')
+        await expect(t.input).toHaveText(/^hello hi kenny\s*abcd\s*$/)
+
+        for (let i = 0; i < 6; i++) await page.keyboard.press(UNDO)
+
+        await t.events() // settled
+        await expect(t.input).toHaveText(/^hello hi kenny\s*$/)
+        await expect(t.original).toHaveValue(/^hello hi \[\[\{"value":"kenny","prefix":"@","id":1\}\]\]\s*$/)
+    })
+
     test('#1731 redo after an edit that left a tag unchanged loses no text', async ({ mount, page }) => {
         const t = await mount('<textarea>hi [[kenny]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
 
