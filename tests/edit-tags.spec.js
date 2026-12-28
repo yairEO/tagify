@@ -1826,6 +1826,107 @@ test('#1762 in mix mode, a suggestion of a list that the app opened, without a m
     await expect(t.original).toHaveValue(/^hi \[\[\{"value":"banana"\}\]\]\s*$/)
 })
 
+for (const [title, act] of [
+    ['typed on in it', async t => { await t.page.keyboard.type('dit') }],
+    ['then typed another one', async t => {
+        await t.caret('start')
+        await t.page.keyboard.type('@x')
+    }],
+])
+    test(`#1762 in mix mode, a mention is not replaced when the user ${title} and in another tag before the \`suggestionClick\` hook answers`, async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[{"value":"a"}]] hi </textarea>', lateHook, { mode: 'mix' })
+
+        await pickInInput(t, 'Enter', 'mix')
+        await act(t)
+        const text = await t.settled(tagify => tagify.DOM.input.textContent)
+        if (title.startsWith('typed on')) {
+            await t.tag('a').dblclick()
+            await page.keyboard.type('b')
+        }
+        await page.evaluate(() => window.answer())
+        await t.settled(() => 0)
+
+        await expect(t.input).toHaveText(text.replace(/a(?= )/, title.startsWith('typed on') ? 'ab' : 'a'), { useInnerText: false })
+        await expect(t.tags).toHaveCount(1)
+    })
+
+test('#1762 in mix mode, a mention that is gone from the field when the `suggestionClick` hook answers does not disturb the next `addTags()`', async ({ mount, page }) => {
+    const t = await mount('<textarea>[[{"value":"a"}]] hi </textarea>', lateHook, { mode: 'mix' })
+
+    await pickInInput(t, 'Enter', 'mix')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('zz')
+    await page.evaluate(() => window.answer())
+    await t.settled(() => 0)
+    await t.run(tagify => { tagify.addTags('new') })
+
+    await expect(t.original).toHaveValue(/zz.*"new"/)
+})
+
+for (const how of ['click', 'Enter'])
+    test(`#1762 a suggestion chosen twice with ${how} before the \`suggestionClick\` hook answers is added once`, async ({ mount, page }) => {
+        const t = await mount(FIELD, el => new Tagify(el, {
+            whitelist: ['banana'],
+            dropdown: { enabled: 1 },
+            hooks: { suggestionClick: () => new Promise(resolve => (window.answers ||= []).push(resolve)) },
+        }))
+
+        await pickInInput(t, how)
+        await (how == 'click' ? t.suggestion('banana').click() : page.keyboard.press('Enter'))
+        await expect.poll(() => page.evaluate(() => window.answers.length)).toBe(2)
+        await page.evaluate(() => window.answers.forEach(answer => answer()))
+
+        await t.expectTags('a', 'b', 'banana')
+        expect(await t.events('invalid')).toEqual([])
+    })
+
+test('#1762 the typed text is added when the `suggestionClick` hook refuses, also with a space typed after the suggestion was chosen', async ({ mount, page }) => {
+    const t = await mount(FIELD + '<input id="other">', lateHook)
+
+    await pickInInput(t, 'Enter')
+    await page.keyboard.press('Space')
+    await page.locator('#other').click()
+    await page.evaluate(() => window.answer(false))
+
+    await t.expectTags('a', 'b', 'ban')
+})
+
+test('#1762 with `clearOnSelect: false`, the typed text is added too when another tag is edited before the `suggestionClick` hook answers', async ({ mount, page }) => {
+    const t = await mount(FIELD, lateHook, { dropdown: { enabled: 1, clearOnSelect: false } })
+
+    await pickInInput(t, 'Enter')
+    await t.tag('a').dblclick()
+    await page.evaluate(() => window.answer())
+
+    await t.expectTags('a', 'b', 'banana', 'ban')
+    await expect(editing(t)).toHaveText('a')
+})
+
+test('#1762 with `clearOnSelect: false`, the typed text goes on in the input when the user left the field before the `suggestionClick` hook answers', async ({ mount, page }) => {
+    const t = await mount(FIELD + '<input id="other">', lateHook, { dropdown: { enabled: 1, clearOnSelect: false } })
+
+    await pickInInput(t, 'Enter')
+    await page.locator('#other').click()
+    await page.evaluate(() => window.answer())
+
+    await t.expectTags('a', 'b', 'banana')
+    await expect(t.input).toHaveText('ban')
+})
+
+test('#1762 in select mode, a suggestion replaces the value and it has the focus, also when the user clicks the value before the `suggestionClick` hook answers', async ({ mount, page }) => {
+    const t = await mount('<input value="a">', lateHook, { mode: 'select' })
+
+    await t.run(tagify => tagify.dropdown.show('ban'))
+    await choose(t, 'banana', 'click')
+    await t.tag('a').locator(sel.tagText).click()
+    await expect(editing(t)).toHaveText('a')
+    await page.evaluate(() => window.answer())
+
+    await t.expectTags('banana')
+    await expect(t.tag('banana').locator(sel.tagText)).toBeFocused()
+    await expect(t.dropdown).toHaveCount(0)
+})
+
 test('#1762 the list of the tag that is being edited stays open when the `suggestionClick` hook answers for the input', async ({ mount, page }) => {
     const t = await mount(FIELD, lateHook, { whitelist: ['banana', 'axe'] })
 

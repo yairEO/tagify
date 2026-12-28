@@ -358,64 +358,52 @@ export default {
      *                          started meanwhile, if any
      */
     askSuggestionClick( event, elm, tagData, choose ){
-        const edit = tagData && this.state.editing,
-            {scope: pickedInTag} = this.state.editing,
-            {input} = this.DOM,
-            pick = {text: this.input.raw.call(this), mention: this.state.tag, selection: this.state.selection}
+        const {editing: pickedIn, tag: mention, selection} = this.state,
+            edit = tagData && pickedIn?.input && pickedIn,
+            {scope: tagElm, input: textElm = this.DOM.input} = edit || {},
+            // what holds the text that the suggestion was picked for. In mix mode that text is a mention, such as `@ban`
+            typedIn = mention && selection?.anchorNode || textElm,
+            getText = () => this.trim(typedIn.textContent),
+            pick = {text: getText()}
 
         // before the hook is called: it may open a dialog, which takes the focus at once
         if( tagData )
-            (edit.input || input).pendingPick = pick
+            textElm.pendingPick = pick
 
         // a hook that throws is one that rejects
         const answer = new Promise(resolve => resolve(this.settings.hooks.suggestionClick(event, {tagify:this, tagData, suggestionElm:elm})))
 
-        // the suggestion stands for the text typed before it was picked. Is that text still the last thing typed in the input?
-        // An empty input is fine too: a blur has added what was typed since. In mix mode the text is a mention, such as `@ban`
-        const isTextKept = () => {
-            const {text, mention, selection} = pick
-
-            if( this.settings.mode != 'mix' )
-                return ['', text].includes(this.input.raw.call(this))
-
-            // typing in another tag clears `state.tag`
-            return !mention || (this.state.tag ?? mention).value === mention.value
-                && !!selection?.anchorNode?.nodeValue?.slice(0, selection.anchorOffset).endsWith(mention.prefix + mention.value)
-        }
-
-        // Picked in the input. A tag that is edited by the time the hook answers is not the one to replace (#1762)
+        // Picked in the input. A tag that is edited by the time the hook answers is not the one to replace (#1762).
+        // In select mode it is: the suggestion always replaces the value
         const resumeInput = choose => {
-            const otherEdit = this.state.editing.scope != pickedInTag && this.state.editing,
-                isKept = isTextKept()
+            const _s = this.settings,
+                otherEdit = _s.mode != 'select' && this.state.editing.scope != pickedIn?.scope && this.state.editing,
+                isLastPick = textElm.pendingPick == pick,
+                // the user typed nothing since. An empty input is fine too: its blur added what was typed. Typing in another tag clears `state.tag`
+                isTextKept = this.DOM.input.contains(typedIn) && (getText() === pick.text || !mention && !getText())
+                    && (this.state.tag ?? mention)?.value === mention?.value
 
-            // since then the user may have picked another suggestion
-            if( input.pendingPick == pick ){
-                input.pendingPick = null
+            if( isLastPick )
+                textElm.pendingPick = null
 
-                // refused, and the focus has left the input: now the typed text is added (see "onFocusBlur")
-                if( !choose && this.input.raw.call(this) === pick.text && this.dropdown.getFocusedElm() != input )
-                    pick.addTypedText?.()
+            // with another edit, text typed since the pick is the user's last word. The "no match" item of an edit was saved by its blur
+            if( choose && (!otherEdit || isTextKept && !pickedIn) ){
+                // the tag takes the place of the mention, also when the caret is elsewhere by now
+                if( isTextKept && mention )
+                    Object.assign(this.state, {tag: mention, selection})
+
+                // not when a first click on the same suggestion has added it already
+                const isAdded = !_s.duplicates && this.isTagDuplicate(tagData?.value, _s.dropdown.caseSensitive)
+
+                choose(isTextKept && !isAdded ? tagData : undefined, otherEdit)
             }
 
-            // text typed since then is the user's last word, as in an edit. The "no match" item of an edit was saved by its blur
-            if( !choose || otherEdit && (pickedInTag || !isKept) ) return
-
-            // the tag takes the place of the mention, also when the caret is elsewhere by now, as in the other tag
-            if( isKept && pick.mention ){
-                this.state.tag = pick.mention
-                this.state.selection = pick.selection
-            }
-
-            choose(isKept ? tagData : undefined, otherEdit)
+            // the text is still there (refused, or `clearOnSelect: false`), and its blur has left it to this pick (see "onFocusBlur")
+            if( isLastPick && (!choose || otherEdit) && getText() === pick.text && this.dropdown.getFocusedElm() != textElm )
+                pick.addTypedText?.()
         }
 
-        if( !edit?.input )
-            return answer.then(() => resumeInput(choose), err => { logger.warn(err); resumeInput() })
-                .catch(err => logger.warn(err))
-
-        const {scope: tagElm, input: textElm} = edit
-
-        const resume = choose => {
+        const resumeEdit = choose => {
             // since then the user picked another suggestion, or typed (see "onEditTagInput")
             if( textElm.pendingPick != pick ) return
 
@@ -441,7 +429,9 @@ export default {
             }
         }
 
-        answer.then(() => resume(choose), err => { logger.warn(err); resume() })
+        const resume = edit ? resumeEdit : resumeInput
+
+        return answer.then(() => resume(choose), err => { logger.warn(err); resume() })
             .catch(err => logger.warn(err))
     },
 

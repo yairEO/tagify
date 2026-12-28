@@ -2075,13 +2075,12 @@ Tagify.prototype = {
         setTimeout(()=> tagElm.classList.add(this.settings.classNames.tagNoAnimation), 300)
 
         if( !createdFromDelimiters ) {
-            var elm = this.insertAfterTag(tagElm) || tagElm,
-                isEditing = this.state.editing; // the caret stays in a tag that is being edited
-
+            var elm = this.insertAfterTag(tagElm) || tagElm;
             // a timeout is needed when selecting a tag from the suggestions via mouse.
             // Without it, it seems the caret is placed right after the tag and not after the
             // node which was inserted after the tag (whitespace by default)
-            isEditing || setTimeout(placeCaretAfterNode, 0, elm);
+            // The caret stays in a tag that is being edited (#1762)
+            this.state.editing || setTimeout(placeCaretAfterNode, 0, elm);
         }
         // WebKit leaves the caret before the tag
         else if( tagElm.nextSibling )

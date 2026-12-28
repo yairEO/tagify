@@ -370,7 +370,7 @@ export default {
                         pick = this.DOM.input.pendingPick
 
                     // a suggestion was chosen for this text, and the "suggestionClick" hook has yet to agree (see "askSuggestionClick") (#1762)
-                    if( pick && this.trim(pick.text) === text )
+                    if( pick?.text === text )
                         pick.addTypedText = addTypedText
                     else
                         addTypedText()
