@@ -1293,6 +1293,36 @@ test.describe('removing tags', () => {
         expect(await t.events('remove')).toHaveLength(1)
     })
 
+    // each row: the start and the end of the selection, as a child of the input ("x " is 0, " zabcdef " after the tag is 2) with an offset
+    for (const { where, from, to, field } of [
+        { where: 'the caret in the text after the tag', from: [2, 3], to: [2, 3], field: 'x  zaQbcdef [[{"value":"b"}]] w' },
+        { where: 'text selected from before the tag to after it', from: [0, 1], to: [2, 3], field: 'xQbcdef [[{"value":"b"}]] w' },
+    ])
+        test(`#1776 removeTags() leaves the selection where it is: ${where}`, async ({ mount, page }) => {
+            const t = await mount('<textarea>x [[a]] zabcdef [[b]] w</textarea>', mix)
+
+            await t.input.focus()
+            await t.run(({ DOM: { input } }, [from, to]) => {
+                getSelection().setBaseAndExtent(input.childNodes[from[0]], from[1], input.childNodes[to[0]], to[1])
+            }, [from, to])
+            await t.run(tagify => { tagify.removeTags('a') })
+            await t.expectTags('b')
+            await page.keyboard.type('Q')
+
+            await expect(t.original).toHaveValue(fieldValue(field))
+        })
+
+    test('#1776 text typed after Backspace removed a tag goes where the tag was', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[a]] z</textarea>', mix)
+
+        await t.caret({ after: 'a' })
+        await page.keyboard.press('Backspace')
+        await t.expectTags()
+        await page.keyboard.type('Q')
+
+        await expect(t.original).toHaveValue(fieldValue('x Q z'))
+    })
+
     test('#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag', async ({ mount, page }) => {
         const t = await mount('<textarea></textarea>',
             el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['kenny', 'stan'], dropdown: { enabled: 1, position: 'text', highlightFirst: true } }))

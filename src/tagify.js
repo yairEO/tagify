@@ -2423,7 +2423,6 @@ Tagify.prototype = {
                             // this.removeValueById(tagData.__uid)
                             this.dropdown.refilter()
                             this.dropdown.position()
-                            this.DOM.input.normalize() // best-practice when in mix-mode (safe to do always anyways)
 
                             // check if any of the current tags which might have been marked as "duplicate" should be un-marked
                             if( _s.keepInvalidTags )
