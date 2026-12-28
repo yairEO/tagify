@@ -26,4 +26,4 @@ None.
 
 ## Impact
 
-- **Source**: `onWindowKeyDown` in `src/parts/events.js`, and the new `isAround` in `src/parts/helpers.js`. `dist/` is rebuilt at the next release.
+- **Source**: `onWindowKeyDown` in `src/parts/events.js`, and the new `isAround` in `src/parts/helpers.js`, which replaces `isInsideTag` there and in `src/tagify.js`. `dist/` is rebuilt at the next release.
