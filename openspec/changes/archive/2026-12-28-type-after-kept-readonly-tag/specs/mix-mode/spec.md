@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Readonly tags in deleted text
-In mix mode, a readonly tag SHALL stay in the field and in `value`, at the place of the deletion, when selected text that holds it is deleted, cut or typed over, also when the field is in a shadow root (#1753). It is the same element, and it fires no `remove`. The caret is then right before the tag: typing the pattern there SHALL open the list, Backspace SHALL delete the text before the tag, and undo SHALL NOT add the tag twice (#1760).
+In mix mode, a readonly tag SHALL stay in the field and in `value`, at the place of the deletion, when selected text that holds it is deleted, cut or typed over, also when the field is in a shadow root (#1753). It is the same element, unless a program deleted it without a `beforeinput` event, and it fires no `remove`. The caret is then right before the tag: typing the pattern there SHALL open the list (in a shadow root, in Chromium and WebKit, it opens none anywhere in the field: #1780), Backspace SHALL delete the text before the tag, and undo SHALL NOT add the tag twice (#1760).
 
 #### Scenario: The whole field in a shadow root
 - **WHEN** a field in a shadow root holds `x [[a]] `, a readonly tag `ro` and ` z`, everything is selected, and Backspace or Delete is pressed
