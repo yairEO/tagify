@@ -398,8 +398,8 @@ export default {
                 choose(isTextKept && !isAdded ? tagData : undefined, otherEdit)
             }
 
-            // the text is still there (refused, added already, or `clearOnSelect: false`), and its blur has left it to this pick (see "onFocusBlur")
-            if( (!choose || otherEdit || isAdded) && getText() === pick.text && this.dropdown.getFocusedElm() != textElm )
+            // no newer pick waits, and the text is still there (refused, added already, or `clearOnSelect: false`), and its blur has left it to this pick (see "onFocusBlur")
+            if( !textElm.pendingPick && (!choose || otherEdit || isAdded) && getText() === pick.text && this.dropdown.getFocusedElm() != textElm )
                 pick.addTypedText?.()
         }
 

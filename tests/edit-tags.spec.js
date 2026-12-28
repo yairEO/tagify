@@ -1943,6 +1943,29 @@ test('#1762 in mix mode, a suggestion is not added without an element when the m
     expect(await t.run(tagify => tagify.value.length)).toBe(1)
 })
 
+test('#1762 the typed text is not added when the `suggestionClick` hook refuses the first of two suggestions chosen for it, and then agrees to the second', async ({ mount, page }) => {
+    const t = await mount(FIELD + '<input id="other">', el => new Tagify(el, {
+        whitelist: ['banana'],
+        dropdown: { enabled: 1 },
+        hooks: { suggestionClick: () => new Promise((resolve, reject) => (window.answers ||= []).push({ resolve, reject })) },
+    }))
+
+    for (let i = 0; i < 2; i++) {
+        await t.input.click()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('ban')
+        await choose(t, 'banana', 'Enter')
+        await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
+        await page.locator('#other').click()
+    }
+    await page.evaluate(() => window.answers[0].reject())
+    await t.settled(() => 0)
+    await t.expectTags('a', 'b')
+    await page.evaluate(() => window.answers[1].resolve())
+
+    await t.expectTags('a', 'b', 'banana')
+})
+
 test('#1762 text typed later is added on blur, also when the `suggestionClick` hook never answered for the same text', async ({ mount, page }) => {
     const t = await mount(FIELD + '<input id="other">', lateHook)
 

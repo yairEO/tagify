@@ -37,8 +37,7 @@ A suggestion is picked for `ban` in the input, by click and by Enter. Each was r
 - A hook that never answers leaves the typed text in the input, as it leaves an edit waiting (#1740).
 - A late answer still moves the focus to the input when the user went on to another field. Older. In mix mode it is new, since the suggestion was lost there before.
 - With `dropdown.enabled: 0`, the list of the edited tag is filtered by the text that still waits in the input. So it was with `addTagOnBlur: false`.
-- A suggestion that the hook allows and `validate` or the blacklist refuses: the typed text is gone, as with a fast hook. Before, a late hook let the blur save it.
-- In mix mode, a mention that a space was typed after or before is not found by the insertion when no other tag is edited: older.
+- A suggestion that the hook allows and `validate` or the blacklist refuses: the typed text is gone, as with a fast hook. Before, a late hook let the blur save it. So it is with `includeSelectedTags`, when the suggestion is a tag by the time the hook answers.
 - In mix mode, a suggestion picked twice is shown a second time, as refused: older.
 - In mix mode with `createInvalidTags: false`, a refused suggestion throws: the known gap named in `tagify-internals`.
 - In mix mode, a list that the app opened without a typed mention: the suggestion is added at the last caret, and the edit of the other tag ends and is saved. When the user typed in that tag first, the suggestion is dropped.
