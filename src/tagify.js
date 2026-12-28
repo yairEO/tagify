@@ -2542,8 +2542,8 @@ Tagify.prototype = {
             classNames = _s.classNames,
             hasValue = _s.mode == 'mix'
                 ? _s.mixMode.integrated
-                    ? this.DOM.input.textContent
-                    : this.DOM.originalInput.value.trim()
+                    ? this.DOM.input.textContent.replaceAll(ZERO_WIDTH_CHAR, '') // one stays when a first tag is deleted (#1767)
+                    : this.DOM.originalInput.value.replaceAll(ZERO_WIDTH_CHAR, '').trim()
                 : this.value.length + this.input.raw.call(this).length;
 
         this.toggleClass(classNames.hasMaxTags, this.value.length >= _s.maxTags)
@@ -2651,7 +2651,8 @@ Tagify.prototype = {
 
         iterateChildren(this.DOM.input)
 
-        return result;
+        // nothing but what Tagify itself keeps there: the zero-width space before a first tag that is gone, and the last <br> (#1767)
+        return result.replaceAll(ZERO_WIDTH_CHAR, '').replace(/\r\n$/, '') && result
     }
 }
 
