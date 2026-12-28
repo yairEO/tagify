@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, isInsideTag, getFocusedInside, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 
 // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the attributes,
@@ -1376,14 +1376,21 @@ export default {
             }
         },
 
+        // If the tag itself is a web component, and the user goes from its text to a field in its shadow root, only a listener inside that shadow
+        // root is told the field. "onEditTagBlur", which gets the same event next, is told only that the tag gets the focus (#1771)
+        onShadowRootBlur(e){
+            e.focusTarget = e.relatedTarget
+        },
+
         onEditTagBlur( editableElm, e ){
             // if "relatedTarget" is the tag then do not continue as this should not be considered a "blur" event
             var _s = this.settings,
+                focusTarget = e.focusTarget || e.relatedTarget, // the element the user goes on to
                 isRelatedTargetNodeTag = isNodeTag.call(this, e.relatedTarget)
 
             // in "select-mode" when editing the tag's template to include more nodes other than the editable "span",
             // clicking those elements should not be considered a blur event
-            if( this.settings.mode == 'select' && isRelatedTargetNodeTag && e.relatedTarget.contains(e.target) ) {
+            if( this.settings.mode == 'select' && isRelatedTargetNodeTag && focusTarget.contains(e.target) ) {
                 this.dropdown.hide()
                 return
             }
@@ -1425,17 +1432,16 @@ export default {
                 originalData = tagData.__originalData, // pre-edit data
                 hasChanged   = this.editTagChangeDetected(extend(tagData, dataForChangedProp, {[_s.tagTextProp]: this.trim(textValue)})), // compared as it would be saved: spaces around the text are no change
                 isValid      = this.validateTag(dataForChangedProp), // "__tagId" is needed so validation will skip current tag when checking for dups
-                focusTarget  = e.relatedTarget,
                 // a mouse press moves the focus at once. An older one is left over from a right-click, or a drag that ended outside
                 isPressed    = e.isLate || new Date() - this.state.pressedAt < 100,
                 // the other element the user went on to, which then keeps the focus (#1677). These do not count:
                 // - this tag itself, or a part of the list: it goes away when the edit is saved. A field inside the tag stays (#1697),
                 //   unless the tag was refused: the timer that takes it back would remove the corrected tag, if it kept its element
-                // - a ×: it goes away with its tag
+                // - a ×: it goes away with its tag. Not one in a shadow root, whose click only the web component handles
                 // - the input of mix mode without a press: "Select All" selected the whole field, and the next key would replace it (#368)
                 // - `<tags>` in mix and select mode: only normal mode hands the focus on to the input, unless `focusable` is off (see "onFocusBlur")
-                focusMovedOn = focusTarget && (isAllowed(originalData) ? focusTarget != tagElm : !tagElm.contains(focusTarget)) && !this.DOM.dropdown?.contains(focusTarget)
-                    && !focusTarget.matches(_s.classNames.tagXSelector)
+                focusMovedOn = focusTarget && (isAllowed(originalData) ? focusTarget != tagElm : !isInsideTag(tagElm, focusTarget)) && !this.DOM.dropdown?.contains(focusTarget)
+                    && !e.relatedTarget.matches(_s.classNames.tagXSelector)
                     && (_s.mode == 'mix' && focusTarget == this.DOM.input ? isPressed
                         : focusTarget != this.DOM.scope || (_s.focusable && _s.mode != 'mix' && _s.mode != 'select'))
                     && focusTarget,
