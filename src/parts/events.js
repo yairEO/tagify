@@ -365,7 +365,16 @@ export default {
 
                 shouldAddTags = text && !this.state.isRemovingAll && !this.state.actions.selectOption && _s.addTagOnBlur && _s.addTagOn.includes('blur');
                 // do not add a tag if "selectOption" action was just fired (this means a tag was just added from the dropdown)
-                shouldAddTags && this.addTags(this.input.autocomplete.completed.call(this, text) || text, true, false, true)
+                if( shouldAddTags ){
+                    const addTypedText = () => this.addTags(this.input.autocomplete.completed.call(this, text) || text, true, false, true),
+                        pick = this.DOM.input.pendingPick
+
+                    // a suggestion was chosen for this text, and the "suggestionClick" hook has yet to agree (see "askSuggestionClick") (#1762)
+                    if( pick && this.trim(pick.text) === text )
+                        pick.addTypedText = addTypedText
+                    else
+                        addTypedText()
+                }
             }
 
             // when clicking a tag, do not consider this is a "blur" event
