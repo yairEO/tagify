@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: A refused tag that becomes valid keeps its data
-With `keepInvalidTags`, a refused tag that becomes valid SHALL keep all its data: its `value`, its text, its `class` and `title`, and every other property, in `tagify.value`, in the original field and on screen. While it is refused, its marks SHALL be on its element only and SHALL not change its data. A typed edit SHALL keep every property it does not change. A refused tag that becomes valid while it is being edited SHALL get its text from before the edit. When the tag element is itself a web component, what the component changed on its own tag SHALL stay.
+With `keepInvalidTags`, a refused tag that becomes valid SHALL keep all its data: its `value`, its text, its `class` and `title`, and every other property, in `tagify.value`, in the original field and on screen. While it is refused, its marks SHALL be on its element only and SHALL not change its data. A typed edit SHALL keep every property it does not change. A refused tag that becomes valid while it is being edited SHALL get its text from before the edit. When the tag element is itself a web component, what the component changed on its own tag SHALL stay, unless the template gives an allowed tag other children than a refused one, and data that the app set with `getSetTagData()` since the tag was rendered need not show on it.
 
 #### Scenario: The duplicated tag is removed (#1642)
 - **WHEN** with `tagTextProp: 'name'` and `keepInvalidTags: true`, `{ value: '1', name: 'Ann', role: 'admin', class: 'vip', title: 'The boss' }` is added to a field that holds a tag with `value` `1`, and the × of the first tag is clicked, in normal or mix mode
