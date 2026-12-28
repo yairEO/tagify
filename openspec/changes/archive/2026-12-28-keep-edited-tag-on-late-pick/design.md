@@ -10,7 +10,8 @@
 - **`state.editing` stays set meanwhile.** `addTags()` reads it to leave the caret in the edited tag.
 - **The input waits as an edited tag does**: `pendingPick` on `DOM.input`. `onFocusBlur()` leaves the typed text to it. Typing on withdraws that (`onInput()`), so text typed later is added at once, also when the hook never answers. With `clearOnSelect: false` that text is still there after the choice: it is added then, unless the focus goes back to the input.
 - **Text typed after the pick is the user's last word** when another tag is edited by then: the suggestion is dropped, as #1740 decided for text typed in an edit. Without another edit nothing changes there.
-- **The picked item is passed on when the list has changed** (`pickedData`), since an edit fills the list again. Not when it is a tag by now: a double click picks the same suggestion twice, and the second one would be refused as a duplicate.
+- **The picked item is passed on when the list has changed** (`pickedData`), since an edit fills the list again. Not when it is a tag by now, which would be refused as a duplicate.
+- **Of the same suggestion picked twice, as with a double click, the last pick counts**, as in an edit.
 - **In mix mode the mention and its caret are kept from the pick**, and put back for the insertion: typing in another tag clears `state.tag`, and `state.selection` is the caret in that tag by then. They are used only while the text node of the mention is in the field and unchanged.
 - **`prefixedTextToTag()` leaves the caret in a tag that is edited**, as `addTags()` does. So does now a call of `addTags()` by the app during an edit in mix mode.
 
@@ -39,7 +40,8 @@ A suggestion is picked for `ban` in the input, by click and by Enter. Each was r
 - Two suggestions are picked for the same text, and the hook refuses the last one before it agrees to the first: the typed text and the first suggestion are both added. So it was.
 - With `dropdown.enabled: 0`, the list of the edited tag is filtered by the text that still waits in the input. So it was with `addTagOnBlur: false`.
 - A suggestion that the hook allows and `validate` or the blacklist refuses: the typed text is gone, as with a fast hook. Before, a late hook let the blur save it. So it is with `includeSelectedTags`, when the suggestion is a tag by the time the hook answers.
-- In mix mode, a suggestion picked twice is shown a second time, as refused: older.
+- The user deletes the typed text after the pick: the suggestion is still added. So it was, unless another tag is edited: then it replaced that tag.
+- The app calls `removeAllTags()` or `destroy()` while the text waits, and the hook then refuses: the text, which these leave in the input, is added.
 - In mix mode with `createInvalidTags: false`, a refused suggestion throws: the known gap named in `tagify-internals`.
 - In mix mode, a list that the app opened without a typed mention: the suggestion is added at the last caret, and the edit of the other tag ends and is saved. When the user typed in that tag first, the suggestion is dropped.
 

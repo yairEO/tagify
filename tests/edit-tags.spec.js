@@ -1768,6 +1768,20 @@ test('#1762 text typed after a suggestion was chosen is added when the user leav
     await expect(editing(t)).toHaveText('a')
 })
 
+test('#1762 of two suggestions chosen in the input, both are added when the `suggestionClick` hook agrees to both', async ({ mount, page }) => {
+    const t = await mount(FIELD, el => new Tagify(el, {
+        whitelist: ['banana', 'bandit'],
+        dropdown: { enabled: 1, closeOnSelect: false },
+        hooks: { suggestionClick: () => new Promise(resolve => (window.answers ||= []).push(resolve)) },
+    }))
+
+    await pickInInput(t, 'click')
+    await t.suggestion('bandit').click()
+    await page.evaluate(() => window.answers.forEach(answer => answer()))
+
+    await t.expectTags('a', 'b', 'banana', 'bandit')
+})
+
 test('#1762 of two suggestions chosen in the input, the typed text waits for the last one', async ({ mount, page }) => {
     const t = await mount(FIELD, el => new Tagify(el, {
         whitelist: ['banana', 'bandit'],
@@ -1863,13 +1877,14 @@ test('#1762 in mix mode, a mention that is gone from the field when the `suggest
     await expect(t.original).toHaveValue(/zz.*"new"/)
 })
 
-for (const how of ['click', 'Enter'])
-    test(`#1762 a suggestion chosen twice with ${how} before the \`suggestionClick\` hook answers is added once`, async ({ mount, page }) => {
-        const t = await mount(FIELD, el => new Tagify(el, {
+for (const [how, duplicates] of [['click', false], ['Enter', false], ['click', true]])
+    test(`#1762 a suggestion chosen twice with ${how} before the \`suggestionClick\` hook answers is added once, with \`duplicates: ${duplicates}\``, async ({ mount, page }) => {
+        const t = await mount(FIELD, (el, duplicates) => new Tagify(el, {
             whitelist: ['banana'],
-            dropdown: { enabled: 1 },
+            duplicates,
+            dropdown: { enabled: 1, includeSelectedTags: false },
             hooks: { suggestionClick: () => new Promise(resolve => (window.answers ||= []).push(resolve)) },
-        }))
+        }), duplicates)
 
         await pickInInput(t, how)
         await (how == 'click' ? t.suggestion('banana').click() : page.keyboard.press('Enter'))
@@ -2002,6 +2017,20 @@ test('#1762 typed text that the app cleared does not come back when the `suggest
     await t.expectTags('x')
 })
 
+test('#1762 text that Tab completed after a suggestion was chosen is added when the user leaves the input', async ({ mount, page }) => {
+    const t = await mount(FIELD + '<input id="other">', lateHook)
+
+    await pickInInput(t, 'Enter')
+    await page.keyboard.press('Tab')
+    await expect(t.input).toHaveText('banana')
+    await page.locator('#other').click()
+
+    await t.expectTags('a', 'b', 'banana')
+    await page.evaluate(() => window.answer(false))
+    await t.settled(() => 0)
+    await t.expectTags('a', 'b', 'banana')
+})
+
 test('#1762 text typed later is added on blur, also when the `suggestionClick` hook never answered for the same text', async ({ mount, page }) => {
     const t = await mount(FIELD + '<input id="other">', lateHook)
 
@@ -2019,7 +2048,7 @@ test('#1762 text typed later is added on blur, also when the `suggestionClick` h
 // each row: whether duplicates are allowed, whether another tag is edited by then, and what is added once the hook agreed
 for (const [duplicates, isEditing, added] of [[false, false, 'ban'], [false, true, 'ban'], [true, true, 'banana']])
     test(`#1762 with \`duplicates: ${duplicates}\`, a suggestion that is a tag by the time the \`suggestionClick\` hook answers adds \`${added}\`${isEditing ? ', while another tag is edited' : ''}`, async ({ mount, page }) => {
-        const t = await mount(FIELD, lateHook, { duplicates })
+        const t = await mount(FIELD, lateHook, { duplicates, whitelist: ['banana', 'bxy'] })
 
         await pickInInput(t, 'Enter')
         await t.tag('a').dblclick() // takes the focus out of the input
@@ -2033,6 +2062,8 @@ for (const [duplicates, isEditing, added] of [[false, false, 'ban'], [false, tru
         await page.evaluate(() => window.answer())
 
         await expect(t.tags).toHaveText(['banana', isEditing ? 'bx' : 'b', added])
+        await t.settled(() => 0)
+        if (isEditing) expect(await t.run(tagify => tagify.state.dropdown.query)).toBe('bx')
         expect(await t.events('invalid')).toEqual([])
     })
 
