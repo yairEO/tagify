@@ -16,6 +16,8 @@ Rejected: one way for all tags. An ordinary tag would stop showing such data, fo
 
 - A refused tag whose edit is open when it becomes allowed is still replaced, since the edit ends with its element. A web component then starts anew, as after Enter.
 - Data that the app set with `getSetTagData()` since the tag was rendered is saved, but a web component does not show it when the tag becomes allowed. Before, the attributes were written again with that data. The component is expected to show its own changes.
+- The same goes for what the template prints of Tagify's state, such as the number of tags: both renderings are made at the same moment, so they agree.
+- A field that the component adds to its tag without a shadow root is still lost when the template prints something else in the tag for a refusal, such as the reason: the children are then updated as before.
 - A `title` that the component wrote on its tag after the refusal is replaced by that of the template.
 
 ## Not verified
