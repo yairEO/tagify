@@ -537,7 +537,7 @@ In mix mode, Delete SHALL delete the character after the caret, and leave the ca
 - **THEN** nothing changes, and the tag is the same element
 
 ### Requirement: Readonly tags in deleted text
-In mix mode, a readonly tag SHALL stay in the field and in `value`, at the place of the deletion, when selected text that holds it is deleted, cut or typed over, also when the field is in a shadow root (#1753). It fires no `remove`. In a shadow root, in Chromium and WebKit, the caret is then right before the tag.
+In mix mode, a readonly tag SHALL stay in the field and in `value`, at the place of the deletion, when selected text that holds it is deleted, cut or typed over, also when the field is in a shadow root (#1753). It is the same element, unless a program deleted it without a `beforeinput` event, and it fires no `remove`. The caret is then right before the tag: typing the pattern there SHALL open the list (in a shadow root, in Chromium and WebKit, it opens none anywhere in the field: #1780), Backspace SHALL delete the text before the tag, and undo SHALL NOT add the tag twice (#1760).
 
 #### Scenario: The whole field in a shadow root
 - **WHEN** a field in a shadow root holds `x [[a]] `, a readonly tag `ro` and ` z`, everything is selected, and Backspace or Delete is pressed
@@ -547,3 +547,19 @@ In mix mode, a readonly tag SHALL stay in the field and in `value`, at the place
 - **WHEN** a field in a shadow root holds `x `, a readonly tag `ro` and ` z`, the two spaces and the tag are selected, and Backspace is pressed
 - **THEN** the field is `x`, `ro` and `z`
 - **AND** after a character is typed and undo is pressed twice, `ro` is there once
+
+#### Scenario: Typing the pattern after the deletion
+- **WHEN** a field in a page holds `x `, a readonly tag `ro` and ` z`, everything is selected, Backspace or Delete is pressed, and `@k` is typed
+- **THEN** the list opens, and the field holds `@k` and then `ro`
+
+#### Scenario: Backspace again
+- **WHEN** the field holds `xy `, a readonly tag `ro` and ` z`, the two spaces and the tag are selected, and Backspace is pressed twice
+- **THEN** the field is `x`, `ro` and `z`
+
+#### Scenario: Undo of text typed over a readonly tag
+- **WHEN** everything in a field with a readonly tag `ro` is selected, `q` and `w` are typed, and undo is pressed
+- **THEN** `qw` is no longer in the field, and `ro` is there once, as the same element
+
+#### Scenario: A line made with Enter
+- **WHEN** Enter splits `ab ` and a readonly tag `ro` after `a`, the second line is selected, Backspace is pressed, and `q` is typed
+- **THEN** `q` is on the second line, before `ro`

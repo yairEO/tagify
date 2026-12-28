@@ -33,14 +33,16 @@ Then random sequences of 20 keys (typing, deleting, selecting, moving, undo, red
 
 ## Recorded, not coded
 
-- In a shadow root, in Chromium and WebKit, `@` opens no list at all, with or without a deletion: `onMixTagsInput()` reads the text before the caret from the selection of the window, which is at the host. An older bug.
-- With `duplicates: true`, a deleted readonly tag is not put back while another tag with its value is left: `onMixTagsInput()` compares values. An older bug, seen in the three engines.
+- In a shadow root, in Chromium and WebKit, `@` opens no list at all, with or without a deletion: `onMixTagsInput()` reads the text before the caret from the selection of the window, which is at the host. An older bug: #1780.
+- With `duplicates: true`, a deleted readonly tag is not put back while another tag with its value is left: `onMixTagsInput()` compares values. An older bug, seen in the three engines: #1779.
 - `@` typed over a selection that holds a tag, readonly or not, opens the list only with the next character, as before.
+- The zero-width space before a tag at the start of the field is saved at once after the deletion, not with the next key. Fields hold such spaces already.
 - Undo right after the deletion does nothing, as before: undo stops where Tagify changed the input.
 
 ## Not verified
 
 - Safari and Firefox on a real desktop. The tests ran in Playwright's builds.
+- An IME in Firefox and WebKit. Simulated in Chromium, text composed over the selection gives the same as before.
 
 ## Open Questions
 
