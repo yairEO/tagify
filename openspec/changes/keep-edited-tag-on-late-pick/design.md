@@ -1,0 +1,49 @@
+# Design
+
+## Cause
+
+`selectOption()` reads `state.editing` when the hook answers, not when the suggestion was picked. And nothing tells the blur of the input that a suggestion is on its way, so it adds the typed text.
+
+## Decisions
+
+- **`askSuggestionClick()` compares the tag that was edited at the pick with the one that is edited at the answer.** A different one is passed on as `otherEdit`: `selectOption()` then adds a new tag, and leaves the focus and the list to that edit.
+- **`state.editing` stays set meanwhile.** `addTags()` reads it to leave the caret in the edited tag.
+- **The input waits as an edited tag does**: `pendingPick` on `DOM.input`. `onFocusBlur()` leaves the typed text to it, but only the text that the suggestion was picked for: other text was typed later, and is added at once.
+- **Text typed after the pick is the user's last word** when another tag is edited by then: the suggestion is dropped, as #1740 decided for text typed in an edit. Without another edit nothing changes there.
+- **The picked item is passed on when the list has changed** (`pickedData`), since an edit fills the list again.
+- **In mix mode the mention and its caret are kept from the pick**, and put back for the insertion: typing in another tag clears `state.tag`, and `state.selection` is the caret in that tag by then. They are used only while the mention is still in front of that caret.
+- **`prefixedTextToTag()` leaves the caret in a tag that is edited**, as `addTags()` does. So does now a call of `addTags()` by the app during an edit in mix mode.
+
+Rejected: to set `state.editing` to `false` while the suggestion is added. `addTags()` then takes the caret into the input, which ends the edit. Also rejected: to drop the suggestion when a tag is edited meanwhile. The user picked it, and the hook agreed.
+
+## Situations
+
+A suggestion is picked for `ban` in the input, by click and by Enter. Each was run on the old and the new code in the three engines, with seven sets of settings: the defaults with `enabled: 1` and `enabled: 0`, `includeSelectedTags`, `addTagOnBlur: false`, `closeOnSelect: false`, `clearOnSelect: false`, and mix mode.
+
+| Before the hook answers, the user… | Before | Now |
+|---|---|---|
+| double-clicks another tag | the suggestion replaces it, and `ban` is added | the suggestion is a new tag, the edit goes on |
+| … and types in it | the suggestion is lost, `ban` is added | same as above |
+| … and saves it with Enter | the suggestion is lost, `ban` is added | the suggestion is a new tag |
+| … after typing on in the input (`addTagOnBlur: false`) | the suggestion is lost or replaces the tag, the text stays | nothing is added, the text stays |
+| … after typing on in the input | the text is added, the suggestion replaces the tag | the text and the suggestion are added |
+| clicks another field (after Enter) | `ban` and the suggestion are added | only the suggestion is |
+| clicks another field, mix mode | the suggestion is lost | it replaces the mention |
+| types on in the input | nothing is added, the text stays | same |
+| any of these, and the hook refuses | `ban` is added when the input lost the focus | same, once the hook has answered |
+
+## Recorded, not coded
+
+- A hook that never answers leaves the typed text in the input, as it leaves an edit waiting (#1740).
+- A late answer still moves the focus to the input when the user went on to another field. Older. In mix mode it is new, since the suggestion was lost there before.
+- With `dropdown.enabled: 0`, the list of the edited tag is filtered by the text that still waits in the input. So it was with `addTagOnBlur: false`.
+- With `clearOnSelect: false` the typed text stays in the input after the choice, as with a fast hook.
+- In mix mode, a list that the app opened without a typed mention: the suggestion is added at the last caret, and the edit of the other tag ends and is saved.
+
+## Not verified
+
+- Safari and Firefox on a real desktop, and phones. The tests ran in Playwright's builds.
+
+## Open Questions
+
+None.
