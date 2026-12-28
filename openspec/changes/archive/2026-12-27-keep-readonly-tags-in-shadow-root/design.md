@@ -38,7 +38,6 @@ Text composed with an IME over a selection, simulated in Chromium: the same text
 Older bugs found on the way, not touched here:
 
 - In a page in Firefox and WebKit, the tag that was put back is left selected, so typing `@` right after the deletion opens no list: #1760.
-- With `keepInvalidTags`, a `remove` listener that moves the focus makes the readonly tag go too, in the three engines: #1761.
 
 ## Open Questions
 
