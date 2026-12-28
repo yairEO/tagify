@@ -23,6 +23,8 @@ Once `@` is found there, two lines that this never reached in a shadow root run,
 
 `getCaretRange()` limits an offset to the length of its node. In WebKit, `getComposedRanges()` can still give the place from before a script split the text, and `setStart()` threw there.
 
+`replaceTypedTag()`, which puts a late answer of the `suggestionClick` hook in the text (#1787), reads the caret of the moment with `getCaretRange()` too. In a shadow root it took the caret for one outside the field, and moved it away from where the user had typed on.
+
 ## Not fixed here
 
 Other places still read the window's selection in a shadow root: `setRangeAtStartEnd()`, and Backspace, Delete and Enter in `onKeydown()`. They are older and not on the way from `@` to the tag. Two faults were seen and opened: Enter puts its `<br>` outside the field (#1795), and in WebKit the right arrow key completes a suggestion in the middle of the text (#1796).
