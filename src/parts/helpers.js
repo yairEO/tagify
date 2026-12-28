@@ -6,6 +6,11 @@ export const logger = {
     warn(...args) { this.isEnabled() && console.warn('[Tagify]:', ...args) }
 }
 
+// a `beforeRemoveTag` hook that rejects keeps the tag. An error may also be a bug in the hook, so it is not hidden (#1563)
+export const warnOfHookError = reason => {
+    if( reason instanceof Error ) logger.warn('The "beforeRemoveTag" hook failed, so no tag is removed:', reason)
+}
+
 // console.json = console.json || function(argument){
 //     for(var arg=0; arg < arguments.length; ++arg)
 //         console.log(  JSON.stringify(arguments[arg], null, 4)  )

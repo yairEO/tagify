@@ -1393,6 +1393,293 @@ test.describe('removing tags', () => {
             await expect.poll(() => visibleField(t)).toMatch(fieldValue(expected))
         })
 
+    // an `init` with a `beforeRemoveTag` hook that notes the tags it gets, and answers at once, or when the test calls `answer()`
+    const asking = (el, { agrees, isLate, ...settings }) => new Tagify(el, {
+        mode: 'mix',
+        hooks: {
+            beforeRemoveTag: tags => new Promise((resolve, reject) => {
+                (window.askedFor ??= []).push(tags.map(({ data }) => data.value).join())
+                window.answer = agrees ? resolve : reject
+                isLate || window.answer()
+            }),
+        },
+        ...settings,
+    })
+
+    const askedFor = page => page.evaluate(() => window.askedFor ?? [])
+
+    // selects from the first character of the field's first text to the last text, without its last character
+    const selectAcross = t => t.run(({ DOM: { input } }) => {
+        const texts = [...input.childNodes].filter(node => node.nodeType == Node.TEXT_NODE)
+        getSelection().setBaseAndExtent(texts[0], 1, texts.at(-1), texts.at(-1).length - 1)
+    })
+
+    // each row: the field, the caret (without one, a selection from after "x" to before "z"), and what is left when the hook agrees
+    for (const [what, field, caret, key, asked, left] of [
+        ['Delete right before a tag', 'x [[a]] z', { text: 'x ' }, 'Delete', 'a', 'x  z'],
+        ['Delete between two tags', '[[a]][[b]] z', { after: 'a' }, 'Delete', 'b', `${A} z`],
+        ['Backspace at the start of the text after a tag', 'x [[a]] z', { text: ' z', offset: 0 }, 'Backspace', 'a', 'x  z'],
+        ['Delete on a selection', 'x [[a]] y [[b]] z', null, 'Delete', 'a,b', 'xz'],
+        ['a cut selection', 'x [[a]] y [[b]] z', null, 'ControlOrMeta+x', 'a,b', 'xz'],
+        ['Delete on a selection with a readonly tag', `x ${RO} y [[b]] z`, null, 'Delete', 'b', `x${RO}z`],
+    ])
+        for (const agrees of [true, false])
+            test(`#1766 ${what} asks \`beforeRemoveTag\`, and ${agrees ? 'deletes when it resolves' : 'changes nothing when it rejects'}`, async ({ mount, page }) => {
+                const t = await mount(`<textarea>${field}</textarea>`, asking, { agrees })
+                const before = await t.original.inputValue()
+
+                await t.input.focus()
+                await (caret ? t.caret(caret) : selectAcross(t))
+                await page.keyboard.press(key)
+
+                expect((await t.events('remove')).map(({ data }) => data.value).join()).toBe(agrees ? asked : '')
+                expect(await askedFor(page)).toEqual([asked])
+                if (agrees) await expect.poll(() => visibleField(t)).toMatch(fieldValue(left))
+                else await expect(t.original).toHaveValue(before)
+            })
+
+    test('#1766 in a shadow root, Delete right before a tag asks `beforeRemoveTag`', async ({ mount, page }) => {
+        const t = await mount('<div id="host"></div><textarea>x [[a]] z</textarea>', mixInShadowRoot)
+
+        await t.run(tagify => { tagify.settings.hooks.beforeRemoveTag = () => { window.askedFor = ['a']; return Promise.reject() } })
+        await t.input.focus()
+        await t.run(({ DOM: { input } }) => { getSelection().setBaseAndExtent(input, 1, input, 1) }) // see #1690 above
+        await page.keyboard.press('Delete')
+
+        await t.expectTags('a')
+        expect(await askedFor(page)).toEqual(['a'])
+    })
+
+    test('#1766 text typed before `beforeRemoveTag` resolves stays, and the tag goes', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[a]] z</textarea>', asking, { agrees: true, isLate: true })
+
+        await t.input.focus()
+        await t.caret({ text: 'x ' })
+        await page.keyboard.press('Delete')
+        await page.keyboard.type('q')
+        await page.evaluate(() => window.answer())
+        await page.keyboard.type('w') // the caret is still after the "q"
+
+        await expect(t.original).toHaveValue(fieldValue('x qw z'))
+        expect(await t.events('remove')).toHaveLength(1)
+    })
+
+    test('#1766 a caret that moved before `beforeRemoveTag` resolves stays where it is', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[a]] z [[b]] w</textarea>', asking, { agrees: true, isLate: true })
+
+        await t.caret({ text: 'x ' })
+        await page.keyboard.press('Delete')
+        await t.caret({ text: ' w' }) // not in the text next to the tag: WebKit loses that caret when Tagify joins the texts
+        await page.evaluate(() => window.answer())
+        await page.keyboard.type('q')
+
+        await expect(t.original).toHaveValue(fieldValue(`x  z ${B} wq`))
+    })
+
+    test('#1766 when `beforeRemoveTag` resolves after a button took the focus, the selection is deleted, "change" fires, and the focus and a readonly tag stay', async ({ mount, page }) => {
+        const t = await mount(`<textarea>x [[a]] y ${RO} w [[b]] z</textarea><button id="next">next</button>`, asking, { agrees: true, isLate: true })
+
+        await t.input.focus()
+        await selectAcross(t)
+        await page.keyboard.press('Delete')
+        await page.locator('#next').focus()
+        await t.forgetEvents()
+        await page.evaluate(() => window.answer())
+
+        await expect(t.original).toHaveValue(fieldValue(`x${RO}z`))
+        await expect(t.tag('ro')).toHaveCount(1) // with its text
+        await expect(page.locator('#next')).toBeFocused()
+        expect(await t.events('remove')).toHaveLength(2)
+        expect(await t.events('change')).toHaveLength(1)
+    })
+
+    // each row: what happens to the tag while the hook has not answered
+    for (const [what, act] of [
+        ['replaced by another', t => t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[0], { value: 'c' }) })],
+        ['edited without a change', t => t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[0]) })],
+        ['being edited', async t => { await t.tag('a').dblclick(); await t.page.keyboard.type('c') }],
+    ])
+        test(`#1766 a tag that is ${what} when \`beforeRemoveTag\` resolves is removed too, and Backspace works on`, async ({ mount, page }) => {
+            const t = await mount('<textarea>x [[a]] z</textarea>', asking, { agrees: true, isLate: true })
+
+            await t.caret({ text: 'x ' })
+            await page.keyboard.press('Delete')
+            await act(t)
+            await page.evaluate(() => window.answer())
+
+            await t.expectTags()
+            await expect(t.original).toHaveValue(fieldValue('x  z'))
+            expect(await t.run(tagify => !!tagify.state.editing)).toBe(false)
+        })
+
+    // each row: the `backspace` setting, how often the hook is asked, and what is left after it agrees
+    for (const [backspace, asked, left] of [[true, ['a'], []], ['edit', [], ['a']], [false, [], ['a']]])
+        test(`#1766 with a late \`beforeKeyDown\` hook, Backspace right after a tag does what \`backspace: ${backspace}\` says`, async ({ mount, page }) => {
+            const t = await mount('<textarea>x [[a]] z</textarea>', asking, { agrees: true, backspace })
+
+            await t.run(tagify => { tagify.settings.hooks.beforeKeyDown = () => new Promise(resolve => { window.answerKey = resolve }) })
+            await t.caret({ after: 'a' })
+            await page.keyboard.press('Backspace')
+            await t.settled(() => {})
+            await t.expectTags('a')
+            await page.evaluate(() => window.answerKey())
+
+            await t.expectTags(...left)
+            expect(await askedFor(page)).toEqual(asked)
+            await expect.poll(() => t.run(tagify => !!tagify.state.editing)).toBe(backspace == 'edit')
+        })
+
+    // each row: whether the `beforeKeyDown` hook answers after the browser announced the deletion
+    for (const isLate of [false, true])
+        test(`#1766 after a refused Backspace${isLate ? ' with a late `beforeKeyDown` hook' : ''}, a deletion without a key asks \`beforeRemoveTag\` again`, async ({ mount, page, browserName }) => {
+            test.skip(browserName != 'chromium', 'only Chromium makes an event with target ranges')
+
+            const t = await mount('<textarea>x [[a]] z</textarea>', asking, { agrees: false })
+
+            if (isLate) await t.run(tagify => { tagify.settings.hooks.beforeKeyDown = () => new Promise((_, reject) => { window.refuseKey = reject }) })
+            await t.caret({ after: 'a' })
+            await page.keyboard.press('Backspace')
+            if (isLate) await page.evaluate(() => window.refuseKey())
+            // as from a menu, or dictation: only the event shows it here
+            await t.run(({ DOM: { input } }) => {
+                const range = new StaticRange({ startContainer: input, startOffset: 1, endContainer: input, endOffset: 2 })
+                input.dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', cancelable: true, targetRanges: [range], bubbles: true }))
+            })
+
+            expect(await askedFor(page)).toEqual(isLate ? ['a'] : ['a', 'a'])
+        })
+
+    test('#1766 a late answer deletes a selected line break', async ({ mount, page }) => {
+        const t = await mount('<textarea>x\ny [[a]] z</textarea><button id="next">next</button>', asking, { agrees: true, isLate: true })
+
+        await t.input.focus()
+        // the loaded line break is a character of the text, one made with Enter is a <br>
+        await t.caret({ text: 'y ' })
+        await page.keyboard.press('Enter')
+        await selectAcross(t)
+        await page.keyboard.press('Delete')
+        await page.locator('#next').focus()
+        await page.evaluate(() => window.answer())
+
+        await t.expectTags()
+        await expect(t.original).toHaveValue(fieldValue('xz'))
+    })
+
+    test('#1766 a late answer deletes only the selected part of bold text', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[a]] z</textarea><button id="next">next</button>', asking, { agrees: true, isLate: true })
+
+        await t.input.focus()
+        await t.run(({ DOM: { input } }) => {
+            input.firstChild.replaceWith(Object.assign(document.createElement('b'), { textContent: 'hello world' }))
+            getSelection().setBaseAndExtent(input.firstChild.firstChild, 5, input.lastChild.nodeName == 'BR' ? input.lastChild.previousSibling : input.lastChild, 1)
+        })
+        await page.keyboard.press('Delete')
+        await page.locator('#next').focus()
+        await page.evaluate(() => window.answer())
+
+        await t.expectTags()
+        await expect(t.original).toHaveValue(fieldValue('helloz'))
+    })
+
+    test('#1766 a refused tag corrected before `beforeRemoveTag` resolves for another tag fires no "remove"', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[a]] z</textarea>', asking, { agrees: true, isLate: true, keepInvalidTags: true, blacklist: ['bad'] })
+
+        await t.caret({ text: ' z' })
+        await t.run(tagify => { tagify.addTags('bad') })
+        await expect(t.invalidTags).toHaveCount(1)
+        await t.caret({ text: 'x ' })
+        await t.forgetEvents()
+        await page.keyboard.press('Delete')
+        await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[1], { value: 'good' }) })
+        await t.caret({ text: 'x ' })
+        await page.evaluate(() => window.answer())
+
+        await t.expectTags('good')
+        expect((await t.events('remove')).map(({ data }) => data.value)).toEqual(['a'])
+    })
+
+    test('#1766 a tag removed by a script while `beforeRemoveTag` is asked about a selection with it still fires its "remove"', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[a]] y [[b]] z</textarea>', asking, { agrees: true, isLate: true })
+
+        await t.input.focus()
+        await selectAcross(t)
+        await page.keyboard.press('Delete')
+        // the tag is still hiding when the hook agrees to the deletion
+        await t.run(async tagify => {
+            const answerToDelete = window.answer
+            const removing = tagify.removeTags('a')
+            window.answer()
+            await removing
+            answerToDelete()
+        })
+
+        await t.expectTags()
+        expect((await t.events('remove')).map(({ data }) => data.value).sort()).toEqual(['a', 'b'])
+    })
+
+    test('#1766 Delete before a tag that is already hiding does not ask `beforeRemoveTag` again', async ({ mount, page }) => {
+        await page.clock.install() // the key comes in the 300 ms in which the tag hides
+
+        const t = await mount('<textarea>x [[a]] z</textarea>', asking, { agrees: true })
+
+        await t.pauseClock()
+        await t.run(tagify => { tagify.removeTags('a') })
+        await t.caret({ text: 'x ' })
+        await page.keyboard.press('Delete')
+        await t.resumeClock()
+
+        await t.expectTags()
+        expect(await askedFor(page)).toEqual(['a'])
+    })
+
+    // each row: what is typed before the hook answers. After "q" is deleted again, all is as it was
+    for (const keys of [['q'], ['q', 'Backspace']])
+        test(`#1766 a refused tag kept by \`keepInvalidTags\`, removed with Delete, asks \`beforeRemoveTag\` and fires "remove" once, with ${keys.join(' and ')} pressed meanwhile`, async ({ mount, page }) => {
+            const t = await mount('<textarea>x z</textarea>', asking, { agrees: true, isLate: true, keepInvalidTags: true, blacklist: ['bad'] })
+
+            await t.caret({ text: 'x ' })
+            await t.run(tagify => { tagify.addTags('bad') })
+            await expect(t.invalidTags).toHaveCount(1)
+            await t.caret({ text: 'x ' })
+            await t.forgetEvents()
+            await page.keyboard.press('Delete')
+            for (const key of keys) await page.keyboard.press(key)
+            await page.evaluate(() => window.answer())
+
+            await expect(t.invalidTags).toHaveCount(0)
+            expect(await askedFor(page)).toEqual(['bad'])
+            expect(await t.events('remove')).toHaveLength(1)
+        })
+
+    test('#1766 a selection deleted up to the next tag, once `beforeRemoveTag` agrees, leaves no line break', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]]w[[b]] z</textarea>', asking, { agrees: true })
+
+        await t.input.focus()
+        await t.run(({ DOM: { input } }) => getSelection().setBaseAndExtent(input, 0, [...input.childNodes].find(node => node.data == 'w'), 1))
+        await page.keyboard.press('Delete')
+
+        await t.expectTags('b')
+        await expect.poll(() => visibleField(t)).toMatch(fieldValue(`${B} z`))
+    })
+
+    // each row: a deletion that must not wait for the hook. Only its event shows it here
+    for (const [what, inputType, cancelable, settings] of [
+        ['a selection dragged to another place', 'deleteByDrag', true],
+        ['a deletion that cannot be cancelled', 'deleteContentBackward', false],
+        ['without such a hook, Delete', 'deleteContentForward', true, { hooks: {} }],
+    ])
+        test(`#1766 ${what} is left to the browser, not to \`beforeRemoveTag\``, async ({ mount, page, browserName }) => {
+            test.skip(browserName != 'chromium', 'only Chromium makes an event with target ranges')
+
+            const t = await mount('<textarea>x [[a]] z</textarea>', asking, { agrees: false, ...settings })
+
+            expect(await t.run(({ DOM: { input } }, init) => {
+                const range = new StaticRange({ startContainer: input, startOffset: 1, endContainer: input, endOffset: 2 })
+                return input.dispatchEvent(new InputEvent('beforeinput', { ...init, targetRanges: [range], bubbles: true }))
+            }, { inputType, cancelable })).toBe(true)
+            expect(await askedFor(page)).toEqual([])
+        })
+
     test('#1751 Delete on a selection that starts between two tags deletes all of it', async ({ mount, page }) => {
         const t = await mount('<textarea>[[a]][[b]] z</textarea>', el => new Tagify(el, { mode: 'mix' }))
 
@@ -2808,6 +3095,27 @@ test.describe('Chrome on Android', () => {
             expect(await page.evaluate(() => window.timesAsked)).toBe(1)
         })
 
+        test('#1766 right after a tag, Backspace asks `beforeRemoveTag` once', async ({ mount, page }) => {
+            const t = await mount('<textarea>z [[a]]x</textarea>', el => new Tagify(el, {
+                mode: 'mix',
+                hooks: { beforeRemoveTag: () => { window.timesAsked = (window.timesAsked || 0) + 1; return Promise.resolve() } },
+            }))
+
+            await t.caret({ text: 'x', offset: 0 })
+            // as `screenBackspaceInVain()`, with what Chrome says it will delete
+            const goesOn = await t.run(({ DOM: { input } }) => {
+                const range = new StaticRange({ startContainer: input, startOffset: 1, endContainer: input, endOffset: 2 })
+                const init = { inputType: 'deleteContentBackward', bubbles: true, cancelable: true }
+                const goesOn = input.dispatchEvent(new InputEvent('beforeinput', { ...init, targetRanges: [range] }))
+                goesOn && input.dispatchEvent(new InputEvent('input', init))
+                return goesOn
+            })
+
+            expect(goesOn).toBe(true) // the keyboard on the screen is brought back only after an "input" event
+            await t.expectTags()
+            expect(await page.evaluate(() => window.timesAsked)).toBe(1)
+        })
+
         test('#1692 a "remove" listener that moves the focus to another field keeps it there', async ({ mount, page }) => {
             const t = await mount('<textarea>z [[a]]x</textarea><input id="next">', el => new Tagify(el, {
                 mode: 'mix',
@@ -3408,6 +3716,19 @@ test.describe('undo and redo', () => {
 
             await t.expectTags(...before, 'b', 'c')
         })
+
+    test('#1766 a tag that Delete removed after `beforeRemoveTag` agreed comes back with undo', async ({ mount, page, browserName }) => {
+        test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
+
+        const t = await mount('<textarea>x [[a]] z</textarea>', el => new Tagify(el, { mode: 'mix', hooks: { beforeRemoveTag: async () => {} } }))
+
+        await t.caret({ text: 'x ' })
+        await page.keyboard.press('Delete')
+        await t.expectTags()
+        await page.keyboard.press(UNDO)
+
+        await t.expectTags('a')
+    })
 
     test('a tag after text, removed with Delete, comes back with undo', async ({ mount, page, browserName }) => {
         test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
