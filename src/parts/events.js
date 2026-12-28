@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 import DEFAULTS from './defaults'
 
@@ -37,20 +37,9 @@ function saveMixKey(target){
 }
 
 // in select mode the input is hidden until the value is removed (#1322), so it gets the focus once the "beforeRemoveTag" hook has
-// answered. Not when the user is by then in another field that can be seen (#1763). Another Tagify counts too: its tags and their ×
-// are in a `contenteditable="false"`, and its input has `data-can-editable`, also with `userInput: false`.
-// This Tagify's own original field, which a click on its <label> focuses, does not count.
-// shortcut: a button or a link the user went on to loses the focus: it can't be told from the button of a dialog that answers the hook
+// answered. Not when the user is by then in another field (#1763)
 function focusInputOnceRemoved(removing){
-    removing?.finally(() => {
-        const focusedElm = getFocusedInside(this.DOM.scope.getRootNode().activeElement || document.activeElement),
-              otherField = focusedElm.closest('input:not([type=button], [type=submit]), textarea, select, iframe, [contenteditable], [data-can-editable]')
-
-        // a browser without `checkVisibility()` gives the input the focus in any case. `checkVisibilityCSS` is the
-        // older name of `visibilityProperty`, which Chrome before 121 and Firefox before 122 don't know
-        if( otherField == this.DOM.originalInput || !otherField?.checkVisibility?.({ checkVisibilityCSS: true }) )
-            this.DOM.input.focus()
-    })
+    removing?.finally(() => getFocusedField.call(this) || this.DOM.input.focus())
 }
 
 // notes the tags kept by `keepInvalidTags` before the browser edits the input: they are not in the value, so
@@ -1130,6 +1119,10 @@ export default {
                             prefix : match[0],
                             value  : rangeText.slice(match.index + match[0].length),
                         }
+                        // the place of its prefix (see "askSuggestionClick"). Not in `state.tag`, which the "input" event passes on
+                        this.state.tagStart = range.cloneRange()
+                        this.state.tagStart.setStart(selection.focusNode, match.index + match[0].length)
+                        this.state.tagStart.collapse(true)
                         this.state.tag.baseOffset = selection.baseOffset - this.state.tag.value.length
 
                         // without the setting "delimiters" is null, and match(null) would look for the word "null"

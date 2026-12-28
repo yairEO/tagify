@@ -259,6 +259,30 @@ export function isAround(elm, node){
     return !!node
 }
 
+/**
+ * the form field, <iframe> (some editors are one) or `contenteditable` that has the focus and can be seen (#1763). Another Tagify counts
+ * too: its tags and their × are in a `contenteditable="false"`, and its input has `data-can-editable`, also with `userInput: false`.
+ * This Tagify's own original field, which a click on its <label> focuses, does not count.
+ * shortcut: nor does a button or a link: it can't be told from the button of a dialog that answers a hook
+ * @this {Tagify}
+ * @returns {HTMLElement|undefined}
+ */
+export function getFocusedField(){
+    const focusedElm = getFocusedInside(this.DOM.scope.getRootNode().activeElement || document.activeElement),
+        field = focusedElm?.closest('input:not([type=button], [type=submit]), textarea, select, iframe, [contenteditable], [data-can-editable]')
+
+    // `undefined` in a browser without `checkVisibility()`. `checkVisibilityCSS` is the older name of `visibilityProperty`, which
+    // Chrome before 121 and Firefox before 122 don't know
+    if( field && field != this.DOM.originalInput && field.checkVisibility?.({ checkVisibilityCSS: true }) )
+        return field
+}
+
+// whether the user went on to a field outside Tagify, which keeps the focus and the caret (#1784). An editor around Tagify is none
+export function isInFieldElsewhere(){
+    const field = getFocusedField.call(this)
+    return !!field && !isAround(this.DOM.scope, field) && !isAround(field, this.DOM.scope) && !isAround(this.DOM.dropdown, field)
+}
+
 // a number field changes its number with the arrow keys, a text moves its caret. A button has no use for them
 export function usesArrowKeys(elm){
     return elm.matches('input, textarea, select') || elm.isContentEditable

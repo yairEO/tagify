@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, applyDifference, isAllowed, isAround, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger, warnOfHookError } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, applyDifference, isAllowed, isAround, isInFieldElsewhere, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger, warnOfHookError } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -949,6 +949,16 @@ Tagify.prototype = {
         return this
     },
 
+    // runs `onInputDOMChange()` now on what changed in the input. The observer would do it only after the running script
+    handleInputChanges(){
+        let changes
+
+        // a field created readonly or disabled has no observer. Outside mix mode it reports nothing, and no <br> belongs there.
+        // A loop, because what is unwrapped from a <div> is reported as new changes
+        while( (changes = this.listeners.inputMutationObserver?.takeRecords())?.length )
+            this.events.callbacks.onInputDOMChange.call(this, changes)
+    },
+
     /**
      * puts the caret after nodes that were just inserted in the mix-mode input, and saves it. First it lets `onInputDOMChange()`
      * add what belongs around a tag (a zero-width space, the last <br>), which the observer would do only after this call: then
@@ -958,12 +968,8 @@ Tagify.prototype = {
      */
     placeCaretAfterInsert( nodes ){
         const inserted = nodes.flatMap(node => [...node.childNodes, node]) // `onInputDOMChange()` unwraps a <div> around a tag
-        let changes
 
-        // a field created readonly or disabled has no observer. Outside mix mode it reports nothing, and no <br> belongs there.
-        // A loop, because what is unwrapped from a <div> is reported as new changes
-        while( (changes = this.listeners.inputMutationObserver?.takeRecords())?.length )
-            this.events.callbacks.onInputDOMChange.call(this, changes)
+        this.handleInputChanges()
 
         // the <div> was saved as a line break, which went with it
         if( nodes.some(node => node.nodeType == 1 && !this.DOM.input.contains(node)) )
@@ -2085,7 +2091,8 @@ Tagify.prototype = {
         var _s = this.settings,
             tagElm,
             newTag,
-            createdFromDelimiters = this.state.tag?.delimiters;
+            // the last two: the user went on before a slow "suggestionClick" hook answered (#1787)
+            {delimiters: createdFromDelimiters, isSpaceTyped, keepsCaret} = this.state.tag || {};
 
         // while a tag is being typed its prefix is the typed one. Otherwise ("addTags" called from outside) it is the given
         // one, or the first pattern character when none was given
@@ -2106,12 +2113,13 @@ Tagify.prototype = {
         setTimeout(()=> tagElm.classList.add(this.settings.classNames.tagNoAnimation), 300)
 
         if( !createdFromDelimiters ) {
-            var elm = this.insertAfterTag(tagElm) || tagElm;
+            // not a second space. Anything else that the app chose is added
+            var elm = !(isSpaceTyped && !String(_s.mixMode.insertAfterTag).trim()) && this.insertAfterTag(tagElm) || tagElm;
             // a timeout is needed when selecting a tag from the suggestions via mouse.
             // Without it, it seems the caret is placed right after the tag and not after the
             // node which was inserted after the tag (whitespace by default)
-            // The caret stays in a tag that is being edited (#1762)
-            this.state.editing || setTimeout(placeCaretAfterNode, 0, elm);
+            // The caret stays in a tag that is being edited (#1762), and in another field (#1784)
+            this.state.editing || keepsCaret || setTimeout(() => isInFieldElsewhere.call(this) || placeCaretAfterNode(elm));
         }
         // WebKit leaves the caret before the tag
         else if( tagElm.nextSibling )
