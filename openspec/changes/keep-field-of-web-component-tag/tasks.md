@@ -1,0 +1,9 @@
+# Tasks
+
+Planned and applied in one session, so no applier was used.
+
+- [x] 1. Add the tests "#1771 …" to `tests/edit-tags.spec.js`, and take out each condition of the fix in turn. (A test went red for each, for the reason it names. Six of the 20 tests also pass without the fix: they guard what already worked against faults that earlier versions of the fix had, or that an alternative would have.)
+- [x] 2. Fix the end of the edit, and correct `tagify-internals`.
+- [x] 3. Review with `/code-review`, `tagify-review` and `ponytail-review`, and work in what they find. (Round 1, on 358d181: all three found that the field lost what was typed in it while a refused edit was open. Also found: an attribute the component had removed came back, its class or an element it had added could go, and a customized built-in element was left out. All fixed with `applyDifference()`, with tests. Round 2, on ccc4cc4: a class that the component had removed came back; an edit that changed nothing threw an error when the component makes its text element itself; the first click on a × in the shadow root was lost, in select mode anew; a changed attribute was written twice. All fixed, the first three with tests. One older bug, opened as #1785. Round 3, on e0bdfaf: an error at the end of the edit of a new tag, when the web component makes its text element only while there is no text. Fixed, with a test. A test was added for a template without a `title`. One older bug, opened as #1786, and rare cases, which are in design.md. Round 4, `tagify-review` and `ponytail-review` on f589b63: nothing to fix. `/code-review` last ran on e0bdfaf; after it only the `?.` in `swapTagElm()` was added to the code.)
+- [x] 4. Run all tests in the three engines and against the build, on CI, and the new tests 40 times in each engine. (2,400 of 2,400 passed; the counts of CI are in the pull request.)
+- [x] 5. Open the pull request into `next`, read its CI run, and archive this change in it.
