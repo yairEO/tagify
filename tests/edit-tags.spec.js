@@ -1986,6 +1986,22 @@ test('#1762 the typed text is added when the `suggestionClick` hook refuses two 
     await t.expectTags('a', 'b', 'ban')
 })
 
+test('#1762 typed text that the app cleared does not come back when the `suggestionClick` hook refuses', async ({ mount, page }) => {
+    const t = await mount('<input><input id="other">', lateHook, { dropdown: { enabled: 0 } })
+
+    await pickInInput(t, 'Enter')
+    await page.locator('#other').click()
+    await t.run(tagify => { tagify.addTags('x', true) }) // `true` clears the input
+    await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
+    await expect(t.input).toHaveText('')
+    await t.input.click()
+    await choose(t, 'banana', 'click')
+    await page.evaluate(() => window.answer(false))
+    await t.settled(() => 0)
+
+    await t.expectTags('x')
+})
+
 test('#1762 text typed later is added on blur, also when the `suggestionClick` hook never answered for the same text', async ({ mount, page }) => {
     const t = await mount(FIELD + '<input id="other">', lateHook)
 
