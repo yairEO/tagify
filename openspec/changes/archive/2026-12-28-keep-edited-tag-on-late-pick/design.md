@@ -43,6 +43,8 @@ A suggestion is picked for `ban` in the input, by click and by Enter. Each was r
 - With `duplicates: true`, text that Tab completed to the picked suggestion is added on blur, and the suggestion after it. So it was.
 - A suggestion is picked twice, and the hook refuses the second click but never answers the first: the typed text stays in the input.
 - With `duplicates: true` and `closeOnSelect: false`, a suggestion picked again after a different one is added twice.
+- In mix mode, suggestions are picked for two mentions before the hook answers: the first mention stays as text. Older, opened as #1787.
+- With `duplicates: true`, a suggestion picked before and after Tab completed its text is added twice.
 - The user deletes the typed text after the pick: the suggestion is still added. So it was, unless another tag is edited: then it replaced that tag.
 - The app calls `removeAllTags()` or `destroy()` while the text waits, and the hook then refuses: the text, which these leave in the input, is added.
 - In mix mode with `createInvalidTags: false`, a refused suggestion throws: the known gap named in `tagify-internals`.

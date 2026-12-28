@@ -2073,7 +2073,8 @@ test('#1762 only the suggestion is added when it was chosen twice, the user left
     await t.expectTags('a', 'b', 'banana')
 })
 
-test('#1762 in mix mode, the same suggestion chosen for two mentions before the `suggestionClick` hook answers is added for both', async ({ mount, page }) => {
+// today the first mention also stays as text (#1787): this is only about the number of tags
+test('#1762 in mix mode, the same suggestion chosen for two mentions before the `suggestionClick` hook answers makes two tags', async ({ mount, page }) => {
     const t = await mount('<textarea>hi </textarea>', el => new Tagify(el, {
         mode: 'mix',
         duplicates: true,
@@ -2082,10 +2083,18 @@ test('#1762 in mix mode, the same suggestion chosen for two mentions before the 
         hooks: { suggestionClick: () => new Promise(resolve => (window.answers ||= []).push(resolve)) },
     }))
 
-    await pickInInput(t, 'click', 'mix')
     await t.caret('end')
-    await page.keyboard.type(' and ')
-    await pickInInput(t, 'click', 'mix')
+    // two texts: in Firefox and WebKit a mention whose list was closed can keep the list closed for one that starts with the same letter
+    for (const text of ['ban', 'ana']) {
+        await page.keyboard.type(' and @')
+        await t.settled(() => 0) // the list of the mention before closes from a timer, and in Firefox and WebKit that could close this one
+        await page.keyboard.type(text)
+        await expect.poll(() => t.run(tagify => tagify.state.dropdown.query)).toBe(text)
+        await t.settled(() => 0) // the list is shown again from a timer after each key
+        await page.keyboard.press('ArrowDown') // the first item is the typed text
+        await page.keyboard.press('Enter')
+        await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
+    }
     await expect.poll(() => page.evaluate(() => window.answers.length)).toBe(2)
     await page.evaluate(() => window.answers[1]())
     await expect(t.tags).toHaveCount(1)
