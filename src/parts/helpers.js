@@ -486,6 +486,8 @@ function updateChildren(elm, source){
     rest.forEach(node => node.remove())
 }
 
+export const isWebComponent = elm => !!elm.shadowRoot || elm.nodeName.includes('-')
+
 /**
  * Changes in an element only what differs between two others, so that what it changed on itself stays
  * @param {HTMLElement} elm

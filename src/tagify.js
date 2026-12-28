@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, updateAttributes, applyDifference, isAllowed, isAround, isInFieldElsewhere, getCaretRange, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger, warnOfHookError, isSameData } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, updateAttributes, applyDifference, isWebComponent, isAllowed, isAround, isInFieldElsewhere, getCaretRange, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger, warnOfHookError, isSameData } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -827,7 +827,7 @@ Tagify.prototype = {
 
             // A web component may change its own tag: write `role` to it, or a `quantity` that it shows in its field. It would not do that
             // again, so only what the edit itself changed is taken back here (#1771)
-            if( tagElm.shadowRoot || tagElm.nodeName.includes('-') ){
+            if( isWebComponent(tagElm) ){
                 const {tagEditing, tagInvalid} = this.settings.classNames,
                       title = __originalHTML.getAttribute('title')
 
@@ -2340,6 +2340,8 @@ Tagify.prototype = {
 
             // if the tag has become valid
             if( isValid ){
+                const refusedData = tagData
+
                 tagData = {...omit(tagData, this.dataProps), __isValid: true}
 
                 const validTagElm = !isEdited && this.createTagElem(tagData)
@@ -2349,7 +2351,17 @@ Tagify.prototype = {
                     return this.replaceTag(tagElm, tagData)
 
                 // the same element stays, or it would lose the focus (#1715), and a click on its × that has just begun (#1716)
-                updateElement(tagElm, validTagElm)
+                if( isWebComponent(tagElm) ){
+                    // what it changed on its own tag stays, see "swapTagElm": only the marks of the refusal go, which the template may leave out
+                    const refusedTagElm = this.renderTag({...refusedData})
+
+                    refusedTagElm.classList.add(_s.classNames.tagNotAllowed)
+                    refusedTagElm.title = tagElm.title
+                    applyDifference(tagElm, refusedTagElm, validTagElm)
+                }
+                else
+                    updateElement(tagElm, validTagElm)
+
                 getSetTagData(tagElm, tagData, true)
                 return this.updateValueByDOMTags()
             }

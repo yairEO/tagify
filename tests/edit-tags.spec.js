@@ -3644,6 +3644,80 @@ test.describe('#1771 the field of a tag that is itself a web component, clicked 
         await expect(editing(t)).toHaveCount(0)
     })
 
+    // each row: the settings, the original value, and what makes the refused `b` allowed. Its component has the text of its field, a class and a `role` on its tag
+    for (const [what, settings, value, allow] of [
+        ['', {}, 'a,b', t => t.run(tagify => { tagify.removeTags(tagify.getTagElms()[0]) })],
+        [', in mix mode', { mode: 'mix' }, 'hi [[{"value":"a"}]] and [[{"value":"b"}]] yo', t => t.run(tagify => { tagify.removeTags(tagify.getTagElms()[0]) })],
+        [' by an edit of the other tag', {}, 'a,b', async t => { await t.tags.first().locator(sel.tagText).dblclick(); await t.page.keyboard.press('End'); await t.page.keyboard.type('c\n') }],
+    ])
+        test(`#1785 keeps its text, and the focus, when the refused tag becomes allowed${what}`, async ({ mount, page }) => {
+            const t = await mountComponentTags(mount, { keepInvalidTags: true, editTags: { keepInvalid: false }, ...settings }, value)
+            const refused = t.tags.last()
+
+            await refused.locator(sel.tagText).dblclick()
+            await page.keyboard.press('End')
+            await page.keyboard.press('Backspace')
+            await page.keyboard.type('a\n')
+            await expect(refused).toHaveClass(/tagify--notAllowed/)
+            await refused.evaluate(tag => {
+                tag.classList.replace('loading', 'ready')
+                tag.setAttribute('role', 'group')
+            })
+            await refused.locator('.qty').click()
+            await page.keyboard.press('End')
+            await page.keyboard.type('7')
+
+            await allow(t)
+
+            await expect(refused).not.toHaveClass(/tagify--notAllowed/)
+            await expect(refused).not.toHaveClass(/loading/)
+            await expect(refused).toHaveClass(/ready/)
+            await expect(refused).toHaveAttribute('role', 'group')
+            await expect(refused).toHaveAttribute('title', 'a')
+            await expect(refused).not.toHaveAttribute('aria-invalid')
+            await expect(refused.locator('.qty')).toHaveValue('127')
+            if( !what.includes('edit') )
+                await expect(refused.locator('.qty')).toBeFocused()
+            expect((await t.settled(tagify => tagify.value.map(tag => tag.value))).at(-1)).toBe('a')
+        })
+
+    // each row: the `title` that the template prints on the tag, if any, and whether it prints the `class` of the data
+    for (const [title, printsClass] of [['note', true], [null, true], [null, false]])
+        test(`#1785 without a shadow root, a field that the web component adds to its tag stays when the refused tag becomes allowed, with ${title ? 'a' : 'no'} \`title\` and ${printsClass ? 'the' : 'no'} \`class\` in the template`, async ({ mount, page }) => {
+            const t = await mount('<input value="a">', (el, [title, printsClass]) => {
+                customElements.get('light-tag') || customElements.define('light-tag', class extends HTMLElement {
+                    connectedCallback(){
+                        this.querySelector('.qty') || this.insertAdjacentHTML('beforeend', '<input class="qty">')
+                    }
+                })
+
+                return new Tagify(el, { keepInvalidTags: true, templates: {
+                    tag(data, { settings: { classNames } }){
+                        return `<light-tag class="${classNames.tag} ${printsClass && data.class || ''}" contenteditable="false" ${title ? `title="${title}"` : ''}><div><span class="${classNames.tagText}">${data.value}</span></div></light-tag>`
+                    },
+                } })
+            }, [title, printsClass])
+
+            await t.run(tagify => { tagify.addTags(['a']) })
+            // Escape, after the app set data during the edit, marks the refused tag also when the template prints no `class`
+            await t.tags.last().locator(sel.tagText).dblclick()
+            await t.run(tagify => { tagify.getSetTagData(tagify.getTagElms()[1], { unit: 'kg' }) })
+            await page.keyboard.press('Escape')
+            await expect(t.tags.last()).toHaveClass(/tagify--notAllowed/)
+            await qty(t).last().click()
+            await page.keyboard.type('127')
+            // Tagify writes the reason on the tag
+            await t.run(tagify => {
+                tagify.reCheckInvalidTags()
+                tagify.removeTags(tagify.getTagElms()[0])
+            })
+
+            await t.expectTags('a')
+            await expect(t.tags).not.toHaveClass(/tagify--notAllowed/)
+            await expect(qty(t)).toHaveValue('127')
+            expect(await t.tags.getAttribute('title')).toBe(title)
+        })
+
     // each: the `title` that the template prints on the tag, if any
     for (const title of ['note', null])
         test(`without a shadow root, a field that the web component adds to its tag keeps its text and gets the focus, with ${title ? 'a' : 'no'} \`title\` in the template`, async ({ mount, page }) => {
