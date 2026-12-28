@@ -10,6 +10,8 @@ A focused web component outside Tagify counts as another field, unless it is aro
 
 A component around Tagify does not count: a box in it, such as a `<dialog>` in its closed shadow root, gets the focus when the focused element is gone, and ArrowDown there opens the list (#1649). `isAround()` goes up through shadow roots and slots, which `contains()` does not see: Tagify may be in a shadow root of its own, or in the `<slot>` of a panel that a dialog component is built from. The second review found the slot missing.
 
+`isAround()` replaces `isInsideTag()` of #1771, which came with #1783 while this was open: that one looked only into the shadow root of the tag itself, and `isAround()` answers the same there.
+
 Rejected:
 
 - "A web component without a `tabindex` can't have the focus itself, so a field in it has", the first version. The review found it wrong: a scrolling component can have the focus, and so can a box in the closed shadow root of a dialog component around Tagify. ArrowDown no longer opened the list there.
