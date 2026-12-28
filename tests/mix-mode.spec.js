@@ -1311,6 +1311,195 @@ test.describe('removing tags', () => {
             await expect(t.original).toHaveValue(expected)
         })
 
+    // the field without the zero-width spaces, which Tagify keeps where the caret needs them
+    const visibleField = async t => (await t.original.inputValue()).replaceAll('\u200B', '')
+    const [A, B] = ['[[{"value":"a"}]]', '[[{"value":"b"}]]']
+
+    // each row: the caret, which has only a zero-width space between it and the tag, and what is left after Delete
+    for (const [what, field, caret, expected, removed, key = 'Delete'] of [
+        ['between two tags removes the second', '[[a]][[b]] z', { after: 'a' }, `${A} z`, 'b'],
+        ['at the start of the field removes a first tag', '[[a]] z', 'start', ' z', 'a'],
+        ['with Control at the start of the field removes a first tag', '[[a]] z', 'start', ' z', 'a', 'Control+Delete'],
+        ['before the zero-width space, in its text, removes the tag', '[[a]] z', { text: '\u200B', offset: 0 }, ' z', 'a'],
+    ])
+        test(`#1751 Delete ${what}, and fires "remove" once`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${field}</textarea>`, el => new Tagify(el, { mode: 'mix' }))
+
+            await t.caret(caret)
+            await page.keyboard.press(key)
+
+            expect((await t.events('remove')).map(({ data }) => data.value)).toEqual([removed])
+            await expect.poll(() => visibleField(t)).toMatch(fieldValue(expected))
+        })
+
+    test('#1751 Delete on a selection that starts between two tags deletes all of it', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]][[b]] z</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret({ after: 'a' })
+        await t.run(({ DOM: { input } }) => getSelection().extend(input, input.childNodes.length - 1))
+        await page.keyboard.press('Delete')
+
+        await expect.poll(() => visibleField(t)).toMatch(fieldValue(A))
+        await t.expectTags('a')
+    })
+
+    // each row: the keys that delete the last text before the tag "b"
+    for (const [what, field, caret, keys, expected] of [
+        ['Delete, between two tags,', '[[a]]w[[b]]', { after: 'a' }, ['Delete'], A + B],
+        ['Backspace, between two tags,', '[[a]]w[[b]]', { text: 'w' }, ['Backspace'], A + B],
+        ['Backspace on selected text, between two tags,', '[[a]]w[[b]]', { text: 'w' }, ['Shift+ArrowLeft', 'Backspace'], A + B],
+        ['Backspace, at the start of the field,', 'w[[b]]', { text: 'w' }, ['Backspace'], B],
+        ['Backspace, at the start of a line,', 'x\nw[[b]]', { text: 'w' }, ['Backspace'], `x\n${B}`],
+    ])
+        test(`#1751 ${what} adds no line break when it deletes the last text before a tag`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${field}</textarea>`, el => new Tagify(el, { mode: 'mix' }))
+
+            await t.caret(caret)
+            for (const key of keys) await page.keyboard.press(key)
+
+            expect(await t.events('remove')).toEqual([])
+            await expect.poll(() => visibleField(t)).toMatch(fieldValue(expected))
+        })
+
+    test('#1751 deleting a character before a tag adds no zero-width space while other text is left there', async ({ mount, page }) => {
+        const t = await mount('<textarea>x yw[[b]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret({ text: 'w' })
+        await page.keyboard.press('Backspace')
+
+        await expect(t.original).toHaveValue(fieldValue(`x y${B}`))
+    })
+
+    test('#1751 the last text deleted between two tags comes back with undo, and redo adds no line break', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]]w[[b]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret({ text: 'w' })
+        await page.keyboard.press('Backspace')
+        await expect.poll(() => visibleField(t)).toMatch(fieldValue(A + B))
+        await page.keyboard.press(UNDO)
+        await expect.poll(() => visibleField(t)).toMatch(fieldValue(`${A}w${B}`))
+        await page.keyboard.press(REDO[0].key)
+        await expect.poll(() => visibleField(t)).toMatch(fieldValue(A + B))
+    })
+
+    test('#1751 with a `beforeKeyDown` hook that answers later, Delete before the last character between two tags leaves the next tag', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]]w[[b]]</textarea>', el => new Tagify(el, {
+            mode: 'mix',
+            hooks: { beforeKeyDown: () => new Promise(resolve => { window.answer = resolve }) },
+        }))
+
+        await t.caret({ after: 'a' })
+        await page.keyboard.press('Delete')
+        await expect.poll(() => visibleField(t)).toMatch(fieldValue(A + B))
+        await page.evaluate(() => window.answer())
+
+        await t.expectTags('a', 'b')
+    })
+
+    // each row: a tag that Delete must leave
+    for (const [what, second, settings] of [
+        ['with `backspace: false`', '[[b]]', { backspace: false }],
+        ['before a readonly tag', '[[{"value":"b","readonly":true}]]', {}],
+    ])
+        test(`#1751 with a \`beforeKeyDown\` hook that answers later, Delete between two tags ${what} leaves the tag`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>[[a]]${second}</textarea>`, (el, settings) => new Tagify(el, {
+                mode: 'mix', ...settings,
+                hooks: { beforeKeyDown: () => new Promise(resolve => { window.answer = resolve }) },
+            }), settings)
+
+            await t.run(tagify => { tagify.second = tagify.getTagElms()[1] })
+            await t.caret({ after: 'a' })
+            await page.keyboard.press('Delete')
+            await page.evaluate(() => window.answer())
+
+            await t.expectTags('a', 'b')
+            expect(await t.run(tagify => tagify.second.isConnected)).toBe(true) // it was not replaced by a new element
+        })
+
+    test('#1751 Delete on a focused tag removes that tag, not the one after the caret', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]][[b]] x [[c]]</textarea>', el => new Tagify(el, { mode: 'mix', a11y: { focusableTags: true } }))
+
+        await t.caret({ after: 'a' })
+        await t.run(tagify => tagify.getTagElms()[2].focus())
+        await page.keyboard.press('Delete')
+
+        await t.expectTags('a', 'b')
+    })
+
+    test('#1751 Delete before a tag that is still hiding fires its "remove"', async ({ mount, page }) => {
+        // the tag is hidden for 300 ms before it leaves the input: the clock keeps the key inside that time
+        await page.clock.install()
+
+        const t = await mount('<textarea>[[a]][[b]] z</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.pauseClock()
+        await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[1]) })
+        await t.caret({ after: 'a' })
+        await page.keyboard.press('Delete')
+        await t.resumeClock()
+
+        await t.expectTags('a')
+        expect(await t.events('remove')).toHaveLength(1)
+    })
+
+    test('#1751 text typed on after Delete removed a tag has no zero-width space in it', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]][[b]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret({ after: 'a' })
+        await page.keyboard.type('foo')
+        await page.keyboard.press('Delete')
+        await page.keyboard.type('bar')
+
+        await expect(t.original).toHaveValue(containing(`${A}foobar`))
+    })
+
+    for (const type of ['keydown', 'beforeinput'])
+        test(`#1751 Delete between two tags, whose "${type}" the page cancels, changes nothing and leaves the caret in its place`, async ({ mount, page }) => {
+            const t = await mount('<textarea>[[a]][[b]]</textarea>', (el, type) => {
+                document.addEventListener(type, e => (e.key == 'Delete' || e.inputType?.startsWith('delete')) && e.preventDefault(), true)
+                return new Tagify(el, { mode: 'mix' })
+            }, type)
+
+            await t.caret({ after: 'a' })
+            await page.keyboard.type('foo')
+            await page.keyboard.press('Delete')
+            await page.keyboard.type('bar')
+
+            await expect(t.original).toHaveValue(containing(`${A}foobar`))
+            await t.expectTags('a', 'b')
+        })
+
+    // each row: with a zero-width space between the typed text and the tag, and without
+    for (const field of ['[[a]][[b]]', 'x [[b]]'])
+        test(`#1751 in "${field}", a suggestion can be chosen after Delete removed the tag right after the typed text`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${field}</textarea>`, mix)
+            const before = field.includes('[[a]]') ? ['a'] : []
+
+            await t.caret(before.length ? { after: 'a' } : { before: 'b' })
+            await page.keyboard.type('@ke')
+            await listShown(t)
+            await page.keyboard.press('Delete')
+            await expect.poll(() => t.run(tagify => tagify.value.length)).toBe(before.length)
+            await page.keyboard.press('ArrowDown')
+            await page.keyboard.press('Enter')
+
+            await t.expectTags(...before, 'kenny')
+        })
+
+    test('#1752 Delete on the last text after the last tag keeps the tag in the field', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[a]]z</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret({ after: 'a' })
+        await page.keyboard.press('Delete')
+        await expect(t.original).toHaveValue(fieldValue(`x ${A}`))
+        expect(await t.run(tagify => tagify.DOM.input.lastChild.nodeName)).toBe('BR') // without it Chrome draws no caret after the tag
+        await page.keyboard.type('|')
+
+        await expect(t.original).toHaveValue(fieldValue(`x ${A}|`))
+        await t.expectTags('a')
+        expect(await t.events('remove')).toEqual([])
+    })
+
     test('Backspace right after a tag that is still hiding does not remove it a second time', async ({ mount, page }) => {
         // the tag is hidden for 300 ms before it leaves the input: the clock keeps the key inside that time
         await page.clock.install()
@@ -3111,6 +3300,66 @@ test.describe('undo and redo', () => {
     const RESTORED = 'hello [[{"value":"kenny"}]] and [[{"value":"stan","id":7}]] end'
     // a mark would fail the run whenever the defect does not show
     const UNDO_IN_WEBKIT = 'decision 52: in WebKit, about 1 run in 15, the undone tags are back in the page but not in `tagify.value`'
+
+    test('#1751 undo of the last text deleted before a tag stops at what Tagify changed before it', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]]w[[b]] </textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret('end')
+        await page.keyboard.insertText('k')
+        await t.run(tagify => tagify.injectAtCaret('!'))
+        await t.caret({ text: 'w' })
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press(UNDO)
+        await page.keyboard.press(UNDO)
+        await t.settled(() => {})
+
+        expect((await t.original.inputValue()).replaceAll('\u200B', '')).toMatch(fieldValue('[[{"value":"a"}]]w[[{"value":"b"}]] k!'))
+    })
+
+    test('#1751 the only tag of the field, removed with Delete, comes back with undo', async ({ mount, page, browserName }) => {
+        test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
+
+        const t = await mount('<textarea>[[a]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret('start')
+        await page.keyboard.press('Delete')
+        await t.expectTags()
+        await page.keyboard.press(UNDO)
+
+        await t.expectTags('a')
+    })
+
+    // each row: the caret has a zero-width space after it at the second Delete, after text and after a tag
+    for (const [what, field, caret] of [['text', 'x [[b]][[c]]', { before: 'b' }], ['a tag', '[[a]][[b]][[c]]', { after: 'a' }]])
+        test(`#1751 two tags after ${what}, removed with Delete, come back with undo`, async ({ mount, page, browserName }) => {
+            test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
+
+            const t = await mount(`<textarea>${field}</textarea>`, el => new Tagify(el, { mode: 'mix' }))
+            const before = what == 'text' ? [] : ['a']
+
+            await t.caret(caret)
+            await page.keyboard.press('Delete')
+            await t.expectTags(...before, 'c')
+            await page.keyboard.press('Delete')
+            await t.expectTags(...before)
+            await page.keyboard.press(UNDO)
+            await page.keyboard.press(UNDO)
+
+            await t.expectTags(...before, 'b', 'c')
+        })
+
+    test('a tag after text, removed with Delete, comes back with undo', async ({ mount, page, browserName }) => {
+        test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
+
+        const t = await mount('<textarea>x [[b]] z</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret({ before: 'b' })
+        await page.keyboard.press('Delete')
+        await t.expectTags()
+        await page.keyboard.press(UNDO)
+
+        await t.expectTags('b')
+    })
 
     for (const { key, noRedoIn } of REDO) {
         test(`undo brings back the text and the tags of a deleted selection with their data, and redo with ${key} removes them again and fires "remove" for each`, async ({ mount, page, browserName }) => {

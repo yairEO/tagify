@@ -501,19 +501,25 @@ export function getNodeBeforeCaret( scope ){
 }
 
 /**
- * the node right after the caret, past the zero-width spaces that mix mode puts between tags
- * @returns {Node|null|undefined} the text node of the caret itself when text follows in it
+ * the node right after a place in the DOM, past empty texts
+ * @param {String} ignore [a text of nothing but this character counts as empty too]
+ * @returns {Node|null|undefined} the given text node itself when text follows in it
  */
-export function getNodeAfterCaret( scope ){
-    let { startContainer: node, startOffset: offset } = getCaretRange(scope) || {}
-
+export function getNodeAfter( node, offset, ignore = '' ){
     if( node?.nodeType == 1 )
         node = node.childNodes[offset], offset = 0
 
-    while( node?.nodeType == 3 && !node.data.slice(offset).replaceAll(ZERO_WIDTH_CHAR, '') )
+    while( node?.nodeType == 3 && !node.data.slice(offset).replaceAll(ignore, '') )
         node = node.nextSibling, offset = 0
 
     return node
+}
+
+/** the node right after the caret, past the zero-width spaces that mix mode puts between tags */
+export function getNodeAfterCaret( scope ){
+    const { startContainer, startOffset } = getCaretRange(scope) || {}
+
+    return getNodeAfter(startContainer, startOffset, ZERO_WIDTH_CHAR)
 }
 
 /**

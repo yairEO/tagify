@@ -13,6 +13,8 @@ Kept around the tags on purpose:
 - `mixMode.insertAfterTag` (a no-break space by default) after a new tag.
 - A `MutationObserver` on the input, bound in mix mode only (`onInputDOMChange`), turns Chrome's `<div><br></div>` into `<br>` and unwraps a `<div>` around a tag, one that `injectAtCaret()` inserted included (#1732).
 
+When a deletion leaves nothing before a tag (at the start of a line, or after another tag), the browser puts a `<br>` there, which would be saved as a line break. `onMixTagsBeforeInput` puts a zero-width space before the tag first, and then it does not (#1751). `historyContent()` reads past these spaces, so undo works on beside them. When Delete has only such a space before the next tag, it selects the two and lets the browser delete them (`execCommand`), unless the tag is readonly or hiding, or `backspace` is `false`. Never delete such a space in a script: an undo step of the browser may need it as the place of a tag. A removed `<br>` says nothing about the tag before it: Firefox takes the last one away with the last text (#1752).
+
 The observer runs after the code that changed the input. A node it adds next to a caret that is already placed leaves the caret before the tag in Chromium, and after the last `<br>` in WebKit. So `appendMixTags()` and the method `injectAtCaret()` place the caret with `placeCaretAfterInsert()`, which first runs `onInputDOMChange` on the changes the observer has not seen yet (`takeRecords()`) (#1723). When that unwrapped a `<div>`, it also saves the field again.
 
 ## Loading: `parseMixTags`
@@ -33,7 +35,7 @@ Other mix-mode settings set in `applySettings`: `delimiters` is `null` unless gi
 
 `addTags` hands mix mode to `addMixTags`. With a `prefix` in the data, or a `state.tag` being typed, `prefixedTextToTag` swaps the typed `@text` for the tag (`replaceTextWithNode` splits the text node at the caret), or inserts it at the end of the text, before the trailing `<br>`, when no tag is being typed. Otherwise `appendMixTags`, like `injectAtCaret()` without a range, inserts where `getMixInsertRange()` says: the caret of the moment, which it saves first with `setStateSelection()`, or else the caret saved last (on `dropdown.show()`, on blur, after each insert; `dropdown.hide()` clears it), each only when its start is in the input and not inside a tag, since a saved `Range` stays where it was when the caret moves and the text of a tag being edited is in the input too. With neither, at the end of the text, before the trailing `<br>`. Both fire `add` once for each tag with `tag`, `index` and `data`, as in normal mode; what `injectAtCaret()` inserts fires none. A Node in `mixMode.insertAfterTag` survives the merge of the settings only because `applySettings` puts it back, and `insertAfterTag()` inserts a copy of it for each tag.
 
-`parseMixTags()` empties `value` first, unless `skipDOM`. Its `innerHTML` removes the trailing `<br>` in the same record as the rest, which `onInputDOMChange` tells from a deleted line break by `record.previousSibling`: it removes a last tag for a removed `<br>` only when that `<br>` came right after it.
+`parseMixTags()` empties `value` first, unless `skipDOM`.
 
 ## Removing
 
