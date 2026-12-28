@@ -1079,6 +1079,67 @@ test.describe('removing tags', () => {
         await t.expectTags('ro') // not twice
     })
 
+    for (const key of ['Backspace', 'Delete'])
+        test(`#1760 after ${key} on the whole field, which keeps its readonly tag, typing the pattern opens the list`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>x ${RO} z</textarea>`, el => new Tagify(el, { mode: 'mix', whitelist: ['kenny'], dropdown: { enabled: 0 } }))
+
+            await t.input.focus()
+            await page.keyboard.press('ControlOrMeta+a')
+            await page.keyboard.press(key)
+            await page.keyboard.type('@k')
+
+            await listShown(t)
+            await expect(t.original).toHaveValue(fieldValue(`@k${RO}`, { zws: true }))
+            await t.expectTags('ro')
+        })
+
+    // each row: what is done with the selected text around the readonly tag, and the text before the tag after it
+    for (const { what, keys, before } of [
+        { what: 'was deleted', keys: ['Backspace'], before: 'xy' },
+        { what: 'was typed over', keys: ['q'], before: 'xyq' },
+    ])
+        test(`#1760 when text around a readonly tag ${what}, Backspace deletes on before the tag`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>xy ${RO} z</textarea>`, el => new Tagify(el, { mode: 'mix' }))
+
+            await t.input.focus()
+            await t.run(({ DOM: { input } }) => { getSelection().setBaseAndExtent(input.childNodes[0], 2, input.childNodes[2], 1) })
+            for (const key of keys) await page.keyboard.press(key)
+            await expect(t.original).toHaveValue(fieldValue(`${before}${RO}z`))
+
+            await page.keyboard.press('Backspace')
+            await expect(t.original).toHaveValue(fieldValue(`${before.slice(0, -1)}${RO}z`))
+        })
+
+    test('#1760 typing after the deletion of a line that holds a readonly tag stays on that line', async ({ mount, page }) => {
+        const t = await mount(`<textarea>ab ${RO} z</textarea>`, el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret({ text: 'a' })
+        await page.keyboard.press('Enter')
+        await page.keyboard.press('Shift+ControlOrMeta+End')
+        await page.keyboard.press('Backspace')
+        await page.keyboard.type('q')
+
+        await expect(t.original).toHaveValue(new RegExp(`^a\\r?\\n\\u200b?q${escapeRegExp(RO)}\\n?$`))
+    })
+
+    // each row: keys after which the undo step of the browser holds the deletion of the readonly tag, and the engine that does so
+    for (const { engine, keys } of [
+        { engine: 'Firefox', keys: ['q', 'w', UNDO] },
+        { engine: 'WebKit', keys: ['ControlOrMeta+x', UNDO, 'q', 'w', UNDO] },
+    ])
+        test(`#1760 undo of ${keys.join(' ')} on a selection with a readonly tag does not add the tag twice (${engine})`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>x ${RO} z</textarea>`, el => new Tagify(el, { mode: 'mix' }))
+
+            await t.input.focus()
+            await t.run(tagify => { tagify.readonlyTag = tagify.getTagElms()[0] })
+            await page.keyboard.press('ControlOrMeta+a')
+            for (const key of keys) await page.keyboard.press(key)
+
+            await expect(t.input).not.toHaveText(/qw/) // the undo did something
+            await t.expectTags('ro')
+            expect(await t.run(tagify => tagify.readonlyTag.isConnected)).toBe(true)
+        })
+
     // where no caret is found in a shadow root, as in Safari before 17, the tag is lost
     test('#1753 in a shadow root, without `getComposedRanges()`, a deleted readonly tag does not land outside the field', async ({ mount, page }) => {
         await page.addInitScript(() => { delete Selection.prototype.getComposedRanges })
