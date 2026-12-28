@@ -537,7 +537,7 @@ In mix mode, Delete SHALL delete the character after the caret, and leave the ca
 - **THEN** nothing changes, and the tag is the same element
 
 ### Requirement: Readonly tags in deleted text
-In mix mode, a readonly tag SHALL stay in the field and in `value`, at the place of the deletion, when selected text that holds it is deleted, cut or typed over, also when the field is in a shadow root (#1753). It is the same element, unless a program deleted it without a `beforeinput` event, and it fires no `remove`. The caret is then right before the tag: typing the pattern there SHALL open the list (in a shadow root, in Chromium and WebKit, it opens none anywhere in the field: #1780), Backspace SHALL delete the text before the tag, and undo SHALL NOT add the tag twice (#1760).
+In mix mode, a readonly tag SHALL stay in the field and in `value`, at the place of the deletion, when selected text that holds it is deleted, cut or typed over, also when the field is in a shadow root (#1753). It is the same element, unless a program deleted it without a `beforeinput` event, and it fires no `remove`. This holds for each of several readonly tags with the same value, which `duplicates: true` allows (#1779). The caret is then right before the tag: typing the pattern there SHALL open the list (in a shadow root, in Chromium and WebKit, it opens none anywhere in the field: #1780), Backspace SHALL delete the text before the tag, and undo SHALL NOT add the tag twice (#1760).
 
 #### Scenario: The whole field in a shadow root
 - **WHEN** a field in a shadow root holds `x [[a]] `, a readonly tag `ro` and ` z`, everything is selected, and Backspace or Delete is pressed
@@ -563,6 +563,11 @@ In mix mode, a readonly tag SHALL stay in the field and in `value`, at the place
 #### Scenario: A line made with Enter
 - **WHEN** Enter splits `ab ` and a readonly tag `ro` after `a`, the second line is selected, Backspace is pressed, and `q` is typed
 - **THEN** `q` is on the second line, before `ro`
+
+#### Scenario: One of two equal readonly tags
+- **WHEN** a field with `duplicates: true` holds `x `, a readonly tag `ro`, ` y `, another readonly tag `ro` and ` z`, the space before the second tag is selected together with that tag, and Backspace is pressed
+- **THEN** the field holds `x `, `ro`, ` y`, `ro` and ` z`, and no `remove` fires
+- **AND** the same happens when the field was loaded from `x [[ro]] y [[ro]] z` and `ro` is a readonly item of the whitelist
 
 ### Requirement: A deletion of tags asks the hook first
 In mix mode, when the program gives a `beforeRemoveTag` hook, a key or a cut that would delete tags SHALL ask it once, with all those tags except readonly ones and tags already being removed (#1766). When the hook rejects, nothing SHALL be deleted. When it resolves, the deletion SHALL happen, and undo SHALL bring the tags back if the user did nothing in between. An answer that comes after the user went on SHALL NOT move the caret or the focus, nor delete text typed meanwhile.
