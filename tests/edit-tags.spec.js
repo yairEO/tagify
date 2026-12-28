@@ -1840,29 +1840,20 @@ test('#1762 in mix mode, a suggestion of a list that the app opened, without a m
     await expect(t.original).toHaveValue(/^hi \[\[\{"value":"banana"\}\]\]\s*$/)
 })
 
-for (const [title, act] of [
-    ['typed on in it', async t => { await t.page.keyboard.type('dit') }],
-    ['then typed another one', async t => {
-        await t.caret('start')
-        await t.page.keyboard.type('@x')
-    }],
-])
-    test(`#1762 in mix mode, a mention is not replaced when the user ${title} and in another tag before the \`suggestionClick\` hook answers`, async ({ mount, page }) => {
-        const t = await mount('<textarea>x [[{"value":"a"}]] hi </textarea>', lateHook, { mode: 'mix' })
+test('#1762 in mix mode, a typed tag is not replaced when the user typed on in it and in another tag before the `suggestionClick` hook answers', async ({ mount, page }) => {
+    const t = await mount('<textarea>x [[{"value":"a"}]] hi </textarea>', lateHook, { mode: 'mix' })
 
-        await pickInInput(t, 'Enter', 'mix')
-        await act(t)
-        const text = await t.settled(tagify => tagify.DOM.input.textContent)
-        if (title.startsWith('typed on')) {
-            await t.tag('a').dblclick()
-            await page.keyboard.type('b')
-        }
-        await page.evaluate(() => window.answer())
-        await t.settled(() => 0)
+    await pickInInput(t, 'Enter', 'mix')
+    await page.keyboard.type('dit')
+    const text = await t.settled(tagify => tagify.DOM.input.textContent)
+    await t.tag('a').dblclick()
+    await page.keyboard.type('b')
+    await page.evaluate(() => window.answer())
+    await t.settled(() => 0)
 
-        await expect(t.input).toHaveText(text.replace(/a(?= )/, title.startsWith('typed on') ? 'ab' : 'a'), { useInnerText: false })
-        await expect(t.tags).toHaveCount(1)
-    })
+    await expect(t.input).toHaveText(text.replace(/a(?= )/, 'ab'), { useInnerText: false })
+    await expect(t.tags).toHaveCount(1)
+})
 
 test('#1762 in mix mode, a mention that is gone from the field when the `suggestionClick` hook answers does not disturb the next `addTags()`', async ({ mount, page }) => {
     const t = await mount('<textarea>[[{"value":"a"}]] hi </textarea>', lateHook, { mode: 'mix' })
@@ -1874,7 +1865,7 @@ test('#1762 in mix mode, a mention that is gone from the field when the `suggest
     await t.settled(() => 0)
     await t.run(tagify => { tagify.addTags('new') })
 
-    await expect(t.original).toHaveValue(/zz.*"new"/)
+    await expect(t.original).toHaveValue(/^zz\s*\[\[[^\]]*"new"[^\]]*\]\]\s*$/)
 })
 
 for (const [how, duplicates] of [['click', false], ['Enter', false], ['click', true]])
@@ -1942,7 +1933,7 @@ test('#1762 in select mode, a suggestion replaces the value and it has the focus
     await expect(t.dropdown).toHaveCount(0)
 })
 
-test('#1762 in mix mode, a suggestion is not added without an element when the mention has moved before the `suggestionClick` hook answers', async ({ mount, page }) => {
+test('#1762 in mix mode, a suggestion replaces its typed tag, also when text typed before it has moved it before the `suggestionClick` hook answers', async ({ mount, page }) => {
     const t = await mount('<textarea>hi [[{"value":"a"}]] </textarea>', lateHook, { mode: 'mix' })
 
     await t.caret({ after: 'a' })
@@ -1954,8 +1945,9 @@ test('#1762 in mix mode, a suggestion is not added without an element when the m
     await page.evaluate(() => window.answer())
     await t.settled(() => 0)
 
-    await expect(t.tags).toHaveText(['a'])
-    expect(await t.run(tagify => tagify.value.length)).toBe(1)
+    await expect(t.tags).toHaveText(['a', 'banana'])
+    await expect(t.input).not.toContainText('@ban')
+    expect(await t.run(tagify => tagify.value.length)).toBe(2)
 })
 
 test('#1762 the typed text is not added when the `suggestionClick` hook refuses the first of two suggestions chosen for it, and then agrees to the second', async ({ mount, page }) => {
@@ -2073,8 +2065,7 @@ test('#1762 only the suggestion is added when it was chosen twice, the user left
     await t.expectTags('a', 'b', 'banana')
 })
 
-// today the first mention also stays as text (#1787): this is only about the number of tags
-test('#1762 in mix mode, the same suggestion chosen for two mentions before the `suggestionClick` hook answers makes two tags', async ({ mount, page }) => {
+test('#1762 #1787 in mix mode, the same suggestion chosen for two typed tags before the `suggestionClick` hook answers makes two tags', async ({ mount, page }) => {
     const t = await mount('<textarea>hi </textarea>', el => new Tagify(el, {
         mode: 'mix',
         duplicates: true,
@@ -2101,6 +2092,7 @@ test('#1762 in mix mode, the same suggestion chosen for two mentions before the 
     await page.evaluate(() => window.answers[0]())
 
     await expect(t.tags).toHaveText(['banana', 'banana'])
+    await expect(t.original).toHaveValue(/^hi\s+and \[\[[^\]]+\]\]\s+and \[\[[^\]]+\]\]\s*$/)
 })
 
 test('#1762 text typed later is added on blur, also when the `suggestionClick` hook never answered for the same text', async ({ mount, page }) => {
@@ -2173,6 +2165,316 @@ test('#1762 the item of `dropdownItemNoMatch`, chosen while editing, adds nothin
     await t.expectTags('a', 'zzz')
     await expect(t.input).toHaveText('left')
     await expect(editing(t)).toHaveText('a')
+})
+
+for (const [how, mode] of [['click'], ['Enter'], ['click', 'mix'], ['Enter', 'mix']])
+    test(`#1784 a suggestion chosen with ${how} in the input leaves the focus in the field the user went on to before the \`suggestionClick\` hook answered, ${mode || 'normal'} mode`, async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea><input id="other" style="position:fixed; right:0; bottom:0">', lateHook, { mode })
+
+        await pickInInput(t, how, mode)
+        await page.locator('#other').click()
+        await page.evaluate(() => window.answer())
+        await expect(t.tags).toHaveText(['banana'])
+        await t.settled(() => 0)
+        await page.keyboard.type('x')
+
+        await expect(page.locator('#other')).toHaveValue('x')
+        await expect(t.tags).toHaveText(['banana'])
+        await expect(t.dropdown).toHaveCount(0)
+    })
+
+test('#1784 the input gets the focus when the button of a dialog, which stays on the page, answers the `suggestionClick` hook', async ({ mount, page }) => {
+    const t = await mount('<textarea></textarea><button id="yes" onclick="answer()">yes</button>', lateHook)
+
+    await pickInInput(t, 'Enter')
+    await page.locator('#yes').click()
+
+    await t.expectTags('banana')
+    await expect(t.input).toBeFocused()
+})
+
+// a mix-mode field where each pick waits: `answers[0]()` agrees to the first one, `answers[0](false)` refuses it
+const mountTwoPicks = (mount, { value = 'hi ', after = '', settings } = {}) => mount(`<textarea>${value}</textarea>${after}`, (el, settings) => new Tagify(el, {
+    ...settings,
+    mode: 'mix',
+    whitelist: ['banana', 'cherry', 'ban me'],
+    dropdown: { enabled: 1 },
+    ...(settings?.dropdownItemNoMatch && { templates: { dropdownItemNoMatch: data => `<div class="tagify__dropdown__item" value="noMatch">add ${data.value}</div>` } }),
+    hooks: { suggestionClick: () => new Promise((resolve, reject) => (window.answers ||= []).push((ok = true) => ok ? resolve() : reject())) },
+}), settings)
+
+const typeAndPick = async (t, text, value, how) => {
+    await t.settled(() => 0) // the list of the typed tag before closes from a timer
+    await t.page.keyboard.type(text[0])
+    await t.settled(() => 0) // and the "@" alone closes it again, 10 ms later
+    await t.page.keyboard.type(text.slice(1))
+    await t.settled(() => 0) // the list is shown again from a timer after each key, which moves the highlight
+    await choose(t, value, how)
+    await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
+}
+
+for (const how of ['click', 'Enter'])
+    // each row: the answers in their order, and the text that is left
+    for (const [title, answers, text] of [
+        ['in their order', [[0], [1]], /^hi \[\[\{"value":"banana","prefix":"@"\}\]\] and \[\[\{"value":"cherry","prefix":"@"\}\]\]\s*!\s*$/],
+        ['the last one first', [[1], [0]], /^hi \[\[\{"value":"banana","prefix":"@"\}\]\] and \[\[\{"value":"cherry","prefix":"@"\}\]\]\s*!\s*$/],
+        ['with a refusal of the first', [[0, false], [1]], /^hi @ban and \[\[\{"value":"cherry","prefix":"@"\}\]\]\s*!\s*$/],
+        ['with a refusal of the second', [[0], [1, false]], /^hi \[\[\{"value":"banana","prefix":"@"\}\]\] and @che!\s*$/],
+    ])
+        test(`#1787 in mix mode, suggestions chosen with ${how} for two typed tags each replace their own, when the \`suggestionClick\` hook answers ${title}`, async ({ mount, page }) => {
+            const t = await mountTwoPicks(mount)
+
+            await t.caret('end')
+            await typeAndPick(t, '@ban', 'banana', how)
+            if (how == 'click') await t.caret('end')
+            await page.keyboard.type(' and ')
+            await typeAndPick(t, '@che', 'cherry', how)
+            for (const [n, ok] of answers) {
+                await page.evaluate(([n, ok]) => window.answers[n](ok ?? true), [n, ok])
+                await t.settled(() => 0)
+            }
+            if (how == 'click') await t.caret('end')
+            await page.keyboard.type('!')
+
+            await expect(t.original).toHaveValue(text)
+        })
+
+test('#1787 in mix mode, a tag being typed keeps its list and the caret when the `suggestionClick` hook answers for the one before', async ({ mount, page }) => {
+    const t = await mountTwoPicks(mount)
+
+    await t.caret('end')
+    await typeAndPick(t, '@ban', 'banana', 'Enter')
+    await page.keyboard.type(' and ')
+    await t.settled(() => 0)
+    await page.keyboard.type('@')
+    await t.settled(() => 0) // as in `typeAndPick`
+    await page.keyboard.type('c')
+    await expect(t.suggestion('cherry')).toBeVisible()
+    await page.evaluate(() => window.answers[0]())
+    await expect(t.tags).toHaveText(['banana'])
+    await t.settled(() => 0)
+    await expect(t.suggestion('cherry')).toBeVisible()
+    await page.keyboard.type('he')
+    await t.settled(() => 0)
+    await choose(t, 'cherry', 'Enter')
+    await page.evaluate(() => window.answers[1]())
+
+    await expect(t.original).toHaveValue(/^hi \[\[\{"value":"banana","prefix":"@"\}\]\] and \[\[\{"value":"cherry","prefix":"@"\}\]\]\s*$/)
+})
+
+test('#1787 in mix mode, the suggestion for a typed tag is added when the user went on to type another one in front of it', async ({ mount, page }) => {
+    const t = await mountTwoPicks(mount)
+
+    await t.caret('end')
+    await typeAndPick(t, '@ban', 'banana', 'Enter')
+    await t.caret('start')
+    await page.keyboard.type('@c')
+    await page.evaluate(() => window.answers[0]())
+    await expect(t.tags).toHaveText(['banana'])
+    await t.settled(() => 0)
+    await page.keyboard.type('h')
+
+    await expect(t.original).toHaveValue(/^@chhi \[\[\{"value":"banana","prefix":"@"\}\]\]\s*$/)
+})
+
+test('#1787 in mix mode, a typed tag that the user typed on after, with a space, is replaced when the `suggestionClick` hook answers, and typing goes on', async ({ mount, page }) => {
+    const t = await mountTwoPicks(mount)
+
+    await t.caret('end')
+    await typeAndPick(t, '@ban', 'banana', 'Enter')
+    await page.keyboard.type(' and')
+    await page.evaluate(() => window.answers[0]())
+    await expect(t.tags).toHaveText(['banana'])
+    await t.settled(() => 0)
+    await page.keyboard.type(' so on')
+
+    await expect(t.original).toHaveValue(/^hi \[\[\{"value":"banana","prefix":"@"\}\]\] and so on\s*$/)
+    await expect(t.dropdown).toHaveCount(0)
+})
+
+test('#1787 in mix mode, a tag being typed is not replaced by the suggestion chosen for one that was deleted before the `suggestionClick` hook answers', async ({ mount, page }) => {
+    const t = await mountTwoPicks(mount)
+
+    await t.caret('end')
+    await typeAndPick(t, '@ban', 'banana', 'Enter')
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace')
+    await page.keyboard.type('so @b')
+    await expect(t.suggestion('banana')).toBeVisible()
+    await page.evaluate(() => window.answers[0]())
+    await t.settled(() => 0)
+
+    await expect(t.original).toHaveValue(/^hi so @b\s*$/)
+})
+
+const fourTimes = key => [key, key, key, key] // the length of `@ban`
+
+// each row: what the user does before the hook answers for `@ban`, and the text in the end, once `!` is typed too
+for (const [title, before, keys, after] of [
+    ['is replaced when its last letter was typed again', 'hi ', ['Backspace', 'n'], /^hi TAG\s*!$/],
+    ['adds nothing when it was deleted', 'hi ', fourTimes('Backspace'), /^hi !$/],
+    ['adds nothing when another one was typed in its place', 'hi ', [...fourTimes('Backspace'), '@', 'b'], /^hi @b!$/],
+    ['leaves the caret after the text typed on, on a new line', 'hi ', [' ', 'a', 'n', 'd'], /^hi\s+TAG and!$/],
+    ['leaves the caret after the text typed before it', '', [...fourTimes('ArrowLeft'), 'h', 'i', ' '], /^hi !TAG\s*$/],
+])
+    test(`#1787 in mix mode, a typed tag whose suggestion waits for the \`suggestionClick\` hook ${title}`, async ({ mount, page }) => {
+        const t = await mountTwoPicks(mount, { value: before })
+
+        await t.caret('end')
+        if (title.endsWith('new line')) await page.keyboard.press('Enter')
+        await typeAndPick(t, '@ban', 'banana', 'Enter')
+        for (const key of keys) await page.keyboard.press(key == ' ' ? 'Space' : key)
+        await t.settled(() => 0)
+        await page.evaluate(() => window.answers[0]())
+        await t.settled(() => 0)
+        await page.keyboard.type('!')
+
+        await expect.poll(async () => (await t.original.inputValue()).replace(/\[\[.*?\]\]/g, 'TAG').replace(/\u200B/g, '').trim()).toMatch(after)
+    })
+
+for (const [title, settings, texts] of [
+    ['`maxTags` is reached', { maxTags: 1 }, ['@ban', '@che']],
+    ['it is the same one and `duplicates` is off', {}, ['@ban', '@ban']],
+])
+    for (const order of [[0, 1], [1, 0]])
+        test(`#1787 in mix mode, of two typed tags with a chosen suggestion, the one answered last stays text when ${title}, answers ${order}`, async ({ mount, page }) => {
+            const t = await mountTwoPicks(mount, { settings })
+
+            await t.caret('end')
+            await typeAndPick(t, texts[0], 'banana', 'Enter')
+            await page.keyboard.type(' and ')
+            await typeAndPick(t, texts[1], texts[1] == '@che' ? 'cherry' : 'banana', 'Enter')
+            for (const n of order) {
+                await page.evaluate(n => window.answers[n](), n)
+                await t.settled(() => 0)
+            }
+            expect(await t.events('invalid')).toEqual([]) // a refused tag, and its text, would be removed after a second
+
+            await expect(t.tags).toHaveCount(1)
+            await expect(t.input).toContainText(texts[order[1]])
+            await expect(t.dropdown).toHaveCount(0)
+        })
+
+test('#1787 in mix mode, of two suggestions chosen for one typed tag, the last one counts when the `suggestionClick` hook agrees to both', async ({ mount, page }) => {
+    const t = await mountTwoPicks(mount)
+
+    await t.caret('end')
+    await typeAndPick(t, '@ban', 'banana', 'Enter')
+    await page.keyboard.type(' m')
+    await t.settled(() => 0)
+    await choose(t, 'ban me', 'Enter')
+    for (const n of [0, 1]) {
+        await page.evaluate(n => window.answers[n](), n)
+        await t.settled(() => 0)
+    }
+
+    await expect(t.original).toHaveValue(/^hi \[\[\{"value":"ban me","prefix":"@"\}\]\]\s*$/)
+})
+
+test('#1787 in mix mode, the same new text chosen for two typed tags with the item of `dropdownItemNoMatch` makes one tag, and the other typed tag stays text', async ({ mount, page }) => {
+    const t = await mountTwoPicks(mount, { settings: { dropdownItemNoMatch: true } })
+
+    await t.caret('end')
+    await typeAndPick(t, '@foo', 'add foo', 'Enter')
+    await page.keyboard.type(' and ')
+    await typeAndPick(t, '@foo', 'add foo', 'Enter')
+    for (const n of [0, 1]) {
+        await page.evaluate(n => window.answers[n](), n)
+        await t.settled(() => 0)
+    }
+    expect(await t.events('invalid')).toEqual([]) // a refused tag, and its text, would be removed after a second
+
+    await expect(t.tags).toHaveText(['foo'])
+    await expect(t.input).toContainText('and @foo')
+})
+
+test('#1787 in mix mode with `keepInvalidTags`, a typed tag that `maxTags` leaves no room for is shown as a refused tag', async ({ mount, page }) => {
+    const t = await mountTwoPicks(mount, { settings: { maxTags: 1, keepInvalidTags: true } })
+
+    await t.caret('end')
+    await typeAndPick(t, '@ban', 'banana', 'Enter')
+    await page.keyboard.type(' and ')
+    await typeAndPick(t, '@che', 'cherry', 'Enter')
+    for (const n of [0, 1]) {
+        await page.evaluate(n => window.answers[n](), n)
+        await t.settled(() => 0)
+    }
+
+    await expect(t.invalidTags).toHaveText(['cherry'])
+})
+
+test('#1787 in mix mode, the caret stays after the text typed on when a button that stays on the page answers the `suggestionClick` hook', async ({ mount, page }) => {
+    const t = await mountTwoPicks(mount, { after: '<button id="yes" onclick="answers[0]()" style="position:fixed; right:0; bottom:0">yes</button>' })
+
+    await t.caret('end')
+    await typeAndPick(t, '@ban', 'banana', 'Enter')
+    await page.keyboard.type(' and')
+    await page.locator('#yes').click()
+    await expect(t.tags).toHaveText(['banana'])
+    await expect(t.input).toBeFocused()
+    await t.settled(() => 0)
+    await page.keyboard.type('!')
+
+    await expect(t.original).toHaveValue(/^hi \[\[[^\]]+\]\] and!\s*$/)
+})
+
+test('#1787 in mix mode, the item of `dropdownItemNoMatch` makes a tag of a typed tag while the `suggestionClick` hook has not answered for a suggestion chosen for it before', async ({ mount, page }) => {
+    const t = await mountTwoPicks(mount, { settings: { dropdownItemNoMatch: true } })
+
+    await t.caret('end')
+    await typeAndPick(t, '@ban', 'banana', 'Enter')
+    await page.keyboard.type('k')
+    await t.settled(() => 0)
+    await choose(t, 'add bank', 'click')
+    await page.evaluate(() => window.answers[1]())
+
+    await expect(t.original).toHaveValue(/^hi \[\[\{"value":"bank","prefix":"@"\}\]\]\s*$/)
+})
+
+test('#1787 in integrated mix mode, the caret stays after the text typed on when the `suggestionClick` hook answers late', async ({ mount, page }) => {
+    const t = await mount('<input>', el => new Tagify(el)) // the driver needs a field of its own. Here it only waits for the timers
+
+    await page.evaluate(() => {
+        const div = document.body.appendChild(document.createElement('div'))
+        div.contentEditable = true
+        div.textContent = 'hi'
+        window.integrated = new Tagify(div, {
+            mode: 'mix', mixMode: { integrated: true }, whitelist: ['banana'], dropdown: { enabled: 1 },
+            hooks: { suggestionClick: () => new Promise(resolve => window.answer = resolve) },
+        })
+        clearInterval(window.integrated.listeners.originalInputValueObserverInterval) // it throws in this mode (#1068)
+        window.integrated.DOM.input.focus()
+        getSelection().selectAllChildren(window.integrated.DOM.input)
+        getSelection().collapseToEnd()
+    })
+    await page.keyboard.type(' @')
+    await t.settled(() => 0)
+    await page.keyboard.type('ban')
+    await expect.poll(() => page.evaluate(() => window.integrated.state.dropdown.query)).toBe('ban')
+    await t.settled(() => 0)
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => page.evaluate(() => !!window.answer)).toBe(true)
+    await page.keyboard.type(' and')
+    await page.evaluate(() => window.answer())
+    await t.settled(() => 0)
+    await page.keyboard.type('!')
+    await t.settled(() => 0)
+
+    expect(await page.evaluate(() => window.integrated.DOM.input.textContent)).toMatch(/^hi\s+\u200B?\s*banana\s+and!/)
+})
+
+test('#1787 in mix mode, a listener of `add` that focuses another field keeps the focus there, when the user typed on before the `suggestionClick` hook answered', async ({ mount, page }) => {
+    const t = await mountTwoPicks(mount, { after: '<input id="other">' })
+
+    await t.run(tagify => { tagify.on('add', () => document.querySelector('#other').focus()) })
+    await t.caret('end')
+    await typeAndPick(t, '@ban', 'banana', 'Enter')
+    await page.keyboard.type(' and')
+    await page.evaluate(() => window.answers[0]())
+    await expect(t.tags).toHaveText(['banana'])
+    await t.settled(() => 0)
+
+    await expect(page.locator('#other')).toBeFocused()
 })
 
 test('#1742 in mix mode, typing in the text does not bring the tag of `addEmptyTag({ value })` into the value', async ({ mount, page }) => {

@@ -1,5 +1,63 @@
-import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag, isFieldInTag, getFocusedInside, usesArrowKeys, getSetTagData } from './helpers'
+import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag, isFieldInTag, getFocusedInside, isInFieldElsewhere, usesArrowKeys, getSetTagData } from './helpers'
 
+
+// In mix mode, a "typed tag" is the text of a tag that the user is typing, such as `@ban`: `tag` is its `state.tag`, and `start` a Range right after
+// its prefix, which the browser moves along when other text changes. A Range at its end would move back when the user deletes a character there
+const getTypedTag = state => state.tag && state.tagStart && {tag: state.tag, start: state.tagStart},
+    getTypedTagEnd = ({tag, start}) => start.startOffset + tag.value.length,
+    getCharAfter = typedTag => typedTag.start.startContainer.nodeValue?.[getTypedTagEnd(typedTag)] ?? '',
+    isSameTypedTag = (a, b) => a?.start.startContainer == b?.start.startContainer && a?.start.startOffset == b?.start.startOffset,
+    // not when it was deleted or changed
+    isTypedTagInText = ({tag, start}) => {
+        const text = start.startContainer.nodeValue ?? ''
+        return text.slice(0, start.startOffset).endsWith(tag.prefix) && text.slice(start.startOffset).startsWith(tag.value)
+    },
+    getSelectionAfter = typedTag => {
+        const range = typedTag.start.cloneRange()
+        range.setStart(range.startContainer, getTypedTagEnd(typedTag))
+        return {anchorNode: range.startContainer, anchorOffset: range.startOffset, range}
+    }
+
+/**
+ * Lets `choose` put a tag in the place of a typed tag. The caret, and another tag that is being typed, stay as the user left them (#1787)
+ * @this {Tagify}
+ * @param {Object} typedTag
+ * @param {Boolean} isSpaceTyped  the user typed a space after it since the suggestion was picked
+ * @param {Object} otherTypedTag
+ * @param {Function} choose
+ */
+function replaceTypedTag( typedTag, isSpaceTyped, otherTypedTag, choose ){
+    const {start, tag} = typedTag,
+        selected = window.getSelection(),
+        getFocused = () => this.DOM.scope.getRootNode().activeElement,
+        focusedElm = getFocused(),
+        isCaretInTypedTag = selected.anchorNode == start.startContainer && selected.anchorOffset <= getTypedTagEnd(typedTag)
+            && selected.anchorOffset > start.startOffset - tag.prefix.length,
+        // also while a button has the focus, such as one that answers the hook
+        caret = this.DOM.input.contains(selected.anchorNode) && !isCaretInTypedTag && !isInFieldElsewhere.call(this) && selected.getRangeAt(0).cloneRange(),
+        otherSelection = this.state.selection
+
+    Object.assign(this.state, {tag: {...tag, isSpaceTyped, keepsCaret: !!caret}, selection: getSelectionAfter(typedTag)})
+    choose()
+
+    // WebKit loses the caret when its text node is split, and Chromium types elsewhere. Not when a listener has moved the focus
+    if( caret && getFocused() == focusedElm ){
+        this.handleInputChanges() // it would move the caret later
+        selected.setBaseAndExtent(caret.startContainer, caret.startOffset, caret.endContainer, caret.endOffset)
+    }
+
+    this.state.selection = null // the place of the typed tag is gone
+
+    if( !otherTypedTag ) return
+
+    // what is typed after the last tag stays text
+    if( this.hasMaxTags() )
+        return this.dropdown.hide()
+
+    // `null` while it has no list: then the caret of the moment counts
+    Object.assign(this.state, {tag: otherTypedTag.tag, selection: otherSelection && getSelectionAfter(otherTypedTag)})
+    this.state.mixMode.matchedPatternCount = 0 // the text before the caret has a typed tag less, which would close the list
+}
 
 /**
  * Tagify's dropdown suggestions-related logic
@@ -174,7 +232,7 @@ export default {
                                 this.state.actions.selectOption = true;
                                 setTimeout(()=> this.state.actions.selectOption = false, 100)
 
-                                this.dropdown.askSuggestionClick(e, selectedElm, selectedElmData, (pickedData, otherEdit) => {
+                                this.dropdown.askSuggestionClick(e, selectedElm, selectedElmData, (pickedData, otherWork) => {
                                     if( selectedElm ){
                                         var nextOrPrevOption = includeSelectedTags ? selectedElm : this.dropdown.getNextOrPrevOption(selectedElm, !actionUp);
 
@@ -185,7 +243,7 @@ export default {
                                                 nextOrPrevOption = this.dropdown.getSuggestionNodeByValue(nextOrPrevOptionValue)
                                                 this.dropdown.highlightOption(nextOrPrevOption)
                                             }
-                                        }, pickedData, otherEdit)
+                                        }, pickedData, otherWork)
 
                                         return
                                     }
@@ -241,9 +299,9 @@ export default {
                 this.state.actions.selectOption = true;
                 setTimeout(()=> this.state.actions.selectOption = false, 100)
 
-                this.dropdown.askSuggestionClick(e, selectedElm, selectedElmData, (pickedData, otherEdit) => {
+                this.dropdown.askSuggestionClick(e, selectedElm, selectedElmData, (pickedData, otherWork) => {
                     if( selectedElm )
-                        this.dropdown.selectOption(selectedElm, e, null, pickedData, otherEdit)
+                        this.dropdown.selectOption(selectedElm, e, null, pickedData, otherWork)
                     else
                         this.dropdown.hide()
                 })
@@ -354,22 +412,21 @@ export default {
      * @param {Object} event
      * @param {Object} elm      the suggestion's DOM node
      * @param {Object} tagData  its data. The "no match" item has none: it stands for the typed text, which needs no waiting
-     * @param {Function} choose gets `tagData`, for when the list has changed meanwhile, and the edit of another tag that the user
-     *                          started meanwhile, if any
+     * @param {Function} choose gets `tagData`, for when the list has changed meanwhile, and what the user went on to meanwhile, if
+     *                          anything: the edit of another tag, or another typed tag in mix mode
      */
     askSuggestionClick( event, elm, tagData, choose ){
-        const {editing: pickedIn, tag: mention, selection} = this.state,
+        const {editing: pickedIn} = this.state,
             edit = tagData && pickedIn?.input && pickedIn,
             {scope: tagElm, input: textElm = this.DOM.input} = edit || {},
-            // what holds the text that the suggestion was picked for. In mix mode that text is a mention, such as `@ban`
-            typedIn = mention && selection?.anchorNode || textElm,
-            // not trimmed in mix mode: a space before the mention moves it
-            getText = () => mention ? typedIn.textContent : this.trim(typedIn.textContent),
+            typedTag = getTypedTag(this.state), // in mix mode, what the suggestion is picked for
+            getText = () => typedTag ? typedTag.tag.value : this.trim(textElm.textContent),
+            checkAdded = () => !this.settings.duplicates && this.isTagDuplicate(tagData?.value ?? typedTag?.tag.value, this.settings.dropdown.caseSensitive),
             {pendingPick} = textElm,
             // a double click picks the same suggestion again for the same text: that is one pick, with two answers to wait for.
             // For another suggestion, the text may already wait since the earlier pick (see "onFocusBlur")
-            isSamePick = !edit && tagData && pendingPick?.tagData === tagData && pendingPick.typedIn == typedIn && pendingPick.text === getText(),
-            pick = isSamePick ? pendingPick : {tagData, typedIn, text: getText(), addTypedText: pendingPick?.addTypedText, waiting: 0}
+            isSamePick = !edit && tagData && pendingPick?.tagData === tagData && isSameTypedTag(pendingPick.typedTag, typedTag) && pendingPick.text === getText(),
+            pick = isSamePick ? pendingPick : {tagData, typedTag, text: getText(), charAfter: typedTag && getCharAfter(typedTag), wasAdded: checkAdded(), addTypedText: pendingPick?.addTypedText, waiting: 0}
 
         pick.waiting++
 
@@ -393,23 +450,36 @@ export default {
             const _s = this.settings,
                 newerPick = textElm.pendingPick != pick && textElm.pendingPick,
                 otherEdit = _s.mode != 'select' && this.state.editing.scope != pickedIn?.scope && this.state.editing,
-                // the user typed nothing since. An empty input is fine too: its blur added what was typed. Typing in another tag clears `state.tag`
-                isTextKept = this.DOM.input.contains(typedIn) && (getText() === pick.text || !mention && !getText())
-                    && (this.state.tag ?? mention)?.value === mention?.value,
+                latestTypedTag = getTypedTag(this.state),
+                // the user went on to another typed tag, which the suggestion is not for (#1787)
+                otherTypedTag = latestTypedTag && !isSameTypedTag(latestTypedTag, typedTag) && latestTypedTag,
+                otherWork = otherEdit || otherTypedTag,
+                charAfter = typedTag && getCharAfter(typedTag),
+                // text typed on after a space is not of the typed tag
+                isSpaceTyped = charAfter != pick.charAfter && /\s/.test(charAfter),
+                // the user typed nothing since. An empty input is fine too: its blur added what was typed
+                isTextKept = typedTag ? isTypedTagInText(typedTag) && (!charAfter || charAfter == pick.charAfter || isSpaceTyped)
+                    : getText() === pick.text || !getText(),
                 // by the app, or as the text of the other edit
-                isAdded = !_s.duplicates && this.isTagDuplicate(tagData?.value, _s.dropdown.caseSensitive)
+                isAdded = checkAdded(),
+                // a tag would be refused, and its text with it, because of a tag that was added since. The typed tag stays text then
+                isRefused = typedTag && !_s.keepInvalidTags && (isAdded && !pick.wasAdded || this.hasMaxTags()),
+                // of two suggestions picked for one typed tag, the last one counts. The "no match" item is never a `pendingPick`, so for it that is an older one
+                isOutdated = tagData && typedTag && newerPick && isSameTypedTag(newerPick.typedTag, typedTag)
 
             if( !newerPick )
                 textElm.pendingPick = null
 
-            // with another edit, text typed since the pick is the user's last word. The "no match" item of an edit was saved by its blur
-            if( choose && (!otherEdit || isTextKept && !pickedIn) ){
-                // the tag takes the place of the mention, also when the caret is elsewhere by now
-                if( isTextKept && mention )
-                    Object.assign(this.state, {tag: mention, selection})
+            // with another edit or typed tag, text typed since the pick is the user's last word. The "no match" item of an edit was saved by its blur.
+            // Nothing is added for a typed tag that was deleted
+            if( choose && !isRefused && !isOutdated && (otherWork ? isTextKept && !pickedIn : isTextKept || !typedTag || latestTypedTag) ){
+                const add = () => choose(isTextKept && !isAdded ? tagData : undefined, otherWork)
 
-                choose(isTextKept && !isAdded ? tagData : undefined, otherEdit)
+                // the tag takes the place of the typed tag, also when the caret is elsewhere by now
+                typedTag && isTextKept ? replaceTypedTag.call(this, typedTag, isSpaceTyped, otherTypedTag, add) : add()
             }
+            else if( choose && isRefused && !otherWork && _s.dropdown.closeOnSelect )
+                this.dropdown.hide()
 
             // the text is still there (refused, added already, or `clearOnSelect: false`), and its blur has left it to this pick, the last
             // one (see "onFocusBlur")
@@ -461,9 +531,9 @@ export default {
      * @param {Object} event The original Click event, if available (since keyboard ENTER key also triggers this method)
      * @param {Function} onSelect
      * @param {Object} pickedData the suggestion's data, for when the list has changed since it was picked (see "askSuggestionClick")
-     * @param {Object} otherEdit  the edit of a tag that the suggestion is not for: it goes on (#1762)
+     * @param {Object} otherWork  the edit of a tag (#1762), or a typed tag (#1787), that the suggestion is not for: it goes on
      */
-    selectOption( elm, event, onSelect, pickedData, otherEdit ){
+    selectOption( elm, event, onSelect, pickedData, otherWork ){
         var _s = this.settings,
             includeSelectedTags = _s.dropdown.includeSelectedTags,
             {clearOnSelect, closeOnSelect} = _s.dropdown;
@@ -490,7 +560,7 @@ export default {
 
         // the number 0 is an item too (#1363)
         if( tagData == null && !isNoMatch ){
-            closeOnSelect && !otherEdit && setTimeout(this.dropdown.hide.bind(this))
+            closeOnSelect && !otherWork && setTimeout(this.dropdown.hide.bind(this))
             return
         }
 
@@ -498,7 +568,7 @@ export default {
         if( this.state.editing && _s.mode == 'select' && tagData != null )
             this.state.editing = false
 
-        const {scope: editedTag, input: editedText} = otherEdit ? {} : this.state.editing,
+        const {scope: editedTag, input: editedText} = otherWork ? {} : this.state.editing,
             typedText = isMixMode ? this.state.tag?.value : this.input.raw.call(this), // after the event, whose listener may have added it
             focusedElm = this.dropdown.getFocusedElm(),
             // the other element the user went on to before a slow "suggestionClick" hook answered, which keeps the focus
@@ -526,7 +596,7 @@ export default {
             this.events.callbacks.saveEditedTag.call(this, editedTag, tagData, this.validateTag, focusMovedOn)
         }
         // Tagify instances should re-focus to the input element once an option was selected, to allow continuous typing
-        // The "no match" item adds the typed text: in mix mode that of the mention, not of the whole field (#1741).
+        // The "no match" item adds the typed text: in mix mode that of the typed tag, not of the whole field (#1741).
         // There is none when a late "suggestionClick" hook let the blur save an edit
         else if( tagData != null || typedText ){
             // a string of the whitelist (listed as `{value}` after typing) is split by its delimiters, typed or not (#208),
@@ -539,8 +609,8 @@ export default {
             this[isMixMode ? "addMixTags" : "addTags"]([tagData ?? typedText], clearOnSelect, false, true)
         }
 
-        // the focus and the list are for that edit now
-        if( otherEdit )
+        // the focus and the list are for that now
+        if( otherWork )
             return
 
         if( !isMixMode && !this.DOM.input.parentNode )
@@ -548,7 +618,7 @@ export default {
 
         setTimeout(() => {
             // not when it is gone, such as the button of the app's own dialog that the hook waited for
-            if( focusMovedOn && this.dropdown.getFocusedElm()?.getClientRects().length )
+            if( focusMovedOn && this.dropdown.getFocusedElm()?.getClientRects().length || !editedTag && isInFieldElsewhere.call(this) )
                 return
 
             // in select mode the input is hidden while a value is selected: the text of the value takes the focus (#1322),
