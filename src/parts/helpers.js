@@ -235,11 +235,6 @@ export function isFieldInTag(node, inner = getFocusedInside(node)){
     return this.getTagElms().some(tag => tag != inner && tag.contains(node)) && !isTypedText()
 }
 
-// is the element in the tag, or in the shadow root of a tag that is itself a web component? `contains` stops at a shadow root
-export function isInsideTag(tagElm, elm){
-    return tagElm.contains(elm) || !!tagElm.shadowRoot?.contains(elm)
-}
-
 // for a focused web component, the element inside it that has the focus (#1686). Any other element is returned as it is.
 // shortcut: so is a component with a closed shadow root, which can't be looked into
 export function getFocusedInside(elm){
@@ -249,7 +244,7 @@ export function getFocusedInside(elm){
     return elm
 }
 
-// as `elm.contains(node)`, but as the page shows it: also when "node" is in a shadow root inside "elm", or in a <slot> of it
+// as `elm.contains(node)`, but as the page shows it: also when "node" is in a shadow root of "elm" or inside it, or in a <slot> there
 export function isAround(elm, node){
     while( node && node != elm )
         // a <form> with a field named "parentNode" or "host" gives that field for `form.parentNode` or `form.host`, and the loop would

@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, applyDifference, isAllowed, isInsideTag, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, applyDifference, isAllowed, isAround, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -723,7 +723,7 @@ Tagify.prototype = {
 
         if( tagElm && tagElm.parentNode ){
             if( veryfyTagTextProp() ){
-                const isFocusInTag = focusMovedOn && isInsideTag(tagElm, focusMovedOn)
+                const isFocusInTag = focusMovedOn && isAround(tagElm, focusMovedOn)
 
                 tagElm = this.replaceTag(tagElm, tagData, focusMovedOn)
                 this.editTagToggleValidity(tagElm, tagData)
@@ -818,7 +818,7 @@ Tagify.prototype = {
         // the user went on to a field or a button inside this tag: replaced with its tag, it would lose the focus, or the click that
         // has just begun (#1697). So the tag stays, and gets a new text, without the listeners of the edit.
         // Not when the template gives the new text another kind of element, or none for the text
-        if( focusMovedOn && isInsideTag(tagElm, focusMovedOn) && newTagElm.nodeName == tagElm.nodeName && newTextElm ){
+        if( focusMovedOn && isAround(tagElm, focusMovedOn) && newTagElm.nodeName == tagElm.nodeName && newTextElm ){
             this.getTagTextNode(tagElm).replaceWith(newTextElm.cloneNode(true))
 
             // A web component may change its own tag: write `role` to it, or a `quantity` that it shows in its field, or add an icon.

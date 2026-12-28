@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, isInsideTag, getFocusedInside, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 
 // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the attributes,
@@ -1473,7 +1473,7 @@ export default {
                 // - a ×: it goes away with its tag. Not one in a shadow root, whose click only the web component handles
                 // - the input of mix mode without a press: "Select All" selected the whole field, and the next key would replace it (#368)
                 // - `<tags>` in mix and select mode: only normal mode hands the focus on to the input, unless `focusable` is off (see "onFocusBlur")
-                focusMovedOn = focusTarget && (isAllowed(originalData) ? focusTarget != tagElm : !isInsideTag(tagElm, focusTarget)) && !this.DOM.dropdown?.contains(focusTarget)
+                focusMovedOn = focusTarget && (isAllowed(originalData) ? focusTarget != tagElm : !isAround(tagElm, focusTarget)) && !this.DOM.dropdown?.contains(focusTarget)
                     && !e.relatedTarget.matches(_s.classNames.tagXSelector)
                     && (_s.mode == 'mix' && focusTarget == this.DOM.input ? isPressed
                         : focusTarget != this.DOM.scope || (_s.focusable && _s.mode != 'mix' && _s.mode != 'select'))
