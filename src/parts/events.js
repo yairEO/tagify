@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isInFieldElsewhere, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isSameRange, isAllowed, hasClasses, toggleClasses, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, omit } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isInFieldElsewhere, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isSameRange, isAllowed, hasClasses, toggleClasses, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, getRangeBetweenTags, omit } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 import DEFAULTS from './defaults'
 
@@ -795,12 +795,8 @@ export default {
 
                                 // the line break replaces what is selected (#1805), but not what the user selected after the key
                                 if( !range.collapsed && isSameRange(range, rangeOnKey) ){
-                                    // selecting with the mouse may end inside a tag. That tag stays: Firefox would do nothing there,
-                                    // and Chromium would add a second line break
-                                    const [startTag, endTag] = [range.startContainer, range.endContainer].map(node => this.getTagElms().find(tagElm => tagElm.contains(node)))
-                                    startTag && range.setStartAfter(startTag)
-                                    endTag && range.setEndBefore(endTag)
-
+                                    // inside a tag Firefox would do nothing, and Chromium would add a second line break
+                                    range = getRangeBetweenTags.call(this, range)
                                     askBeforeDeletingTags.call(this, e, range, 'insertLineBreak') || deleteMixRange.call(this, range, 'insertLineBreak')
                                     return
                                 }
@@ -1373,12 +1369,14 @@ export default {
                 if( this.settings.mode == 'mix' ){
                     const refused = [] // the mentions beyond "maxTags"
 
+                    range = range && getRangeBetweenTags.call(this, range)
+
                     // Auto-convert pasted pattern-prefixed text to tags if pasteAsTags is enabled
                     if( this.settings.pasteAsTags ){
                         const charBefore = range ? getCharBefore(range.startContainer, range.startOffset) : '',
-                            // the selected tags. One selected in part stays
+                            // the selected tags. A readonly one stays
                             replacedIds = this.getTagElms()
-                                .filter(elm => range?.intersectsNode(elm) && !elm.contains(range.startContainer) && !elm.contains(range.endContainer))
+                                .filter(elm => range?.intersectsNode(elm) && !getSetTagData(elm).readonly)
                                 .map(elm => getSetTagData(elm).__tagId),
                             mentions = new Map(),
                             value = this.value

@@ -401,8 +401,18 @@ export function injectAtCaret(content, range){
         content = document.createTextNode(content)
 
     if( range ) {
-        range.deleteContents()
+        // the selected readonly tags stay, after the content: the same elements, with their data (#1797)
+        const removed = range.extractContents(),
+              readonlyTags = [...removed.querySelectorAll('*')].filter(elm => getSetTagData(elm)?.readonly && isAllowed(getSetTagData(elm)))
+
         range.insertNode(content)
+
+        if( readonlyTags.length ){
+            range.collapse()
+            // after a line break the caret needs a text before the tag, or what is typed next lands on the line before (#1805)
+            removed.replaceChildren(getCharBefore(range.endContainer, range.endOffset) == '\n' ? ZERO_WIDTH_CHAR : '', ...readonlyTags)
+            range.insertNode(removed)
+        }
     }
 
     return content
@@ -666,6 +676,17 @@ export function keepPlaceBeforeTag(range, startsLine){
 
     if( isNodeTag.call(this, nextNode) && (startsLine || ['', '\n'].includes(getCharBefore(range.startContainer, range.startOffset))) )
         nextNode.before(ZERO_WIDTH_CHAR)
+}
+
+// the range without the tags that it starts or ends in, as a mouse selection does: such a tag stays whole, and new content goes beside it.
+// A new range, because in Firefox a copy of the selection still deletes the text in the tag after its end was moved
+export function getRangeBetweenTags(range){
+    const [startTag, endTag] = [range.startContainer, range.endContainer].map(node => this.getTagElms().find(tagElm => tagElm.contains(node))),
+          newRange = document.createRange()
+
+    startTag ? newRange.setStartAfter(startTag) : newRange.setStart(range.startContainer, range.startOffset)
+    endTag ? newRange.setEndBefore(endTag) : newRange.setEnd(range.endContainer, range.endOffset)
+    return newRange
 }
 
 // deletes the text and the line breaks of a range of the mix-mode input, also inside a <b> or a <div>, and leaves its tags

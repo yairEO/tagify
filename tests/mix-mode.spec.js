@@ -3768,6 +3768,76 @@ test.describe('where a tag may start', () => {
         await t.expectTags()
         await expect(t.original).toHaveValue(fieldValue('a@kenny'))
     })
+
+    const ro = '[[{"value":"ro","prefix":"@","readonly":true}]]'
+
+    // each row: what is selected (the text nodes and offsets, or `null` for the inside of the readonly tag), the field, the pasted
+    // text, the field once "y" is typed after it, settings
+    for (const [what, field, [start, from, end, to], text, expected, settings] of [
+        ['everything', `one ${ro} two`, [0, 0, 1, 4], 'new', `newy${ro}`],
+        ['a part of the text with two readonly tags and another one', `one ${ro} [[a]] ${ro} two`, [0, 2, 3, 2], 'new', `onnewy${ro}​${ro}wo`, { duplicates: true }],
+        ['text up to the inside of a readonly tag, as with the mouse', `one ${ro} two`, [0, 2, null, 1], 'new', `onnewy${ro} two`],
+        ['everything, with a line break at its end', `one ${ro} two`, [0, 0, 1, 4], 'new\n', `new\ny\u200b${ro}`],
+        ['everything, with `pasteAsTags`', `one ${ro} two`, [0, 0, 1, 4], '@stan b', `${stan} by${ro}`, { pasteAsTags: true }],
+        ['a readonly tag, with `pasteAsTags` and its own value', `one ${ro} two`, [0, 4, 1, 0], '@ro', `one @roy${ro} two`, { pasteAsTags: true, whitelist: ['ro'] }],
+    ])
+        test(`#1797 text pasted over ${what} leaves the readonly tags, after the text`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${field}</textarea>`, mix, settings)
+
+            await t.input.focus()
+            await t.run(({ DOM: { input } }, [start, from, end, to]) => {
+                const texts = [...input.childNodes].filter(node => node.nodeType == Node.TEXT_NODE)
+                const node = index => texts[index] ?? input.querySelector('.tagify__tag-text').firstChild
+                getSelection().setBaseAndExtent(node(start), from, node(end), to)
+            }, [start, from, end, to])
+            await t.paste(text)
+            await page.keyboard.type('y')
+
+            await expect(t.original).toHaveValue(fieldValue(expected, { zws: true }))
+            await expect(t.tag('ro').first()).toHaveText('ro')
+            expect((await t.events('remove')).map(({ data }) => data.value)).not.toContain('ro')
+        })
+
+    test('#1797 text pasted over a selection that starts inside a tag goes beside the tag, which keeps its text', async ({ mount, page }) => {
+        const t = await mount('<textarea>one [[abc]] two</textarea>', mix)
+
+        await t.input.focus()
+        await t.run(({ DOM: { input } }) => getSelection().setBaseAndExtent(input.querySelector('.tagify__tag-text').firstChild, 1, input.querySelector('.tagify__tag').nextSibling, 2))
+        await t.paste('new')
+        await page.keyboard.type('y')
+
+        // WebKit selects nothing from inside a tag: the caret is before it
+        await expect(t.original).toHaveValue(/^one (\[\[{"value":"abc"}]]newywo|newy\[\[{"value":"abc"}]] two)\n?$/)
+        await expect(t.tag('abc')).toHaveText('abc')
+    })
+
+    test('#1797 text pasted over a refused readonly tag deletes it, as typing does', async ({ mount, page }) => {
+        const t = await mount(`<textarea>one ${ro} two</textarea>`, mix)
+
+        await t.run(tagify => { tagify.addTags([{ value: 'ro', readonly: true }]) })
+        await t.input.focus()
+        await page.keyboard.press('ControlOrMeta+a')
+        await t.paste('new')
+
+        await expect(t.original).toHaveValue(fieldValue(`new${ro}`))
+        await expect(t.tags).toHaveCount(1)
+    })
+
+    test('#1797 text pasted over a readonly tag leaves it, also when the focus moves before `beforePaste` resolves', async ({ mount, page }) => {
+        const t = await mount(`<textarea>one ${ro} two</textarea><button id="next"></button>`, el => new Tagify(el, {
+            mode: 'mix',
+            hooks: { beforePaste: () => new Promise(resolve => { window.answer = resolve }) },
+        }))
+
+        await t.input.focus()
+        await page.keyboard.press('ControlOrMeta+a')
+        await t.paste('new')
+        await page.locator('#next').focus()
+        await page.evaluate(() => window.answer())
+
+        await expect(t.original).toHaveValue(fieldValue(`new${ro}`))
+        await expect(page.locator('#next')).toBeFocused()
+    })
 })
 
 test.describe('Enter after a typed value', () => {
