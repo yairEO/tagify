@@ -144,7 +144,7 @@ From the tests of undo and redo (#1602). Tagify has no undo of its own: Control+
 |---|---|---|
 | 56 | Decision 52 again: in WebKit, about 1 run in 15, undo puts the deleted tags of a mix field back in the page but not in `tagify.value`. A mark fails the run whenever the defect does not show | A defect that shows only in some runs gets no mark: its tests are skipped in the engine where it shows, with the reason naming the decision (`UNDO_IN_WEBKIT` in `tests/mix-mode.spec.js`), and run in the others |
 | 57 | Undo that brings tags back into a mix field fires no `add`; the field fires `change` on the next blur. Redo that removes them fires `remove` | As today: no `add` on undo. A page that keeps its own list reads `change` |
-| 58 | Undo after Backspace removed a tag brings nothing back, in normal and in mix mode: Tagify, not the browser, removed it | As today: Tagify has no undo of its own. The tests assert that nothing changes |
+| 58 | Undo after Backspace removed the tag right before the caret brings nothing back, in normal and in mix mode: Tagify, not the browser, removed it. In mix mode the browser itself removes the tags of a deleted selection, and a tag next to which text was typed and erased just before: undo brings those back (corrected on 2026-12-29: the row said that undo after Backspace never brings a tag back) | As today: Tagify has no undo of its own. The tests assert that nothing changes after Tagify removed the tag |
 
 What the writing of the test of decision 54 showed, in the words of its writer:
 

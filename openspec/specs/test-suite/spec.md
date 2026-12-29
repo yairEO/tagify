@@ -73,7 +73,7 @@ The assertion tests use to state which tags exist SHALL pass only when three thi
 - **THEN** the assertion waits and passes
 
 ### Requirement: Known defects are expected failures
-A test that fails in one browser because of a known defect of Tagify SHALL be marked as an expected failure for that browser, with the reason written next to it. The test SHALL NOT be deleted, skipped or weakened.
+A test that fails in one browser because of a known defect of Tagify SHALL be marked as an expected failure for that browser, with the reason written next to it. The test SHALL NOT be deleted, skipped or weakened, with one exception: a test of a defect that shows only in some runs SHALL be skipped in the browser where it shows, with its full assertions and a reason that names the decision recording the defect, since a mark would fail every run in which the defect does not show (decision 56 of `openspec/changes/archive/2026-12-05-overhaul-test-suite/decisions.md`).
 
 #### Scenario: The defect is still there
 - **WHEN** the suite runs in the browser the test is marked for
@@ -82,6 +82,10 @@ A test that fails in one browser because of a known defect of Tagify SHALL be ma
 #### Scenario: The defect gets fixed
 - **WHEN** the marked test passes in that browser
 - **THEN** the run fails and reports that the test passed unexpectedly
+
+#### Scenario: The defect shows only in some runs
+- **WHEN** a defect shows in about 1 of 15 runs in WebKit and never in the other browsers
+- **THEN** its test is skipped in WebKit, and runs with its full assertions in the others
 
 ### Requirement: Event assertions do not depend on timing
 The helper tests use to read the events Tagify fired SHALL answer only after Tagify's delayed update of the original field has run, so that an event missing from the answer did not fire.
