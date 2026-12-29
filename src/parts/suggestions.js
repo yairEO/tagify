@@ -1,4 +1,4 @@
-import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag, isFieldInTag, getFocusedInside, isInFieldElsewhere, usesArrowKeys, getCaretRange, getSetTagData } from './helpers'
+import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag, isFieldInTag, getFocusedInside, isInFieldElsewhere, usesArrowKeys, getCaretRange, getSetTagData, hasClasses, toggleClasses } from './helpers'
 
 
 // In mix mode, a "typed tag" is the text of a tag that the user is typing, such as `@ban`: `tag` is its `state.tag`, and `start` a Range right after
@@ -105,7 +105,7 @@ export default {
                 // get the "active" element, and if there was none (yet) active, use first child
                 var _s = this.settings,
                     includeSelectedTags = _s.dropdown.includeSelectedTags,
-                    selectedElm = this.DOM.dropdown.querySelector(_s.classNames.dropdownItemActiveSelector),
+                    selectedElm = [...this.DOM.dropdown.querySelectorAll(_s.classNames.dropdownItemActiveSelector)].find(item => hasClasses(item, _s.classNames.dropdownItemActive)),
                     selectedElmData = this.dropdown.getSuggestionDataByNode(selectedElm),
                     isMixMode = _s.mode == 'mix',
                     isSelectMode = _s.mode == 'select';
@@ -382,7 +382,7 @@ export default {
         //     elm.focus();
 
         if( this.state.ddItemElm ){
-            this.state.ddItemElm.classList.remove(className)
+            toggleClasses.call(this, this.state.ddItemElm, className, false)
             this.state.ddItemElm.removeAttribute("aria-selected")
         }
 
@@ -398,7 +398,7 @@ export default {
         this.state.ddItemElm = elm
 
         // this.DOM.dropdown.querySelectorAll("." + this.settings.classNames.dropdownItemActive).forEach(activeElm => activeElm.classList.remove(className));
-        elm.classList.add(className);
+        toggleClasses.call(this, elm, className, true)
         elm.setAttribute("aria-selected", true)
 
         if( adjustScroll )
@@ -500,7 +500,7 @@ export default {
             textElm.pendingPick = null
 
             // meanwhile Escape ended the edit, or the tag was removed
-            if( !tagElm.isConnected || tagElm.classList.contains(this.settings.classNames.tagHide) ) return
+            if( !tagElm.isConnected || hasClasses(tagElm, this.settings.classNames.tagHide) ) return
 
             const otherEdit = this.state.editing,
                 focusedElm = this.dropdown.getFocusedElm()
@@ -633,7 +633,7 @@ export default {
             var selectedTag = _s.mode == 'select' && this.getTagElms()[0],
                 activeElm = this.DOM.scope.getRootNode().activeElement || document.activeElement,
                 // a refused choice left the edit open. Not an emptied tag, nor one that a listener removes: both stay until their removal is done
-                isStillEdited = editedTag?.isConnected && this.trim(editedText.textContent) && !editedTag.classList.contains(_s.classNames.tagHide),
+                isStillEdited = editedTag?.isConnected && this.trim(editedText.textContent) && !hasClasses(editedTag, _s.classNames.tagHide),
                 // without user input, or with `enforceWhitelist` (#880), the text of the value is not typed into: the tag
                 // itself takes the focus, and handles Backspace. So it does when a custom template lacks the class of the text
                 focusElm = isStillEdited ? editedText : selectedTag ? (_s.userInput && !_s.enforceWhitelist && this.getTagTextNode(selectedTag) || selectedTag) : this.DOM.input
@@ -673,7 +673,7 @@ export default {
             }, {once: true})
 
             // hide selected suggestion
-            elm.classList.add(this.settings.classNames.dropdownItemHidden)
+            toggleClasses.call(this, elm, this.settings.classNames.dropdownItemHidden, true)
         }
     },
 

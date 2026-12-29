@@ -229,8 +229,7 @@ export function getUID() {
 
 export function isNodeTag(node){
     const belongs = isNodeBelongsToThisTagifyInstance.call(this, node);
-    const isTag = node?.classList?.contains(this.settings.classNames.tag)
-    return belongs && isTag
+    return belongs && hasClasses(node, this.settings.classNames.tag)
 }
 
 export function isWithinNodeTag(node){
@@ -427,15 +426,27 @@ export function mergeTextNode( textNode, parent ){
 export const isAllowed = tagData => (tagData.__isValid ?? true) === true
 
 // a setting in `classNames` may hold several classes, such as 'border-red-500 text-red-700', which `classList` takes only one by one
-const splitClasses = classes => classes.trim().split(/\s+/)
+export const splitClasses = classes => `${classes}`.trim().split(/\s+/)
 
 /** Whether an element has all these classes: a tag that is allowed may have some of those of a refused one */
 export const hasClasses = (elm, classes) => splitClasses(classes).every(name => elm.classList.contains(name))
 
-export function toggleClasses(elm, classes, force){
-    // an allowed tag keeps a class of its own that a refused one has too
-    if( hasClasses(elm, classes) != force )
-        splitClasses(classes).forEach(name => elm.classList.toggle(name, force))
+/** Sets or removes all classes of a setting. A class stays when another setting that marks the element has it too: with
+ * 'ring-2 ring-blue' for an edited tag and 'ring-2 ring-red' for a refused text, `ring-2` stays when the text is corrected */
+export function toggleClasses(elm, classes, force = !hasClasses(elm, classes)){
+    // nothing to change. An allowed tag also keeps a class of its own that a refused one has too
+    if( hasClasses(elm, classes) == !!force ) return
+
+    const names = splitClasses(classes)
+
+    if( force ) return elm.classList.add(...names)
+
+    const settings = Object.values(this.settings.classNames),
+          // not for a class that the app itself takes away with "toggleClass"
+          kept = settings.includes(classes) ? settings.filter(other => hasClasses(elm, other)).map(splitClasses)
+              .filter(other => other.some(name => !names.includes(name))).flat() : [] // a setting with no class besides these cannot be told apart
+
+    elm.classList.remove(...names.filter(name => !kept.includes(name)))
 }
 
 /** In select mode the text of such a value cannot be typed in: `editable: false` (#1711), `readonly: true` as in the other modes (#1722),

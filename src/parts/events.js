@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isInFieldElsewhere, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isSameRange, isAllowed, hasClasses, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, omit } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isInFieldElsewhere, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isSameRange, isAllowed, hasClasses, toggleClasses, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, omit } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 import DEFAULTS from './defaults'
 
@@ -86,7 +86,7 @@ function askBeforeDeletingTags(e, range, command){
     const _s = this.settings,
           { input, scope } = this.DOM,
           tagElms = this.getTagElms().filter(node => range.comparePoint(node, 0) == 0
-              && !node.hasAttribute('readonly') && !node.classList.contains(_s.classNames.tagHide))
+              && !node.hasAttribute('readonly') && !hasClasses(node, _s.classNames.tagHide))
 
     // Backspace on the screen of an Android phone, right after a tag, is for "onMixTagsInput", which asks the hook too
     if( !tagElms.length || !command && !e.cancelable || _s.hooks.beforeRemoveTag == DEFAULTS.hooks.beforeRemoveTag
@@ -109,7 +109,7 @@ function askBeforeDeletingTags(e, range, command){
         const nodes = tagElms.map(node => {
             while( node.__tagifyReplacedBy ) node = node.__tagifyReplacedBy // edited meanwhile, as in "removeTags" (#1627)
             return node
-        }).filter(node => input.contains(node) && !node.classList.contains(_s.classNames.tagHide))
+        }).filter(node => input.contains(node) && !hasClasses(node, _s.classNames.tagHide))
 
         const isSameContent = tagElms.every(node => nodes.includes(node)) && historyContent(input) == content,
               isSameCaret = isSameRange(getCaretRange(scope), caret)
@@ -760,7 +760,7 @@ export default {
                                     e.preventDefault()
 
                                     // a hiding tag is already being removed
-                                    if( !tagToRemove.classList.contains(_s.classNames.tagHide) ){
+                                    if( !hasClasses(tagToRemove, _s.classNames.tagHide) ){
                                         this.setStateSelection() // a "remove" listener may inject at the caret (#1366)
                                         this.removeTags(tagToRemove, false, 0)
                                     }
@@ -1020,7 +1020,7 @@ export default {
                   caret = /^delete(Content|Word)Forward$/.test(e.inputType) && getCaretRange(this.DOM.scope),
                   tagElm = caret?.collapsed && _s.backspace && getNodeAfterCaret(this.DOM.scope),
                   isPastSpace = isNodeTag.call(this, tagElm) && tagElm != getNodeAfter(caret.startContainer, caret.startOffset)
-                      && !tagElm.hasAttribute('readonly') && !tagElm.classList.contains(_s.classNames.tagHide),
+                      && !tagElm.hasAttribute('readonly') && !hasClasses(tagElm, _s.classNames.tagHide),
                   // what the browser is about to delete
                   deleted = e.inputType?.startsWith('delete') && e.getTargetRanges()[0],
                   range = isPastSpace ? caret : document.createRange()
@@ -1052,7 +1052,7 @@ export default {
                 matchDelimiters,
                 lastTag = this.state.tag,
                 // as in updateValueByDOMTags(), a refused tag, a hiding one and that of `addEmptyTag()` are not in the value
-                isValueTag = node => !node.isNewTag && !hasClasses(node, _s.classNames.tagNotAllowed) && !node.classList.contains(_s.classNames.tagHide),
+                isValueTag = node => !node.isNewTag && !hasClasses(node, _s.classNames.tagNotAllowed) && !hasClasses(node, _s.classNames.tagHide),
                 tagsElems = this.getTagElms().filter(isValueTag),
                 fragment = document.createDocumentFragment(),
                 selection = window.getSelection(),
@@ -1274,7 +1274,7 @@ export default {
 
         onClickScope(e){
             var _s = this.settings,
-                tagElm = e.target.closest('.' + _s.classNames.tag),
+                tagElm = e.target.closest(_s.classNames.tagSelector),
                 isScope = e.target === this.DOM.scope,
                 // from the press, not from its release: a press that gave the focus has opened the list, however long it is held
                 timeDiffFocus = (this.state.pressedAt || +new Date()) - this.state.hasFocus;
@@ -1467,7 +1467,7 @@ export default {
 
             editableElm.pendingPick = null // typing withdraws a suggestion that waits for the "suggestionClick" hook (#1740)
 
-            var tagElm = editableElm.closest('.' + this.settings.classNames.tag),
+            var tagElm = editableElm.closest(this.settings.classNames.tagSelector),
                 tagElmIdx = this.getNodeIndex(tagElm),
                 tagData = getSetTagData(tagElm),
                 textValue = this.input.normalize.call(this, editableElm),
@@ -1479,7 +1479,9 @@ export default {
             if( !hasChanged && editableElm.originalIsValid === true )
                 isValid = true
 
-            tagElm.classList.toggle(this.settings.classNames.tagInvalid, isValid !== true)
+            toggleClasses.call(this, tagElm, this.settings.classNames.tagInvalid, isValid !== true)
+            // it is still edited: with 'ring' for that and 'ring red' for a refused text, `ring` went with `red`
+            toggleClasses.call(this, tagElm, this.settings.classNames.tagEditing, true)
             tagData.__isValid = isValid
 
             tagElm.title = isValid === true
@@ -1577,7 +1579,7 @@ export default {
             // node isn't in the DOM anynmore because it has been replaced.
             if( !this.DOM.scope.contains(editableElm) ) return;
 
-            var tagElm       = editableElm.closest('.' + _s.classNames.tag),
+            var tagElm       = editableElm.closest(_s.classNames.tagSelector),
                 tagData      = getSetTagData(tagElm),
                 textValue    = this.input.normalize.call(this, editableElm),
                 dataForChangedProp = {[_s.tagTextProp]: textValue, __tagId: tagData.__tagId}, // "__tagId" is needed so validation will skip current tag when checking for dups
@@ -1692,7 +1694,7 @@ export default {
                     // read again: a listener of "invalid" may have set data
                     getSetTagData(tagElm, this.getDataWithoutEdit(tagElm))
                     // shown as refused, as while typing: a picked suggestion was not checked before (#1728)
-                    tagElm.classList.add(_s.classNames.tagInvalid)
+                    toggleClasses.call(this, tagElm, _s.classNames.tagInvalid, true)
                     tagElm.title = isValid
                     this.updateValueByDOMTags()
                     return
@@ -1772,7 +1774,7 @@ export default {
         },
 
         onDoubleClickScope(e){
-            var tagElm = e.target.closest('.' + this.settings.classNames.tag);
+            var tagElm = e.target.closest(this.settings.classNames.tagSelector);
 
             if( !tagElm ) return
 
@@ -1785,7 +1787,7 @@ export default {
 
             if( tagData?.editable === false ) return
 
-            isEditingTag = tagElm.classList.contains(this.settings.classNames.tagEditing)
+            isEditingTag = hasClasses(tagElm, this.settings.classNames.tagEditing)
             isReadyOnlyTag = tagElm.hasAttribute('readonly')
 
             // a field of a custom template: the edit would take the focus from it to the text of the tag (#1697).

@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, updateAttributes, applyDifference, isWebComponent, isAllowed, isAround, isInFieldElsewhere, getCaretRange, fixCaretBetweenTags, getTransitionDuration, isTextLocked, hasClasses, toggleClasses, splitMixText, logger, warnOfHookError, isSameData } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, updateAttributes, applyDifference, isWebComponent, isAllowed, isAround, isInFieldElsewhere, getCaretRange, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitClasses, hasClasses, toggleClasses, splitMixText, logger, warnOfHookError, isSameData } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -123,7 +123,8 @@ Tagify.prototype = {
         for( let name in classNames ) {
             let currentName = name;
             Object.defineProperty(classNames, currentName + "Selector" , {
-                get(){ return "." + this[currentName].split(" ")[0] }
+                // all classes of a tag: its text may have the first one too, such as "flex". For the others a template may use only the first
+                get(){ return "." + (currentName == 'tag' ? splitClasses(this.tag).join('.') : this[currentName].split(" ")[0]) }
             })
         }
     },
@@ -394,7 +395,7 @@ Tagify.prototype = {
                         value = JSON.parse(value)
                 }
                 catch(err){}
-                this.addTags(value, true).forEach(tag => tag && tag.classList.add(_s.classNames.tagNoAnimation))
+                this.addTags(value, true).forEach(tag => tag && toggleClasses.call(this, tag, _s.classNames.tagNoAnimation, true))
             }
         }
 
@@ -422,8 +423,7 @@ Tagify.prototype = {
      */
     loading( isLoading ){
         this.state.isLoading = isLoading
-        // IE11 doesn't support toggle with second parameter
-        this.DOM.scope.classList[isLoading ? "add" : "remove"](this.settings.classNames.scopeLoading)
+        toggleClasses.call(this, this.DOM.scope, this.settings.classNames.scopeLoading, !!isLoading)
         return this
     },
 
@@ -433,8 +433,7 @@ Tagify.prototype = {
      */
     tagLoading( tagElm, isLoading ){
         if( tagElm )
-            // IE11 doesn't support toggle with second parameter
-            tagElm.classList[isLoading ? "add" : "remove"](this.settings.classNames.tagLoading)
+            toggleClasses.call(this, tagElm, this.settings.classNames.tagLoading, !!isLoading)
         return this
     },
 
@@ -445,7 +444,7 @@ Tagify.prototype = {
      */
     toggleClass( className, force ){
         if( typeof className == 'string' )
-            this.DOM.scope.classList.toggle(className, force)
+            toggleClasses.call(this, this.DOM.scope, className, force)
     },
 
     toggleScopeValidation( validation ){
@@ -572,7 +571,7 @@ Tagify.prototype = {
             isSelectMode = _s.mode == 'select'
 
         // a refused edit is still open: go on with it. Started again, Escape would bring back the refused text (#1670)
-        if( tagElm.classList.contains(_s.classNames.tagEditing) ){
+        if( hasClasses(tagElm, _s.classNames.tagEditing) ){
             editableElm.focus()
             this.setRangeAtStartEnd(false, editableElm)
             return this
@@ -613,7 +612,7 @@ Tagify.prototype = {
         getSetTagData(tagData.__originalHTML, tagData.__originalData)
 
         editableElm.setAttribute('contenteditable', 'plaintext-only') // bold text would not be saved (#1717)
-        tagElm.classList.add( _s.classNames.tagEditing )
+        toggleClasses.call(this, tagElm, _s.classNames.tagEditing, true)
 
         // because "editTag" method can be called manually, make sure that "state.editing" is set correctly
         this.events.callbacks.onEditTagFocus.call(this, tagElm)
@@ -673,7 +672,7 @@ Tagify.prototype = {
 
         //this.validateTag(tagData);
 
-        toggleClasses(tagElm, this.settings.classNames.tagNotAllowed, !isValid)
+        toggleClasses.call(this, tagElm, this.settings.classNames.tagNotAllowed, !isValid)
         tagData.__isValid = isValid;
 
         return tagData.__isValid
@@ -799,7 +798,7 @@ Tagify.prototype = {
         // In mix mode, undo must not go further back than an edit that ends here. The tags are inside the field, so `edited` (the field
         // after the last key) already has the text typed in this one, and does not show that Tagify replaces it (see "onBeforeInput"):
         // Ctrl+Z took away text from before the tag, and redo brought back the "@k" that the tag was made from (#1764)
-        if( this.settings.mode == 'mix' && tagElm.classList.contains(this.settings.classNames.tagEditing) )
+        if( this.settings.mode == 'mix' && hasClasses(tagElm, this.settings.classNames.tagEditing) )
             this.state.history.edited = null
 
         // update DOM
@@ -833,7 +832,8 @@ Tagify.prototype = {
                 const {tagEditing, tagInvalid} = this.settings.classNames,
                       title = __originalHTML.getAttribute('title')
 
-                tagElm.classList.remove(tagEditing, tagInvalid)
+                toggleClasses.call(this, tagElm, tagEditing, false)
+                toggleClasses.call(this, tagElm, tagInvalid, false)
                 title == null ? tagElm.removeAttribute('title') : tagElm.setAttribute('title', title)
             }
             else
@@ -885,7 +885,7 @@ Tagify.prototype = {
 
         // being edited? Both checks are needed: `replaceTag()` may leave `__originalData` on a tag whose edit is over,
         // and a saved tag may have the class in its own `class` property
-        if( !originalData || !tagElm.classList.contains(classNames.tagEditing) )
+        if( !originalData || !hasClasses(tagElm, classNames.tagEditing) )
             return tagData
 
         // a tag that lacked the property stays without it: with an empty one, `addTags(tagify.value)` would skip the tag
@@ -928,7 +928,7 @@ Tagify.prototype = {
         const newTagElm = this.renderTag({...tagData})
 
         getSetTagData(newTagElm, tagData, true)
-        toggleClasses(newTagElm, this.settings.classNames.tagNotAllowed, !isAllowed(tagData)) // the template may leave out `class`
+        toggleClasses.call(this, newTagElm, this.settings.classNames.tagNotAllowed, !isAllowed(tagData)) // the template may leave out `class`
         tagElm = this.swapTagElm(tagElm, newTagElm, focusMovedOn)
         this.updateValueByDOMTags()
         return tagElm
@@ -943,7 +943,7 @@ Tagify.prototype = {
         const { tagNotAllowed, tagHide } = this.settings.classNames
 
         this.getTagElms().forEach(node => {
-            if( hasClasses(node, tagNotAllowed) || node.classList.contains(tagHide) ) return
+            if( hasClasses(node, tagNotAllowed) || hasClasses(node, tagHide) ) return
 
             const tagData = this.getSavedTagData(node)
             node.isNewTag || tagData.value === '' || this.value.push(tagData) // `isNewTag`: see `addEmptyTag()`
@@ -1060,7 +1060,7 @@ Tagify.prototype = {
         validate(){
             var isValid = !this.state.inputText || this.validateTag({value:this.state.inputText}) === true;
 
-            this.DOM.input.classList.toggle(this.settings.classNames.inputInvalid, !isValid)
+            toggleClasses.call(this, this.DOM.input, this.settings.classNames.inputInvalid, !isValid)
 
             return isValid
         },
@@ -1173,7 +1173,7 @@ Tagify.prototype = {
     },
 
     getTagElms( ...classess ){
-        var classname = '.' + [...this.settings.classNames.tag.split(' '), ...classess].join('.')
+        var classname = [this.settings.classNames.tagSelector, ...classess].join('.')
         return [].slice.call(this.DOM.scope.querySelectorAll(classname)) // convert nodeList to Array - https://stackoverflow.com/a/3199627/104380
     },
 
@@ -1181,9 +1181,7 @@ Tagify.prototype = {
      * gets the last non-readonly, not-in-the-proccess-of-removal tag
      */
     getLastTag(){
-        var _sc = this.settings.classNames,
-            tagNodes = this.DOM.scope.querySelectorAll(`${_sc.tagSelector}:not(.${_sc.tagHide}):not([readonly])`);
-        return tagNodes[tagNodes.length - 1];
+        return this.getTagElms().filter(tagElm => !hasClasses(tagElm, this.settings.classNames.tagHide) && !tagElm.hasAttribute('readonly')).pop()
     },
 
     /**
@@ -1237,8 +1235,8 @@ Tagify.prototype = {
      */
     flashTag( tagElm ){
         if( tagElm ){
-            tagElm.classList.add(this.settings.classNames.tagFlash)
-            setTimeout(() => { tagElm.classList.remove(this.settings.classNames.tagFlash) }, 100)
+            toggleClasses.call(this, tagElm, this.settings.classNames.tagFlash, true)
+            setTimeout(() => { toggleClasses.call(this, tagElm, this.settings.classNames.tagFlash, false) }, 100)
         }
     },
 
@@ -1597,7 +1595,7 @@ Tagify.prototype = {
                 tagElm = this.createTagElem(tagData)
                 tagsDataSet.push( tagData )
                 this.value.push( tagData ) // the next tags are compared with it (#1629)
-                tagElm.classList.add(this.settings.classNames.tagNoAnimation)
+                toggleClasses.call(this, tagElm, this.settings.classNames.tagNoAnimation, true)
 
                 if( skipDOM ){
                     fragment.appendChild(tagElm)
@@ -2164,7 +2162,7 @@ Tagify.prototype = {
             this.DOM.input.insertBefore(tagElm, lastChild?.nodeName == 'BR' ? lastChild : null)
         }
 
-        setTimeout(()=> tagElm.classList.add(this.settings.classNames.tagNoAnimation), 300)
+        setTimeout(()=> toggleClasses.call(this, tagElm, this.settings.classNames.tagNoAnimation, true), 300)
 
         if( !createdFromDelimiters ) {
             // not a second space. Anything else that the app chose is added
@@ -2323,10 +2321,10 @@ Tagify.prototype = {
 
         this.getTagElms().filter(tagElm => hasClasses(tagElm, _s.classNames.tagNotAllowed)).forEach(tagElm => {
             // on its way out: replaced by a valid tag, it would come back (#1681). Not by `__removed`, which a tag that the hook kept can hold
-            if( tagElm.classList.contains(_s.classNames.tagHide) ) return
+            if( hasClasses(tagElm, _s.classNames.tagHide) ) return
 
             var tagData = getSetTagData(tagElm),
-                isEdited = tagElm.classList.contains(_s.classNames.tagEditing),
+                isEdited = hasClasses(tagElm, _s.classNames.tagEditing),
                 hasMaxTags = this.hasMaxTags(),
                 tagValidation, isValid;
 
@@ -2361,7 +2359,7 @@ Tagify.prototype = {
                     // what it changed on its own tag stays, see "swapTagElm": only the marks of the refusal go, which the template may leave out
                     const refusedTagElm = this.renderTag({...refusedData})
 
-                    toggleClasses(refusedTagElm, _s.classNames.tagNotAllowed, true)
+                    toggleClasses.call(this, refusedTagElm, _s.classNames.tagNotAllowed, true)
                     refusedTagElm.title = tagElm.title
                     applyDifference(tagElm, refusedTagElm, validTagElm)
                 }
@@ -2523,7 +2521,7 @@ Tagify.prototype = {
                 function animation( tag ){
                     tag.node.style.width = parseFloat(window.getComputedStyle(tag.node).width) + 'px'
                     document.body.clientTop // force repaint for the width to take affect before the "hide" class below
-                    tag.node.classList.add(_s.classNames.tagHide)
+                    toggleClasses.call(this, tag.node, _s.classNames.tagHide, true)
 
                     // manual timeout (hack, since transitionend cannot be used because of hover)
                     setTimeout(removeNode.bind(this), tranDuration, tag)
