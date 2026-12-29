@@ -29,6 +29,19 @@ test.describe('the Tab key', () => {
         await t.expectTags('abc', 'def')
         await expect(t.input).toBeFocused()
     })
+
+    test('#1826 completes and then adds a number of the whitelist', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { whitelist: [10, 200], dropdown: { enabled: 1 } }))
+
+        await t.type('1')
+        await expect(t.suggestion('10')).toBeVisible()
+        await t.listReady()
+        await t.press('Tab')
+        await t.expectTags()
+        await t.press('Tab')
+
+        await t.expectTags('10')
+    })
 })
 
 // Tagify asks the `beforeKeyDown` hook before it handles a key, and the hook answers with a promise. What the key
