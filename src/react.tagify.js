@@ -273,7 +273,7 @@ const TagifyWrapper = ({
 
         if (mountedRef.current) {
             if (showDropdown) {
-                t.dropdown.show.call(t, showDropdown)
+                t.dropdown.show(showDropdown === true ? undefined : showDropdown) // without text, it takes what is typed in the field
                 t.toggleFocusClass(true)
             } else {
                 t.dropdown.hide.call(t)
