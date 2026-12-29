@@ -365,12 +365,12 @@ Tagify.prototype = {
         this.state.blockChangeEvent = true
 
         if( value === undefined ){
-            const persistedOriginalValue = this.getPersistedData('value'),
-                  fieldValue = _s.mixMode.integrated ? this.DOM.input.textContent : this.DOM.originalInput.value
+            const fieldValue = _s.mixMode.integrated ? this.DOM.input.textContent : this.DOM.originalInput.value,
+                  isFirstLoad = this.state.lastOriginalValueReported === undefined
 
-            // if the field already has a field, trust its the desired
-            // one to be rendered and do not use the persisted one
-            value = persistedOriginalValue && !fieldValue ? persistedOriginalValue : fieldValue
+            // the saved value is only for the first load: later, an empty field was emptied by the page,
+            // for example by a form reset (#1819)
+            value = fieldValue || (isFirstLoad && this.getPersistedData('value'))
         }
 
         this.removeAllTags({ withoutChangeEvent:true })

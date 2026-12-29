@@ -225,6 +225,25 @@ test.describe('with an `id` setting', () => {
         await t.expectTags()
     })
 
+    // each way the page empties the field after Tagify was created
+    for (const [way, empty] of [
+        ['a form reset, which Tagify notices by polling the field', tagify => { tagify.DOM.originalInput.form.reset() }],
+        ['an empty value and loadOriginalValues()', tagify => { tagify.DOM.originalInput.value = ''; tagify.loadOriginalValues() }],
+    ])
+        test(`#1819 the saved tags do not come back after ${way}`, async ({ mount, page }) => {
+            const t = await mount('<form><input></form>', withId, ['test1'])
+
+            await t.run(tagify => { tagify.addTags('a,b') })
+            await t.expectTags('a', 'b')
+            await t.events()                            // the value is saved together with the delayed update
+
+            await t.run(empty)
+
+            await t.expectTags()
+            await expect(t.original).toHaveValue('')
+            await expect.poll(async () => (await stored(page))['@yaireo/tagify/test1/value']).toBe('""')
+        })
+
     test('a value written in the field wins over the saved one', async ({ mount }) => {
         let t = await mount('<input>', withId, ['test1'])
 
