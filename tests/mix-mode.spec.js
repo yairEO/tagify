@@ -2913,6 +2913,22 @@ test.describe('#1780 in a shadow root', () => {
 
         await expect(t.original).toHaveValue(/^one \[\[\{"value":"b"\}\]\]\s?two\[\[\{"value":"a"\}\]\]\s*$/)
     })
+
+    // each row: where the caret is, the text, how it gets there, and the field after Enter and "y"
+    for (const [where, text, placeCaret, field] of [
+        ['after typed text', 'one two', async t => { await caretAt(t, 4); await t.page.keyboard.type('x') }, 'one x\nytwo'],
+        ['right after a tag', 'one [[a]] two', t => t.run(({ DOM: { input } }) => { input.focus(); getSelection().collapse(input, 2) }), 'one [[{"value":"a"}]]\ny two'],
+    ])
+        test(`#1795 Enter ${where} makes a line break in the field, not in the page`, async ({ mount, page }) => {
+            const t = await mount(`<div id="host"></div><textarea>${text}</textarea>`, mixInShadowRoot, settings)
+
+            await placeCaret(t)
+            await page.keyboard.press('Enter')
+            await page.keyboard.type('y')
+
+            await expect(t.original).toHaveValue(fieldValue(field))
+            await expect(page.locator('body > br')).toHaveCount(0)
+        })
 })
 
 test.describe('the initial value and the whitelist', () => {
@@ -3695,6 +3711,26 @@ test.describe('Enter after a typed value', () => {
             await t.settled(() => {})
 
             await expect(t.original).toHaveValue(fieldValue(field))
+        })
+
+    // each row: where the user clicks before the hook answers, and the page after Enter and "y"
+    for (const [where, selector, after] of [
+        ['another field', 'input[name=other]', { text: 'page', other: 'y' }],
+        ['the text of the page', 'p', { text: 'page', other: '' }],
+    ])
+        test(`with a \`beforeKeyDown\` hook that answers once the user clicked ${where}, changes nothing there and leaves the focus`, async ({ mount, page }) => {
+            const t = await mount('<textarea>one two</textarea><p>page</p><input name="other">', el => new Tagify(el, {
+                mode: 'mix', hooks: { beforeKeyDown: e => e.key == 'Enter' ? new Promise(resolve => { window.answer = resolve }) : Promise.resolve() },
+            }))
+
+            await t.caret({ text: 'one ' })
+            await page.keyboard.press('Enter')
+            await page.locator(selector).click()
+            await t.settled(() => { window.answer() })
+            await page.keyboard.type('y')
+
+            expect(await page.evaluate(() => ({ text: document.querySelector('p').innerHTML, other: document.querySelector('[name=other]').value }))).toEqual(after)
+            await expect(t.input).not.toBeFocused()
         })
 
     test('with a `beforeKeyDown` hook that answers later, chooses the suggestion and makes no line break', async ({ mount, page }) => {
