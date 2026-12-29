@@ -43,5 +43,6 @@ Planned and applied in one session on 2026-12-06, by the session that wrote the 
 Not done when the change was archived, on 2026-12-06, at the maintainer's request. They need no code and are listed in the description of pull request #1539.
 
 - (maintainer) Read `readme-differences.md`: decide whether the README is corrected for part A, and which members of part C are documented and declared.
+  Decided on 2026-12-29: `DOM.input` and `classNames` are documented and declared in this pull request. The rest of parts A and C stays as it is.
 - (maintainer) Confirm the release-notes line (`design.md`, decision 7).
-- (maintainer) Look up whether a community `@types` package for Tagify exists on npm, and have it deprecated once a release ships these declarations.
+- (maintainer) A community package exists on npm, `@types/yaireo__tagify` (4.27.0, looked up on 2026-12-29): have it deprecated once a release ships these declarations.

@@ -23,6 +23,7 @@ The tables below are the state of 2026-12-06. `next` has changed since, and the 
 | React: a template may be a React component | the `settings` prop takes templates that return an element | read |
 | "edit:input": `data` holds only `newValue` for a tag that is not in `value`, such as that of `addEmptyTag()` | the other properties optional | read |
 | `state.selection`: all three members are `undefined` when nothing on the page is selected | the three optional | read |
+| `DOM.input` and the setting `classNames` (part C): the maintainer chose to document them, in this pull request | `input: HTMLElement`; `classNames?: Partial<ClassNames>` | run (the existing tests of both) |
 
 Still true: rows 1, 4, 6, 7, 9 and 10 of part A, `autofocus` of row 2, and the rest of part C. Fixed since: `getPersistedData()`, `clearPersistedData()` and a string `pattern` (the paragraph under part B).
 

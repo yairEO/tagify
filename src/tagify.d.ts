@@ -31,6 +31,8 @@ declare class Tagify<T extends Tagify.TagData = Tagify.TagData> {
     DOM: {
         /** The element Tagify renders (`<tags>`), which holds the tags */
         scope: HTMLElement
+        /** The `contenteditable` element the user types in. In mix mode the tags are inside it */
+        input: HTMLElement
         /** The field that was given to the constructor. Its `value` is the value of the tags */
         originalInput: HTMLInputElement | HTMLTextAreaElement
         /** The element of the suggestions list. It is in the document only while the list is shown */
@@ -283,6 +285,8 @@ declare namespace Tagify {
         maxTags?: number
         /** `false`: tags cannot be edited. A number: the clicks that start an edit (1, or 2) */
         editTags?: false | number | { clicks?: number; keepInvalid?: boolean }
+        /** The class names to use in place of the default ones. Tagify's own styles do not apply to a replaced name */
+        classNames?: Partial<ClassNames>
         templates?: Partial<Templates<T>>
         texts?: Partial<Texts>
         /** Returns `true` for a valid tag; `false`, or the reason as a string, for a refused one. With `tagTextProp`, the data has no `value` while a tag is being edited */
@@ -351,7 +355,7 @@ declare namespace Tagify {
     }
 
     /** The settings as `tagify.settings` holds them: the given ones merged with the defaults */
-    interface ResolvedSettings<T extends TagData = TagData> extends Required<Omit<Settings<T>, SettingsWithoutDefault | 'delimiters' | 'autoComplete' | 'mixMode' | 'a11y' | 'templates' | 'dropdown' | 'hooks'>>, Pick<Settings<T>, SettingsWithoutDefault> {
+    interface ResolvedSettings<T extends TagData = TagData> extends Required<Omit<Settings<T>, SettingsWithoutDefault | 'delimiters' | 'autoComplete' | 'mixMode' | 'a11y' | 'classNames' | 'templates' | 'dropdown' | 'hooks'>>, Pick<Settings<T>, SettingsWithoutDefault> {
         /** A RegExp made of the given setting */
         delimiters: RegExp | string | null
         autoComplete: Required<AutoCompleteSettings>
@@ -369,7 +373,7 @@ declare namespace Tagify {
     /** The `dropdown` settings that have no default */
     type OptionalDropdownSettings = 'sortby' | 'mapValueTo' | 'RTL' | 'placeAbove' | 'appendTarget'
 
-    /** `settings.classNames`: the class names Tagify gives its elements */
+    /** The `classNames` setting: the class names Tagify gives its elements */
     interface ClassNames {
         namespace: string
         mixMode: string

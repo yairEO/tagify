@@ -58,12 +58,12 @@ Three things differ per mode: what `originalInputValueFormat` gets, what `addTag
 
 - **The declarations can drift from the code.** Nothing checks a hand-written parameter or return type against the JavaScript: `tsc` cannot be asked, because `src/tagify.d.ts` sits beside `src/tagify.js` and takes its place for the compiler. What is checked: `tests/types/defaults.ts` fails when a default, a class name, a hook, a template or a text is added to `src/parts/` or renamed there without the declarations following; `tests/types/usage.ts` fails when a documented call stops compiling; the test `every member that the type declarations declare exists on an instance` (`tests/api.spec.js`) fails when a declared member is renamed or removed in the source. A new method or event, and a changed parameter, need a human: the line added to `AGENTS.md` says so.
 - **A wrong type breaks a user's build**, where a wrong README line breaks nothing. A change to the declarations deserves the care of a change of behaviour.
-- **Strictness of the README scope.** Members many users know are not declared because the README does not document them: `DOM.input`, the `classNames` setting, `getInputValue()`. `readme-differences.md` lists them; documenting one in the README is the way to add it.
+- **Strictness of the README scope.** Members many users know are not declared because the README does not document them: `getInputValue()` for one (`DOM.input` and the `classNames` setting were documented and declared on 2026-12-29, as the maintainer chose). `readme-differences.md` lists them; documenting one in the README is the way to add it.
 
 ## Not verified
 
 - The React wrapper was not run: React is not installed in this repository. Its declarations follow a reading of `src/react.tagify.js`; the type test compiles the README's example against `@types/react` 19.
-- Whether a community `@types` package for Tagify exists on npm was not looked up.
+- A community package `@types/yaireo__tagify` exists on npm (looked up on 2026-12-29). Its types were not compared with these.
 - TypeScript versions between 5.4.5 and 7.0.2 were not tried, nor any older than 5.4.
 - `moduleResolution: node10` was tried with TypeScript 5.4.5 only, by hand (decision 3): TypeScript 7 no longer has it, so no file of `tests/types/` covers it.
 - The new test of `tests/api.spec.js` was not run against the built bundle locally (the build rewrites `dist/`); the CI job `dist` runs it.

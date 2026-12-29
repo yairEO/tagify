@@ -82,6 +82,11 @@ const scope: HTMLElement = tagify.DOM.scope
 tagify.updateValueByDOMTags()
 void selector, scope
 
+tagify.DOM.input.focus()
+expectType<string>(new Tagify(input, { classNames: { tag: 'my-tag' } }).settings.classNames.tagX)
+// @ts-expect-error there is no such class name
+new Tagify(input, { classNames: { tags: 'my-tag' } })
+
 // --- DOM Templates: `this` is the instance
 new Tagify(input, {
     templates: {
