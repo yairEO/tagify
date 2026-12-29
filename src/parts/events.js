@@ -11,11 +11,10 @@ function historyContent(input){
         .filter(Boolean).map(line => '\n' + line).join('') // also before the first, see the end of `onInputDOMChange`
 }
 
-// notes how Tagify left the mix-mode input. The observer ("onInputDOMChange") does it after every change, but only later: call
+// notes how Tagify left the input. In mix mode the observer ("onInputDOMChange") does it after every change, but only later: call
 // this too where a program may insert text at once, as in a listener of "add" or "remove". See "onInput"
 export function noteContent(){
-    if( this.settings.mode == 'mix' )
-        this.state.history.seen = historyContent(this.DOM.input)
+    this.state.history.seen = historyContent(this.DOM.input)
 }
 
 // when the input differs from what the browser's last edit left, Tagify changed it since: undo and redo stop here (see "onBeforeInput")

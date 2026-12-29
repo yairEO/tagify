@@ -1037,7 +1037,13 @@ Tagify.prototype = {
             this.state.inputText = value
 
             if( updateDOM ) {
+                // Undo stops here (see "onBeforeInput"), also when the text stays the same, as when a refused "abc" is put back (#1792).
+                // When the input is empty already, text that the user has undone can still be redone
+                if( this.input.raw.call(this) )
+                    this.state.history.edited = null
+
                 this.DOM.input.innerHTML = escapeHTML(""+value);
+                noteContent.call(this)
                 value && this.toggleClass(_s.classNames.empty, !this.DOM.input.innerHTML) // remove the "empty" (is exists) class only if a value was added
             }
 
