@@ -748,7 +748,7 @@ readOnly                | <sub>Boolean</sub>        | ✔         | Toggles `rea
 disabled                | <sub>Boolean</sub>        | ✔         | Toggles `disabled` state
 userInput               | <sub>Boolean</sub>        | ✔         | If the user can type. When not given, `settings.userInput` applies
 tagifyRef               | <sub>Object</sub>         |           | `useRef` hook refference for the component inner instance of vanilla *Tagify* (for methods access)
-showDropdown            | <sub>Boolean/String</sub> | ✔         | if `true` shows the suggestions dropdown. if assigned a String, show the dropdown pre-filtered.
+showDropdown            | <sub>Boolean/String</sub> | ✔         | When it changes to `true`, opens the suggestions dropdown for the typed text (in mix mode, with the whole list). When it changes to a String, opens it filtered by that text. `false` closes it.
 loading                 | <sub>Boolean</sub>        | ✔         | Toggles `loading` state for the whole component
 whitelist               | <sub>Array</sub>          | ✔         | Sets the `whitelist` which is the basis for the suggestions dropdown & autocomplete
 className               | <sub>String</sub>         | ✔         | Component's optional class name to be added

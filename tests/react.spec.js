@@ -347,6 +347,24 @@ test('#1564 `className`, `placeholder` and `name` that are false give nothing, a
     await expect(t.scope).toHaveClass(/ x/)
 })
 
+test('#1816 a `showDropdown` prop that changes to `true` shows the list for the text in the field, and a string filters it', async ({ page }) => {
+    const t = await mountReact(page, ({ show, Tags, refs }) => show(h(Tags, { tagifyRef: refs[0], whitelist: ['a1', 'b1'] })))
+    const setShowDropdown = value => rerender(t, ({ show, Tags, refs }, showDropdown) => show(h(Tags, { tagifyRef: refs[0], whitelist: ['a1', 'b1'], showDropdown })), value)
+
+    await setShowDropdown(true)
+    await expect(t.suggestions).toHaveText(['a1', 'b1'])
+
+    await setShowDropdown('a')
+    await expect(t.suggestions).toHaveText(['a1'])
+
+    await setShowDropdown(false)
+    await expect(t.dropdown).toBeHidden()
+
+    await t.type('b')
+    await setShowDropdown(true)
+    await expect(t.suggestions).toHaveText(['b1'])
+})
+
 test.describe('a changed `value` prop', () => {
     // renders `value`, notes the tag elements, renders `next`, and tells whether the elements are still the same ones
     async function change(page, { value, next, settings, mode }) {
