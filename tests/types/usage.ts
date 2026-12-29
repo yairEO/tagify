@@ -243,6 +243,10 @@ tagify.on('invalid', e => {
     // @ts-expect-error there is no tag when none is shown for the refused value
     e.detail.tag.remove()
 })
+tagify.on('edit:input', e => {
+    expectType<string>(e.detail.data.newValue)
+    expectType<string | number | undefined>(e.detail.data.value)
+})
 tagify.on('add remove', e => expectType<HTMLElement | undefined>(e.detail.tag))
 tagify.on('dropdown:scroll', e => expectType<number>(e.detail.percentage))
 tagify.on('dropdown:show', e => expectType<HTMLElement>(e.detail.tagify.DOM.dropdown))

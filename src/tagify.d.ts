@@ -6,7 +6,7 @@ export = Tagify
 export as namespace Tagify
 
 /**
- * @typeParam T the data of a tag. Give your own interface (it extends `Tagify.TagData`) to type the properties you add to tags
+ * @typeParam T the data of a tag. Give your own interface (it extends `Tagify.TagData`) to type the properties you add to tags. A tag that the user types has only a `value`, so make those optional unless `enforceWhitelist` is on
  */
 declare class Tagify<T extends Tagify.TagData = Tagify.TagData> {
     /**
@@ -43,7 +43,7 @@ declare class Tagify<T extends Tagify.TagData = Tagify.TagData> {
         /** `false`, or the tag that is being edited */
         editing: false | { scope: HTMLElement; input: HTMLElement | null }
         /** The last known place of the caret, which `addMixTags()` and `injectAtCaret()` insert at */
-        selection?: { anchorOffset: number; anchorNode: Node | null; range: Range | 0 } | null
+        selection?: { anchorOffset?: number; anchorNode?: Node; range?: Range } | null
     }
 
     /** The reasons shown as the `title` of a refused tag */
@@ -483,8 +483,8 @@ declare namespace Tagify {
         keydown: { event: EventCopy<KeyboardEvent> }
         focus: { relatedTarget: EventTarget | null }
         blur: { relatedTarget?: EventTarget | null }
-        /** `data.newValue`: the text typed so far */
-        'edit:input': TagEventDetail<T & { newValue: string }> & { event: EventCopy<Event> }
+        /** `data.newValue`: the text typed so far. The rest of `data` is missing for a tag that is not in `value`, such as that of `addEmptyTag()` */
+        'edit:input': Omit<TagEventDetail<T>, 'data'> & { data: Partial<T> & { newValue: string }; event: EventCopy<Event> }
         /** `data` is the new data, and may be changed by the listener: what it holds is what gets saved */
         'edit:beforeUpdate': TagEventDetail<T> & { previousData: T }
         'edit:updated': TagEventDetail<T> & { previousData: T }

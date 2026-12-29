@@ -110,9 +110,9 @@ the settings, methods, events, hooks and templates, and the props of the [React]
 import Tagify from '@yaireo/tagify'
 import type { TagData } from '@yaireo/tagify'
 
-// optional: the properties of your own tags
+// optional: the properties of your own tags. "email?" because a tag that the user types has only a value
 interface Person extends TagData {
-  email: string
+  email?: string
 }
 
 const tagify = new Tagify<Person>(inputElem, {
