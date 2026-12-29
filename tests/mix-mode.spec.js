@@ -1323,6 +1323,59 @@ test.describe('removing tags', () => {
         await expect(t.original).toHaveValue(fieldValue('x Q z'))
     })
 
+    // each row: the typed text, the keys pressed before the tag is removed, and the list, whose highlighted suggestion Enter chooses
+    for (const { typed, keys = [], list, chosen } of [
+        { typed: 'ke', list: ['ke', 'kenny'], chosen: 'ke' },
+        { typed: 'ke', keys: ['ArrowDown'], list: ['ke', 'kenny'], chosen: 'kenny' },
+        { typed: 'zz', list: ['zz'], chosen: 'zz' },
+    ])
+        test(`#1800 removeTags() while @${typed} is typed leaves "${chosen}" highlighted in the list, and Enter makes a tag of it`, async ({ mount, page }) => {
+            const t = await mount('<textarea>x [[a]] hello </textarea>', mix, { dropdown: { enabled: 1 } })
+
+            await t.caret('end')
+            await page.keyboard.type('@' + typed)
+            await listShown(t, typed.length)
+            for (const key of keys) await page.keyboard.press(key)
+            await expect.poll(() => activeSuggestion(t)).toBe(chosen)
+            await t.run(tagify => { tagify.removeTags('a') })
+            await t.expectTags()
+
+            await expect(t.suggestions).toHaveText(list)
+            expect(await activeSuggestion(t)).toBe(chosen)
+            await page.keyboard.press('Enter')
+
+            await t.expectTags(chosen)
+            await expect(t.original).toHaveValue(new RegExp(`^x  hello \\[\\[\\{"value":"${chosen}","prefix":"@"\\}\\]\\]\\s*$`))
+        })
+
+    test('a tag removed while another is typed is listed again from the next letter on', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[kyle]] hello </textarea>', mix, { dropdown: { enabled: 1 } })
+
+        await t.caret('end')
+        await page.keyboard.type('@k')
+        await expect(t.suggestions).toHaveText(['k', 'kenny'])
+        await t.run(tagify => { tagify.removeTags('kyle') })
+        await t.expectTags()
+        await page.keyboard.type('y')
+
+        await expect(t.suggestions).toHaveText(['ky', 'kyle'])
+    })
+
+    test('removeTags() after Escape closed the list of a typed tag still fires "dropdown:updated"', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[a]] hello </textarea>', mix, { dropdown: { enabled: 1 } })
+
+        await t.caret('end')
+        await page.keyboard.type('@k')
+        await listShown(t)
+        await page.keyboard.press('Escape')
+        await listClosed(t)
+        await t.forgetEvents()
+        await t.run(tagify => { tagify.removeTags('a') })
+
+        await t.expectTags()
+        expect(await t.events('dropdown:updated')).toHaveLength(1)
+    })
+
     test('#1482 Backspace on a new line after a tag on its own line removes the line break and then the tag', async ({ mount, page }) => {
         const t = await mount('<textarea></textarea>',
             el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['kenny', 'stan'], dropdown: { enabled: 1, position: 'text', highlightFirst: true } }))

@@ -1217,7 +1217,7 @@ dropdown:hide      | Suggestions dropdown has been removed from the DOM
 dropdown:select    | Suggestions dropdown item selected (by mouse/keyboard/touch)
 dropdown:scroll    | Tells the percentage scrolled. (`event.detail.percentage`)
 dropdown:noMatch   | No whitelist suggestion item matched for the typed input. At this point it is possible to manually set `tagify.suggestedListItems` to any possible custom value, for example: `[{ value:"default" }]`
-dropdown:updated   | Fired when the dropdown list is re-filtered: after every added or removed tag, also while the suggestions list is closed
+dropdown:updated   | Fired when the dropdown list is re-filtered: after every added or removed tag, also while the suggestions list is closed. Not after a tag that is removed in mix mode while the list is open for a tag being typed: that list stays as it is until the next letter
 
 ## Hooks
 
