@@ -456,6 +456,148 @@ test('#726 custom `classNames.selectMode` and `classNames.mixMode` replace the d
     await expect(t.other(1).scope).not.toHaveClass(/tagify--mix/)
 })
 
+test.describe('#1807 every name in `classNames` may hold two classes', () => {
+    // the default class of each name, and one more after two spaces: 'tagify__tag  extra-tag'. The first stays, so that the driver finds its elements
+    const twoClasses = Object.fromEntries(Object.entries(sel).map(([name, selector]) => [name, `${selector.slice(1)}  extra-${name}`]))
+
+    test('Tagify loads, and marks its states with both', async ({ mount, page }) => {
+        const t = await mount('<input value="a,b">', (el, classNames) => new Tagify(el, { classNames, maxTags: 2, pattern: /^[a-z]$/ }), twoClasses)
+        const hasBoth = (locator, name) => expect(locator).toHaveClass(new RegExp(`${twoClasses[name].replace('  ', '\\b.* ')}( |$)`))
+        const hasNone = (locator, name) => expect(locator).not.toHaveClass(new RegExp(`extra-${name}|${sel[name].slice(1)}( |$)`))
+
+        await hasBoth(t.tags.first(), 'tagNoAnimation')
+        await hasBoth(t.scope, 'hasMaxTags')
+
+        await t.input.focus()
+        await hasBoth(t.scope, 'focus')
+        await t.type('1')
+        await hasBoth(t.input, 'inputInvalid')
+        await t.press('Backspace')
+        await hasNone(t.input, 'inputInvalid')
+
+        for (const isOn of [true, undefined]) {
+            await t.run((tagify, isOn) => { tagify.loading(isOn).tagLoading(tagify.getTagElms()[0], isOn) }, isOn)
+            await (isOn ? hasBoth : hasNone)(t.scope, 'scopeLoading')
+            await (isOn ? hasBoth : hasNone)(t.tags.first(), 'tagLoading')
+        }
+
+        expect(await t.run(tagify => { tagify.flashTag(tagify.getTagElms()[0]); return tagify.getTagElms()[0].className })).toContain('extra-tagFlash')
+        await hasNone(t.tags.first(), 'tagFlash')
+
+        await t.run(tagify => { tagify.toggleClass('extra-namespace', false) }) // the app may take away one of them
+        await expect(t.scope).not.toHaveClass(/extra-namespace/)
+
+        await t.run(tagify => { tagify.removeAllTags() })
+        await hasBoth(t.scope, 'hasNoTags')
+        await hasBoth(t.scope, 'empty')
+    })
+
+    // each row: the classes of an edited tag. A refused text has "ring red"
+    for (const tagEditing of ['ring blue', 'ring']) test(`with "${tagEditing}" in \`tagEditing\`, a double click edits a tag, and a refused text is not saved`, async ({ mount, page }) => {
+        // both states are on while a refused text is typed, and share "ring". A tag and its text share "flex"
+        const t = await mount('<input value="a,b">', (el, classNames) => new Tagify(el, { classNames }), { ...twoClasses, tag: 'flex tagify__tag', tagText: 'flex tagify__tag-text', tagEditing, tagInvalid: 'ring red' })
+        const tag = t.tags.first()
+
+        await tag.locator(sel.tagText).dblclick()
+        await expect(tag).toHaveClass(new RegExp(tagEditing))
+
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('b')
+        await expect(tag).toHaveClass(/red/)
+        await page.keyboard.press('Enter') // refused, so the edit stays open, without the focus
+        await expect(tag.locator(sel.tagText)).not.toBeFocused()
+        await t.run(tagify => { tagify.editTag(tagify.getTagElms()[0]) }) // goes on with it
+        await page.keyboard.type('c')
+        await expect(tag).not.toHaveClass(/red/)
+        await expect(tag).toHaveClass(/ring/)
+        expect(await t.run(tagify => { tagify.updateValueByDOMTags(); return tagify.value.map(tag => tag.value) })).toEqual(['a', 'b'])
+
+        await page.keyboard.press('Enter')
+        await t.expectTags('bc', 'b')
+        await expect(t.tags.first()).not.toHaveClass(/ring|blue|red/)
+    })
+
+    // each row: the element of the tag
+    for (const nodeName of ['tag', 'x-tag']) test(`an edited <${nodeName}> loses the classes of the edit when the focus goes to its own field`, async ({ mount, page }) => {
+        const t = await mount('<input value="a">', (el, [classNames, nodeName]) => new Tagify(el, {
+            classNames,
+            templates: {
+                tag(data, { settings: { classNames } }) {
+                    return `<${nodeName} contenteditable="false" class="${classNames.tag}"><span class="${classNames.tagText}">${data.value}</span><input class="own"></${nodeName}>`
+                },
+            },
+        }), [{ ...twoClasses, tagEditing: 'ring blue', tagLoading: 'ring busy' }, nodeName])
+
+        await t.tags.locator(sel.tagText).dblclick()
+        await page.keyboard.type('b')
+        await t.tags.locator('.own').click()
+
+        await expect(t.tags).not.toHaveClass(/ring|blue/)
+        await expect(t.tags.locator('.own')).toBeFocused()
+
+        await t.run(tagify => { tagify.tagLoading(tagify.getTagElms()[0], true).tagLoading(tagify.getTagElms()[0], false) })
+        await expect(t.tags).not.toHaveClass(/ring|busy/)
+    })
+
+    test('a refused tag stays refused when another state that shares a class with it ends', async ({ mount }) => {
+        const t = await mount('<input value="a,a">', (el, classNames) => new Tagify(el, { classNames, keepInvalidTags: true }), { ...twoClasses, tagNotAllowed: 'ring red', tagLoading: 'ring busy' })
+
+        await t.run(tagify => {
+            const refused = tagify.getTagElms()[1]
+            tagify.tagLoading(refused, true).tagLoading(refused, false)
+            tagify.updateValueByDOMTags()
+        })
+
+        await expect(t.tags.last()).toHaveClass(/ring red/)
+        expect(await t.run(tagify => tagify.value.length)).toBe(1)
+    })
+
+    test('the arrow keys and Enter choose a suggestion', async ({ mount, page }) => {
+        // every suggestion has the class "rounded"
+        const classNames = { ...twoClasses, dropdownItem: 'tagify__dropdown__item rounded', dropdownItemActive: 'rounded bg-blue' }
+        const t = await mount('<input>', (el, classNames) => new Tagify(el, { classNames, whitelist: ['a1', 'a2', 'a3'], dropdown: { enabled: 1, highlightFirst: false, closeOnSelect: false } }), classNames)
+
+        await t.type('a')
+        await t.listReady()
+        await expect(t.dropdown).not.toHaveClass(/dropdownInital/)
+        await t.press('ArrowDown')
+        await t.press('ArrowDown')
+        await expect(t.dropdown.locator('.bg-blue')).toHaveText('a2')
+        await expect(t.dropdown.locator('.rounded')).toHaveCount(3) // "a1", highlighted before, keeps its class
+        await t.press('Enter')
+
+        await t.expectTags('a2')
+    })
+
+    test('a tag on its way out is not saved again, and Backspace takes the tag before it', async ({ mount }) => {
+        const t = await mount('<style>.tagify{ --tag-hide-transition:20s }</style><input value="a,b,c">', (el, classNames) => new Tagify(el, { classNames }), twoClasses)
+        const values = () => t.run(tagify => tagify.value.map(tag => tag.value))
+
+        await t.run(tagify => { tagify.removeTags('c') })
+        await expect(t.scope.locator('.extra-tagHide')).toHaveCount(1)
+        await t.run(tagify => { tagify.updateValueByDOMTags() }) // as after the edit of another tag
+        expect(await values()).toEqual(['a', 'b'])
+
+        expect(await t.run(tagify => tagify.getLastTag().textContent.trim())).toBe('b')
+    })
+
+    test('in mix mode a typed tag is added, and Backspace removes it', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[a]]</textarea>', (el, classNames) => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['b'], dropdown: { enabled: 1 }, classNames }), twoClasses)
+
+        await t.caret({ after: 'a' })
+        await page.keyboard.type(' @b')
+        await t.listReady()
+        await page.keyboard.press('Enter')
+        await expect(t.tag('b')).toHaveClass(/extra-tagNoAnimation/)
+
+        await t.caret({ after: 'b' })
+        await page.keyboard.press('Backspace')
+
+        await expect(t.tags).toHaveCount(1)
+        expect(await t.events('remove')).toHaveLength(1)
+    })
+})
+
 test.describe('`templates`', () => {
     test('#1050 `templates.tag` gets the instance as `this` and as its second argument', async ({ mount }) => {
         const t = await mount('<input>', el => new Tagify(el, {

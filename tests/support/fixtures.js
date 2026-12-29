@@ -131,7 +131,7 @@ export class TagifyDriver {
             const tagify = window.tagifies[index]
             const input = tagify.DOM.input
             const range = document.createRange()
-            const tagWithText = text => tagify.getTagElms().find(tag => tag.querySelector('.' + tagify.settings.classNames.tagText)?.textContent == text)
+            const tagWithText = text => tagify.getTagElms().find(tag => tag.querySelector(tagify.settings.classNames.tagTextSelector)?.textContent == text)
 
             input.focus()
 
@@ -225,7 +225,7 @@ export class TagifyDriver {
                 const refused = settings.classNames.tagNotAllowed.split(' ')[0]
                 const texts = tagify.getTagElms()
                     .filter(tag => !tag.classList.contains(refused))
-                    .map(tag => tag.querySelector('.' + settings.classNames.tagText).textContent)
+                    .map(tag => tag.querySelector(settings.classNames.tagTextSelector).textContent)
                 // in mix mode, or with a custom format, the field holds something a test must check by itself
                 const isJSON = settings.mode != 'mix' && !settings.originalInputValueFormat
                 let field = value

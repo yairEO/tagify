@@ -1,4 +1,4 @@
-import { sameStr, isObject, minify, getNodeHeight, getCaretGlobalPosition } from './helpers'
+import { sameStr, isObject, minify, getNodeHeight, getCaretGlobalPosition, toggleClasses } from './helpers'
 import suggestionsMethods from './suggestions'
 
 export function initDropdown(){
@@ -235,7 +235,7 @@ export default {
         // if the dropdown has yet to be appended to the DOM,
         // append the dropdown to the body element & handle events
         if( !this.DOM.dropdown.isConnected ){
-            this.DOM.dropdown.classList.add( _s.classNames.dropdownInital )
+            toggleClasses.call(this, this.DOM.dropdown, _s.classNames.dropdownInital, true)
             this.dropdown.position(ddHeight)
             appendTarget.appendChild(this.DOM.dropdown)
 
@@ -246,7 +246,7 @@ export default {
             appendTarget.isConnected && this.DOM.dropdown.showPopover()
 
             setTimeout(() =>
-                this.DOM.dropdown.classList.remove( _s.classNames.dropdownInital )
+                toggleClasses.call(this, this.DOM.dropdown, _s.classNames.dropdownInital, false)
             )
         }
 
