@@ -645,6 +645,11 @@ export default {
                 // in select mode Tab is not held back: the focus moves on, and the blur selects the typed text (#725)
                 if( !listHandlesKey && (e.key == 'Enter' || (e.key == 'Tab' && _s.mode != 'select' && _s.addTagOn.includes('tab') && s)) )
                     e.preventDefault()
+
+                // a list that closed less than 100ms ago, or is about to open, counts as open but does not handle Enter. The browser would
+                // put a line break in the input, which adds the typed text as a delimiter does (#1801)
+                if( e.key == 'Enter' && !_s.addTagOn.includes('enter') )
+                    e.preventDefault()
             }
 
             this.trigger("keydown", {event:e})
