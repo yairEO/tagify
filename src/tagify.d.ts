@@ -440,7 +440,7 @@ declare namespace Tagify {
         suggestionClick?: (event: MouseEvent | KeyboardEvent, details: { tagify: Tagify<T>; tagData: T | undefined; suggestionElm: HTMLElement | null }) => Promise<unknown>
         /** Before pasted text is added. Resolve with a string to paste that instead */
         beforePaste?: (event: ClipboardEvent, details: { tagify: Tagify<T>; pastedText: string; clipboardData: DataTransfer }) => Promise<string | undefined | void>
-        /** On a keydown in the input or in an edited tag, after the "keydown" event of Tagify, if there is one. While the suggestions list is open, one key may call it twice */
+        /** On a keydown in the input, after the "keydown" event of Tagify. In an edited tag only in mix mode, or while the suggestions list is open: "edit:keydown" tells of every key there. While the list is open, one key may call the hook twice */
         beforeKeyDown?: (event: KeyboardEvent, details: { tagify: Tagify<T> }) => Promise<unknown>
     }
 

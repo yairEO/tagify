@@ -16,7 +16,7 @@ export interface TagsProps<T extends Tagify.TagData = Tagify.TagData> {
     settings?: Omit<Tagify.Settings<T>, 'templates'> & { templates?: ReactTemplates<T> }
     /** The `name` attribute of the original field */
     name?: string
-    /** The tags: text as the original field holds it, or an array (at the first render only, for a mix-mode field). A change replaces the tags */
+    /** The tags: text as the original field holds it, or an array (a mix-mode field takes text only). A change replaces the tags */
     value?: string | Array<string | number | T>
     /** The tags to start with. Used in place of `value` when both are given */
     defaultValue?: string | Array<string | number | T>
