@@ -2489,7 +2489,12 @@ Tagify.prototype = {
 
                         if( !silent ){
                             // this.removeValueById(tagData.__uid)
-                            this.dropdown.refilter()
+
+                            // while a tag is typed in mix mode, such as "@ke", its open list stays as it is until the next letter: `refilter()`
+                            // would take the typed "ke" out of it, and Enter would make no tag (#1800)
+                            if( !this.state.tag || this.state.dropdown.query == null )
+                                this.dropdown.refilter()
+
                             this.dropdown.position()
 
                             // check if any of the current tags which might have been marked as "duplicate" should be un-marked
