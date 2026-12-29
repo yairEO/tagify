@@ -6,7 +6,7 @@
 
 ## Decision
 
-When Backspace is pressed in the input with the caret right after a text node, `onKeydown()` first puts the caret at the end of that text: the same place for the user. This happens before the `beforeKeyDown` hook, since the browser acts before its promise resolves.
+When Backspace is pressed in the input with the caret right after a text node, `onKeydown()` first puts the caret at the end of that text: the same place for the user. This happens before the `beforeKeyDown` hook, since a late hook answers after the browser has acted.
 
 `target.contains(nodeBeforeCaret)`, where `target` is what has the focus, is needed twice:
 
