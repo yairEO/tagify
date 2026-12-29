@@ -125,7 +125,7 @@ In mix mode, the pattern character SHALL start a tag only at the start of the te
 - **THEN** only `stan` is a tag
 
 ### Requirement: Enter breaks the line unless the list can take it
-In mix mode, Enter SHALL choose from the suggestions list when a value is being typed and its list is open. While a value is typed it SHALL do nothing when that list is about to be drawn, is loading (`loading(true)`), or is turned off (`dropdown.enabled: false`), which leaves Enter to the program. In every other case it SHALL make exactly one line break at the caret, also when `hooks.beforeKeyDown` answers later, and a pattern character typed on the new line SHALL open the list. The line break SHALL go into the field also in a shadow root (#1795). When that hook rejects, or answers once the user went on to another place in the page, Enter SHALL make no line break, there or in the field, and SHALL leave the focus and the caret where they are.
+In mix mode, Enter SHALL choose from the suggestions list when a value is being typed and its list is open. While a value is typed it SHALL do nothing when that list is about to be drawn, is loading (`loading(true)`), or is turned off (`dropdown.enabled: false`), which leaves Enter to the program. In every other case it SHALL make exactly one line break at the caret, or in the place of the selected text and tags (#1805), also when `hooks.beforeKeyDown` answers later, and a pattern character typed on the new line SHALL open the list. The line break SHALL go into the field also in a shadow root (#1795). When that hook rejects, or answers once the user went on to another place in the page, Enter SHALL make no line break, there or in the field, and SHALL leave the focus and the caret where they are.
 
 #### Scenario: Nothing matches the typed value
 - **WHEN** `enforceWhitelist` is on, `meet @ noon` is typed, then Enter, then `x`
@@ -154,6 +154,26 @@ In mix mode, Enter SHALL choose from the suggestions list when a value is being 
 #### Scenario: The user clicked another field before the hook answered
 - **WHEN** Enter is pressed, another field is clicked, `hooks.beforeKeyDown` resolves, and `y` is typed
 - **THEN** the other field holds `y`, and no line break is made
+
+#### Scenario: Text is selected
+- **WHEN** the field holds `one two`, `e t` is selected, Enter is pressed, and `y` is typed
+- **THEN** the field holds `on`, a line break, and `ywo`
+
+#### Scenario: Ctrl or Cmd is held
+- **WHEN** `e t` is selected in `one two`, and Ctrl+Enter or Cmd+Enter is pressed
+- **THEN** the selected text stays
+
+#### Scenario: Text is selected only after the key
+- **WHEN** Enter is pressed at a caret, `two` is selected, and only then `hooks.beforeKeyDown` resolves
+- **THEN** `two` stays, with a line break before it
+
+#### Scenario: A readonly tag is selected with text
+- **WHEN** the field holds `one `, a readonly tag and ` two`, the text from after `on` to before `wo` is selected, Enter is pressed, and `y` is typed
+- **THEN** the field holds `on`, a line break, `y`, the readonly tag, and `wo`
+
+#### Scenario: The selection ends inside a tag
+- **WHEN** the field holds `one [[a]] two`, the mouse selects from after `on` into the tag, and Enter is pressed
+- **THEN** the field holds `on`, a line break, the tag `a`, and ` two`
 
 ### Requirement: The "no match" item makes a tag of the typed mention
 In mix mode, choosing the item of `dropdownItemNoMatch` SHALL make a tag of the mention that is being typed, in its place, and SHALL leave the rest of the text as it is. When no mention is being typed it SHALL add nothing (#1741).
@@ -578,7 +598,7 @@ In mix mode, a readonly tag SHALL stay in the field and in `value`, at the place
 - **AND** the same happens when the field was loaded from `x [[ro]] y [[ro]] z` and `ro` is a readonly item of the whitelist
 
 ### Requirement: A deletion of tags asks the hook first
-In mix mode, when the program gives a `beforeRemoveTag` hook, a key or a cut that would delete tags SHALL ask it once, with all those tags except readonly ones and tags already being removed (#1766). When the hook rejects, nothing SHALL be deleted. When it resolves, the deletion SHALL happen, and undo SHALL bring the tags back if the user did nothing in between. An answer that comes after the user went on SHALL NOT move the caret or the focus, nor delete text typed meanwhile.
+In mix mode, when the program gives a `beforeRemoveTag` hook, a key or a cut that would delete tags, Enter over a selection included (#1805), SHALL ask it once, with all those tags except readonly ones and tags already being removed (#1766). When the hook rejects, nothing SHALL be deleted. When it resolves, the deletion SHALL happen, and undo SHALL bring the tags back if the user did nothing in between. An answer that comes after the user went on SHALL NOT move the caret or the focus, nor delete text typed meanwhile, and then Enter SHALL make no line break.
 
 #### Scenario: Delete before a tag, and the hook rejects
 - **WHEN** the field holds `x [[a]] z`, the caret is right before `a`, Delete is pressed, and the hook rejects
@@ -591,6 +611,18 @@ In mix mode, when the program gives a `beforeRemoveTag` hook, a key or a cut tha
 #### Scenario: Text typed before the answer
 - **WHEN** Delete is pressed right before `a`, `q` is typed, and only then the hook resolves
 - **THEN** `a` is gone, and `q` stays
+
+#### Scenario: Enter over a selection with tags
+- **WHEN** the field holds `x [[a]] y [[b]] z`, the text from after `x` to before `z` is selected, and Enter is pressed
+- **THEN** the hook is asked once, with `a` and `b`; when it resolves, the field holds `x`, a line break, and `z`; when it rejects, nothing changes
+
+#### Scenario: A dialog answers for Enter
+- **WHEN** Enter is pressed over a selection with a tag, a button takes the focus, and the hook resolves
+- **THEN** the selected text and tags are gone, without a line break, and the button still has the focus
+
+#### Scenario: Text typed over the selection before the answer for Enter
+- **WHEN** Enter is pressed over a selection with a tag, `q` is typed, and only then the hook resolves
+- **THEN** `q` is in the place of the selection, and there is no line break
 
 ### Requirement: A field with nothing visible left is empty
 In mix mode, when everything in the field was deleted, the original field SHALL hold an empty string, and Tagify's element SHALL have the class `tagify--empty`, so that the placeholder shows after the blur (#1767).
