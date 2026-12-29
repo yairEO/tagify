@@ -1772,6 +1772,87 @@ test.describe('undo and redo', () => {
         await t.expectTags('a', 'abc')
     })
 
+    // text that a program inserts, as an emoji button does, comes without a "beforeinput" in Chromium and Firefox
+    const insertByProgram = page => page.evaluate(() => document.execCommand('insertText', false, 'E'))
+
+    // each row: who inserts the text after the refused one
+    for (const [who, insert] of [['the user', page => page.keyboard.insertText('E')], ['a program', insertByProgram]])
+        test(`#1792 after a refused text went back to the input, undo and redo change only the text that ${who} adds to it`, async ({ mount, page }) => {
+            const t = await mount('<input>', el => new Tagify(el, { whitelist: ['x'], enforceWhitelist: true, createInvalidTags: false }))
+
+            await t.input.focus()
+            await page.keyboard.insertText('abc')
+            await t.press('Enter')
+            expect(await fired(t)).toContain('invalid')
+            await insert(page)
+            await expect(t.input).toHaveText('abcE')
+
+            await page.keyboard.press(UNDO)
+            await expect(t.input).toHaveText('abc')
+            await page.keyboard.press(REDO[0].key)
+            await expect(t.input).toHaveText('abcE')
+
+            // the second undo reaches the text that was put back: neither it nor the redo after it changes anything
+            await page.keyboard.press(UNDO)
+            await page.keyboard.press(UNDO)
+            await page.keyboard.press(REDO[0].key)
+
+            await t.events() // settled
+            await expect(t.input).toHaveText('abc')
+            await t.expectTags()
+        })
+
+    test('#1792 undo right after a refused text went back to the input leaves the text and the caret, so typing goes on after it', async ({ mount, page }) => {
+        const t = await mount('<input>', el => new Tagify(el, { whitelist: ['x'], enforceWhitelist: true, createInvalidTags: false }))
+
+        await t.input.focus()
+        await page.keyboard.insertText('abc')
+        await t.press('Enter')
+        expect(await fired(t)).toContain('invalid')
+
+        await page.keyboard.press(UNDO)
+        await page.keyboard.insertText('E')
+
+        await expect(t.input).toHaveText('abcE')
+    })
+
+    test('after Enter made a tag, undo and redo change only the text that a program inserts next', async ({ mount, page }) => {
+        const t = await mount('<input>')
+
+        await t.input.focus()
+        await page.keyboard.insertText('abc')
+        await t.press('Enter')
+        await t.expectTags('abc')
+        await insertByProgram(page)
+        await expect(t.input).toHaveText('E')
+
+        await page.keyboard.press(UNDO)
+        await page.keyboard.press(UNDO)
+        await page.keyboard.press(REDO[0].key)
+
+        await t.events() // settled
+        await expect(t.input).toHaveText('')
+        await t.expectTags('abc')
+    })
+
+    test('redo still gives back undone text after a suggestion was chosen', async ({ mount, page }) => {
+        const t = await mount('<input>', el => new Tagify(el, { whitelist: ['kk', 'mm'], dropdown: { enabled: 0 } }))
+
+        await t.input.focus()
+        await page.keyboard.insertText('abc')
+        await page.keyboard.press(UNDO)
+        await expect(t.input).toHaveText('')
+        await t.suggestion('kk').click()
+        await t.expectTags('kk')
+        await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBeFalsy()
+        await t.input.focus()
+
+        await page.keyboard.press(REDO[0].key)
+
+        await expect(t.input).toHaveText('abc')
+        await t.expectTags('kk')
+    })
+
     test('after typed text was deleted and a suggestion chosen, undo does not bring the text back', async ({ mount, page }) => {
         const t = await mount('<input>', el => new Tagify(el, { whitelist: ['kk', 'mm'], dropdown: { enabled: 0 } }))
 
