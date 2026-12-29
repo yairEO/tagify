@@ -3882,6 +3882,64 @@ test.describe('where a tag may start', () => {
         await expect(t.tags).toHaveCount(1)
     })
 
+    // each row: the text before the tag, the tag, settings. Backspace deletes the last pasted character
+    for (const [what, before, tag, settings] of [
+        ['a tag', 'one ', '[[{"value":"b"}]]'],
+        ['a readonly tag', 'one ', ro],
+        ['a tag at the start', '', '[[{"value":"b"}]]'],
+        ['a tag, with `backspace: false`,', 'one ', '[[{"value":"b"}]]', { backspace: false }],
+        ["a tag, with `backspace: 'edit'`,", 'one ', '[[{"value":"b"}]]', { backspace: 'edit' }],
+    ])
+        test(`#1828 Backspace after a paste right before ${what} deletes the last pasted character`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${before}${tag} two</textarea>`, mix, settings)
+
+            await t.caret({ before: tag == ro ? 'ro' : 'b' })
+            await t.paste('new')
+            await page.keyboard.press('Backspace')
+
+            await expect(t.original).toHaveValue(fieldValue(`${before}ne${tag} two`, { zws: true }))
+            await expect(t.tags).toHaveCount(1)
+        })
+
+    // Chromium and WebKit say there that the caret is next to the host: after the text "page"
+    test('#1828 Backspace in a shadow root deletes in the field, not in the text before the shadow root', async ({ mount, page }) => {
+        const t = await mount('<div>page<div id="host"></div></div><textarea>one [[b]] two</textarea>', mixInShadowRoot)
+
+        await t.input.focus()
+        await t.run(({ DOM: { input } }) => getSelection().collapse(input.firstChild, 3))
+        await page.keyboard.type('xy')
+        await page.keyboard.press('Backspace')
+        await page.keyboard.type('z')
+
+        await expect(t.original).toHaveValue(fieldValue('onexz [[{"value":"b"}]] two'))
+    })
+
+    test('#1828 Backspace in a field inside a tag, right after a text of the template, deletes in that field', async ({ mount, page }) => {
+        const t = await mount('<textarea>one [[b]] two</textarea>', el => new Tagify(el, {
+            mode: 'mix',
+            templates: { tag(data) { return `<span class="${this.settings.classNames.tag}" contenteditable="false">Qty <input class="qty" value="abc"></span>` } },
+        }))
+
+        await page.locator('.qty').click()
+        await page.keyboard.press('End')
+        await page.keyboard.press('Backspace')
+        await page.keyboard.type('z')
+
+        await expect(page.locator('.qty')).toHaveValue('abz')
+        await expect(t.original).toHaveValue(fieldValue('one [[{"value":"b"}]] two'))
+    })
+
+    test('#1828 Backspace on a tag that got the focus after a paste right before it removes the tag, not the pasted text', async ({ mount, page }) => {
+        const t = await mount('<textarea>one [[b]] two</textarea>', mix)
+
+        await t.caret({ before: 'b' })
+        await t.paste('new')
+        await t.tag('b').focus()
+        await page.keyboard.press('Backspace')
+
+        await expect(t.original).toHaveValue(fieldValue('one new two'))
+    })
+
     test('#1797 text pasted over a readonly tag leaves it, also when the focus moves before `beforePaste` resolves', async ({ mount, page }) => {
         const t = await mount(`<textarea>one ${ro} two</textarea><button id="next"></button>`, el => new Tagify(el, {
             mode: 'mix',
