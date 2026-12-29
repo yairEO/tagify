@@ -366,6 +366,43 @@ test.describe('the highlighted suggestion', () => {
         await t.expectTags('hello world')
     })
 
+    // each row: the mode, and whether the first suggestion is highlighted
+    for (const [mode, highlightFirst] of [[null, false], ['select', false], [null, true]])
+        test(`#1801 with \`addTagOn: []\`${mode ? ' in select mode' : ''}, Enter in the open list ${highlightFirst ? 'chooses the highlighted suggestion' : 'does not add the typed text'}`, async ({ mount }) => {
+            const t = await mount('<input>', fruit, { mode, addTagOn: [], whitelist: ['Java', 'JavaScript'], dropdown: { enabled: 1, highlightFirst } })
+
+            await t.type('J')
+            await t.listReady()
+            await t.press('Enter')
+            await expect(t.dropdown).toHaveCount(0)
+
+            if (highlightFirst)
+                return t.expectTags('Java')
+
+            // a second Enter at once, while the closed list still counts as open, and a third one after that
+            await t.press('Enter')
+            await t.expectTags()
+            await expect.poll(() => t.run(tagify => !!tagify.state.dropdown.visible)).toBe(false)
+            await t.press('Enter')
+            await t.expectTags()
+            expect(await t.events('add')).toEqual([])
+            await expect(t.input).toHaveText('J')
+        })
+
+    test("#1801 with `addTagOn: ['blur']`, text that Enter left in the input is added when the focus leaves at once", async ({ mount }) => {
+        const t = await mount('<input><button>outside</button>', el => {
+            const tagify = new Tagify(el, { addTagOn: ['blur'], whitelist: ['Java', 'JavaScript'], dropdown: { enabled: 1, highlightFirst: false } })
+            return tagify.on('dropdown:hide', () => document.querySelector('button').focus())
+        })
+
+        await t.type('J')
+        await t.listReady()
+        await t.press('Enter')
+
+        await t.expectTags('J')
+        expect(await t.events('blur')).toHaveLength(1)
+    })
+
     test('#28 #11 #8 Enter on a suggestion chosen with ArrowDown adds the whole suggestion', async ({ mount }) => {
         const t = await mount('<input>', fruit, { whitelist: ['A# .NET', 'A# (Axiom)'], dropdown: { enabled: 1, highlightFirst: false } })
 

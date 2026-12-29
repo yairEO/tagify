@@ -227,6 +227,12 @@ export default {
                             case 'Enter' : {
                                 e.preventDefault()
 
+                                // no suggestion to choose, and Enter should not add the typed text: only close the list (#1801)
+                                if( !selectedElm && !isMixMode && !_s.addTagOn.includes('enter') ){
+                                    this.dropdown.hide()
+                                    break
+                                }
+
                                 // temporary set the "actions" state to indicate to the main "blur" event it shouldn't execute any if its logic.
                                 // a `100ms` is a good-enough timeout after some testing
                                 this.state.actions.selectOption = true;
