@@ -40,11 +40,11 @@ The React component takes `TagsProps<NoInfer<T>>` for the same reason: without i
 
 ### 5. What depends on the mode is typed without a mode parameter
 
-Three things differ per mode: what `originalInputValueFormat` gets, what `addTags()` returns, and the `detail` of "add", "remove" and "input". A second type parameter for the mode was rejected as too heavy to maintain by hand.
+Three things differ per mode: what `originalInputValueFormat` gets, what `addTags()` returns, and the `detail` of "remove" and "input". A second type parameter for the mode was rejected as too heavy to maintain by hand.
 
 - `originalInputValueFormat?: (value: T[] & T) => string`. It gets the array of tags, and in mix mode one tag at a time. Typed as both, a function written for either mode compiles and its parameter is typed. Tried and rejected: a union of two settings types by `mode` (TypeScript does not pick the member when `mode` is left out and the settings sit in an optional position, such as the `settings` prop of the React component: the parameter becomes an implicit `any`); a parameter of `T[] | T` or `any` (the README's own example then fails under `strict`).
 - `addTags()` returns `HTMLElement[] | HTMLCollection | HTMLElement`, as the code does.
-- The `detail` of "add", "remove" and "input" has optional members, each documented with the mode that gives it.
+- The `detail` of "remove", "invalid" and "input" has optional members, each documented with the case that gives it.
 
 ### 6. `detail.event` is typed as a copy
 

@@ -34,6 +34,10 @@ Planned and applied in one session on 2026-12-06, by the session that wrote the 
 - [x] 5.4 The React component narrowed `T` from its `whitelist`: `TagsProps<NoInfer<T>>`, with cases in `tests/types/react.tsx`.
 - [x] 5.5 A test of the suite that ties the declared names to the source: `every member that the type declarations declare exists on an instance` (`tests/api.spec.js`). Verify: it passes in the three engines, and fails when a member of the declarations is renamed (tried with `destroyAll`, then reverted).
 
+## 5b. Rebase onto `next` (2026-12-29)
+
+- [x] Compare the declarations with the README and the source of `next` at `fcd9fdf6`. Differences and what was run are at the top of `readme-differences.md`. Verify: `pnpm run test:types`, and the three configurations with TypeScript 5.4.5.
+
 ## 6. Left for the maintainer
 
 Not done when the change was archived, on 2026-12-06, at the maintainer's request. They need no code and are listed in the description of pull request #1539.

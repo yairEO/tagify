@@ -119,7 +119,7 @@ const tagify = new Tagify<Person>(inputElem, {
   whitelist: [{ value: 'foo', email: 'foo@whatever.com' }]
 })
 
-tagify.on('add', e => console.log(e.detail.data?.email))
+tagify.on('add', e => console.log(e.detail.data.email))
 ```
 
 Nothing changes for a project that does not use TypeScript: the declarations are files that only TypeScript, and code editors, read.

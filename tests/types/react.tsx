@@ -12,6 +12,9 @@ interface Person extends TagData {
     email: string
 }
 
+// a React component as a template: it gets the arguments of the template
+const Tag = (tagData: TagData, tagify: Tagify) => <span className={tagify.settings.classNames.tag}>{tagData.value}</span>
+
 export const App = () => {
     const tagifyRef = useRef<Tagify>(null)
     const personRef = useRef<Tagify<Person>>(undefined)
@@ -35,7 +38,7 @@ export const App = () => {
                 showDropdown="a"
                 autoFocus
                 onChange={onChange}
-                onAdd={e => console.log(e.detail.data?.value)}
+                onAdd={e => console.log(e.detail.data.value)}
                 onDropdownScroll={e => console.log(e.detail.percentage)}
                 onEditBeforeUpdate={e => console.log(e.detail.previousData.value)}
             />
@@ -44,7 +47,7 @@ export const App = () => {
             <Tags whitelist={[{ value: 'a', email: 'a@a.com' }]} onChange={e => e.detail.tagify.addTags([{ value: 'z' }])} />
             <MixedTags settings={{ whitelist: [{ value: 'a', email: 'a@a.com' }] }} onChange={e => e.detail.tagify.addTags([{ value: 'z' }])} />
             {/* a type of one's own for the data of the tags */}
-            <Tags<Person> tagifyRef={personRef} whitelist={[{ value: 'a', email: 'a@a.com' }]} onAdd={e => console.log(e.detail.data?.email.toUpperCase())} />
+            <Tags<Person> tagifyRef={personRef} whitelist={[{ value: 'a', email: 'a@a.com' }]} onAdd={e => console.log(e.detail.data.email.toUpperCase())} />
             {/* @ts-expect-error `email` is required for a Person */}
             <Tags<Person> whitelist={[{ value: 'a' }]} />
             <MixedTags
@@ -52,6 +55,11 @@ export const App = () => {
                 onChange={onChange}
                 defaultValue={`This is a textarea which mixes text with [[{"value":"tags"}]].`}
             />
+            <Tags disabled userInput={false}>a,b</Tags>
+            <MixedTags>Hello {'name'}</MixedTags>
+            <Tags settings={{ templates: { tag: Tag, dropdownFooter: () => '' } }} />
+            {/* @ts-expect-error there is no such template */}
+            <Tags settings={{ templates: { tags: Tag } }} />
             {/* @ts-expect-error there is no such prop */}
             <Tags onAdded={() => {}} />
             {/* @ts-expect-error "select" is a mode of Tagify (`settings.mode`), not an element to render */}

@@ -73,6 +73,9 @@ new Tagify(input, { editTags: null })
 // @ts-expect-error there is no such text
 new Tagify(input, { texts: { duplicates: 'x' } })
 
+new Tagify(input, { autoComplete: false, required: true })
+new Tagify(input, { autoComplete: { tabKey: false } }).settings.autoComplete.tabKey.valueOf()
+
 // --- Drag & Sort
 const selector: string = '.' + tagify.settings.classNames.tag
 const scope: HTMLElement = tagify.DOM.scope
@@ -96,7 +99,7 @@ new Tagify(input, {
 
             return hasMore > 0 ? `<footer class="${this.settings.classNames.dropdownFooter}">${hasMore} more items</footer>` : ''
         },
-        dropdownItemNoMatch: data => `<div class='${tagify.settings.classNames.dropdownItem}' value="noMatch">No suggestion found for: <strong>${data.value}</strong></div>`,
+        dropdownItemNoMatch: data => `<div class='${tagify.settings.classNames.dropdownItem}' value="noMatch">No suggestion found for: <strong>${tagify.helpers.escapeHTML(data.value)}</strong></div>`,
     },
 })
 // @ts-expect-error there is no such template
@@ -119,12 +122,14 @@ new Tagify(input, {
     },
 })
 new Tagify(input, { dropdown: { enabled: false, sortby: (list, query) => (query ? list.slice().reverse() : list), mapValueTo: 'email' } })
+new Tagify(input, { dropdown: { appendTarget: scope.attachShadow({ mode: 'open' }) } })
 // @ts-expect-error there is no such position
 new Tagify(input, { dropdown: { position: 'top' } })
 
 // --- Mixed content
 const mix = new Tagify(textarea, { mode: 'mix', pattern: /@|#/, mixTagsInterpolator: ['{{', '}}'], dropdown: { position: 'text' } })
 mix.addMixTags([{ value: 'cartman' }])
+new Tagify(textarea, { mode: 'mix', mixTagsAllowedAfter: null, mixMode: { insertAfterTag: document.createElement('br') } })
 // @ts-expect-error there is no such mode
 new Tagify(textarea, { mode: 'mixed' })
 
@@ -141,7 +146,7 @@ const people = new Tagify<Person>(input, {
     },
 })
 people.on('add', e => {
-    const email: string | undefined = e.detail.data?.email
+    const email: string = e.detail.data.email
     void email
 })
 const personValue: string = people.value[0].value
@@ -228,6 +233,15 @@ tagify.on('click', e => {
     expectType<HTMLElement>(e.detail.tag)
     expectType<number>(e.detail.index)
     expectType<TagData>(e.detail.data)
+})
+tagify.on('add', e => {
+    expectType<HTMLElement>(e.detail.tag)
+    expectType<number | undefined>(e.detail.index)
+})
+tagify.on('invalid', e => {
+    expectType<string | boolean>(e.detail.message)
+    // @ts-expect-error there is no tag when none is shown for the refused value
+    e.detail.tag.remove()
 })
 tagify.on('add remove', e => expectType<HTMLElement | undefined>(e.detail.tag))
 tagify.on('dropdown:scroll', e => expectType<number>(e.detail.percentage))

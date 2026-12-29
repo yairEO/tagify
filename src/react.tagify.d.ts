@@ -1,14 +1,19 @@
 // Type declarations of the React wrapper (react.tagify.js): the props that README.md documents.
 // Written by hand, as tagify.d.ts is. `pnpm run test:types` compiles tests/types/ against it.
 
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import Tagify = require('./tagify')
 
 type Listener<K extends Tagify.EventName, T extends Tagify.TagData> = (e: Tagify.TagifyEvent<K, T>) => void
 
+/** The `templates` setting, whose functions may be React components too. Each gets the arguments of the template, not a `props` object */
+type ReactTemplates<T extends Tagify.TagData> = {
+    [K in keyof Tagify.Templates<T>]?: Tagify.Templates<T>[K] | ((...args: Parameters<NonNullable<Tagify.Templates<T>[K]>>) => ReactElement | string | null)
+}
+
 export interface TagsProps<T extends Tagify.TagData = Tagify.TagData> {
     /** Tagify's settings. Read once, when the component mounts */
-    settings?: Tagify.Settings<T>
+    settings?: Omit<Tagify.Settings<T>, 'templates'> & { templates?: ReactTemplates<T> }
     /** The `name` attribute of the original field */
     name?: string
     /** The tags: text as the original field holds it, or an array. A change replaces the tags */
@@ -17,6 +22,9 @@ export interface TagsProps<T extends Tagify.TagData = Tagify.TagData> {
     defaultValue?: string | Array<string | number | T>
     placeholder?: string
     readOnly?: boolean
+    disabled?: boolean
+    /** Whether the user may type. When not given, `settings.userInput` applies */
+    userInput?: boolean
     /** Gets the Tagify instance as its `current`, once the component has mounted */
     tagifyRef?: { current: Tagify<T> | null | undefined }
     /** `true` shows the suggestions list; a string shows it filtered by that text */
@@ -24,6 +32,8 @@ export interface TagsProps<T extends Tagify.TagData = Tagify.TagData> {
     loading?: boolean
     whitelist?: Array<string | number | T>
     className?: string
+    /** The initial value, when neither `value` nor `defaultValue` is given. In mix mode the children are joined into one text */
+    children?: ReactNode | Array<string | number | T>
     /** `"textarea"` renders a `<textarea>` and turns mix mode on */
     InputMode?: 'input' | 'textarea'
     autoFocus?: boolean

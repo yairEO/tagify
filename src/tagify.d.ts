@@ -49,6 +49,11 @@ declare class Tagify<T extends Tagify.TagData = Tagify.TagData> {
     /** The reasons shown as the `title` of a refused tag */
     TEXTS: Tagify.Texts
 
+    helpers: {
+        /** Escapes text for HTML. For a template that prints text as it was typed, such as `dropdownItemNoMatch` */
+        escapeHTML(text: string): string
+    }
+
     /** The items of the suggestions list. A listener of "dropdown:noMatch" may assign its own, e.g. `[{ value: "default" }]` */
     suggestedListItems: Array<string | number | T>
 
@@ -92,9 +97,9 @@ declare class Tagify<T extends Tagify.TagData = Tagify.TagData> {
 
     /**
      * Mix mode: adds tags at the last known place of the caret (`state.selection`), or at the end
-     * @returns the element of the tag, for one tag with a `prefix` or while the user types a tag; otherwise a collection that is empty by then
+     * @returns the element of the tag, for one tag with a `prefix` or while the user types a tag; otherwise a collection that is empty by then, or an empty array when no tag was given
      */
-    addMixTags(tagsData: Tagify.TagsInput<T>): HTMLCollection | HTMLElement
+    addMixTags(tagsData: Tagify.TagsInput<T>): HTMLElement[] | HTMLCollection | HTMLElement
 
     /**
      * Removes tags. Without arguments: the last tag
@@ -225,6 +230,8 @@ declare namespace Tagify {
         title?: string
         /** `false`: this tag cannot be edited */
         editable?: boolean
+        /** `true`: this tag cannot be removed or edited */
+        readonly?: boolean
         /** More text to find a whitelist item by */
         searchBy?: string
         /** `true`, or the reason the tag was refused */
@@ -252,16 +259,19 @@ declare namespace Tagify {
         pattern?: string | RegExp | null
         /** Mix mode: what encloses a tag in the value of the field. The default is `['[[', ']]']` */
         mixTagsInterpolator?: [string, string]
-        /** Mix mode: the characters after which a tag may start */
-        mixTagsAllowedAfter?: RegExp
+        /** Mix mode: the characters next to which a tag may start or end. `null` allows every character */
+        mixTagsAllowedAfter?: RegExp | null
         duplicates?: boolean
         trim?: boolean
         enforceWhitelist?: boolean
         userInput?: boolean
         readonly?: boolean
+        /** Marks the field as required, as the `required` attribute does */
+        required?: boolean
         focusable?: boolean
         focusInputOnRemove?: boolean
-        autoComplete?: AutoCompleteSettings
+        /** `true` or `false` is short for `{ enabled: true }` or `{ enabled: false }` */
+        autoComplete?: boolean | AutoCompleteSettings
         whitelist?: Array<string | number | T>
         blacklist?: Array<string | number>
         addTagOnBlur?: boolean
@@ -304,8 +314,8 @@ declare namespace Tagify {
     }
 
     interface MixModeSettings {
-        /** The text that is inserted after an added tag. The default is a non-breaking space */
-        insertAfterTag?: string
+        /** What is inserted after an added tag: text, or a node, which each tag gets a copy of. The default is a non-breaking space */
+        insertAfterTag?: string | Node
     }
 
     interface A11ySettings {
@@ -324,6 +334,7 @@ declare namespace Tagify {
         /** `"startsWith"`, or a function that gets the filtered items and the typed text and returns the items in the wanted order */
         sortby?: 'startsWith' | ((list: Array<string | number | T>, query?: string) => Array<string | number | T>)
         accentedSearch?: boolean
+        /** Unless given, the same as the `duplicates` setting. Always `true` in select mode */
         includeSelectedTags?: boolean
         escapeHTML?: boolean
         position?: 'all' | 'text' | 'input' | 'manual'
@@ -334,8 +345,8 @@ declare namespace Tagify {
         /** What a suggestion shows: the name of a property of the item, or a function that returns the text */
         mapValueTo?: string | ((tagData: T) => string)
         searchKeys?: string[]
-        /** The element the list is appended to, or a function that returns it. The default is `document.body` */
-        appendTarget?: HTMLElement | (() => HTMLElement)
+        /** The element the list is appended to, or a function that returns it. The default is the closest dialog, popover or fullscreen element around the field, or else `document.body` */
+        appendTarget?: HTMLElement | ShadowRoot | (() => HTMLElement | ShadowRoot)
         placeAbove?: boolean
     }
 
@@ -356,7 +367,7 @@ declare namespace Tagify {
     type SettingsWithoutDefault = 'id' | 'mode' | 'texts' | 'validate' | 'originalInputValueFormat'
 
     /** The `dropdown` settings that have no default */
-    type OptionalDropdownSettings = 'sortby' | 'mapValueTo' | 'RTL' | 'placeAbove'
+    type OptionalDropdownSettings = 'sortby' | 'mapValueTo' | 'RTL' | 'placeAbove' | 'appendTarget'
 
     /** `settings.classNames`: the class names Tagify gives its elements */
     interface ClassNames {
@@ -451,15 +462,15 @@ declare namespace Tagify {
     interface EventDetails<T extends TagData = TagData> {
         /** `value`: the value of the original field */
         change: { value: string }
-        /**
-         * Normal mode gives `tag`, `index` and `data`; select mode `tag` and `data`.
-         * Mix mode gives `tags` for `addMixTags()`. For a tag the user typed it gives `data` and, in `tag`, a copy of an internal object which is not an element
-         */
-        add: { tag?: HTMLElement; index?: number; data?: T; tags?: Array<{ tagElm: HTMLElement; tagData: T } | Element> }
-        /** `data` is missing when the removed tag is a refused one that was kept (`keepInvalidTags`). `removeAllTags()` fires the event once, with none of the three */
+        /** One event for each tag. `index` is missing in select mode */
+        add: { tag: HTMLElement; index?: number; data: T }
+        /** `tag` is missing when the browser removed the tag from a mix-mode text, with a deleted selection for example. `data` is missing when the removed tag is a refused one that was kept (`keepInvalidTags`). `removeAllTags()` fires the event once, with none of the three */
         remove: { tag?: HTMLElement; index?: number; data?: T }
-        /** `message`: the reason the tag was refused. `index` is missing when the tag was refused at the end of an edit */
-        invalid: { tag: HTMLElement; index?: number; data: T; message: string | boolean }
+        /**
+         * `message`: the reason the value was refused. `index` is missing when the tag was refused at the end of an edit.
+         * Both `tag` and `index` are missing when no tag is shown for the value: with `createInvalidTags: false`, for a value the user gives in select mode while another is selected, or for a pasted tag beyond `maxTags` in mix mode
+         */
+        invalid: { tag?: HTMLElement; index?: number; data: T; message: string | boolean }
         /**
          * Normal and select mode give `value`, `inputElm` and `isValid` (`true`, or the reason the typed text would be refused as a tag).
          * Mix mode gives `textContent`, the text of the whole field, and while a tag is being typed its `prefix` and `value`

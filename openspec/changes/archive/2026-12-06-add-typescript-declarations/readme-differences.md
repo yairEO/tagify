@@ -2,6 +2,28 @@
 
 Found while every documented member was checked against `src/` for the type declarations (2026-12-06, at commit `3016135` of `next`). The declarations follow the code in each case, as the maintainer decided. "Run" means the behaviour was seen in Chromium; "read" means it was only read in the source. On the same day a validation pass recorded, in Chromium, what each of the 22 events and the 4 hooks carries in normal, select and mix mode, and the return value of every declared method: the rows it confirmed say "run".
 
+## Update of 2026-12-29, after the rebase onto `next` at `fcd9fdf6`
+
+The tables below are the state of 2026-12-06. `next` has changed since, and the declarations were compared with it again. "Run" and "read" mean the same as below.
+
+| What changed on `next` | Declared as now | Checked |
+|---|---|---|
+| "add" fires once for each tag in every mode, with the tag element (rows 13 and, for "add", 14) | `{ tag: HTMLElement; index?: number; data: T }`: `tags` is gone, `tag` and `data` are always there | run |
+| "invalid" fires without `tag` and `index` when no tag is shown | `tag` optional | run (`createInvalidTags: false`), the rest read |
+| "remove" has no `tag` when the browser removed the tag from a mix-mode text | the type allowed it already; its comment says so now | read |
+| The setting `required` works (row 2) | `required?: boolean` | run |
+| `mixMode.insertAfterTag` takes a Node (row 3) | `string \| Node` | read |
+| `autoComplete: true` and `false` are documented (part C) | `boolean \| AutoCompleteSettings` | read |
+| `mixTagsAllowedAfter: null` is documented | `RegExp \| null` | read |
+| `dropdown.appendTarget` may be a shadow root, and `settings.dropdown.appendTarget` is `undefined` unless given | `HTMLElement \| ShadowRoot`, or a function that returns one | read; the `undefined` run |
+| `tagify.helpers.escapeHTML()` is in a README example (part C) | `helpers: { escapeHTML }`, the only helper the README names | run |
+| The tag property `readonly` | `readonly?: boolean` | read |
+| `addMixTags()` returns an empty array when no tag is given (row 11) | `HTMLElement[]` added to its return type | run |
+| React: `children` is the initial value (row 8), and `disabled` and `userInput` are documented (part C) | the three props | read |
+| React: a template may be a React component | the `settings` prop takes templates that return an element | read |
+
+Still true: rows 1, 4, 6, 7, 9 and 10 of part A, `autofocus` of row 2, and the rest of part C. Fixed since: `getPersistedData()`, `clearPersistedData()` and a string `pattern` (the paragraph under part B).
+
 ## A. The README says something else than the code does
 
 | # | README | Code | Declared as | Checked |
