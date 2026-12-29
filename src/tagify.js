@@ -1,4 +1,4 @@
-import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, updateAttributes, applyDifference, isWebComponent, isAllowed, isAround, isInFieldElsewhere, getCaretRange, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitMixText, logger, warnOfHookError, isSameData } from './parts/helpers'
+import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, updateAttributes, applyDifference, isWebComponent, isAllowed, isAround, isInFieldElsewhere, getCaretRange, fixCaretBetweenTags, getTransitionDuration, isTextLocked, hasClasses, toggleClasses, splitMixText, logger, warnOfHookError, isSameData } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
@@ -673,7 +673,7 @@ Tagify.prototype = {
 
         //this.validateTag(tagData);
 
-        tagElm.classList.toggle(this.settings.classNames.tagNotAllowed, !isValid)
+        toggleClasses(tagElm, this.settings.classNames.tagNotAllowed, !isValid)
         tagData.__isValid = isValid;
 
         return tagData.__isValid
@@ -928,7 +928,7 @@ Tagify.prototype = {
         const newTagElm = this.renderTag({...tagData})
 
         getSetTagData(newTagElm, tagData, true)
-        newTagElm.classList.toggle(this.settings.classNames.tagNotAllowed, !isAllowed(tagData)) // the template may leave out `class`
+        toggleClasses(newTagElm, this.settings.classNames.tagNotAllowed, !isAllowed(tagData)) // the template may leave out `class`
         tagElm = this.swapTagElm(tagElm, newTagElm, focusMovedOn)
         this.updateValueByDOMTags()
         return tagElm
@@ -940,12 +940,10 @@ Tagify.prototype = {
     updateValueByDOMTags(){
         this.value.length = 0;
 
-        var clsNames = this.settings.classNames,
-            tagNotAllowedClassName = clsNames.tagNotAllowed.split(' ')[0],
-            skipNodesWithClassNames = [tagNotAllowedClassName, clsNames.tagHide];
+        const { tagNotAllowed, tagHide } = this.settings.classNames
 
-        [].forEach.call(this.getTagElms(), node => {
-            if ([...node.classList].some(cls => skipNodesWithClassNames.includes(cls))) return;
+        this.getTagElms().forEach(node => {
+            if( hasClasses(node, tagNotAllowed) || node.classList.contains(tagHide) ) return
 
             const tagData = this.getSavedTagData(node)
             node.isNewTag || tagData.value === '' || this.value.push(tagData) // `isNewTag`: see `addEmptyTag()`
@@ -2317,7 +2315,7 @@ Tagify.prototype = {
     reCheckInvalidTags(){
         var _s = this.settings
 
-        this.getTagElms(_s.classNames.tagNotAllowed).forEach((tagElm, i) => {
+        this.getTagElms().filter(tagElm => hasClasses(tagElm, _s.classNames.tagNotAllowed)).forEach(tagElm => {
             // on its way out: replaced by a valid tag, it would come back (#1681). Not by `__removed`, which a tag that the hook kept can hold
             if( tagElm.classList.contains(_s.classNames.tagHide) ) return
 
@@ -2357,7 +2355,7 @@ Tagify.prototype = {
                     // what it changed on its own tag stays, see "swapTagElm": only the marks of the refusal go, which the template may leave out
                     const refusedTagElm = this.renderTag({...refusedData})
 
-                    refusedTagElm.classList.add(_s.classNames.tagNotAllowed)
+                    toggleClasses(refusedTagElm, _s.classNames.tagNotAllowed, true)
                     refusedTagElm.title = tagElm.title
                     applyDifference(tagElm, refusedTagElm, validTagElm)
                 }
@@ -2430,12 +2428,12 @@ Tagify.prototype = {
               // tags that stay once an edit made them valid: a refused one that Tagify takes back by itself, and one
               // whose edit ended before this call, which got its old element (an unchanged tag is still in "value")
               staysIfValid = tagsToRemove.filter(({node, idx}) =>
-                  (silent && node.classList.contains(_s.classNames.tagNotAllowed)) || (idx < 0 && !this.DOM.scope.contains(node)))
+                  (silent && hasClasses(node, _s.classNames.tagNotAllowed)) || (idx < 0 && !this.DOM.scope.contains(node)))
 
         // if only a single tag is to be removed.
         // skip "select" mode because invalid tags are actually set to `this.value`
         if( tagsToRemove.length == 1 && _s.mode != 'select' ){
-            if( tagsToRemove[0].node.classList.contains(_s.classNames.tagNotAllowed) )
+            if( hasClasses(tagsToRemove[0].node, _s.classNames.tagNotAllowed) )
                 silent = true
         }
 
@@ -2456,7 +2454,7 @@ Tagify.prototype = {
                     }
 
                     // valid by now, after an edit or because the tag it duplicated is gone
-                    if( !tag.node.classList.contains(_s.classNames.tagNotAllowed) ){
+                    if( !hasClasses(tag.node, _s.classNames.tagNotAllowed) ){
                         if( staysIfValid.includes(tag) ) return false
                         silent = isSilentCall
 

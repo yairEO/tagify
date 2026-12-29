@@ -170,6 +170,121 @@ test.describe('`keepInvalidTags`', () => {
         await expect(t.original).toHaveValue('[{"value":"a"}]')
     })
 
+    // each row: what happens to the first "a", which allows the second one, and the mode
+    for (const [how, mode] of [['removed', 'normal'], ['removed', 'mix'], ['edited', 'normal'], ['edited', 'mix']]) {
+        test(`#1803 with several classes in \`classNames.tagNotAllowed\`, a kept duplicate is allowed once the first tag is ${how}, in ${mode} mode`, async ({ mount, page }) => {
+            const t = await mount(mode == 'mix' ? '<textarea></textarea>' : '<input>', (el, mode) => new Tagify(el, {
+                ...(mode == 'mix' && { mode }),
+                keepInvalidTags: true,
+                classNames: { tagNotAllowed: 'rounded  bg-red/50 bold' }, // two spaces, and "bg-red/50" is no valid selector
+            }), mode)
+            const refused = t.scope.locator('[class*="bg-red/50"].bold')
+            const values = () => t.run(tagify => tagify.value.map(tag => tag.value))
+
+            for (const count of [1, 2]) {
+                if (mode == 'mix') await t.caret('end')
+                await t.run(tagify => { tagify.addTags([{ value: 'a', class: 'rounded' }]) })
+                await expect(t.tags).toHaveCount(count)
+            }
+
+            await expect(refused).toHaveCount(1)
+            expect(await values()).toEqual(['a'])
+
+            if (how == 'removed') await t.tags.first().locator(sel.tagX).click()
+            else {
+                await t.tags.first().locator(sel.tagText).dblclick()
+                await page.keyboard.press('End')
+                await page.keyboard.type('b')
+                await page.keyboard.press('Enter')
+            }
+
+            await expect.poll(values).toEqual(how == 'removed' ? ['a'] : ['ab', 'a'])
+            await expect(t.scope.locator('[class*="bg-red/50"], .bold')).toHaveCount(0)
+            await expect(t.scope.locator(sel.tag + ':not(.rounded)')).toHaveCount(0) // a class of the tag's own stays
+
+            if (mode == 'mix') {
+                await t.caret('end')
+                await page.keyboard.type('x')
+                await expect(t.original).toHaveValue(/x\s*$/)
+                expect(await values()).toEqual(how == 'removed' ? ['a'] : ['ab', 'a'])
+            }
+        })
+    }
+
+    test('#1803 with several classes in `classNames.tagNotAllowed`, the "remove" event of a refused tag has no data', async ({ mount }) => {
+        const t = await mount('<input value="a,a">', el => new Tagify(el, { keepInvalidTags: true, classNames: { tagNotAllowed: 'bad red' } }))
+
+        await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[1]) })
+
+        await expect(t.tags).toHaveCount(1)
+        expect((await t.events('remove')).map(({ data }) => data ?? null)).toEqual([null])
+        await t.expectTags('a')
+    })
+
+    test('#1803 in mix mode with several classes in `classNames.tagNotAllowed`, deleting all the text fires "remove" for a refused tag too', async ({ mount, page }) => {
+        const t = await mount('<textarea>[[a]]</textarea>', el => new Tagify(el, { mode: 'mix', keepInvalidTags: true, classNames: { tagNotAllowed: 'bad red' } }))
+
+        await t.caret('end')
+        await t.run(tagify => { tagify.addTags('a') })
+        await expect(t.scope.locator('.bad.red')).toHaveCount(1)
+        await t.forgetEvents()
+
+        await t.input.focus()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.press('Delete')
+
+        await expect(t.tags).toHaveCount(0)
+        expect(await t.events('remove')).toHaveLength(2)
+    })
+
+    test('#1803 with several classes in `classNames.tagNotAllowed`, a refused tag corrected while its removal waits for the hook stays', async ({ mount }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, {
+            classNames: { tagNotAllowed: 'bad red' },
+            hooks: { beforeRemoveTag: () => new Promise(resolve => { window.agree = resolve }) },
+        }))
+
+        await t.run(tagify => {
+            const [tagElm] = tagify.addTags('a')
+            tagify.removeTags(tagElm, true, 0) // as Tagify itself does after a second
+            tagify.replaceTag(tagElm, { value: 'b' })
+            window.agree()
+        })
+
+        await t.settled(() => {})
+        await t.expectTags('a', 'b')
+    })
+
+    test('#1803 a refused web component tag loses all the classes of `classNames.tagNotAllowed` when it is allowed', async ({ mount }) => {
+        const t = await mount('<input value="a,a">', el => new Tagify(el, {
+            keepInvalidTags: true,
+            classNames: { tagNotAllowed: 'bad red' },
+            templates: {
+                tag(data, { settings: { classNames } }) {
+                    return `<x-tag contenteditable="false" class="${classNames.tag} ${data.class || ''}"><span class="${classNames.tagText}">${data.value}</span></x-tag>`
+                },
+            },
+        }))
+
+        await t.run(tagify => { tagify.getTagElms()[1].classList.add('own') })
+        await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[0]) })
+
+        await t.expectTags('a')
+        await expect(t.tags).toHaveClass(/own/)
+        await expect(t.tags).not.toHaveClass(/bad|red/)
+    })
+
+    test('#1803 Escape takes a kept refused tag back with all the classes of `classNames.tagNotAllowed`, after data was set on it', async ({ mount, page }) => {
+        const t = await mount('<input value="a,a">', el => new Tagify(el, { keepInvalidTags: true, classNames: { tagNotAllowed: 'bad red' } }))
+
+        await t.tags.nth(1).locator(sel.tagText).dblclick()
+        await page.keyboard.type('b')
+        await t.run(tagify => { tagify.getSetTagData(tagify.getTagElms()[1], { quantity: 2 }) })
+        await page.keyboard.press('Escape')
+
+        await expect(t.scope.locator('.bad.red')).toHaveCount(1)
+        await t.expectTags('a')
+    })
+
     test('without it a refused tag is shown for about one second', async ({ mount, page }) => {
         await page.clock.install()
 
