@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isInFieldElsewhere, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, omit } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isInFieldElsewhere, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed, hasClasses, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, omit } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 import DEFAULTS from './defaults'
 
@@ -63,8 +63,8 @@ function focusInputOnceRemoved(removing){
 // notes the tags kept by `keepInvalidTags` before the browser edits the input: they are not in the value, so
 // onMixTagsInput can tell which of them the edit removed only from this list
 function noteTags(){
-    this.state.mixInvalidTags = this.settings.keepInvalidTags ? this.getTagElms(this.settings.classNames.tagNotAllowed) : []
     this.state.mixTags = this.getTagElms() // for the readonly ones that the edit removes
+    this.state.mixInvalidTags = this.settings.keepInvalidTags ? this.state.mixTags.filter(node => hasClasses(node, this.settings.classNames.tagNotAllowed)) : []
 }
 
 // lets the browser delete a part of the mix-mode input, so that its undo brings it back
@@ -1031,7 +1031,7 @@ export default {
                 matchDelimiters,
                 lastTag = this.state.tag,
                 // as in updateValueByDOMTags(), a refused tag, a hiding one and that of `addEmptyTag()` are not in the value
-                isValueTag = node => !node.isNewTag && !node.classList.contains(_s.classNames.tagNotAllowed.split(' ')[0]) && !node.classList.contains(_s.classNames.tagHide),
+                isValueTag = node => !node.isNewTag && !hasClasses(node, _s.classNames.tagNotAllowed) && !node.classList.contains(_s.classNames.tagHide),
                 tagsElems = this.getTagElms().filter(isValueTag),
                 fragment = document.createDocumentFragment(),
                 selection = window.getSelection(),

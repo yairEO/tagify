@@ -426,6 +426,18 @@ export function mergeTextNode( textNode, parent ){
 /** Whether a tag is allowed. One that `replaceTag()` made has no `__isValid`, and is */
 export const isAllowed = tagData => (tagData.__isValid ?? true) === true
 
+// a setting in `classNames` may hold several classes, such as 'border-red-500 text-red-700', which `classList` takes only one by one
+const splitClasses = classes => classes.trim().split(/\s+/)
+
+/** Whether an element has all these classes: a tag that is allowed may have some of those of a refused one */
+export const hasClasses = (elm, classes) => splitClasses(classes).every(name => elm.classList.contains(name))
+
+export function toggleClasses(elm, classes, force){
+    // an allowed tag keeps a class of its own that a refused one has too
+    if( hasClasses(elm, classes) != force )
+        splitClasses(classes).forEach(name => elm.classList.toggle(name, force))
+}
+
 /** In select mode the text of such a value cannot be typed in: `editable: false` (#1711), `readonly: true` as in the other modes (#1722),
  * or any value with `enforceWhitelist`, which is chosen from the list (#1724) */
 export const isTextLocked = (tagData, settings) => settings.enforceWhitelist || tagData?.editable === false || !!tagData?.readonly
