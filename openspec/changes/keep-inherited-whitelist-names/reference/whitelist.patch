@@ -1,0 +1,13 @@
+diff --git a/src/parts/helpers.js b/src/parts/helpers.js
+index cc49220..161b800 100644
+--- a/src/parts/helpers.js
++++ b/src/parts/helpers.js
+@@ -168,7 +168,7 @@ export function isSameData(a, b, depth = 3){
+  */
+ export function concatWithoutDups(){
+     const newArr = [],
+-        existingObj = {};
++        existingObj = Object.create(null);
+ 
+     for( let arr of arguments ) {
+         for( let item of arr ) {

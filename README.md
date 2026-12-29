@@ -337,7 +337,7 @@ var input = document.querySelector('input'),
 
 - The saved tags are restored only when the original field has no value of its own: a value written in the field wins. A field left without tags is restored empty.
 - They are restored only when Tagify is created: when the page empties the field later, for example with a form reset, the tags are removed, and the field is saved as empty.
-- The saved whitelist is added to the `whitelist` setting, without duplicates.
+- The saved whitelist is added to the `whitelist` setting, without duplicates. Configured items take precedence, including values such as `constructor` and `toString`.
 - Restoring fires no `change` event, as with a value written in the field.
 - Data saved by Tagify 4 is removed, not restored.
 - Where the browser refuses *localstorage* (strict privacy settings, a sandboxed frame, a full storage), Tagify works as without an `id`, and remembers nothing.
