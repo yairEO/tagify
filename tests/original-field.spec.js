@@ -267,6 +267,34 @@ test.describe('with an `id` setting', () => {
         expect(await t.run(tagify => tagify.whitelist)).toEqual(['b', 'c', 'a'])
     })
 
+    // each mode uses the same persisted-whitelist merge
+    for (const mode of ['', 'select', 'mix'])
+        test(`#1820 ${mode || 'normal'} mode keeps inherited property names suggested and allowed after restoring a whitelist`, async ({ mount }) => {
+            const names = ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']
+            const configured = names.map(value => ({ value, source: 'configured' }))
+            let t = await mount('<input>', withId, ['test1'])
+
+            await t.run((tagify, names) => {
+                tagify.whitelist = [...names.map(value => ({ value, source: 'saved' })), { value: 'z' }]
+            }, names)
+            await t.events()
+
+            t = await mount('<input>', withId, ['test1', { mode, whitelist: configured, enforceWhitelist: true }])
+
+            expect(await t.run(tagify => tagify.whitelist)).toEqual([...configured, { value: 'z' }])
+            await t.input.focus()
+            await t.run(tagify => { tagify.dropdown.show() })
+            await t.listReady()
+            await expect(t.suggestions).toHaveText([...names, 'z'])
+
+            const added = mode ? ['constructor'] : names
+            await t.run((tagify, names) => { tagify.addTags(names) }, added)
+            await t.expectTags(...added)
+            if (mode == 'mix')
+                await expect(t.original).toHaveValue(/^\[\[\{"value":"constructor","source":"configured"\}\]\]\s*$/)
+            expect(await t.events('invalid')).toEqual([])
+        })
+
     test('restoring the saved value fires no "change", like a value written in the field', async ({ mount }) => {
         let t = await mount('<input>', withId, ['test1'])
 

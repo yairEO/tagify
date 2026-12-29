@@ -168,7 +168,7 @@ export function isSameData(a, b, depth = 3){
  */
 export function concatWithoutDups(){
     const newArr = [],
-        existingObj = {};
+        existingObj = Object.create(null);
 
     for( let arr of arguments ) {
         for( let item of arr ) {

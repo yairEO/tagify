@@ -239,6 +239,9 @@ test('concatWithoutDups() joins arrays and drops repeated items: objects by thei
         [[['a'], [{ value: 'a' }]], ['a', { value: 'a' }]],
         // objects without `value` all count as the same: only the first is kept
         [[[{ x: 1 }], [{ x: 2 }]], [{ x: 1 }]],
+        // Object.prototype names are values too; the first object keeps its extra data
+        ...['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__'].map(value =>
+            [[[{ value, first: true }], [{ value, first: false }]], [{ value, first: true }]]),
         [[[], []], []],
     ]
 
