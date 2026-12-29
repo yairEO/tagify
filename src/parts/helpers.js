@@ -589,6 +589,9 @@ export function getCaretRange( scope ){
     return range
 }
 
+/** do two ranges, either of which may be missing, start and end at the same places */
+export const isSameRange = (a, b) => ['startContainer', 'startOffset', 'endContainer', 'endOffset'].every(key => a?.[key] == b?.[key])
+
 /**
  * the node right before the caret. A caret in or after the last <br>, which mix mode keeps there, counts as before it
  * @returns {Node|null|undefined} none when text is selected, or when the caret is after the first character of a text
@@ -646,10 +649,11 @@ export function getCharBefore(node, offset) {
 
 // when nothing is left before a tag, at the start of a line or after another tag, the browser puts a <br> there, which
 // would be saved as a line break. With a zero-width space before the tag it does not (#1751)
-export function keepPlaceBeforeTag(range){
+// @param {Boolean} startsLine [a line break will replace the range, so the tag is going to be at the start of a line]
+export function keepPlaceBeforeTag(range, startsLine){
     const nextNode = getNodeAfter(range.endContainer, range.endOffset)
 
-    if( isNodeTag.call(this, nextNode) && ['', '\n'].includes(getCharBefore(range.startContainer, range.startOffset)) )
+    if( isNodeTag.call(this, nextNode) && (startsLine || ['', '\n'].includes(getCharBefore(range.startContainer, range.startOffset))) )
         nextNode.before(ZERO_WIDTH_CHAR)
 }
 

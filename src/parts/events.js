@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isInFieldElsewhere, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed, hasClasses, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, omit } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isInFieldElsewhere, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isSameRange, isAllowed, hasClasses, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, omit } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 import DEFAULTS from './defaults'
 
@@ -66,27 +66,30 @@ function noteTags(){
     this.state.mixInvalidTags = this.settings.keepInvalidTags ? this.state.mixTags.filter(node => hasClasses(node, this.settings.classNames.tagNotAllowed)) : []
 }
 
-// lets the browser delete a part of the mix-mode input, so that its undo brings it back
-function deleteMixRange(range){
+// lets the browser delete a part of the mix-mode input, or put a line break in its place, so that its undo brings it back
+// @param {String} command [`forwardDelete` or `insertLineBreak`]
+function deleteMixRange(range, command = 'forwardDelete'){
     noteTags.call(this)
-    keepPlaceBeforeTag.call(this, range)
+    keepPlaceBeforeTag.call(this, range, command == 'insertLineBreak')
     window.getSelection().setBaseAndExtent(range.startContainer, range.startOffset, range.endContainer, range.endOffset)
     this.state.mixMode.isDeleting = true // WebKit fires "beforeinput" for this too, and the hook would be asked again
-    document.execCommand('forwardDelete')
+    document.execCommand(command)
     this.state.mixMode.isDeleting = false
 }
 
 // asks the `beforeRemoveTag` hook before the browser deletes tags of the mix-mode input: "x [[a]]" and Delete before "a", or
-// a selection that is deleted or cut (#1766). Without a hook of the program there is nothing to ask, and the browser goes on
+// a selection that is deleted, cut (#1766) or replaced by a line break (#1805). Without a hook of the program there is nothing
+// to ask, and the browser goes on
+// @param {String} command [see `deleteMixRange()`]
 // @returns {Boolean} true when the hook was asked: the deletion waits for its answer
-function askBeforeDeletingTags(e, range){
+function askBeforeDeletingTags(e, range, command){
     const _s = this.settings,
           { input, scope } = this.DOM,
           tagElms = this.getTagElms().filter(node => range.comparePoint(node, 0) == 0
               && !node.hasAttribute('readonly') && !node.classList.contains(_s.classNames.tagHide))
 
     // Backspace on the screen of an Android phone, right after a tag, is for "onMixTagsInput", which asks the hook too
-    if( !tagElms.length || !e.cancelable || _s.hooks.beforeRemoveTag == DEFAULTS.hooks.beforeRemoveTag
+    if( !tagElms.length || !command && !e.cancelable || _s.hooks.beforeRemoveTag == DEFAULTS.hooks.beforeRemoveTag
         || isChromeAndroidBrowser() && e.inputType == 'deleteContentBackward' && getCaretRange(scope)?.collapsed )
         return false
 
@@ -109,14 +112,13 @@ function askBeforeDeletingTags(e, range){
         }).filter(node => input.contains(node) && !node.classList.contains(_s.classNames.tagHide))
 
         const isSameContent = tagElms.every(node => nodes.includes(node)) && historyContent(input) == content,
-              caretNow = getCaretRange(scope),
-              isSameCaret = ['startContainer', 'startOffset', 'endContainer', 'endOffset'].every(key => caretNow?.[key] == caret?.[key])
+              isSameCaret = isSameRange(getCaretRange(scope), caret)
 
         if( isSameContent && isSameCaret && scope.contains(scope.getRootNode().activeElement) )
-            return deleteMixRange.call(this, range)
+            return deleteMixRange.call(this, range, command)
 
         // the user went on before the answer, maybe to another field: a script deletes, which leaves the caret alone. No undo
-        // here. After an edit of the content only the tags go, since what was typed may be in the range
+        // here, nor the line break of Enter. After an edit of the content only the tags go, since what was typed may be in the range
         if( isSameContent )
             deleteTextInRange.call(this, range)
 
@@ -633,7 +635,9 @@ export default {
 
                 // Enter belongs to the list of the text typed after the pattern: while it is open, about to be drawn, or loading.
                 // With the list turned off it is left to the program, which may show suggestions of its own
-                var listHandlesEnter = this.state.tag && (_s.dropdown.enabled === false || this.state.dropdown.query != null || this.state.mixMode.isListPending || this.state.isLoading)
+                var listHandlesEnter = this.state.tag && (_s.dropdown.enabled === false || this.state.dropdown.query != null || this.state.mixMode.isListPending || this.state.isLoading),
+                    // what Enter replaces. Nothing with Ctrl or Cmd, with which many programs send the text
+                    rangeOnKey = e.key == 'Enter' && !e.ctrlKey && !e.metaKey && getCaretRange(this.DOM.scope)
 
                 if( e.key == 'Enter' && !isInField )
                     e.preventDefault() // solves Chrome bug - http://stackoverflow.com/a/20398191/104380
@@ -788,6 +792,19 @@ export default {
                                 let range = getCaretRange(this.DOM.scope); // also in a shadow root (#1795)
                                 // the user may have clicked elsewhere in the page while a late "beforeKeyDown" hook was awaited: no line break then
                                 if( !this.DOM.input.contains(range?.startContainer) || isInFieldElsewhere.call(this) ) return
+
+                                // the line break replaces what is selected (#1805), but not what the user selected after the key
+                                if( !range.collapsed && isSameRange(range, rangeOnKey) ){
+                                    // selecting with the mouse may end inside a tag. That tag stays: Firefox would do nothing there,
+                                    // and Chromium would add a second line break
+                                    const [startTag, endTag] = [range.startContainer, range.endContainer].map(node => this.getTagElms().find(tagElm => tagElm.contains(node)))
+                                    startTag && range.setStartAfter(startTag)
+                                    endTag && range.setEndBefore(endTag)
+
+                                    askBeforeDeletingTags.call(this, e, range, 'insertLineBreak') || deleteMixRange.call(this, range, 'insertLineBreak')
+                                    return
+                                }
+
                                 range.insertNode(document.createElement('br'));
                                 window.getSelection().collapse(range.endContainer, range.endOffset);
                                 saveMixKey.call(this, target) // no "input" event follows (#1664)
@@ -1081,6 +1098,11 @@ export default {
 
             if( firstReadonly && this.DOM.input.contains(fieldRange?.startContainer) ){
                 fieldRange.insertNode(fragment)
+
+                // at the start of a line the caret needs a text to stand in: Chromium loses what is typed between a "\n" and a tag,
+                // and WebKit puts it on the line before (#1805)
+                if( getCharBefore(fieldRange.startContainer, fieldRange.startOffset) == '\n' )
+                    firstReadonly.before(ZERO_WIDTH_CHAR)
 
                 // the caret goes before the tags. Otherwise they stay selected, and the next typed character replaces them (#1760)
                 if( this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement) ){
