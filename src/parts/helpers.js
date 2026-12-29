@@ -692,16 +692,13 @@ export function deleteTextInRange(range){
 /**
  * iterate all tags, checking if multiple ones are close-siblings and if so, add a zero-space width character between them,
  * which forces the caret to be rendered when the selection is between tags.
- * Also do that if the tag is the first node.
+ * Also do that if the tag is the first node, or the first of a line, where typed text would go to the line before (#1809).
  * @param {Array} tags
  */
-export function fixCaretBetweenTags(tags, TagifyHasFocuse) {
+export function fixCaretBetweenTags(tags) {
     tags.forEach(tag => {
-        if( getSetTagData(tag.previousSibling) || !tag.previousSibling ) {
-            var textNode = document.createTextNode(ZERO_WIDTH_CHAR)
-            tag.before(textNode)
-            TagifyHasFocuse && placeCaretAfterNode(textNode)
-        }
+        if( !tag.previousSibling || getSetTagData(tag.previousSibling) || getCharBefore(tag.previousSibling) == '\n' )
+            tag.before(ZERO_WIDTH_CHAR)
     })
 }
 

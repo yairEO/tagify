@@ -3433,12 +3433,10 @@ test.describe('#1677 the end of an edit', () => {
 
     // each row: what is typed in the tag
     for (const typed of ['', 'z'])
-        test(`leaves the focus in the next field when Enter put the tag at the start of a line, ${typed ? 'when the text changed' : 'when nothing changed'}`, async ({ mount, page }) => {
+        test(`leaves the focus in the next field when the program put a <br> right before the tag, ${typed ? 'when the text changed' : 'when nothing changed'}`, async ({ mount, page }) => {
             const t = await mount('<input value="text [[a]] end"><input id="next">', el => new Tagify(el, { mode: 'mix' }))
 
-            await t.caret({ before: 'a' })
-            await page.keyboard.press('Enter')
-            await expect.poll(() => t.input.innerHTML()).toMatch(/<br><tag/)
+            await t.run(tagify => { tagify.getTagElms()[0].before(document.createElement('br')) })
             await edit(t, typed)
             await nextField(t).click()
             await expect(editing(t)).toHaveCount(0)

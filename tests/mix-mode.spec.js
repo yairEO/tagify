@@ -203,7 +203,7 @@ test.describe('the initial value', () => {
         await page.keyboard.type('x')
 
         await t.expectTags('a', 'a', 'b')
-        await expect(t.original).toHaveValue(fieldValue('[[{"value":"a"}]] one\n[[{"value":"a"}]] two\n[[{"value":"b"}]] threex', { zws: true }))
+        await expect(t.original).toHaveValue(fieldValue('[[{"value":"a"}]] one\n\u200B[[{"value":"a"}]] two\n\u200B[[{"value":"b"}]] threex', { zws: true }))
     })
 
     test('#621 with `mixTagsInterpolator` "{{ }}", values in it become tags, numbers too', async ({ mount }) => {
@@ -1620,6 +1620,62 @@ test.describe('removing tags', () => {
                 await expect.poll(() => visibleField(t)).toMatch(fieldValue(expected))
             })
 
+    // each row: the field, the caret, the keys pressed, and the field afterwards
+    for (const [what, field, caret, keys, expected] of [
+        ['a letter typed before the first tag of a loaded line goes on that line', 'one\n[[a]] two', { before: 'a' }, ['y'], `one\ny${A} two`],
+        ['a letter typed after ArrowLeft from after the first tag of a line goes on that line', 'one\n[[a]] two', { text: ' two', offset: 0 }, ['ArrowLeft', 'y'], `one\ny${A} two`],
+        ['a letter typed after Enter before a tag goes on the new line', 'one [[a]] two', { before: 'a' }, ['Enter', 'y'], `one \ny${A} two`],
+        ['a letter typed after Enter at the end of the text before a tag goes on the new line', 'one [[a]] two', { text: 'one ' }, ['Enter', 'y'], `one \ny${A} two`],
+        ['Backspace after Enter before a tag takes back the line break alone', 'one [[a]] two', { before: 'a' }, ['Enter', 'Backspace'], `one ${A} two`],
+    ])
+        test(`#1809 ${what}`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${field}</textarea>`, el => new Tagify(el, { mode: 'mix' }))
+
+            await t.caret(caret)
+            for (const key of keys) await page.keyboard.press(key)
+
+            await expect.poll(() => visibleField(t)).toMatch(fieldValue(expected))
+        })
+
+    // each row: the key pressed after the paste, and the field afterwards
+    for (const [key, expected] of [['y', `one x\ny${A} two`], ['Backspace', `one x${A} two`]])
+        test(`#1809 after a line break is pasted before a tag, ${key} acts on the new line`, async ({ mount, page }) => {
+            const t = await mount('<textarea>one [[a]] two</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+            await t.caret({ text: 'one ' })
+            await t.paste('x\n')
+            await page.keyboard.press(key)
+
+            await expect.poll(() => visibleField(t)).toMatch(fieldValue(expected))
+        })
+
+    test('#1809 a letter typed before a tag that was chosen from the list on a loaded line goes on that line', async ({ mount, page }) => {
+        const t = await mount('<textarea>one\n</textarea>', el => new Tagify(el, { mode: 'mix', whitelist: ['a'], dropdown: { enabled: 0 } }))
+
+        await t.input.focus()
+        await t.caret('end')
+        await page.keyboard.type('@')
+        await t.listReady()
+        await t.suggestion('a').click()
+        await t.expectTags('a')
+        await t.caret({ before: 'a' })
+        await page.keyboard.type('y')
+
+        await expect.poll(() => visibleField(t)).toMatch(/^one\ny\[\[/)
+    })
+
+    // each row: the value loaded, and the field once `y` is typed
+    for (const [value, expected] of [['one\n[[a]] two', `yone\n${A} two`], ['[[a]][[b]] two', `y${A}${B} two`]])
+        test(`#1809 the value ${JSON.stringify(value)}, loaded while the field has the focus, leaves the caret at the start`, async ({ mount, page }) => {
+            const t = await mount('<textarea>x</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+            await t.input.focus()
+            await t.run((tagify, value) => { tagify.loadOriginalValues(value) }, value)
+            await page.keyboard.type('y')
+
+            await expect.poll(() => visibleField(t)).toMatch(fieldValue(expected))
+        })
+
     test('#1805 Enter leaves a tag that a mouse selection from the text after it ends in', async ({ mount, page }) => {
         const t = await mount('<textarea>one [[abcdef]] two three</textarea>', el => new Tagify(el, { mode: 'mix' }))
         const { x, y, width, height } = await t.tag('abcdef').boundingBox()
@@ -2408,13 +2464,16 @@ test.describe('addTags()', () => {
         await t.expectTags('x')
     })
 
-    test('injectAtCaret() in normal mode adds the text to the input, and no line break', async ({ mount }) => {
-        const t = await mount('<input>', el => new Tagify(el))
+    test('injectAtCaret() in normal mode adds the text to the input, no line break, and nothing around the tags', async ({ mount }) => {
+        const t = await mount('<input value="a,b">', el => new Tagify(el))
+        const countNodes = () => t.scope.evaluate(scope => scope.childNodes.length)
+        const count = await countNodes()
 
         await t.input.focus()
         await t.run(tagify => { tagify.injectAtCaret('foo') })
 
         expect(await t.input.evaluate(input => input.innerHTML)).toBe('foo')
+        expect(await countNodes()).toBe(count)
     })
 
     // each row: the method, and the field after it added `x` at one caret and then `y` at another
@@ -3737,7 +3796,7 @@ test.describe('where a tag may start', () => {
         ['a value after a letter inside the text', 'one two', { text: 'one' }, '@kenny', [], 'one@kenny two'],
         ['a value after a space of the field', 'abc ', 'end', '@kenny', ['kenny'], `abc ${kenny}`],
         ['a value directly after a tag', 'a [[stan]]', { after: 'stan' }, '@kenny', ['stan', 'kenny'], `a [[{"value":"stan"}]]​${kenny}`],
-        ['a value on the second line', '', 'end', 'a\n@kenny', ['kenny'], `a\n${kenny}`],
+        ['a value on the second line', '', 'end', 'a\n@kenny', ['kenny'], `a\n\u200B${kenny}`],
         ['two values without a space between', '', 'end', '@kenny@stan', [], '@kenny@stan'],
         ['a value after a letter and one after a space', '', 'end', 'a@kenny @stan', ['stan'], `a@kenny ${stan}`],
         ['two values, with the flag "g" in `mixTagsAllowedAfter`', '', 'end', 'a @kenny b @stan c', ['kenny', 'stan'], `a ${kenny} b ${stan} c`, { mixTagsAllowedAfter: /\s/g }],
