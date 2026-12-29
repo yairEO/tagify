@@ -1021,6 +1021,7 @@ Tagify.prototype = {
         if( nodes.some(node => node.nodeType == 1 && !this.DOM.input.contains(node)) )
             this.update()
 
+        this.settings.mode == 'mix' && fixCaretBetweenTags(this.getTagElms()) // before a tag that now starts a line (#1809)
         placeCaretAfterNode(inserted.findLast(node => this.DOM.input.contains(node) && node.nodeValue !== '')) // `onInputDOMChange()` removes an empty text at the end
         this.setStateSelection()
     },
@@ -1635,7 +1636,7 @@ Tagify.prototype = {
         tagNodes.forEach((elm, idx) => getSetTagData(elm,  tagsDataSet[idx]))
         this.update({withoutChangeEvent:true})
 
-        fixCaretBetweenTags(tagNodes, this.state.hasFocus)
+        fixCaretBetweenTags(tagNodes)
         return s
     },
 

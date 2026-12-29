@@ -801,6 +801,7 @@ export default {
                                     return
                                 }
 
+                                keepPlaceBeforeTag.call(this, range, true)
                                 range.insertNode(document.createElement('br'));
                                 window.getSelection().collapse(range.endContainer, range.endOffset);
                                 saveMixKey.call(this, target) // no "input" event follows (#1664)
@@ -1094,11 +1095,6 @@ export default {
 
             if( firstReadonly && this.DOM.input.contains(fieldRange?.startContainer) ){
                 fieldRange.insertNode(fragment)
-
-                // at the start of a line the caret needs a text to stand in: Chromium loses what is typed between a "\n" and a tag,
-                // and WebKit puts it on the line before (#1805)
-                if( getCharBefore(fieldRange.startContainer, fieldRange.startOffset) == '\n' )
-                    firstReadonly.before(ZERO_WIDTH_CHAR)
 
                 // the caret goes before the tags. Otherwise they stay selected, and the next typed character replaces them (#1760)
                 if( this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement) ){
@@ -1860,11 +1856,9 @@ export default {
                             this.state.hasFocus && anythingAfterNode.trim() && placeCaretAfterNode(addedNode.previousSibling)
                         }
 
-                        // if previous sibling does not exists (meanning the addedNode is the first node in this.DOM.input)
-                        // or, if the previous sibling is also a tag, add a zero-space character before (to allow showing the caret in Chrome)
-                        else if( !addedNode.previousSibling || getSetTagData(addedNode.previousSibling) ){
-                            addedNode.before(ZERO_WIDTH_CHAR)
-                        }
+                        // it is the first node, or comes after another tag or a "\n"
+                        else
+                            fixCaretBetweenTags([addedNode])
                     }
                 })
 
