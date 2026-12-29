@@ -29,18 +29,18 @@ Two worked examples show the artifacts: `openspec/changes/archive/2026-12-11-fix
 - **Say which red is expected.** Applying a fix makes its marked tests fail with `Expected to fail, but passed.`; the task names those tests, tells the applier to delete their marks, and calls any other failure a stop.
 - **One command at a time, unpiped**: a pipe replaces the exit code the task asks about. A test run writes to a file outside the worktree (`> ../<change>-<task>.txt`), and the Verify counts lines in it with `grep -c`. A Verify that expects no match says that `grep -c` prints `0` and then exits 1.
 - **The rules say when to tick**: as soon as the task's Verify holds. Every later `git status` check then expects `tasks.md` among the modified files.
-- **`(maintainer)` marks a task that needs the human**: a check in a real desktop browser, a release-notes line, a decision. The answers to the open questions are task 0.1, before anything is applied, when an answer can change a patch. Committing and opening the pull request belong to the session that orchestrates (`tagify-ci-and-prs`), never to the applier.
+- **`(maintainer)` marks a task that needs the human**: a check in a real desktop browser, a release-notes line, a decision. The answers to the open questions are task 0.1, before anything is applied, when an answer can change a patch. Committing, opening the pull request, reading its CI run and archiving belong to the session that orchestrates (`tagify-ci-and-prs`), never to the applier: they are no tasks in `tasks.md`, which is archived before they are done.
 - **Make batches independent** where the work allows it, so that a stop in one leaves the others doable.
 
 ## Applying
 
 Before you hand tasks to another agent, read [APPLYING.md](APPLYING.md).
 
-Record what happened in `tasks.md` as it happened. A task done another way is ticked with a note (the date, the pull request). A task that was dropped loses its checkbox and says who dropped it and when: a tick means "done", and the archive is the record.
+Record what happened in `tasks.md` as it happened. A task done another way is ticked with a note (what was done, the date). A task that was dropped loses its checkbox and says who dropped it and when: a tick means "done", and the archive is the record.
 
 ## Archiving
 
-The archive is the last commit of the change's own pull request, made once CI is green: a step left for after the merge gets forgotten. A later commit that changes the behaviour, in that pull request or another, corrects the requirement in `openspec/specs/`.
+The archive is a commit of the change's own pull request, made before its first push: every later push to a pull request that changes `src/` runs all tests again, also one with only plan files (6 minutes on #1808). Only a change with an open question or `(maintainer)` task is archived later, once it is answered and before the merge. What is known only after the push, such as the CI result, goes in the pull request, not in `tasks.md`. When a later commit in that pull request changes the design, it corrects the archived files. A later commit that changes the behaviour, there or in another pull request, corrects the requirement in `openspec/specs/`.
 
 1. **Check that it is complete.** Done when `openspec list` shows the change as complete and every `(maintainer)` task is ticked or recorded as dropped. Ask the maintainer about an open one before the merge.
 2. **Look for what the repository still uses.** A change folder can hold living things: a script, a record that later work updates. Search for the change's path outside its folder. A script inside it finds the repository root from the nearest `package.json`, never from a count of parent folders: archiving moves the folder one level down. Done when each such file would still work from `openspec/changes/archive/<date>-<name>/`.
