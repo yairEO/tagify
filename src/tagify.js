@@ -124,7 +124,8 @@ Tagify.prototype = {
             let currentName = name;
             Object.defineProperty(classNames, currentName + "Selector" , {
                 // all classes of a tag: its text may have the first one too, such as "flex". For the others a template may use only the first
-                get(){ return "." + (currentName == 'tag' ? splitClasses(this.tag).join('.') : this[currentName].split(" ")[0]) }
+                // `[class~="px-2.5"]`, since `.px-2.5` is not a valid selector, and jsdom has no `CSS.escape()`. `stringify` escapes a `\`
+                get(){ return splitClasses(this[currentName]).slice(0, currentName == 'tag' ? undefined : 1).map(name => `[class~=${JSON.stringify(name)}]`).join('') }
             })
         }
     },

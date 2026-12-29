@@ -598,6 +598,35 @@ test.describe('#1807 every name in `classNames` may hold two classes', () => {
     })
 })
 
+test('#1821 names in `classNames` that are not valid CSS selectors, such as those of Tailwind, work', async ({ mount, page }) => {
+    // every name that Tagify looks for in the page. The default class comes second, so that the driver finds the elements
+    const classNames = {
+        namespace: 'lg:w-1/2 tagify',
+        input: '2xl:p-4 tagify__input',
+        tag: 'px-2.5 tagify__tag',
+        tagText: "before:content-['\\201C'] tagify__tag-text",
+        tagX: 'hover:bg-red-500 tagify__tag__removeBtn',
+        dropdownItem: "before:content-['→'] tagify__dropdown__item",
+        dropdownItemActive: '!bg-[#fff] tagify__dropdown__item--active',
+    }
+    const t = await mount('<input value="a,b">', (el, classNames) => new Tagify(el, { classNames, whitelist: ['x1', 'x2'], dropdown: { enabled: 1 } }), classNames)
+    await t.expectTags('a', 'b')
+
+    await t.tags.first().locator(sel.tagText).dblclick()
+    await page.keyboard.type('c')
+    await page.keyboard.press('Enter')
+    await t.expectTags('ac', 'b')
+
+    await t.tags.last().locator(sel.tagX).click()
+    await t.expectTags('ac')
+
+    await t.type('x')
+    await t.listReady()
+    await t.press('ArrowDown') // from "x1", which is highlighted when the list opens
+    await t.press('Enter')
+    await t.expectTags('ac', 'x2')
+})
+
 test.describe('`templates`', () => {
     test('#1050 `templates.tag` gets the instance as `this` and as its second argument', async ({ mount }) => {
         const t = await mount('<input>', el => new Tagify(el, {
