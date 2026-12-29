@@ -1522,6 +1522,7 @@ test.describe('removing tags', () => {
         ['Delete on a selection', 'x [[a]] y [[b]] z', null, 'Delete', 'a,b', 'xz'],
         ['a cut selection', 'x [[a]] y [[b]] z', null, 'ControlOrMeta+x', 'a,b', 'xz'],
         ['Delete on a selection with a readonly tag', `x ${RO} y [[b]] z`, null, 'Delete', 'b', `x${RO}z`],
+        ['Enter on a selection (#1805)', 'x [[a]] y [[b]] z', null, 'Enter', 'a,b', 'x\nz'],
     ])
         for (const agrees of [true, false])
             test(`#1766 ${what} asks \`beforeRemoveTag\`, and ${agrees ? 'deletes when it resolves' : 'changes nothing when it rejects'}`, async ({ mount, page }) => {
@@ -1591,6 +1592,122 @@ test.describe('removing tags', () => {
         await expect(page.locator('#next')).toBeFocused()
         expect(await t.events('remove')).toHaveLength(2)
         expect(await t.events('change')).toHaveLength(1)
+    })
+
+    // each row: the field, what is selected (the text nodes and offsets, or `null` for the inside of the tag `a`), the key, and the
+    // field once `y` is typed after it
+    for (const [what, field, [start, from, end, to], key, expected] of [
+        ['Enter replaces selected text', 'one two', [0, 2, 0, 5], 'Enter', 'on\nywo'],
+        ['Enter replaces selected text and a tag', 'one [[a]] two', [0, 2, 1, 2], 'Enter', 'on\nywo'],
+        ['Enter replaces the text up to a tag', 'one [[a]] two', [0, 2, 0, 4], 'Enter', `on\ny${A} two`],
+        ['Enter leaves a tag that the selection ends in', 'one [[a]] two', [0, 2, null, 1], 'Enter', `on\ny${A} two`],
+        ['Enter leaves a selected readonly tag, after the line break', `one ${RO} two`, [0, 2, 1, 2], 'Enter', `on\ny${RO}wo`],
+        ['after Delete left only a readonly tag on a line, text is typed on that line', `on\ne ${RO} two`, [0, 3, 1, 4], 'Delete', `on\ny${RO}`],
+    ])
+        for (const isInShadowRoot of [false, true])
+            test(`#1805 ${isInShadowRoot ? 'in a shadow root, ' : ''}${what}`, async ({ mount, page }) => {
+                const t = await mount(`<div id="host"></div><textarea>${field}</textarea>`, isInShadowRoot ? mixInShadowRoot : el => new Tagify(el, { mode: 'mix' }))
+
+                await t.input.focus()
+                await t.run(({ DOM: { input } }, [start, from, end, to]) => {
+                    const texts = [...input.childNodes].filter(node => node.nodeType == Node.TEXT_NODE)
+                    const node = index => texts[index] ?? input.querySelector('.tagify__tag-text').firstChild
+                    getSelection().setBaseAndExtent(node(start), from, node(end), to)
+                }, [start, from, end, to])
+                await page.keyboard.press(key)
+                await page.keyboard.type('y')
+
+                await expect.poll(() => visibleField(t)).toMatch(fieldValue(expected))
+            })
+
+    test('#1805 Enter leaves a tag that a mouse selection from the text after it ends in', async ({ mount, page }) => {
+        const t = await mount('<textarea>one [[abcdef]] two three</textarea>', el => new Tagify(el, { mode: 'mix' }))
+        const { x, y, width, height } = await t.tag('abcdef').boundingBox()
+
+        await page.mouse.move(x + width + 25, y + height / 2)
+        await page.mouse.down()
+        await page.mouse.move(x + width / 2, y + height / 2, { steps: 8 })
+        await page.mouse.up()
+        await page.keyboard.press('Enter')
+        await page.keyboard.type('|')
+
+        // the fonts decide how much of the text was selected
+        await expect(t.original).toHaveValue(/^one \[\[\{"value":"abcdef"\}\]\]\n\|(?! two three)[a-z ]*three\n?$/)
+    })
+
+    test('#1805 Enter with everything selected leaves an empty line, and typing goes on below it', async ({ mount, page }) => {
+        const t = await mount('<textarea>one [[a]] two</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.input.focus()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.press('Enter')
+        await page.keyboard.type('y')
+
+        await t.expectTags()
+        await expect(t.original).toHaveValue(fieldValue('\ny'))
+        expect(await t.events('remove')).toHaveLength(1)
+    })
+
+    test('#1805 when `beforeRemoveTag` resolves after a button took the focus, Enter only deletes the selection, and the focus stays', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[a]] z</textarea><button id="next">next</button>', asking, { agrees: true, isLate: true })
+
+        await t.input.focus()
+        await selectAcross(t)
+        await page.keyboard.press('Enter')
+        await page.locator('#next').focus()
+        await page.evaluate(() => window.answer())
+
+        await expect(t.original).toHaveValue(fieldValue('xz'))
+        await expect(page.locator('#next')).toBeFocused()
+    })
+
+    for (const key of ['Control+Enter', 'Meta+Enter'])
+        test(`#1805 ${key}, with which many programs send the text, deletes no selected text`, async ({ mount, page }) => {
+            const t = await mount('<textarea>one two</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+            await t.input.focus()
+            await t.run(({ DOM: { input } }) => { getSelection().setBaseAndExtent(input.firstChild, 2, input.firstChild, 5) })
+            await page.keyboard.press(key)
+
+            await expect(t.original).toHaveValue(fieldValue('on\ne two')) // the line break is older
+        })
+
+    test('#1805 text selected after Enter was pressed at a caret, before a late `beforeKeyDown` hook resolves, stays', async ({ mount, page }) => {
+        const t = await mount('<textarea>one two</textarea>', el => new Tagify(el, {
+            mode: 'mix', hooks: { beforeKeyDown: () => new Promise(resolve => { window.answer = resolve }) },
+        }))
+
+        await t.caret('end')
+        await page.keyboard.press('Enter')
+        await t.run(({ DOM: { input } }) => { getSelection().setBaseAndExtent(input.firstChild, 4, input.firstChild, 7) })
+        await page.evaluate(() => window.answer())
+
+        await expect(t.original).toHaveValue(fieldValue('one \ntwo'))
+    })
+
+    test('#1805 Enter from a button of the page, an event that cannot be cancelled, asks `beforeRemoveTag` too', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[a]] z</textarea>', asking, { agrees: false })
+
+        await t.input.focus()
+        await selectAcross(t)
+        await t.run(({ DOM: { input } }) => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+        await t.settled(() => {})
+
+        await t.expectTags('a')
+        expect(await askedFor(page)).toEqual(['a'])
+    })
+
+    test('#1805 text typed over the selection before `beforeRemoveTag` resolves stays, without a line break', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[a]] z</textarea>', asking, { agrees: true, isLate: true })
+
+        await t.input.focus()
+        await selectAcross(t)
+        await page.keyboard.press('Enter')
+        await page.keyboard.type('q')
+        await page.evaluate(() => window.answer())
+        await t.settled(() => {})
+
+        await expect(t.original).toHaveValue(fieldValue('xqz'))
     })
 
     // each row: what happens to the tag while the hook has not answered
@@ -4053,6 +4170,21 @@ test.describe('undo and redo', () => {
         await page.keyboard.press(UNDO)
 
         await t.expectTags('a')
+    })
+
+    test('#1805 text and a tag that Enter replaced come back with undo', async ({ mount, page, browserName }) => {
+        test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
+
+        const t = await mount('<textarea>one [[a]] two</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.input.focus()
+        await t.run(({ DOM: { input } }) => { getSelection().setBaseAndExtent(input.firstChild, 2, input.childNodes[2], 2) })
+        await page.keyboard.press('Enter')
+        await expect(t.original).toHaveValue(fieldValue('on\nwo'))
+        await page.keyboard.press(UNDO)
+
+        await t.expectTags('a')
+        await expect(t.original).toHaveValue(fieldValue('one [[{"value":"a"}]] two'))
     })
 
     test('a tag after text, removed with Delete, comes back with undo', async ({ mount, page, browserName }) => {
