@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, omit } from './helpers'
+import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isInFieldElsewhere, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isAllowed, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, omit } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 import DEFAULTS from './defaults'
 
@@ -763,10 +763,11 @@ export default {
                                 this.state.mixMode.matchedPatternCount = 0 // the new line has none yet
                                 if( isInEdit ) return // Enter ends the edit of a tag: a line break there stays in a refused one (#1641)
                                 // https://stackoverflow.com/a/72279112/104380
-                                let selection = window.getSelection();
-                                let range = selection.getRangeAt(0);
+                                let range = getCaretRange(this.DOM.scope); // also in a shadow root (#1795)
+                                // the user may have clicked elsewhere in the page while a late "beforeKeyDown" hook was awaited: no line break then
+                                if( !this.DOM.input.contains(range?.startContainer) || isInFieldElsewhere.call(this) ) return
                                 range.insertNode(document.createElement('br'));
-                                selection.collapseToEnd();
+                                window.getSelection().collapse(range.endContainer, range.endOffset);
                                 saveMixKey.call(this, target) // no "input" event follows (#1664)
                             }
                         }

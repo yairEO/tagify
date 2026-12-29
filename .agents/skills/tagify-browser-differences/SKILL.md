@@ -33,7 +33,7 @@ A mark's condition is as narrow as the evidence. Playwright's WebKit for Windows
 ## Chromium
 
 - A code path that needs a Chrome-on-Android user agent is tested in Chromium only, and skipped elsewhere.
-- **Chromium and WebKit: inside a shadow root, `window.getSelection()` gives a range on the host element**, so text injected at it does not reach the input. Read the caret with `getCaretRange()` of `helpers.js` instead, as a paste (#1591) and typing a tag in mix mode (#1780) do. To place a caret there, use `collapse()`: in WebKit `addRange()` places none.
+- **Chromium and WebKit: inside a shadow root, `window.getSelection()` gives a range on the host element**, so text injected at it does not reach the input. Read the caret with `getCaretRange()` of `helpers.js` instead, as a paste (#1591), and typing a tag (#1780) and Enter (#1795) in mix mode do. To place a caret there, use `collapse()`: in WebKit `addRange()` places none.
 - Chromium alone logs `IndexSizeError` from `getRangeAt` in one select-mode path (mark in `tests/select-mode.spec.js`).
 
 ## Undo and redo
