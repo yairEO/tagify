@@ -42,7 +42,7 @@ declare class Tagify<T extends Tagify.TagData = Tagify.TagData> {
         inputText: string
         /** `false`, or the tag that is being edited */
         editing: false | { scope: HTMLElement; input: HTMLElement | null }
-        /** The last known place of the caret, which `addMixTags()` and `injectAtCaret()` insert at */
+        /** The place of the caret that was saved last. `addMixTags()` and `injectAtCaret()` insert there when the caret is not in the field */
         selection?: { anchorOffset?: number; anchorNode?: Node; range?: Range } | null
     }
 
@@ -96,7 +96,7 @@ declare class Tagify<T extends Tagify.TagData = Tagify.TagData> {
     addTags(tagsItems: Tagify.TagsInput<T>, clearInput?: boolean, skipInvalid?: boolean): HTMLElement[] | HTMLCollection | HTMLElement
 
     /**
-     * Mix mode: adds tags at the last known place of the caret (`state.selection`), or at the end
+     * Mix mode: adds tags at the caret in the field, or else at its last saved place (`state.selection`), or else at the end of the text
      * @returns the element of the tag, for one tag with a `prefix` or while the user types a tag; otherwise a collection that is empty by then, or an empty array when no tag was given
      */
     addMixTags(tagsData: Tagify.TagsInput<T>): HTMLElement[] | HTMLCollection | HTMLElement
@@ -113,7 +113,7 @@ declare class Tagify<T extends Tagify.TagData = Tagify.TagData> {
     /** Adds an empty tag, with `initialData` if given, and starts editing it */
     addEmptyTag(initialData?: Partial<T>): void
 
-    /** Replaces the tags by those of `value`: text as the original field holds it, or an array. Without an argument, the value of the original field */
+    /** Replaces the tags by those of `value`: text as the original field holds it, or an array (not in mix mode, where it throws). Without an argument, the value of the original field */
     loadOriginalValues(value?: string | Array<string | number | T>): void
 
     /** The indices of the tags that have this value */
@@ -168,16 +168,16 @@ declare class Tagify<T extends Tagify.TagData = Tagify.TagData> {
     /** Makes a tag element from tag data, without adding it to the field */
     createTagElem(tagData: T): HTMLElement
 
-    /** Inserts text or a node at `range`, or at the last known place of the caret */
+    /** Inserts text or a node at `range` (nothing when that is outside the field). Without it, at the place where `addMixTags()` adds tags */
     injectAtCaret(injectedNode: Node | string, range?: Range): this
 
     placeCaretAfterNode(node: Node): void
 
     /**
      * Places the caret inside `node`
-     * @param start `true`: at its start, `false`: at its end, a number: at that offset
+     * @param start `true`: at its start, `false`: at its end
      */
-    setRangeAtStartEnd(start: boolean | number, node: Node): void
+    setRangeAtStartEnd(start: boolean, node: Node): void
 
     /**
      * Inserts a node, or text, directly after a tag. Without `newNode`: the `mixMode.insertAfterTag` setting
@@ -285,7 +285,7 @@ declare namespace Tagify {
         editTags?: false | number | { clicks?: number; keepInvalid?: boolean }
         templates?: Partial<Templates<T>>
         texts?: Partial<Texts>
-        /** Returns `true` for a valid tag; `false`, or the reason as a string, for a refused one */
+        /** Returns `true` for a valid tag; `false`, or the reason as a string, for a refused one. With `tagTextProp`, the data has no `value` while a tag is being edited */
         validate?: (tagData: T) => boolean | string
         /** Changes the data of a tag before it is validated and created: mutate `tagData`. `originalData` is given for an edited tag */
         transformTag?: (this: Tagify<T>, tagData: T, originalData?: T) => void
@@ -331,7 +331,7 @@ declare namespace Tagify {
         maxItems?: number
         classname?: string
         fuzzySearch?: boolean
-        /** `"startsWith"`, or a function that gets the filtered items and the typed text and returns the items in the wanted order */
+        /** `"startsWith"`, or a function that gets the filtered items and the typed text (in lower case, unless `caseSensitive`; without accents, if `accentedSearch`) and returns the items in the wanted order */
         sortby?: 'startsWith' | ((list: Array<string | number | T>, query?: string) => Array<string | number | T>)
         accentedSearch?: boolean
         /** Unless given, the same as the `duplicates` setting. Always `true` in select mode */
@@ -420,7 +420,7 @@ declare namespace Tagify {
         /** @param HTMLContent the HTML of the suggestions */
         dropdownContent(this: Tagify<T>, HTMLContent: string): string
         /** @param item the data of the suggestion. `mappedValue` is the text to show, as the `dropdown.mapValueTo` setting gives it */
-        dropdownItem(this: Tagify<T>, item: T & { mappedValue?: string }, tagify: Tagify<T>): string
+        dropdownItem(this: Tagify<T>, item: T & { mappedValue?: string | number }, tagify: Tagify<T>): string
         /** @param suggestions all the suggestions that match, also those that `dropdown.maxItems` leaves out of the list */
         dropdownHeader(this: Tagify<T>, suggestions: Array<string | number | T>): string
         /** @param suggestions as for `dropdownHeader` */
@@ -436,11 +436,11 @@ declare namespace Tagify {
     interface Hooks<T extends TagData = TagData> {
         /** Before tags are removed. `idx` is the index of the tag in `tagify.value` */
         beforeRemoveTag?: (tags: Array<{ node: HTMLElement; idx: number; data: T }>, details: { tagify: Tagify<T> }) => Promise<unknown>
-        /** Before a suggestion is chosen, with a click or with Enter */
+        /** Before a suggestion is chosen, with a click or a key */
         suggestionClick?: (event: MouseEvent | KeyboardEvent, details: { tagify: Tagify<T>; tagData: T | undefined; suggestionElm: HTMLElement | null }) => Promise<unknown>
         /** Before pasted text is added. Resolve with a string to paste that instead */
         beforePaste?: (event: ClipboardEvent, details: { tagify: Tagify<T>; pastedText: string; clipboardData: DataTransfer }) => Promise<string | undefined | void>
-        /** On a keydown in the input, after the "keydown" event of Tagify */
+        /** On a keydown in the input or in an edited tag, after the "keydown" event of Tagify, if there is one. While the suggestions list is open, one key may call it twice */
         beforeKeyDown?: (event: KeyboardEvent, details: { tagify: Tagify<T> }) => Promise<unknown>
     }
 
@@ -476,7 +476,7 @@ declare namespace Tagify {
          * Mix mode gives `textContent`, the text of the whole field, and while a tag is being typed its `prefix` and `value`
          */
         input: { value?: string; inputElm?: HTMLElement; isValid?: boolean | string; textContent?: string; prefix?: string }
-        /** `tagsElems`: the tags the pasted text became, when it became tags */
+        /** `tagsElems`: the tags the pasted text became, when it became tags. Not in mix mode */
         paste: { event: EventCopy<ClipboardEvent>; pastedText: string; tagsElems?: HTMLElement[] }
         click: TagEventDetail<T> & { event: EventCopy<MouseEvent> }
         dblclick: TagEventDetail<T>
