@@ -633,6 +633,10 @@ export default {
                 // "onKeydown" itself handles it below, see `askBeforeDeletingTags()`
                 this.state.mixMode.backspacedTag = e.key == 'Backspace' && isNodeTag.call(this, nodeBeforeCaret) ? nodeBeforeCaret : null
 
+                // with the caret between a text and a tag, as after a paste, Backspace in Firefox deletes the tag (#1828)
+                if( e.key == 'Backspace' && target.contains(nodeBeforeCaret) && nodeBeforeCaret.data )
+                    selection.collapse(nodeBeforeCaret, nodeBeforeCaret.length)
+
                 // Enter belongs to the list of the text typed after the pattern: while it is open, about to be drawn, or loading.
                 // With the list turned off it is left to the program, which may show suggestions of its own
                 var listHandlesEnter = this.state.tag && (_s.dropdown.enabled === false || this.state.dropdown.query != null || this.state.mixMode.isListPending || this.state.isLoading),
