@@ -1034,7 +1034,7 @@ Tagify.prototype = {
         set( value = '', updateDOM = true ){
             var _s = this.settings
 
-            this.state.inputText = value
+            this.state.inputText = ""+value
 
             if( updateDOM ) {
                 // Undo stops here (see "onBeforeInput"), also when the text stays the same, as when a refused "abc" is put back (#1792).
