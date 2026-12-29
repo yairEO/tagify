@@ -125,7 +125,7 @@ In mix mode, the pattern character SHALL start a tag only at the start of the te
 - **THEN** only `stan` is a tag
 
 ### Requirement: Enter breaks the line unless the list can take it
-In mix mode, Enter SHALL choose from the suggestions list when a value is being typed and its list is open. While a value is typed it SHALL do nothing when that list is about to be drawn, is loading (`loading(true)`), or is turned off (`dropdown.enabled: false`), which leaves Enter to the program. In every other case it SHALL make exactly one line break at the caret, also when `hooks.beforeKeyDown` answers later, and a pattern character typed on the new line SHALL open the list. When that hook rejects, Enter SHALL make no line break.
+In mix mode, Enter SHALL choose from the suggestions list when a value is being typed and its list is open. While a value is typed it SHALL do nothing when that list is about to be drawn, is loading (`loading(true)`), or is turned off (`dropdown.enabled: false`), which leaves Enter to the program. In every other case it SHALL make exactly one line break at the caret, also when `hooks.beforeKeyDown` answers later, and a pattern character typed on the new line SHALL open the list. The line break SHALL go into the field also in a shadow root (#1795). When that hook rejects, or answers once the user went on to another place in the page, Enter SHALL make no line break, there or in the field, and SHALL leave the focus and the caret where they are.
 
 #### Scenario: Nothing matches the typed value
 - **WHEN** `enforceWhitelist` is on, `meet @ noon` is typed, then Enter, then `x`
@@ -146,6 +146,14 @@ In mix mode, Enter SHALL choose from the suggestions list when a value is being 
 #### Scenario: A hook that answers later
 - **WHEN** `hooks.beforeKeyDown` resolves 50 ms after the key, `hi` is typed, and Enter is pressed
 - **THEN** the field gets one line break
+
+#### Scenario: The field is in a shadow root
+- **WHEN** the field in a shadow root holds `one two`, `x` is typed after `one `, then Enter, then `y`
+- **THEN** the field holds `one x`, a line break, and `ytwo`, and nothing is added to the page
+
+#### Scenario: The user clicked another field before the hook answered
+- **WHEN** Enter is pressed, another field is clicked, `hooks.beforeKeyDown` resolves, and `y` is typed
+- **THEN** the other field holds `y`, and no line break is made
 
 ### Requirement: The "no match" item makes a tag of the typed mention
 In mix mode, choosing the item of `dropdownItemNoMatch` SHALL make a tag of the mention that is being typed, in its place, and SHALL leave the rest of the text as it is. When no mention is being typed it SHALL add nothing (#1741).

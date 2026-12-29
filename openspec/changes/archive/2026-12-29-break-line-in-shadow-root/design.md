@@ -19,6 +19,6 @@ Reading the caret when the key is pressed, so that a late line break still goes 
 
 ## Limits
 
-Enter with text selected adds the line break before that text and keeps the text. That is older, the same in a page and in the three engines, and not changed here.
+Enter with text selected adds the line break before that text and keeps the text. That is older, the same in a page and in the three engines, and has its own issue (#1805).
 
 If the user starts to edit a tag while a late `beforeKeyDown` hook of Enter is awaited, the line break goes to the caret, which is then in the text of that tag. That is older: found in review, then seen in the three engines. The saved value stays right.

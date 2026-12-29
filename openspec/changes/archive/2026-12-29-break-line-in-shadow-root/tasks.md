@@ -6,3 +6,5 @@
 - [x] 4. Fix `onKeydown()`.
 - [x] 5. Correct `.agents/skills/` where it describes the code before the fix.
 - [x] 6. Reviews of the first commit: `/code-review` found nothing. An agent with `tagify-review` and the ponytail review found nothing to fix in `src/` or `tests/`, and one wrong sentence in `design.md`, corrected.
+- [x] 7. The four new tests 40 times in the three engines: passed.
+- [x] 8. All tests in the three engines, `dist` and `fuzz`, on CI: passed.
