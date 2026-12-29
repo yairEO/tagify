@@ -36,6 +36,13 @@ In mix mode, undo and redo of text that the user typed at the end of the field, 
 - **WHEN** a letter is typed in the middle of the text, Enter is pressed at the end, then undo
 - **THEN** nothing changes, since Tagify makes the new line
 
+### Requirement: Undo brings back what Enter replaced
+In mix mode, undo right after Enter over selected text SHALL bring back the text and the tags, and take the line break away, unless a readonly tag was selected (#1805).
+
+#### Scenario: Text and a tag
+- **WHEN** the field holds `one [[a]] two`, the text from after `on` to before `wo` is selected, Enter is pressed, then undo
+- **THEN** the field holds `one [[a]] two` again
+
 ### Requirement: Undo gives back text that was typed and deleted again
 After Tagify changed its input, undo SHALL take back every edit the user made since, also when those edits left the content as it was, but MAY stop early once an undo has brought back that content (#1731).
 
