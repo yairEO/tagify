@@ -164,6 +164,84 @@ test.describe('keeping the focus', () => {
         await expect(t.input).toBeFocused()
     })
 
+    // each row: how the last tag is removed, the settings, what the user does
+    const clickX = t => t.tags.last().locator(sel.tagX).click()
+    for (const [how, settings, remove] of [
+        ['a click on its ×', {}, clickX],
+        ['a click on its ×, in select mode', { mode: 'select' }, clickX],
+        ['a click on its ×, with `a11y.focusableTags`', { a11y: { focusableTags: true } }, clickX],
+        ['Enter on its focused ×', { a11y: { focusableTags: true } }, t => t.tags.last().locator(sel.tagX).press('Enter')],
+        ['Delete on the focused tag', { a11y: { focusableTags: true } }, t => t.tags.last().press('Delete')],
+    ])
+        test(`#1833 with \`dropdown.enabled: 0\`, a tag removed by ${how} leaves the list closed, and a click on the input opens it`, async ({ mount }) => {
+            const t = await mount('<input value="a">', (el, settings) => new Tagify(el, { whitelist: ['a', 'b'], dropdown: { enabled: 0 }, ...settings }), settings)
+
+            await remove(t)
+            await expect(t.input).toBeFocused()
+            await t.input.click() // at once: also within the 500 ms in which a click on the input counts as the one that focused it
+            await expect(t.suggestions).toHaveText(['a', 'b'])
+
+            await t.run(tagify => { tagify.dropdown.hide(); tagify.DOM.input.blur(); tagify.addTags('b') })
+            await t.expectTags('b')
+            await t.forgetEvents()
+            await remove(t)
+            await t.expectTags()
+            await expect(t.input).toBeFocused()
+            expect(await t.events('dropdown:show')).toEqual([])
+            await expect(t.suggestions).toHaveCount(0)
+        })
+
+    for (const [key, target] of [['Enter', sel.tagX], ['Delete', sel.tag]])
+        test(`#1833 with \`dropdown.enabled: 0\` and the list open, ${key} on a focused ${target == sel.tag ? 'tag' : '×'} removes it, and a click on the input right after it opens the list`, async ({ mount, page }) => {
+            await page.clock.install()
+
+            const t = await mount('<input value="a">', el => new Tagify(el, { whitelist: ['a', 'b'], dropdown: { enabled: 0 }, a11y: { focusableTags: true } }))
+
+            await t.input.click()
+            await page.clock.runFor(1000)
+            await expect(t.suggestions).toHaveText(['b'])
+            await t.pauseClock()
+            await t.scope.locator(target).press(key)
+            await expect(t.input).toBeFocused()
+            await page.clock.runFor(200) // the list counts as open for 100 ms after it closed
+            await expect(t.suggestions).toHaveCount(0)
+            await t.input.click()
+            await t.resumeClock()
+
+            await expect(t.suggestions).toHaveText(['a', 'b'])
+        })
+
+    test('#1833 with `dropdown.enabled: 0`, Backspace in the text of a select-mode value leaves the list closed', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, { mode: 'select', enforceWhitelist: true, whitelist: ['a', 'b'] }))
+
+        await t.scope.locator(sel.tagText).click()
+        await t.listReady()
+        await t.run(tagify => { tagify.dropdown.hide() })
+        await t.forgetEvents()
+        await page.keyboard.press('Backspace')
+
+        await t.expectTags()
+        await expect(t.input).toBeFocused()
+        expect(await t.events('dropdown:show')).toEqual([])
+    })
+
+    test('#1833 with `dropdown.enabled: 0` and the list open, a click on a × and right after it one on the input leave the list open', async ({ mount, page }) => {
+        await page.clock.install()
+
+        const t = await mount('<input value="a">', el => new Tagify(el, { whitelist: ['a', 'b'], dropdown: { enabled: 0 } }))
+
+        await t.input.click()
+        await expect(t.suggestions).toHaveText(['b'])
+        await page.clock.runFor(1000)
+        await t.pauseClock() // no time passes between the two clicks
+        await t.tag('a').locator(sel.tagX).click()
+        await t.input.click()
+        await t.resumeClock()
+
+        await expect(t.suggestions).toHaveText(['a', 'b'])
+        expect(await t.events('dropdown:hide')).toEqual([])
+    })
+
     test('#749 a click on a suggestion that lies over another field adds it to its own field', async ({ mount }) => {
         const t = await mount('<div><input></div><div><input></div>', () => [...document.querySelectorAll('input')].map(field =>
             new Tagify(field, { whitelist: ['a', 'b', 'c'], dropdown: { enabled: 0 } })))

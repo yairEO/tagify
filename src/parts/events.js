@@ -56,7 +56,15 @@ function saveMixKey(target){
 // in select mode the input is hidden until the value is removed (#1322), so it gets the focus once the "beforeRemoveTag" hook has
 // answered. Not when the user is by then in another field (#1763)
 function focusInputOnceRemoved(removing){
-    removing?.finally(() => getFocusedField.call(this) || this.DOM.input.focus())
+    removing?.finally(() => getFocusedField.call(this) || focusAfterRemoval.call(this))
+}
+
+// focuses the input (or the next tag) after the user removed a tag. With `dropdown.enabled: 0` the focus alone opens the
+// suggestions list, but whoever clicks a × did not ask for it (#1833). A list that is open already stays open
+function focusAfterRemoval(elm = this.DOM.input){
+    this.state.isListKeptClosed = true
+    elm.focus()
+    this.state.isListKeptClosed = false
 }
 
 // notes the tags kept by `keepInvalidTags` before the browser edits the input: they are not in the value, so
@@ -313,7 +321,7 @@ export default {
 
             // without `a11y.focusableTags` no key reaches a ×: a press on it that does not end in a click keeps no focus there
             if( isTargetXBtn && !_s.a11y.focusableTags && _s.mode != 'mix' && _s.focusInputOnRemove )
-                this.DOM.input.focus()
+                focusAfterRemoval.call(this)
 
             // when focusing within a tag which is in edit-mode, only and specifically on the text-part of the tag node
             // and not the X button or any other custom element thatmight be there
@@ -368,7 +376,8 @@ export default {
 
             // should only loose focus at this point if the event was not generated from within a tag
             if( isFocused || nodeTag ) {
-                this.state.hasFocus = +new Date()
+                // not a time when the list was kept closed: the next click on the input opens it, however soon (see "onClickScope")
+                this.state.hasFocus = (this.state.isListKeptClosed && this.state.dropdown.query == null) || +new Date()
             }
             else {
                 this.state.hasFocus = false;
@@ -400,7 +409,7 @@ export default {
                 //     this.DOM.input.focus()
                 // }
 
-                var dropdownCanBeShown = _s.dropdown.enabled === 0 && !this.state.dropdown.visible,
+                var dropdownCanBeShown = _s.dropdown.enabled === 0 && !this.state.dropdown.visible && !this.state.isListKeptClosed,
                     tagText = this.DOM.scope.querySelector(this.settings.classNames.tagTextSelector)
 
                 this.trigger("focus", eventData)
@@ -535,7 +544,7 @@ export default {
 
                         var removing = this.removeTags(tagElm);
 
-                        _s.mode == 'select' ? focusInputOnceRemoved.call(this, removing) : (nextTag ? nextTag : this.DOM.input).focus()
+                        _s.mode == 'select' ? focusInputOnceRemoved.call(this, removing) : focusAfterRemoval.call(this, nextTag || this.DOM.input)
                     }
 
                     break;
@@ -550,7 +559,7 @@ export default {
                         this.dropdown.hide() // an open list would add its highlighted suggestion on the same key (#1634)
                         nextTag = focusedElm.parentNode.nextElementSibling
                         let removing = this.removeTags( focusedElm.parentNode )
-                        _s.mode == 'select' ? focusInputOnceRemoved.call(this, removing) : (nextTag ? nextTag : this.DOM.input).focus()
+                        _s.mode == 'select' ? focusInputOnceRemoved.call(this, removing) : focusAfterRemoval.call(this, nextTag || this.DOM.input)
                         return
                     }
 
@@ -1282,7 +1291,7 @@ export default {
 
                 // on the click, not when the × gets the focus: with `a11y.focusableTags` Tab and Shift+Tab stop on it
                 if( _s.mode != 'mix' && _s.focusInputOnRemove )
-                    _s.mode == 'select' ? focusInputOnceRemoved.call(this, removing) : this.DOM.input.focus()
+                    _s.mode == 'select' ? focusInputOnceRemoved.call(this, removing) : focusAfterRemoval.call(this)
                 return
             }
 
