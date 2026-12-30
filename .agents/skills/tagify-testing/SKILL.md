@@ -74,6 +74,7 @@ Run the smallest command that proves the change: only the spec files that can no
 | `pnpm test` | the suite, Chromium, `src/` | about 1.3 min |
 | `pnpm run test:browsers` | the suite, three engines | about 5.5 min |
 | `pnpm run test:dist` | the built bundle and the example pages | about 1.5 min |
+| `pnpm run test:types` | the type declarations (`src/*.d.ts`): `tests/types/` compiles against them, and each line under `@ts-expect-error` is refused | seconds |
 | `pnpm run test:fix "<title>" …` | a fix in `src/tagify.js` or `src/parts/`, which every test loads: the tests of those titles 10 times, then everything above, and it restores the built files. A run that was cut off resumes with `--from=repeat` or `--from=all`; its first line names the commit, so an old output file shows itself | about 6 min, plus the repeats |
 
 One run at a time per machine: two at once overload the browsers, and the failures they cause look like regressions. `pnpm run test:dist` runs the build, which rewrites tracked files: afterwards restore them with `git restore dist index.html docs/examples/dist`. A run failed only if its summary says `failed`.

@@ -43,6 +43,7 @@
 - [Installation](#installation)
   - [Option 1 - import from CDN:](#option-1---import-from-cdn)
   - [Option 2 - import as a *Node module*:](#option-2---import-as-a-node-module)
+  - [TypeScript](#typescript)
 - [Basic Usage Examples](#basic-usage-examples)
   - [Debugging](#debugging)
 - [Features](#features)
@@ -99,6 +100,32 @@ To load specific version use `@` - for example: `unpkg.com/@yaireo/tagify@3.1.0`
 ```sh
 npm i @yaireo/tagify --save
 ```
+
+### TypeScript
+
+The package comes with its own type declarations, so no `@types` package is needed. They need TypeScript 5.4 or later, and cover what this README documents:
+the settings, methods, events, hooks and templates, and the props of the [React](#react) component.
+
+```ts
+import Tagify from '@yaireo/tagify'
+import type { TagData } from '@yaireo/tagify'
+
+// optional: the properties of your own tags. "email?" because a tag that the user types has only a value
+interface Person extends TagData {
+  email?: string
+}
+
+const tagify = new Tagify<Person>(inputElem, {
+  whitelist: [{ value: 'foo', email: 'foo@whatever.com' }]
+})
+
+tagify.on('add', e => console.log(e.detail.data.email))
+```
+
+Nothing changes for a project that does not use TypeScript: the declarations are files that only TypeScript, and code editors, read.
+
+> If TypeScript says that the module "can only be default-imported using the 'esModuleInterop' flag" (or `allowSyntheticDefaultImports`),
+> turn that option on in your `tsconfig.json`. This happens with the old `"moduleResolution": "node"` when neither option is set.
 
 ## Basic Usage Examples
 
@@ -1155,6 +1182,15 @@ Name                       | Parameters                                         
 `clearPersistedData`       | `String`                                                                                | Clears data for the specific instance, by parameter. If the parameter is omitted, clears all persisted data related to this instance (by its `id` which was set in the instance's settings)
 `setPlaceholder`           | `String`                                                                                | Sets the placeholder's value. [See demo](https://yaireo.github.io/tagify/#section-advance-options)
 
+The instance also gives the elements it works with:
+
+Name                       | Info
+-------------------------- | --------------------------------------------------------------------------
+`DOM.scope`                | The element which Tagify renders. It holds the tags and the input
+`DOM.input`                | The `contenteditable` element the user types in. In mix mode the tags are inside it. For example, `tagify.DOM.input.focus()` moves the focus to it
+`DOM.originalInput`        | The `<input>` or `<textarea>` which was given to Tagify
+`DOM.dropdown`             | The suggestions list. It is on the page only while the list is shown
+
 ## Events
 
 To listen to `tagify` events use the `.on(EVENT_NAME, EVENT_CALLBACK_REFERENCE)` method and stop listening use the `.off(EVENT_NAME, EVENT_CALLBACK_REFERENCE)`
@@ -1292,6 +1328,7 @@ maxTags                        | <sub>Number</sub>            | Infinity        
 editTags                       | <sub>Object/Number</sub>     | `{clicks: 2, keepInvalid: true}`            | `false` will disallow editing (`null` is not supported). In select mode the user can still type over the selected value: `userInput: false` stops that
 editTags.*clicks*              | <sub>Number</sub>            | 2                                           | Number of clicks to enter "edit-mode": 1 for single click. Any other value is considered as double-click
 editTags.*keepInvalid*         | <sub>Boolean</sub>           | true                                        | keeps invalid edits as-is until `esc` is pressed while in focus, also when a refused suggestion was chosen. Not in select mode: there a refused edit goes back to the selected value
+classNames                     | <sub>Object</sub>            | [all the names](https://github.com/yairEO/tagify/blob/master/src/parts/defaults.js) | The class names of Tagify's elements and states. Give only those you want to replace, for example `{tag: 'my-tag', tagX: 'my-tag__x'}`. Tagify's own styles are written for the default names, so they do not apply to a name you replace
 templates                      | <sub>Object</sub>            | <sub>`wrapper`, `input`, `tag`, `dropdown`, `dropdownItem`, `dropdownContent`, `dropdownHeader`, `dropdownFooter`, `dropdownItemNoMatch`</sub> | Object consisting of functions which return template strings
 validate                       | <sub>Function</sub>          |                                             | If the `pattern` setting does not meet your needs, use this function, which receives *tag data object* as an argument and should return `true` if validation passed or `false`/`string` if not. A *string* may be returned as the reason for the validation failure.
 transformTag                   | <sub>Function</sub>          |                                             | Takes a tag data as argument and allows mutating it before a tag is created or edited and also before validation.<br>Should not `return` anything, only **mutate** the argument.
