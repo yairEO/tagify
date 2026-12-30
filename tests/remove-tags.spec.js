@@ -442,7 +442,7 @@ test.describe('the `beforeRemoveTag` hook', () => {
         await expect(t.original).toHaveValue(/\[\[\{"value":"zzzb"\}\]\]/)
     })
 
-    test('in mix mode, a tag emptied while editing that a rejecting hook keeps on screen is not written to the field', async ({ mount, page }) => {
+    test('#1628 in mix mode, a tag emptied while editing that a rejecting hook keeps stays in the field', async ({ mount, page }) => {
         const t = await mount('<textarea>x [[{"value":"a"}]] y</textarea>', el => new Tagify(el, {
             mode: 'mix',
             hooks: { beforeRemoveTag: () => { window.asked = true; return Promise.reject() } },
@@ -456,8 +456,8 @@ test.describe('the `beforeRemoveTag` hook', () => {
         await expect.poll(() => page.evaluate(() => window.asked)).toBe(true)
         await t.run(tagify => { tagify.update() })
 
-        await expect(t.tags).toHaveCount(1)
-        await expect(t.original).toHaveValue(/^x\s+y\s*$/)
+        await expect(t.tags).toHaveText(['a'])
+        await expect(t.original).toHaveValue(/^x \[\[\{"value":"a"\}\]\] y\s*$/)
     })
 
     // starts the removal of a tag, which then waits until the test calls `window.agree()`
@@ -579,7 +579,7 @@ test.describe('the `beforeRemoveTag` hook', () => {
         expect((await t.events('remove')).map(event => event.data.value)).toEqual(['a'])
     })
 
-    test('the "remove" event of a tag that an edit emptied has no text', async ({ mount, page }) => {
+    test('#1628 the "remove" event of a tag that an edit emptied has the text from before the edit', async ({ mount, page }) => {
         const t = await mount('<input value="a,b">')
 
         await startEdit(t, page, 'a')
@@ -587,8 +587,127 @@ test.describe('the `beforeRemoveTag` hook', () => {
         await page.keyboard.press('Enter')
 
         await t.expectTags('b')
-        expect((await t.events('remove')).map(event => event.data.value)).toEqual([''])
+        expect((await t.events('remove')).map(event => event.data.value)).toEqual(['a'])
     })
+
+    test('#1628 a new tag of `addEmptyTag()` whose given value the user deleted does not get it back, nor is it saved', async ({ mount, page }) => {
+        const t = await mount('<input value="b">', el => new Tagify(el, {
+            hooks: { beforeRemoveTag: () => { window.asked = true; return Promise.reject() } },
+        }))
+
+        await t.run(tagify => { tagify.addEmptyTag({ value: 'x' }) })
+        await page.keyboard.press('End')
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press('Enter')
+        await expect.poll(() => page.evaluate(() => window.asked)).toBe(true)
+        await t.run(tagify => { tagify.updateValueByDOMTags() })
+
+        await expect(t.tags).toHaveText(['b', ''])
+        await expect(t.original).toHaveValue('[{"value":"b"}]')
+        expect(await t.events('blur')).toHaveLength(2) // one from the end of the edit, one from "focusout"
+    })
+
+    for (const mode of [null, 'mix', 'select'])
+        test(`#1628 when the edit of an emptied tag ends and nothing else gets the focus, the field does not count as focused, and its list closes: ${mode ?? 'normal'} mode`, async ({ mount, page }) => {
+            const t = await mount(mode == 'mix' ? '<textarea>x [[{"value":"a"}]] y</textarea>' : '<input value="a">', (el, mode) => new Tagify(el, {
+                ...(mode && { mode }),
+                whitelist: ['a', 'b'],
+                dropdown: { enabled: 0, closeOnSelect: false },
+                hooks: { beforeRemoveTag: () => { window.asked = true; return Promise.reject() } },
+            }), mode)
+
+            await t.tag('a').locator(sel.tagText)[mode == 'select' ? 'click' : 'dblclick']()
+            await expect.poll(() => t.run(tagify => !!tagify.state.editing)).toBe(true)
+            // the caret may be on either side of the "a", and with the list open End moves only the highlight
+            await t.tags.first().locator(sel.tagText).evaluate(elm => { getSelection().selectAllChildren(elm) })
+            await page.keyboard.press('Backspace')
+            await expect.poll(() => t.run(tagify => tagify.state.dropdown.query)).toBe('') // the list of the empty text
+            await t.tags.first().locator(sel.tagText).evaluate(elm => { elm.blur() }) // as Enter does, which would choose a suggestion of the open list
+            await expect.poll(() => page.evaluate(() => window.asked)).toBe(true)
+
+            await expect(t.scope).not.toHaveClass(/tagify--focus/)
+            expect(await t.run(tagify => [tagify.state.hasFocus, tagify.state.dropdown.query])).toEqual([false, null])
+        })
+
+    test('#1628 in mix mode, a click on the padding of the field after a tag was emptied while editing puts the focus in the input', async ({ mount, page }) => {
+        const t = await mount('<style>.tagify{ padding:30px }</style><textarea>x [[{"value":"a"}]] y</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await startEdit(t, page, 'a')
+        await page.keyboard.press('Backspace')
+        await t.scope.click({ position: { x: 8, y: 8 } })
+
+        await expect(t.input).toBeFocused()
+        await expect(t.tags).toHaveCount(0)
+    })
+
+    test('#1628 text that is being typed when a late hook refuses the suggestion chosen for an emptied tag stays in the input', async ({ mount, page }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el, {
+            whitelist: ['b'],
+            dropdown: { enabled: 0 },
+            hooks: {
+                suggestionClick: () => new Promise((resolve, reject) => { window.refuse = reject }),
+                beforeRemoveTag: () => { window.asked = true; return Promise.reject() },
+            },
+        }))
+
+        await startEdit(t, page, 'a')
+        await page.keyboard.press('Backspace')
+        await t.listReady()
+        await t.suggestion('b').click()
+        await expect.poll(() => page.evaluate(() => !!window.refuse)).toBe(true)
+        await expect.poll(() => t.run(tagify => !!tagify.state.actions.selectOption)).toBe(false) // until then a blur adds no text
+        await t.input.click()
+        await page.keyboard.type('fo')
+        await page.evaluate(() => { window.refuse() })
+        await expect.poll(() => page.evaluate(() => window.asked)).toBe(true)
+
+        await t.expectTags('a')
+        await expect(t.input).toHaveText('fo')
+        await expect(t.scope).toHaveClass(/tagify--focus/)
+    })
+
+    // each row: the mode, the field, its settings
+    for (const [mode, html, settings] of [
+        ['normal mode', '<input value="Ann,Bob">'],
+        ['mix mode', '<textarea>x [[{"value":"Ann"}]] y</textarea>', { mode: 'mix' }],
+        ['select mode', '<input value="Ann">', { mode: 'select' }],
+        ['normal mode with `tagTextProp`', '<input value=\'[{"value":"1","name":"Ann"}]\'>', { tagTextProp: 'name' }],
+    ])
+        test(`#1628 a tag emptied while editing shows its old text while the hook decides, and can be edited again once it rejects: ${mode}`, async ({ mount, page }) => {
+            const t = await mount(html, (el, settings) => new Tagify(el, {
+                ...settings,
+                hooks: {
+                    beforeRemoveTag: ([{ node, data }]) => {
+                        window.asked = [node.textContent.trim(), data.name || data.value]
+                        return new Promise((resolve, reject) => { window.reject = reject })
+                    },
+                },
+            }), settings)
+            const saved = await t.original.inputValue(),
+                  tag = t.tags.first(),
+                  openEdit = async () => {
+                      await tag.locator(sel.tagText)[settings?.mode == 'select' ? 'click' : 'dblclick']()
+                      await expect.poll(() => t.run(tagify => !!tagify.state.editing)).toBe(true)
+                      await page.keyboard.press('End')
+                  }
+
+            await openEdit()
+            for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+            await expect(tag).toHaveText('')
+            await tag.locator(sel.tagText).evaluate(elm => { elm.blur() })
+
+            await expect.poll(() => page.evaluate(() => window.asked)).toEqual(['Ann', 'Ann'])
+            await expect(tag).toHaveText('Ann')
+            expect(await t.run(tagify => { tagify.update(); return tagify.DOM.originalInput.value.trim() })).toBe(saved.trim())
+
+            await page.evaluate(() => { window.reject() })
+            await openEdit()
+            await page.keyboard.type('a')
+            await tag.locator(sel.tagText).evaluate(elm => { elm.blur() })
+
+            await expect(tag).toHaveText('Anna')
+            await expect(t.original).toHaveValue(/Anna/)
+        })
 
     test('the "remove" event of a tag whose edit started while the hook waited has the data from before the edit', async ({ mount, page }) => {
         const t = await mount('<input value="a,b">', el => new Tagify(el, {

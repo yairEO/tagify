@@ -1615,6 +1615,12 @@ export default {
                 newTagData;
 
             if( !textValue ){
+                // the tag gets its old text back, in a new element, so "focusout" does not reach the field. This does what it would do:
+                // without it, ArrowDown on the page after Enter would open the list. A new tag keeps its element, and when a hook answered
+                // late, "focusout" came long ago: the user may be typing in the input by now
+                if( !tagElm.isNewTag && !e.isLate )
+                    this.events.callbacks.onFocusBlur.call(this, {type: 'focusout', target: editableElm, relatedTarget: e.relatedTarget})
+
                 this.onEditTagDone(tagElm, undefined, focusMovedOn)
                 return
             }

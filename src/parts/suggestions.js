@@ -632,7 +632,7 @@ export default {
             // element while the focus is outside its host
             var selectedTag = _s.mode == 'select' && this.getTagElms()[0],
                 activeElm = this.DOM.scope.getRootNode().activeElement || document.activeElement,
-                // a refused choice left the edit open. Not an emptied tag, nor one that a listener removes: both stay until their removal is done
+                // a refused choice left the edit open. Not an emptied new tag, nor one that a listener removes: both stay until their removal is done
                 isStillEdited = editedTag?.isConnected && this.trim(editedText.textContent) && !hasClasses(editedTag, _s.classNames.tagHide),
                 // without user input, or with `enforceWhitelist` (#880), the text of the value is not typed into: the tag
                 // itself takes the focus, and handles Backspace. So it does when a custom template lacks the class of the text
