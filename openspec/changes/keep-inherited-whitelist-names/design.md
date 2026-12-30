@@ -14,6 +14,10 @@ The existing helper table gains inherited-name duplicate cases. A persistence in
 
 The exact-engine focused run passed 12 tests across Chromium 160, Firefox 162 and WebKit 27.2 before rebasing onto the unrelated classNames update. All four final Chromium regressions failed on missing entries with this fix removed. The patch in reference/whitelist.patch records the source change. The full Windows proof is not green: tasks.md records six WebKit failures, the baseline comparison, and the one timeout not reproduced in isolation. Desktop Safari and iOS are not verified. No claim of a fully passing suite is made.
 
+## Maintainer resolution
+
+On 2026-12-30, the owner confirmed that the fix is correct and the Windows WebKit failures are not blockers. The complete [CI run](https://github.com/yairEO/tagify/actions/runs/52601409961) passed in all engines. The existing README wording already covers deduplication, so the added sentence was removed. The requirement belongs in persisted-data, and the completed change can now be archived.
+
 ## Open Questions
 
-The owner's issue settles the intended merge behaviour. Maintainer decision pending: do the documented Windows WebKit baseline failures and the unreproduced timeout block readiness? The plan remains active until this is answered and the proof requirement is resolved.
+None.

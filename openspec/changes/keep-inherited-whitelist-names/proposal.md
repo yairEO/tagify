@@ -12,4 +12,4 @@ This repairs omitted allowed values; no valid configuration needs migration. Bui
 
 - Source: `src/parts/helpers.js`, `concatWithoutDups`.
 - Tests: `tests/helpers.spec.js`, `tests/original-field.spec.js`.
-- Documentation: the README's Persisted data section.
+- Documentation: the existing persisted-data specification and archived plan.
