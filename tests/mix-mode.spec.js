@@ -288,6 +288,24 @@ test.describe('methods', () => {
         expect(await t.changes()).toEqual([])
     })
 
+    // each row: what the array holds, the array, and the data of the tags it becomes
+    const arrays = [
+        ['strings, one of them already in the field and one not in the whitelist,', ['a', '', null, 'y, z[0]'], [{ value: 'a', id: 1 }, { value: 'y, z[0]' }]],
+        ['objects, one of them with the value of a whitelist item,', [{ value: 0, area: [[0, 0]] }, { value: 'c' }], [{ value: 0, area: [[0, 0]] }, { value: 'c' }]],
+        ['nothing', [], []],
+    ]
+
+    for (const [what, array, tags] of arrays)
+        test(`#1817 loadOriginalValues() with an array of ${what} replaces the content with its tags, and fires no "change"`, async ({ mount }) => {
+            const t = await mount('<textarea>old [[a]] text</textarea>', el => new Tagify(el, { mode: 'mix', delimiters: ',', whitelist: [{ value: 'a', id: 1 }, { value: 0, id: 2 }] }))
+
+            await t.run((tagify, array) => { tagify.loadOriginalValues(array) }, array)
+
+            await expect(t.tags).toHaveText(tags.map(tag => String(tag.value)))
+            await expect(t.original).toHaveValue(tags.map(tag => `[[${JSON.stringify(tag)}]]`).join(''))
+            expect(await t.changes()).toEqual([])
+        })
+
     test('parseMixTags() and getMixedTagsAsString() are inverse', async ({ mount }) => {
         const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix' }))
         const s = 'one [[{"value":"a"}]] two [[{"value":"b"}]] three]] four'

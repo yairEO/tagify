@@ -447,6 +447,24 @@ test.describe('a changed `value` prop', () => {
         const [t] = await change(page, { mode: 'mix', value: 'one [[{"value":"a"}]]', next: 'two [[{"value":"a"}]]' })
         await expect(t.input).toHaveText(/two\s*a/)
     })
+
+    // each row: what an app gives back in `value`
+    for (const what of ['getCleanValue()', 'value'])
+        test(`#1817 in <MixedTags>, the tags of \`tagify.${what}\` keep the text between the tags, and an array of other tags replaces the content`, async ({ page }) => {
+            const render = ({ show, MixedTags, refs }, value) => {
+                const tagify = refs[0].current
+
+                value = { 'getCleanValue()': () => tagify.getCleanValue(), value: () => [...tagify.value] }[value]?.() || value
+                show(h(MixedTags, { tagifyRef: refs[0], settings: { whitelist: [{ value: 'a', id: 1 }] }, value }))
+            }
+            const t = await mountReact(page, render, 'one [[a]]')
+
+            await rerender(t, render, what)
+            await expect(t.input).toHaveText(/one\s*a/)
+
+            await rerender(t, render, ['a', 'b'])
+            await expect(t.original).toHaveValue('[[{"value":"a","id":1}]][[{"value":"b"}]]')
+        })
 })
 
 // each row: `settings.userInput`, the `userInput` prop, what applies, the next prop, and what applies then

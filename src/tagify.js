@@ -377,6 +377,11 @@ Tagify.prototype = {
 
         this.removeAllTags({ withoutChangeEvent:true })
 
+        // mix mode loads text: ['a'] becomes '[[{"value":"a"}]]'. Not before the old tags are gone: while a tag is
+        // in the field, "normalizeTags" does not find its whitelist item
+        if( _s.mode == 'mix' && Array.isArray(value) )
+            value = value.flatMap(tag => isObject(tag) ? tag : this.normalizeTags([tag], null)).map(tag => _s.mixTagsInterpolator.join(JSON.stringify(tag))).join('')
+
         if( value ){
             if( _s.mode == 'mix' ){
                 this.parseMixTags(value)
