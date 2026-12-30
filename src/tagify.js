@@ -751,8 +751,10 @@ Tagify.prototype = {
                 }
             }
 
+            // the user deleted the whole text. The old one comes back before the "beforeRemoveTag" hook is asked, so that the hook can ask
+            // "Remove Ann?", and a tag that it keeps is not blank (#1628). The tag of "addEmptyTag" has no old text
             else
-                this.removeTags(tagElm)
+                this.removeTags(tagElm.isNewTag ? tagElm : this.revertEditedTag(tagElm, focusMovedOn))
         }
 
         this.trigger("edit:updated", eventData)
@@ -2415,7 +2417,7 @@ Tagify.prototype = {
 
             if( tagElm && tagData && !tagData.readonly ){ // make sure it's a tag and not some other node
                 const idx = this.getTagIdx(tagData), // this.getNodeIndex(tagElm); // this.getTagIndexByValue(tagElm.textContent)
-                    // a refused tag, and one emptied by an edit, leave the field of mix mode whatever the hook answers
+                    // a refused tag, and one without a value, are left out of the field of mix mode whatever the hook answers
                     isLeftOut = (idx < 0 && !_s.keepInvalidTags) || !String(tagData.value).trim()
 
                 elms.push({
