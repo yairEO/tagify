@@ -295,7 +295,7 @@ In mix mode, pasted text SHALL go in at the caret, also inside a shadow root, an
 - **THEN** the field holds `aXb`, and the button or the other field has the focus
 
 ### Requirement: A tag stays in the field until its removal is agreed
-In mix mode, a tag that `removeTags()` was asked to remove SHALL stay in the original field until the `beforeRemoveTag` hook resolves, whatever updates the field meanwhile, and SHALL stay there when the hook rejects. A refused tag without `keepInvalidTags` SHALL be left out of the field, whatever the hook answers, until an edit makes it valid. A tag whose `value` was emptied while it was edited SHALL be left out once its removal is asked for, whatever the hook answers.
+In mix mode, a tag that `removeTags()` was asked to remove SHALL stay in the original field until the `beforeRemoveTag` hook resolves, whatever updates the field meanwhile, and SHALL stay there when the hook rejects. A refused tag without `keepInvalidTags` SHALL be left out of the field, whatever the hook answers, until an edit makes it valid. A tag emptied while it was edited SHALL stay in the field with its old value, as any other tag (#1628).
 
 #### Scenario: The hook rejects
 - **WHEN** the field holds the tags `a` and `b` among text, the × of `a` is clicked, the hook rejects, and `tagify.update()` is called
@@ -311,7 +311,7 @@ In mix mode, a tag that `removeTags()` was asked to remove SHALL stay in the ori
 
 #### Scenario: A tag emptied while editing
 - **WHEN** the text of a tag is deleted while it is edited, Enter is pressed, the hook rejects, and `tagify.update()` is called
-- **THEN** the original field holds no tag without a value
+- **THEN** the original field still holds the tag with its old value
 
 ### Requirement: Pasted mentions respect maxTags
 In mix mode with `pasteAsTags`, a pasted mention SHALL become a tag only while the field holds fewer than `maxTags` tags. Selected tags that the paste replaces SHALL not count. A mention beyond the limit SHALL stay in the field as it was pasted, and SHALL fire `invalid` with its `data` and the `message` "number of tags exceeded", unless `skipInvalid` is on.
