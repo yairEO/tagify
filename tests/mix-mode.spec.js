@@ -3602,6 +3602,7 @@ test.describe('a refused tag', () => {
         // the refused tag is shown for a moment, so "add" fires for it too (decision 55). In mix mode "invalid" comes first
         expect((await t.events('add', 'invalid')).map(event => event.type)).toEqual(['invalid', 'add'])
         expect((await t.original.inputValue()).split('[[')).toHaveLength(2)
+        expect(await t.original.inputValue()).not.toContain('@a') // nor as text (#1682)
     })
 
     test('typing while the refused tag is shown fires no "remove" for it', async ({ mount, page }) => {
@@ -3648,6 +3649,133 @@ test.describe('a refused tag', () => {
         expect(await t.events('remove')).toHaveLength(1)
     })
 
+    test('#1682 a kept refused tag is saved as plain text, and is not a tag after a reload', async ({ mount, page }) => {
+        const t = await mount('<textarea>Ask </textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['bad'], blacklist: ['bad'], keepInvalidTags: true, dropdown: { enabled: 1 } }))
+
+        await t.caret('end')
+        await page.keyboard.type('@bad')
+        await listShown(t)
+        await page.keyboard.press('Enter')
+        await expect(t.invalidTags).toHaveCount(1)
+        await caretAfterTag(t, 'bad')
+        await page.keyboard.type('now')
+
+        await expect(t.original).toHaveValue(fieldValue('Ask @bad\u00a0now'))
+
+        await t.run(tagify => { tagify.loadOriginalValues(tagify.DOM.originalInput.value) })
+
+        await t.expectTags()
+        await expect(t.input).toHaveText('Ask @bad now')
+    })
+
+    test('#1682 with `duplicates: false`, a kept duplicate is saved as plain text, and as a tag once the first one is gone', async ({ mount }) => {
+        const t = await mount('<textarea>[[a]] and </textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@/, tagTextProp: 'name', keepInvalidTags: true }))
+
+        await t.run(tagify => { tagify.addTags([{ value: 'a', name: 'Ann', prefix: '@' }]) })
+        await expect(t.invalidTags).toHaveCount(1)
+        await expect(t.original).toHaveValue(containing(' and @Ann'))
+
+        await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[0]) })
+
+        await expect(t.invalidTags).toHaveCount(0)
+        await expect(t.original).toHaveValue(containing(' and [[{"value":"a","name":"Ann","prefix":"@"}]]'))
+    })
+
+    test('#1682 an allowed tag stays a tag in the field while its refused edit is open, and is plain text once the refused edit is kept', async ({ mount, page }) => {
+        const t = await mount('<textarea>Hi [[{"value":"ann","prefix":"@"}]] bye</textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@/, blacklist: ['bad'], keepInvalidTags: true }))
+        const editTo = async text => {
+            await t.run(tagify => {
+                tagify.editTag(tagify.getTagElms()[0])
+                getSelection().selectAllChildren(tagify.getTagTextNode(tagify.getTagElms()[0]))
+            })
+            await page.keyboard.type(text)
+            await page.keyboard.press('Enter')
+        }
+
+        await editTo('bad')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await t.run(tagify => { tagify.update() })
+        await expect(t.original).toHaveValue(fieldValue('Hi [[{"value":"ann","prefix":"@"}]] bye'))
+
+        await page.keyboard.press('Escape')
+        await t.run(tagify => { tagify.settings.editTags.keepInvalid = false })
+        await editTo('bad')
+
+        await expect(t.invalidTags).toHaveCount(1)
+        await expect(t.original).toHaveValue(fieldValue('Hi @bad bye'))
+    })
+
+    test('#1682 a tag that the app refuses with `replaceTag()` is saved as plain text', async ({ mount }) => {
+        const t = await mount('<textarea>Hi [[{"value":"ann","prefix":"@"}]] bye</textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@/, keepInvalidTags: true }))
+
+        await t.run(tagify => {
+            const tagElm = tagify.getTagElms()[0]
+            tagify.replaceTag(tagElm, { ...tagify.getSetTagData(tagElm), __isValid: 'no such user' })
+        })
+
+        await expect(t.invalidTags).toHaveCount(1)
+        await expect(t.original).toHaveValue(fieldValue('Hi @ann bye'))
+    })
+
+    test('#1682 a loaded tag whose refused edit ends with `replaceTag()` stays allowed, and a tag with its data in the field', async ({ mount, page }) => {
+        const t = await mount('<textarea>Hi [[{"value":"ann","id":7}]] bye</textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@/, blacklist: ['bad'], keepInvalidTags: true }))
+
+        await t.run(tagify => {
+            tagify.editTag(tagify.getTagElms()[0])
+            getSelection().selectAllChildren(tagify.getTagTextNode(tagify.getTagElms()[0]))
+        })
+        await page.keyboard.type('bad')
+        await page.keyboard.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[0]) })
+
+        await expect(t.invalidTags).toHaveCount(0)
+        await expect(t.original).toHaveValue(fieldValue('Hi [[{"value":"ann","id":7}]] bye'))
+    })
+
+    test('#1682 with a `tag` template that leaves out `class`, a kept duplicate is a tag in the field once the first one is gone', async ({ mount }) => {
+        const t = await mount('<textarea>[[a]] and </textarea>', el => new Tagify(el, {
+            mode: 'mix', pattern: /@/, keepInvalidTags: true,
+            templates: { tag: ({ value }) => `<tag contenteditable="false" class="tagify__tag"><div><span class="tagify__tag-text">${value}</span></div></tag>` },
+        }))
+
+        await t.run(tagify => { tagify.addTags([{ value: 'a', id: 7 }]) })
+        await t.run(tagify => { tagify.removeTags(tagify.getTagElms()[0]) })
+
+        await expect(t.tags).toHaveCount(1)
+        await expect(t.original).toHaveValue(containing(' and [[{"value":"a","id":7}]]'))
+    })
+
+    // each row: what makes the class of a refused tag say something else than its data
+    for (const [what, settings, saved] of [
+        ['a `tag` template that leaves out `class`', { withoutClass: true }, 'Hi @bad bye'],
+        ['an allowed tag that has the class `tagNotAllowed` as its own `class`', { classNames: { tagNotAllowed: 'red' }, edit: false }, 'Hi [[{"value":"ann","class":"red","prefix":"@"}]] bye'],
+        ['the same classes for `tagInvalid` and `tagNotAllowed`, while a refused edit is open', { classNames: { tagNotAllowed: 'ring red', tagInvalid: 'ring red' }, keepInvalid: true }, 'Hi [[{"value":"ann","class":"red","prefix":"@"}]] bye'],
+    ])
+        test(`#1682 the field holds a refused tag as text, and an allowed one as a tag, with ${what}`, async ({ mount, page }) => {
+            const t = await mount('<textarea>Hi [[{"value":"ann","class":"red","prefix":"@"}]] bye</textarea>', (el, { classNames = {}, keepInvalid = false, withoutClass }) => new Tagify(el, {
+                mode: 'mix', pattern: /@/, blacklist: ['bad'], keepInvalidTags: true, classNames, editTags: { clicks: 2, keepInvalid },
+                templates: withoutClass ? { tag: ({ value }) => `<tag contenteditable="false" class="tagify__tag"><div><span class="tagify__tag-text">${value}</span></div></tag>` } : {},
+            }), settings)
+
+            if (settings.edit !== false) {
+                await t.run(tagify => {
+                    tagify.editTag(tagify.getTagElms()[0])
+                    getSelection().selectAllChildren(tagify.getTagTextNode(tagify.getTagElms()[0]))
+                })
+                await page.keyboard.type('bad')
+                await page.keyboard.press('Enter')
+                await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+            }
+
+            await expect(t.original).toHaveValue(fieldValue(saved))
+        })
+
     test('with `keepInvalidTags`, the remove button of the kept tag takes it out of the field, and fires "change"', async ({ mount, page }) => {
         const t = await mount('<textarea>[[a]] and </textarea>',
             el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['a', 'b'], keepInvalidTags: true, dropdown: { enabled: 1 } }))
@@ -3667,6 +3795,7 @@ test.describe('a refused tag', () => {
         const field = await t.original.inputValue()
 
         expect(field.split('[[')).toHaveLength(2)
+        expect(field).not.toContain('@a') // nor as text (#1682)
         expect(await t.changes()).toEqual([field])
     })
 

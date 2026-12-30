@@ -674,11 +674,10 @@ Tagify.prototype = {
             this.removeTagsFromValue(tagElm)
         }
 
-        this.update()
-
         //this.validateTag(tagData);
 
         toggleClasses.call(this, tagElm, this.settings.classNames.tagNotAllowed, !isValid)
+        this.update() // after the class, by which mix mode saves the tag (see "getMixedTagsAsString")
         tagData.__isValid = isValid;
 
         return tagData.__isValid
@@ -1593,7 +1592,8 @@ Tagify.prototype = {
                 !isDuplicate ){
 
                 // copied, since two tags of the same whitelist item ("[[a]] and [[a]]") would otherwise share its data, and so one `__tagId` (#1779)
-                tagData = {...tagData}
+                // Allowed, as `addTags()` says too: without it, the reason of a refused edit would stay on the tag (#1682)
+                tagData = {...tagData, __isValid: true}
 
                 // in case "tagTextProp" setting is set to other than "value" and this tag does not have this prop
                 textProp = tagData[tagTextProp] ? tagTextProp : 'value'
@@ -2727,6 +2727,11 @@ Tagify.prototype = {
                     if( tagData && isNodeTag.call(that, node) ){
                         if( tagData.__removed )
                             return;
+                        // a refused "@bad" is saved as that text: saved as a tag, it would be an allowed one after a reload (#1682).
+                        // By its class and its data: an allowed tag may have that class too, and typing in it writes the validity of the typed text
+                        // into its data, so while it is edited the data from before the edit counts
+                        else if( hasClasses(node, _s.classNames.tagNotAllowed) && !isAllowed(hasClasses(node, _s.classNames.tagEditing) && tagData.__originalData || tagData) )
+                            result += (tagData.prefix || '') + (tagData[_s.tagTextProp] || tagData.value)
                         else
                             result += _interpolator[0] + originalInputValueFormat( omit(tagData, that.dataProps) ) + _interpolator[1]
                     }
