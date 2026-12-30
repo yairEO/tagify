@@ -17,8 +17,8 @@ const isSame = (a, b) => toText(a) == toText(b)
 function isCurrentValue(tagify, value) {
     return isSame(value, tagify.getInputValue())
         // a String may get more data from a whitelist of Objects, which may have changed since: such a value is loaded again
-        || Array.isArray(value) && !(tagify.settings.whitelist?.[0] instanceof Object)
-            && isSame(value.map(x => typeof x == 'object' ? x : { value: x + '' }), tagify.getCleanValue())
+        || Array.isArray(value) && (value.every(x => x instanceof Object) || !(tagify.settings.whitelist?.[0] instanceof Object))
+            && isSame(tagify.getCleanValue(value.map(x => typeof x == 'object' ? x : { value: x + '' })), tagify.getCleanValue())
 }
 
 // a template may be a React component, which only its result tells. It is called while React renders, so it can use hooks,
