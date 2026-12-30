@@ -395,9 +395,10 @@ test.describe('the `beforeRemoveTag` hook', () => {
         ])
     })
 
-    for (const [title, value, settings] of [
-        ['a tag', 'a', {}],
-        ['a refused tag that `keepInvalidTags` keeps', 'zzz', { enforceWhitelist: true, whitelist: ['a'], keepInvalidTags: true }],
+    // a refused tag is in the field as text (#1682)
+    for (const [title, value, saved, settings] of [
+        ['a tag', 'a', '[[{"value":"a"}]]', {}],
+        ['a refused tag that `keepInvalidTags` keeps', 'zzz', 'x zzz', { enforceWhitelist: true, whitelist: ['a'], keepInvalidTags: true }],
     ])
         test(`in mix mode, ${title} stays in the field while the hook waits, and after it rejected`, async ({ mount, page }) => {
             const t = await mount('<textarea>x </textarea>', (el, settings) => new Tagify(el, {
@@ -408,7 +409,7 @@ test.describe('the `beforeRemoveTag` hook', () => {
             const isInField = async () => {
                 await t.run(tagify => { tagify.update() })
                 await expect(t.tags).toHaveText([value])
-                expect(await t.original.inputValue()).toContain(`"value":"${value}"`)
+                expect(await t.original.inputValue()).toContain(saved)
             }
 
             await t.run((tagify, value) => { tagify.addTags([value]) }, value)
