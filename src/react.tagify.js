@@ -98,12 +98,14 @@ const TagifyWrapper = ({
     // in mix-mode the children are pieces of one text: Hello {name}
     const _children = isMixMode ? childrenList.join('') : Array.isArray(children) ? childrenList : childrenList[0]
     const _value = defaultValue || (value ?? defaultValue ?? _children)
+    // in mix-mode the text of the field cannot hold an Array: the mount effect loads its tags
+    const isMixArray = isMixMode && Array.isArray(_value)
     const _userInput = userInput ?? settings.userInput ?? true
 
     const inputAttrs = useMemo(() => ({
         ref: inputElmRef,
         name,
-        defaultValue: toText(_value),
+        defaultValue: isMixArray ? '' : toText(_value),
         className: _className,
         readOnly,
         disabled,
@@ -154,6 +156,14 @@ const TagifyWrapper = ({
 
         if (lastTags)
             t.settings.transformTag = settings.transformTag || noop
+
+        // only the first time ("lastTags" is false after a cleanup in mix-mode): later the field has the text of its tags,
+        // with what the user changed. An empty Array counts as no text, so the text saved by the setting "id" stays
+        if (isMixArray && _value.length && lastTags === undefined) {
+            t.loadOriginalValues(_value)
+            // a form reset brings back "defaultValue". React writes that of "inputAttrs" to the field on each render, so both are set
+            inputElmRef.current.defaultValue = inputAttrs.defaultValue = inputElmRef.current.value
+        }
 
         // Bridge Tagify instance with parent component
         if (tagifyRef) {

@@ -183,6 +183,50 @@ test.describe('the initial value', () => {
             expect(await t.run(tagify => tagify.DOM.input.textContent.trim())).toBe(text)
         })
 
+    // each row: the component, the prop, its array, the texts of the tags, and what the field saves
+    for (const [name, prop, array, texts, saved] of [
+        ['MixedTags', 'value', ['a', '', 'b[0]'], ['a', 'b[0]'], '[[{"value":"a","id":1}]][[{"value":"b[0]"}]]'],
+        ['MixedTags', 'defaultValue', [{ value: 'c' }], ['c'], '[[{"value":"c"}]]'],
+        ['Tags', 'value', ['c'], ['c'], '[[{"value":"c"}]]'],
+    ])
+        test(`#1836 the array ${JSON.stringify(array)} in \`${prop}\` of <${name}> in mix mode gives its tags, in place of the tags saved by the setting \`id\`, and a form reset brings them back`, async ({ page }) => {
+            const render = ({ show, Tags, MixedTags, refs }, [name, props]) => {
+                localStorage['@yaireo/tagify/saved/v'] = '2'
+                localStorage['@yaireo/tagify/saved/value'] = JSON.stringify('[[old]]')
+                window.heard = []
+                const hear = name => () => heard.push(name)
+                const settings = { mode: 'mix', id: 'saved', whitelist: [{ value: 'a', id: 1 }], callbacks: { add: hear('add'), change: hear('change') } }
+
+                show(h(React.StrictMode, null, h('form', null, h({ Tags, MixedTags }[name], { tagifyRef: refs[0], settings, ...props }))))
+            }
+            const t = await mountReact(page, render, [name, { [prop]: array }])
+
+            await expect(t.tags).toHaveText(texts)
+            await expect(t.original).toHaveValue(saved)
+            expect(await page.evaluate(() => heard)).toEqual([])
+
+            await rerender(t, render, [name, { [prop]: array }])
+            await t.run(tagify => { tagify.loadOriginalValues('typed [[z]]') })
+            await expect(t.tags).toHaveText(['z'])
+            await t.run(tagify => { tagify.DOM.originalInput.form.reset() })
+            await expect(t.tags).toHaveText(texts)
+            await expect(t.original).toHaveValue(saved)
+        })
+
+    // each row: the setting `id`, and the text of the field
+    for (const [id, text] of [[undefined, ''], ['saved', 'old']])
+        test(`#1836 an empty array in \`value\` of <MixedTags> gives the text "${text}" with the setting \`id: ${id}\`, as an empty string does`, async ({ page }) => {
+            const t = await mountReact(page, ({ show, MixedTags, refs }, id) => {
+                localStorage['@yaireo/tagify/saved/v'] = '2'
+                localStorage['@yaireo/tagify/saved/value'] = JSON.stringify('old')
+
+                show(h(React.StrictMode, null, h(MixedTags, { tagifyRef: refs[0], settings: { id }, value: [] })))
+            }, id)
+
+            await expect(t.original).toHaveValue(text)
+            expect(await t.run(tagify => tagify.DOM.input.textContent.trim())).toBe(text)
+        })
+
     test('#1564 an element among the children is left out', async ({ page }) => {
         const t = await mountReact(page, ({ show, Tags, refs }) => {
             const App = () => h(Tags, { tagifyRef: refs[0] }, 'a', h('b', null, 'x'))
@@ -273,6 +317,13 @@ test.describe('in <Activity>, which runs the effects again, also in production',
 
         await t.expectTags('a', 'b')
         expect(await t.run(tagify => tagify.settings.whitelist)).toEqual(['x', 'y'])
+    })
+
+    test('#1836 the field keeps the text the user added to the tags of an array in mix mode', async ({ page }) => {
+        const props = { InputMode: 'textarea', value: ['a'] }
+        const t = await hideAndShow(page, props, props, tagify => { tagify.loadOriginalValues('typed [[a]]') })
+
+        await expect(t.input).toHaveText(/typed\s*a/)
     })
 
     test('the field gets the props that changed while it was hidden', async ({ page }) => {

@@ -7,6 +7,7 @@
 - **`false` means "not given".** `className={condition && 'x'}` gives `false`, and React leaves such an attribute out. A DOM property or a template turns it into the text `false`: write `prop || ''`, since `??` lets `false` through.
 - **`children` is a list** as soon as JSX mixes text and values (`Hello {name}`), and it can hold `null`, booleans and elements.
 - **An array in JSX is a new one on every render**, so the `value` effect runs each time: `isCurrentValue()` keeps it from loading the same tags again. It covers the common forms only, by the maintainer's choice: an array it does not recognise is loaded again.
+- **An array in mix mode** cannot be the text of the field, as it is in the other modes: the mount effect loads its tags, the first time only, since a second run would remove what the user changed (#1836).
 - **The caller's `settings` object is shared** between components: copy it, never write to it.
 - **Templates** may be components, so each is called inside a render, with Tagify's arguments and `this`.
 

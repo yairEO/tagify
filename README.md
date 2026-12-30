@@ -742,7 +742,7 @@ Prop                    | Type                      | Updatable | Info
 ----------------------- | ------------------------- |:---------:| -----------------------------------------------------------
 settings                | <sub>Object</sub>         |           | See [*settings* section](#settings)
 name                    | <sub>String</sub>         | ✔         | `<input>`'s element `name` attribute
-value                   | <sub>String/Array</sub>   | ✔         | Initial value.
+value                   | <sub>String/Array</sub>   | ✔         | Initial value. In `<MixedTags>` the items of an *Array* become tags, with no text between them
 defaultValue            | <sub>String/Array</sub>   |           | Same as `value` prop
 placeholder             | <sub>String</sub>         | ✔         | placeholder text for the component
 readOnly                | <sub>Boolean</sub>        | ✔         | Toggles `readonly` state. With capital `O`.
