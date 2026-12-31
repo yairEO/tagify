@@ -66,11 +66,15 @@ When React runs the effects of a mounted component again (StrictMode, `<Activity
 - **THEN** the first keeps its whitelist, and nothing in the second is editable
 
 ### Requirement: A changed `name` renames the field
-When the `name` prop changes, the original field SHALL get the new name.
+When the `name` prop changes, the original field SHALL get the new name and retain it across renders until the prop changes again.
 
 #### Scenario: a renamed field in a form
 - **WHEN** `name` changes from `one` to `two`
-- **THEN** the form submits the field as `two`
+- **THEN** the submitted field has the name `two`, including after an unrelated prop changes.
+
+#### Scenario: removing the name
+- **WHEN** `name` is removed and an unrelated prop subsequently changes
+- **THEN** the field contributes no key to form data.
 
 ### Requirement: Equal tags are not loaded again
 When the `value` prop becomes an array that holds the current tags in their order, the tag elements SHALL stay, and in mix mode the text around them too. An object is equal when it has the same properties in the same order; a string or a number is equal to a tag that has that `value` and no other data. With a whitelist of objects, an array of strings SHALL be loaded again, since its tags may get other data from it.
