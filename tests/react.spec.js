@@ -360,19 +360,29 @@ test('#1564 a `readOnly` field stays locked when the `userInput` prop changes, w
     expect(await canType()).toBe(true)
 })
 
-test('#1564 a changed `name` prop renames the field', async ({ page }) => {
-    const t = await mountReact(page, ({ show, Tags, refs }) => show(h(Tags, { tagifyRef: refs[0], name: 'one', value: 'a' })))
-    const names = () => page.evaluate(() => [...new FormData(document.forms[0]).keys()])
+for (const component of ['Tags', 'MixedTags'])
+    test(`#1564 #1838 in <${component}>, a changed or removed \`name\` stays that way when another prop changes`, async ({ page }) => {
+        const render = (ctx, [component, name, className]) => ctx.show(h(ctx[component], { tagifyRef: ctx.refs[0], name, className, value: 'a' }))
+        const t = await mountReact(page, render, [component, 'one', ''])
+        const names = () => page.evaluate(() => [...new FormData(document.forms[0]).keys()])
 
-    expect(await names()).toEqual(['one'])
+        expect(await names()).toEqual(['one'])
 
-    await rerender(t, ({ show, Tags, refs }) => show(h(Tags, { tagifyRef: refs[0], name: 'two', value: 'a' })))
-    expect(await names()).toEqual(['two'])
+        await rerender(t, render, [component, 'two', ''])
+        expect(await names()).toEqual(['two'])
+        await rerender(t, render, [component, 'two', 'changed'])
+        expect(await names()).toEqual(['two'])
 
-    await rerender(t, ({ show, Tags, refs }) => show(h(Tags, { tagifyRef: refs[0], value: 'a' })))
-    expect(await names()).toEqual([])
-    await t.expectTags('a')
-})
+        await rerender(t, render, [component, undefined, 'changed'])
+        expect(await names()).toEqual([])
+        await rerender(t, render, [component, undefined, ''])
+        expect(await names()).toEqual([])
+
+        await rerender(t, render, [component, 'three', ''])
+        expect(await names()).toEqual(['three'])
+        if (component == 'Tags') await t.expectTags('a')
+        else await expect(t.input).toHaveText('a')
+    })
 
 test('#1564 a changed `className` prop changes the classes, also from none and to none', async ({ page }) => {
     const render = ({ show, Tags, refs }, className) => show(h(Tags, { tagifyRef: refs[0], className: className ?? undefined }))

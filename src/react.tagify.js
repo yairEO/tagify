@@ -104,7 +104,6 @@ const TagifyWrapper = ({
 
     const inputAttrs = useMemo(() => ({
         ref: inputElmRef,
-        name,
         defaultValue: isMixArray ? '' : toText(_value),
         className: _className,
         readOnly,
@@ -223,10 +222,6 @@ const TagifyWrapper = ({
     }, [whitelist])
 
     useEffect(() => {
-        inputElmRef.current.name = name || ''
-    }, [name])
-
-    useEffect(() => {
         // not "mountedRef": the prop may have changed while <Activity> kept the component hidden, without its effects
         if (value !== lastValueRef.current && !isCurrentValue(tagify.current, value)) {
             tagify.current.loadOriginalValues(value)
@@ -300,7 +295,7 @@ const TagifyWrapper = ({
     return createElement(
         'div',
         { className: "tags-input" },
-        createElement(InputMode, inputAttrs)
+        createElement(InputMode, { ...inputAttrs, name: name || '' })
     )
 }
 
