@@ -1,0 +1,70 @@
+diff --git a/README.md b/README.md
+index fb7eec82..0d1009ba 100644
+--- a/README.md
++++ b/README.md
+@@ -1265,7 +1265,7 @@ beforeKeyDown          |                                             | On any br
+ Name                           | Type                         | Default                                     | Info
+ ------------------------------ | ---------------------------- | ------------------------------------------- | --------------------------------------------------------------------------
+ id                             | <sub>String</sub>            |                                             | See [*Persisted data*](https://github.com/yairEO/tagify/#persisted-data)
+-tagTextProp                    | <sub>String</sub>            | `"value"`                                   | Tag data Object property which will be displayed as the tag's text. Remember to keep "value" property <em>unique</em>. See Also: `dropdown.mapValueTo`, `dropdown.searchKeys`
++tagTextProp                    | <sub>String</sub>            | `"value"`                                   | Tag data Object property which will be displayed as the tag's text, and as its tooltip unless the data has a `title`. Remember to keep "value" property <em>unique</em>. See Also: `dropdown.mapValueTo`, `dropdown.searchKeys`
+ placeholder                    | <sub>String</sub>            |                                             | Placeholder text. If this attribute is set on an input/textarea element it will override this setting
+ delimiters                     | <sub>String</sub>            | `","`                                       | [RegEx **string**] split tags by any of these delimiters. Example delimeters: `",\|\\.\| "` (*comma*, *dot* or *whitespace*). `null` turns splitting off, which is the default in *mix-mode*. The text between the `mixTagsInterpolator` is never split
+ pattern                        | <sub>String/RegEx</sub>      | null                                        | Validate input by RegEx pattern (can also be applied on the input itself as an attribute) Ex: `/[1-9]/`. A String is turned into a RegEx without flags, as the attribute is: `'^[a-z]+$'` works like `/^[a-z]+$/`. In *mix-mode* it is what starts a tag, and a String is matched as it is
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 45482727..1a1b40b0 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -1487,7 +1487,7 @@ export default {
+             tagData.__isValid = isValid
+ 
+             tagElm.title = isValid === true
+-                ? tagData.title || tagData.value
++                ? tagData.title || tagData[this.settings.tagTextProp] || tagData.value
+                 : isValid // change the tag's title to indicate why is the tag invalid (if it's so)
+ 
+             // show dropdown if typed text is equal or more than the "enabled" dropdown setting
+diff --git a/src/tagify.js b/src/tagify.js
+index e2958031..16e91990 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -2290,7 +2290,7 @@ Tagify.prototype = {
+             data = {...tagData, ...extraData},
+             escaped = {
+                 [this.settings.tagTextProp]: escapeHTML((data[this.settings.tagTextProp] || data.value) + ""),
+-                title: escapeHTML((data.title || data.value) + ""),
++                title: escapeHTML((data.title || data[this.settings.tagTextProp] || data.value) + ""),
+                 value: escapeHTML(data.value + ""),
+                 class: data.class && escapeHTML(data.class + "")
+             },
+diff --git a/tests/edit-tags.spec.js b/tests/edit-tags.spec.js
+index abc9a878..84d88ca1 100644
+--- a/tests/edit-tags.spec.js
++++ b/tests/edit-tags.spec.js
+@@ -278,6 +278,26 @@ test('#381 with `editTags: false` neither a double-click nor a click edits a tag
+     expect(await t.events('edit:start')).toEqual([])
+ })
+ 
++test('with `tagTextProp`, the tooltip of a tag is its text, also while it is edited, unless its data has a `title`', async ({ mount, page }) => {
++    const t = await mount('<input>', el => {
++        el.value = JSON.stringify([{ value: '1', name: 'Ann' }, { value: '2', name: 'Bob', title: 'The boss' }])
++        return new Tagify(el, { tagTextProp: 'name' })
++    })
++
++    await expect(t.tags.first()).toHaveAttribute('title', 'Ann')
++    await expect(t.tags.last()).toHaveAttribute('title', 'The boss')
++
++    await t.tags.first().dblclick()
++    await expect(editing(t)).toHaveCount(1)
++    await page.keyboard.press('End')
++    await page.keyboard.type('a')
++    await expect(t.tags.first()).toHaveAttribute('title', 'Anna')
++
++    await page.keyboard.press('Enter')
++    await expect(editing(t)).toHaveCount(0)
++    await expect(t.tags.first()).toHaveAttribute('title', 'Anna')
++})
++
+ // Ctrl+B makes no bold text in Playwright's Firefox, so there this passes without the fix too
+ for (const mode of [undefined, 'select'])
+     test(`#1717 text typed after Ctrl+B in an edit is saved, in ${mode ?? 'normal'} mode`, async ({ mount, page }) => {
