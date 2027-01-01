@@ -1190,7 +1190,7 @@ export default {
                         this.state.tagStart.setStart(range.startContainer, match.index + match[0].length)
                         this.state.tagStart.collapse(true)
                         this.state.tag.baseOffset = range.endOffset - this.state.tag.value.length
-                        this.setStateSelection() // where the tag goes. One saved earlier is from before the last character (#1249)
+                        this.setStateSelection() // for `getMixInsertRange()`; `tagStart` tells where the typed tag is
 
                         // without the setting "delimiters" is null, and match(null) would look for the word "null"
                         matchDelimiters = _s.delimiters && this.state.tag.value.match(_s.delimiters)

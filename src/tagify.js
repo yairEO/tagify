@@ -1,6 +1,7 @@
 import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, updateAttributes, applyDifference, isWebComponent, isAllowed, isAround, isInFieldElsewhere, getCaretRange, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitClasses, hasClasses, toggleClasses, splitMixText, logger, warnOfHookError, isSameData } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
+import { getTypedTag, isTypedTagInText, isCaretInTypedTag } from './parts/suggestions'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
 import TEXTS from './parts/texts'
 import templates from './parts/templates'
@@ -1823,15 +1824,17 @@ Tagify.prototype = {
 
         strToReplace = strToReplace || this.state.tag.prefix + this.state.tag.value;
         var idx, nodeToReplace,
-            selection = this.state.selection || this.setStateSelection(), // `hide()` clears the saved one
-            nodeAtCaret = selection.anchorNode,
-            firstSplitOffset = this.state.tag.delimiters ? this.state.tag.delimiters.length : 0;
+            {tag, tagStart} = this.state,
+            nodeAtCaret = tagStart.startContainer;
+
+        // a delimiter was typed before the value: `@ jo`
+        if( !isTypedTagInText(getTypedTag(this.state)) ) return true;
 
         // STEP 1: ex. replace #ba with the tag "bart" where "|" is where the caret is:
         // CURRENT STATE: "foo #ba #ba| #ba"
 
-        // split the text node at the index of the caret
-        nodeAtCaret.splitText(selection.anchorOffset - firstSplitOffset)
+        // split the text node at the end of the typed value: the caret may be inside it, or elsewhere
+        nodeAtCaret.splitText(tagStart.startOffset + tag.value.length)
 
         // node 0: "foo #ba #ba|"
         // node 1: " #ba"
@@ -2107,16 +2110,23 @@ Tagify.prototype = {
     /**
      * Adds a mix-content tag
      * @param {String/Array} tagData    A string (single or multiple values with a delimiter), or an Array of Objects or just Array of Strings
+     * @param {String} source    'select' for a picked suggestion, which takes the place of its typed value wherever the caret is
      */
-    addMixTags( tagsData ){
+    addMixTags( tagsData, clearInput, skipInvalid, source ){
         tagsData = this.normalizeTags(tagsData);
 
         if( !tagsData.length ) return []
 
         // flow for creating custom tags which aren't a part of the whitelist
-        if( tagsData[0].prefix || this.state.tag ){
+        const typedTag = getTypedTag(this.state)
+
+        if( typedTag ? source == 'select' || typedTag.tag.delimiters || isCaretInTypedTag(this.getMixInsertRange(), typedTag) : tagsData[0].prefix ){
             return this.prefixedTextToTag(tagsData[0])
         }
+
+        // the typed value stays text: without a list, Enter is a line break again
+        if( this.settings.dropdown.enabled === false )
+            this.state.tag = null
 
         var frag = document.createDocumentFragment();
         var addedTags = [];

@@ -4591,6 +4591,114 @@ test.describe('a value that is no longer typed', () => {
             await expect(t.original).toHaveValue(/^hi \[\[\{"value":"kenny","prefix":"@"\}\]\]\s*$/)
         })
 
+    // a field, and a button that adds the tag "stan", as an app may have. A real click: when a script takes the focus out of the
+    // field, WebKit forgets the caret
+    const mountWithButton = async (mount, settings) => {
+        const t = await mount('<textarea></textarea><button>add</button>', mix, settings)
+
+        await t.run(tagify => { document.querySelector('button').onclick = () => tagify.addMixTags([{ value: 'stan' }]) })
+        await t.caret('end')
+
+        return t
+    }
+
+    // each row: where the caret is, how many times ArrowLeft is pressed after "hi @ke", and the text before and after the tag
+    for (const [place, moves, before, after] of [
+        ['right after it', 0, 'hi ', ''],
+        ['inside it', 1, 'hi ', ''],
+        ['right after its pattern character', 2, 'hi ', ''],
+        ['before it', 3, 'hi ', '@ke'],
+        ['at the start of the field', 6, '', 'hi @ke'],
+    ])
+        // each row: how the tag is added. The click takes the focus, and Tagify has saved the caret; Escape forgets the saved one
+        for (const [how, add] of [
+            ['from a button', page => page.locator('button').click()],
+            ['while the field has the focus', (page, t) => t.run(tagify => { tagify.addMixTags([{ value: 'stan' }]) })],
+            ['after Escape closed the list', async (page, t) => { await page.keyboard.press('Escape'); await t.run(tagify => { tagify.addMixTags([{ value: 'stan' }]) }) }],
+        ])
+            test(`addMixTags() ${how} ${after ? 'adds the tag at the caret and leaves the typed value as text' : 'replaces the whole typed value'}, with the caret ${place}`, async ({ mount, page }) => {
+                const t = await mountWithButton(mount)
+
+                await page.keyboard.type('hi @ke')
+                await listShown(t)
+                for (let i = 0; i < moves; i++) await page.keyboard.press('ArrowLeft')
+                await add(page, t)
+
+                await expect(t.input.locator(sel.tag)).toHaveCount(1)
+                await t.expectTags('stan')
+                // without the spaces that Tagify puts around a tag
+                expect((await t.original.inputValue()).replace(/[\u200b\u00a0]/g, '')).toBe(`${before}[[{"value":"stan"${after ? '' : ',"prefix":"@"'}}]]${after}`)
+                expect(await t.events('add')).toHaveLength(1)
+            })
+
+    // each row: what is typed, where the caret is then, and the text before and after the tag
+    for (const [what, typed, caret, before, after, settings] of [
+        ['inside a value with spaces', 'hi @all, see you at noon', { text: 'see ' }, 'hi @all, see ', 'you at noon'],
+        ['right after the first of two values', 'hi @ke @ke', { text: '@ke' }, 'hi @ke', ' @ke'],
+        ['right after the `@` of an email address, when an `@` was typed last', 'bob@x.com and @', { text: 'bob@' }, 'bob@', 'x.com and @'],
+        ['before the `@` of a value, when `pattern` matches the space too', 'hi @ke', { text: 'hi ' }, 'hi ', '@ke', { pattern: '(^|\\s)@' }],
+    ])
+        test(`addMixTags() adds the tag at the caret and keeps all the text, with the caret ${what}`, async ({ mount, page }) => {
+            const t = await mount('<textarea></textarea><button>add</button>', (el, pattern) => {
+                const tagify = new Tagify(el, { mode: 'mix', pattern: pattern ? new RegExp(pattern) : /@/, dropdown: { enabled: 0 } })
+
+                document.querySelector('button').onclick = () => tagify.addMixTags([{ value: 'stan' }])
+
+                return tagify
+            }, settings?.pattern)
+
+            await t.caret('end')
+            await page.keyboard.type(typed)
+            await t.settled(() => {})
+            await t.caret(caret)
+            await page.locator('button').click()
+
+            await t.expectTags('stan')
+            expect((await t.original.inputValue()).replace(/[\u200b\u00a0]/g, '')).toBe(`${before}[[{"value":"stan"}]]${after}`)
+        })
+
+    test('with the list turned off, Enter breaks the line after addMixTags() added a tag away from the typed value', async ({ mount, page }) => {
+        const t = await mountWithButton(mount, { dropdown: { enabled: false } })
+
+        await page.keyboard.type('hi @ke')
+        await t.settled(() => {})
+        for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
+        await t.run(tagify => { tagify.addMixTags([{ value: 'stan' }]) })
+        await t.expectTags('stan')
+        await page.keyboard.press('Enter')
+
+        await expect(t.original).toHaveValue(/^hi \[\[\{"value":"stan"\}\]\]\u00a0?\r?\n@ke$/)
+    })
+
+    test('after addMixTags() added a tag before a typed value, typing on in that value opens the list for it', async ({ mount, page }) => {
+        const t = await mountWithButton(mount)
+
+        await page.keyboard.type('hi @ke')
+        await listShown(t)
+        for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
+        await page.locator('button').click()
+        await t.expectTags('stan')
+        await t.forgetEvents()
+        await t.caret({ text: '@ke' })
+        await page.keyboard.type('n')
+        await listShown(t)
+        await t.suggestion('kenny').click()
+
+        await t.expectTags('stan', 'kenny')
+    })
+
+    test('addMixTags() shows its tag when the program took the typed value out of the field', async ({ mount, page }) => {
+        const t = await mountWithButton(mount)
+
+        await page.keyboard.type('hi @ke')
+        await listShown(t)
+        await t.settled(tagify => { tagify.loadOriginalValues('bye') })
+        await t.run(tagify => { tagify.addMixTags([{ value: 'stan' }]) })
+
+        await expect(t.input.locator(sel.tag)).toHaveCount(1)
+        await t.expectTags('stan')
+    })
+
     test('after Escape closed its list, another value that starts with the same letter opens the list', async ({ mount, page }) => {
         const t = await mount('<textarea></textarea>', mix)
 
@@ -4657,6 +4765,16 @@ test.describe('a value that is no longer typed', () => {
 })
 
 test.describe('#1249 a delimiter typed after a value', () => {
+    test('a delimiter typed right after the pattern character makes no tag of the word after it', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix, { delimiters: ' ' })
+
+        await t.caret('end')
+        await page.keyboard.type('hi @ joe')
+
+        await expect(t.original).toHaveValue('hi @ joe')
+        await expect(t.input.locator(sel.tag)).toHaveCount(0)
+    })
+
     // each row: the state of the list, the field, the caret in it, settings, the field afterwards
     const rows = [
         ['with the list open', 'hi ', 'end', {}, 'hi TAG,x'],
