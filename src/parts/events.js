@@ -1487,7 +1487,7 @@ export default {
             tagData.__isValid = isValid
 
             tagElm.title = isValid === true
-                ? tagData.title || tagData.value
+                ? tagData.title || tagData[this.settings.tagTextProp] || tagData.value
                 : isValid // change the tag's title to indicate why is the tag invalid (if it's so)
 
             // show dropdown if typed text is equal or more than the "enabled" dropdown setting
