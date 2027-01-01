@@ -1,6 +1,6 @@
 'use client';
 
-import {memo, useMemo, useEffect, useRef, useCallback, createElement, isValidElement} from 'react';
+import {memo, useState, useEffect, useRef, useCallback, createElement, isValidElement} from 'react';
 import {renderToStaticMarkup} from "react-dom/server"
 import Tagify from "./tagify.js"
 
@@ -102,7 +102,7 @@ const TagifyWrapper = ({
     const isMixArray = isMixMode && Array.isArray(_value)
     const _userInput = userInput ?? settings.userInput ?? true
 
-    const inputAttrs = useMemo(() => ({
+    const [inputAttrs, setInputAttrs] = useState(() => ({
         ref: inputElmRef,
         defaultValue: isMixArray ? '' : toText(_value),
         className: _className,
@@ -110,7 +110,7 @@ const TagifyWrapper = ({
         disabled,
         autoFocus,
         placeholder,
-    }), [])
+    }))
 
     const setFocus = useCallback(() => {
         autoFocus && tagify.current && tagify.current.DOM.input.focus()
@@ -160,8 +160,9 @@ const TagifyWrapper = ({
         // with what the user changed. An empty Array counts as no text, so the text saved by the setting "id" stays
         if (isMixArray && _value.length && lastTags === undefined) {
             t.loadOriginalValues(_value)
-            // a form reset brings back "defaultValue". React writes that of "inputAttrs" to the field on each render, so both are set
-            inputElmRef.current.defaultValue = inputAttrs.defaultValue = inputElmRef.current.value
+            // a form reset brings back "defaultValue". React has to know it, since it writes its own to the field again
+            // on each render, and also when the user changes the field
+            setInputAttrs({ ...inputAttrs, defaultValue: inputElmRef.current.value })
         }
 
         // Bridge Tagify instance with parent component
