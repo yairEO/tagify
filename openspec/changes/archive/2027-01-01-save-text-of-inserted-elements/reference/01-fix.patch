@@ -1,0 +1,115 @@
+diff --git a/.agents/skills/tagify-internals/MIX-MODE.md b/.agents/skills/tagify-internals/MIX-MODE.md
+index 7c5f6dc1..d6aa5993 100644
+--- a/.agents/skills/tagify-internals/MIX-MODE.md
++++ b/.agents/skills/tagify-internals/MIX-MODE.md
+@@ -4,7 +4,7 @@ Read before changing a `mode == 'mix'` branch, `parseMixTags`, `getMixedTagsAsSt
+ 
+ ## The DOM is the source
+ 
+-Tags are elements inside the contenteditable `DOM.input`, between text nodes. The field's value is not built from `tagify.value`: `getMixedTagsAsString()` walks the DOM, writing text as text, a `<br>` (but the last one of the input, which Tagify keeps there, #1471) or a `<div>`/`<p>` as `\r\n`, `<b>`/`<i>`/`<u>` and styled elements as their text, and a tag as `mixTagsInterpolator[0] + JSON + mixTagsInterpolator[1]` (internal `__` properties dropped, tags with `__removed` skipped, a refused tag written as its `prefix` and text, since a reload checks neither `blacklist` nor `validate`; refused means both by its class and by its data, that from before the edit while it is edited, #1682). A field with nothing but the zero-width space of a first tag that is gone gives an empty string (#1767). So after a DOM change the field is right only once `update()` runs. A silent `removeTags(elm, true)` (a refused tag going away, or with `keepInvalidTags` a kept one removed with its ×) calls it in mix mode only, since in the other modes the refused tag was never in the field.
++Tags are elements inside the contenteditable `DOM.input`, between text nodes. The field's value is not built from `tagify.value`: `getMixedTagsAsString()` walks the DOM, writing text as text, a `<br>` (but the last one of the input, which Tagify keeps there, #1471) or a `<div>`/`<p>` as `\r\n`, `<b>`/`<i>`/`<u>` and styled elements as their text, any other element as what is in it, and a tag as `mixTagsInterpolator[0] + JSON + mixTagsInterpolator[1]` (internal `__` properties dropped, tags with `__removed` skipped, a refused tag written as its `prefix` and text, since a reload checks neither `blacklist` nor `validate`; refused means both by its class and by its data, that from before the edit while it is edited, #1682). A field with nothing but the zero-width space of a first tag that is gone gives an empty string (#1767). So after a DOM change the field is right only once `update()` runs. A silent `removeTags(elm, true)` (a refused tag going away, or with `keepInvalidTags` a kept one removed with its ×) calls it in mix mode only, since in the other modes the refused tag was never in the field.
+ 
+ Kept around the tags on purpose:
+ 
+diff --git a/README.md b/README.md
+index 259c67e6..4a57f08f 100644
+--- a/README.md
++++ b/README.md
+@@ -1157,7 +1157,7 @@ Name                       | Parameters
+ `loading`                  | `Boolean`                                                                               | toggle loading state on/off (Ex. AJAX whitelist pulling)
+ `tagLoading`               | `HTMLElement`, `Boolean`                                                                | same as above but for a specific tag element
+ `createTagElem`            | `Object` <sub>(`tagData`)</sub>                                                         | Returns a tag element from the supplied tag data
+-`injectAtCaret`            | `HTMLElement` <sub>(`injectedNode`)</sub>, `Object` <sub>(`range`)</sub>                | Injects text or HTML node at `range` when it is given (nothing when `range` is outside the field). Without `range`: at the caret in the field, or else at the last caret position saved in it, or else at the end of the text, moving the focus there; never inside a tag being edited. It replaces what is in the range or selected, except whole readonly tags, which stay after it. Fires no `add` event
++`injectAtCaret`            | `HTMLElement` <sub>(`injectedNode`)</sub>, `Object` <sub>(`range`)</sub>                | Injects text or HTML node at `range` when it is given (nothing when `range` is outside the field). Without `range`: at the caret in the field, or else at the last caret position saved in it, or else at the end of the text, moving the focus there; never inside a tag being edited. It replaces what is in the range or selected, except whole readonly tags, which stay after it. In mix mode only the text and the tags of an element are saved, not the element itself. Fires no `add` event
+ `placeCaretAfterNode`      | `HTMLElement`                                                                           | Places the caret after a given node
+ `setRangeAtStartEnd`       | `Boolean`, `HTMLElement`                                                                | Places the caret at the start or the end of a node.
+ `insertAfterTag`           | `HTMLElement` <sub>(tag element)</sub>, `HTMLElement`/`String` <sub>(whatever to insert after)</sub> |
+diff --git a/src/tagify.js b/src/tagify.js
+index ba4b7699..52b065ba 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -2734,7 +2734,7 @@ Tagify.prototype = {
+                         result += "\r\n";
+                     }
+ 
+-                    if( tagData && isNodeTag.call(that, node) ){
++                    if( tagData ){
+                         if( tagData.__removed )
+                             return;
+                         // a refused "@bad" is saved as that text: saved as a tag, it would be an allowed one after a reload (#1682).
+@@ -2748,12 +2748,15 @@ Tagify.prototype = {
+                     else if( node.getAttribute('style') || ['B', 'I', 'U'].includes(node.tagName)  )
+                         result += node.textContent;
+ 
+-                    else if( node.tagName == 'DIV' || node.tagName == 'P' ){
+-                        result += "\r\n";
++                    // any other element, such as a link that the program added
++                    else {
++                        if( node.tagName == 'DIV' || node.tagName == 'P' )
++                            result += "\r\n";
++
+                         iterateChildren(node)
+                     }
+                 }
+-                else
++                else if( node.nodeType == 3 ) // not a comment
+                     result += node.textContent;
+             })
+         }
+diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
+index 8aea4c6b..e781bcb4 100644
+--- a/tests/mix-mode.spec.js
++++ b/tests/mix-mode.spec.js
+@@ -2627,6 +2627,52 @@ test.describe('addTags()', () => {
+         await expect(t.original).toHaveValue(containing('[[{"value":"x"}]]'))
+     })
+ 
++    // each row: an element that the program adds, and the text of it that the field holds
++    for (const [html, text] of [['<a href="#">link</a>', 'link'], ['<span>a <em>b</em></span>', 'a b'], ['<a><!--note-->link</a>', 'link']])
++        test(`the text of ${html}, added with injectAtCaret(), is saved in the field`, async ({ mount }) => {
++            const t = await mount('<textarea>one two</textarea>', el => new Tagify(el, { mode: 'mix' }))
++
++            await t.caret({ text: 'one ' })
++            await t.run((tagify, html) => {
++                const div = document.createElement('div')
++
++                div.innerHTML = html
++                tagify.injectAtCaret(div.firstChild)
++            }, html)
++
++            await expect(t.input).toHaveText(`one ${text}two`)
++            await expect(t.original).toHaveValue(fieldValue(`one ${text}two`))
++        })
++
++    test('a tag added at the caret in a link is saved in the field as a tag', async ({ mount }) => {
++        const t = await mount('<textarea>one two</textarea>', el => new Tagify(el, { mode: 'mix' }))
++
++        await t.caret({ text: 'one ' })
++        await t.run(tagify => {
++            const link = document.createElement('a')
++
++            link.textContent = 'link'
++            tagify.injectAtCaret(link)
++            getSelection().collapse(link.firstChild, 4)
++            tagify.addMixTags([{ value: 'x' }])
++        })
++
++        await expect(t.original).toHaveValue(/^one link\[\[\{"value":"x"\}\]\]\stwo$/)
++    })
++
++    test('in integrated mix mode, the tags are saved as tags, also without the class of Tagify on the element', async ({ mount, page }) => {
++        await mount('<input><div contenteditable>hi [[a]] yo</div>')
++
++        const saved = await page.evaluate(() => {
++            const tagify = new Tagify(document.querySelector('div[contenteditable]'), { mode: 'mix', mixMode: { integrated: true } })
++
++            clearInterval(tagify.listeners.originalInputValueObserverInterval) // it throws in this mode (#1068)
++            return tagify.getMixedTagsAsString()
++        })
++
++        expect(saved).toBe('hi [[{"value":"a"}]] yo')
++    })
++
+     test('injectAtCaret() puts a tag at the caret of the focused field, and fires no "add"', async ({ mount }) => {
+         const t = await mount('<textarea>hello world</textarea>', el => new Tagify(el, { mode: 'mix' }))
+ 
