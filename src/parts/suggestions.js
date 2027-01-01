@@ -131,7 +131,8 @@ export default {
                 let textAfterCaret = afterCaret ? afterCaret.toString() : null
 
                 // the text of the input, read now: Firefox runs the callback below after the key's own action, a deleted character included (#910)
-                const text = this.input.raw.call(this)
+                const text = this.input.raw.call(this),
+                    editedTag = this.state.editing.scope // read now: the user may open another tag for an edit before a late hook answers (#1860)
 
                 // for "onKeydown": typing may close the list before a late hook answers, and the key is still the list's (#1854)
                 e.isListKey = !isFieldKey
@@ -268,7 +269,7 @@ export default {
                                 }
 
                                 this.dropdown.askSuggestionClick(e, selectedElm, selectedElmData, (...picked) =>
-                                    isTypedSince ? this.input.asOnKey.call(this, text, () => choose(...picked)) : choose(...picked))
+                                    isTypedSince ? this.input.asOnKey.call(this, text, () => choose(...picked)) : choose(...picked), this.state.editing.scope == editedTag && this.state.editing)
 
                                 break;
                             }
@@ -430,10 +431,10 @@ export default {
      * @param {Object} tagData  its data. The "no match" item has none: it stands for the typed text, which needs no waiting
      * @param {Function} choose gets `tagData`, for when the list has changed meanwhile, and what the user went on to meanwhile, if
      *                          anything: the edit of another tag, or another typed tag in mix mode
+     * @param {Object} pickedIn the edit of a tag that the suggestion is picked for, if any
      */
-    askSuggestionClick( event, elm, tagData, choose ){
-        const {editing: pickedIn} = this.state,
-            edit = tagData && pickedIn?.input && pickedIn,
+    askSuggestionClick( event, elm, tagData, choose, pickedIn = this.state.editing ){
+        const edit = tagData && pickedIn?.input && pickedIn,
             {scope: tagElm, input: textElm = this.DOM.input} = edit || {},
             typedTag = getTypedTag(this.state), // in mix mode, what the suggestion is picked for
             getText = () => typedTag ? typedTag.tag.value : this.trim(textElm.textContent),
