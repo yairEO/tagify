@@ -695,9 +695,12 @@ export default {
                                 if( isInEdit || this.state.editing || e.browserDeleted ) return
 
                                 var sel = document.getSelection(),
-                                    deleteKeyTagDetected = e.key == 'Delete' && sel.anchorOffset == (sel.anchorNode.length || 0),
-                                    prevAnchorSibling = sel.anchorNode.previousSibling,
-                                    isCaretAfterTag = sel.anchorNode.nodeType == 1 || !sel.anchorOffset && prevAnchorSibling && prevAnchorSibling.nodeType == 1 && sel.anchorNode.previousSibling,
+                                    // in a shadow root, `sel` of Chromium and WebKit is at the host: the caret is read from elsewhere (#1831).
+                                    // And WebKit leaves the caret between a pasted text, then in `tagBeforeCaret`, and a tag
+                                    { startContainer: caretNode = sel.anchorNode, startOffset: caretOffset = sel.anchorOffset } =
+                                        !this.DOM.input.contains(sel.anchorNode) && getCaretRange(this.DOM.scope) || {},
+                                    deleteKeyTagDetected = e.key == 'Delete' && caretOffset == (caretNode.length || 0),
+                                    isCaretAfterTag = caretNode.nodeType == 1 && !tagBeforeCaret?.data || !caretOffset && caretNode.previousSibling?.nodeType == 1 && caretNode.previousSibling,
                                     lastInputValue = decode(this.DOM.input.innerHTML),
                                     //  isCaretInsideTag = sel.anchorNode.parentNode('.' + _s.classNames.tag),
                                     tagElmToBeDeleted;
