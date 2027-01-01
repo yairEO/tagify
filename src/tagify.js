@@ -2734,7 +2734,7 @@ Tagify.prototype = {
                         result += "\r\n";
                     }
 
-                    if( tagData && isNodeTag.call(that, node) ){
+                    if( tagData ){
                         if( tagData.__removed )
                             return;
                         // a refused "@bad" is saved as that text: saved as a tag, it would be an allowed one after a reload (#1682).
@@ -2748,12 +2748,15 @@ Tagify.prototype = {
                     else if( node.getAttribute('style') || ['B', 'I', 'U'].includes(node.tagName)  )
                         result += node.textContent;
 
-                    else if( node.tagName == 'DIV' || node.tagName == 'P' ){
-                        result += "\r\n";
+                    // any other element, such as a link that the program added
+                    else {
+                        if( node.tagName == 'DIV' || node.tagName == 'P' )
+                            result += "\r\n";
+
                         iterateChildren(node)
                     }
                 }
-                else
+                else if( node.nodeType == 3 ) // not a comment
                     result += node.textContent;
             })
         }

@@ -2627,6 +2627,52 @@ test.describe('addTags()', () => {
         await expect(t.original).toHaveValue(containing('[[{"value":"x"}]]'))
     })
 
+    // each row: an element that the program adds, and the text of it that the field holds
+    for (const [html, text] of [['<a href="#">link</a>', 'link'], ['<span>a <em>b</em></span>', 'a b'], ['<a><!--note-->link</a>', 'link']])
+        test(`the text of ${html}, added with injectAtCaret(), is saved in the field`, async ({ mount }) => {
+            const t = await mount('<textarea>one two</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+            await t.caret({ text: 'one ' })
+            await t.run((tagify, html) => {
+                const div = document.createElement('div')
+
+                div.innerHTML = html
+                tagify.injectAtCaret(div.firstChild)
+            }, html)
+
+            await expect(t.input).toHaveText(`one ${text}two`)
+            await expect(t.original).toHaveValue(fieldValue(`one ${text}two`))
+        })
+
+    test('a tag added at the caret in a link is saved in the field as a tag', async ({ mount }) => {
+        const t = await mount('<textarea>one two</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.caret({ text: 'one ' })
+        await t.run(tagify => {
+            const link = document.createElement('a')
+
+            link.textContent = 'link'
+            tagify.injectAtCaret(link)
+            getSelection().collapse(link.firstChild, 4)
+            tagify.addMixTags([{ value: 'x' }])
+        })
+
+        await expect(t.original).toHaveValue(/^one link\[\[\{"value":"x"\}\]\]\stwo$/)
+    })
+
+    test('in integrated mix mode, the tags are saved as tags, also without the class of Tagify on the element', async ({ mount, page }) => {
+        await mount('<input><div contenteditable>hi [[a]] yo</div>')
+
+        const saved = await page.evaluate(() => {
+            const tagify = new Tagify(document.querySelector('div[contenteditable]'), { mode: 'mix', mixMode: { integrated: true } })
+
+            clearInterval(tagify.listeners.originalInputValueObserverInterval) // it throws in this mode (#1068)
+            return tagify.getMixedTagsAsString()
+        })
+
+        expect(saved).toBe('hi [[{"value":"a"}]] yo')
+    })
+
     test('injectAtCaret() puts a tag at the caret of the focused field, and fires no "add"', async ({ mount }) => {
         const t = await mount('<textarea>hello world</textarea>', el => new Tagify(el, { mode: 'mix' }))
 
