@@ -1139,6 +1139,10 @@ export default {
                 _s.keepInvalidTags && !this.state.editing && this.reCheckInvalidTags()
                 this.update({ withoutChangeEvent:true })
 
+                // undo brought tags back, without an "add": the next blur fires "change", also when the text is again what it was
+                if( this.value.length > lastValue.length )
+                    this.state.lastOriginalValueReported = null
+
                 // the browser removed them (Backspace, Delete, a cut selection): their elements are gone, so the event has no `tag`
                 this.setStateSelection() // a "remove" listener may inject at the caret (#1366)
                 lastValue.forEach((data, index) => {
