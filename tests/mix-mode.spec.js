@@ -5305,7 +5305,7 @@ test.describe('undo and redo', () => {
         await expect(t.original).toHaveValue(fieldValue('\nab'))
     })
 
-    test('#1471 after undo brought tags back, a blur fires no "change", since the field is what it was', async ({ mount, page, browserName }) => {
+    test('after undo brought tags back, a blur fires "change" with the restored field', async ({ mount, page, browserName }) => {
         test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
         const t = await mount(FIELD + '<button>outside</button>', mix)
 
@@ -5317,7 +5317,27 @@ test.describe('undo and redo', () => {
         await page.locator('button').focus()
 
         await expect(t.original).toHaveValue(fieldValue(RESTORED))
-        expect(await t.changes()).toEqual([])
+        expect(await t.changes()).toEqual([await t.original.inputValue()])
+    })
+
+    test('after undo brought tags back, a blur fires "change" also when the last one had the same text', async ({ mount, page, browserName }) => {
+        test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
+        const t = await mount(FIELD + '<button>outside</button>', mix)
+        const outside = page.locator('button')
+
+        await t.caret('end')
+        await page.keyboard.type('x')
+        await expect(t.original).toHaveValue(/x$/)
+        await outside.focus()
+        await t.caret('end')
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.press('Delete')
+        await page.keyboard.press(UNDO)
+        await t.expectTags('kenny', 'stan')
+        await outside.focus()
+
+        const value = await t.original.inputValue()
+        expect(await t.changes()).toEqual([value, value])
     })
 
     test('undo and redo after Backspace removed the tag before the caret leave the text and the tags as they are', async ({ mount, page }) => {
