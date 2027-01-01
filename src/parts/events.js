@@ -1262,7 +1262,12 @@ export default {
         onClickAnywhere(e){
             const path = e.composedPath() // for a field in a shadow root "e.target" is the host (#1780)
 
-            if( !path.includes(this.DOM.scope) ){
+            // pressed in the field, as to select text, and released outside it: the field keeps its focus (#1413). Both are asked:
+            // a right-click leaves "pressedAt" set, and after an edit that changed nothing a click outside gives the tag the focus back
+            if( this.state.pressedAt && !path.includes(this.DOM.scope) && this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement) )
+                this.state.pressedAt = undefined
+
+            else if( !path.includes(this.DOM.scope) ){
                 this.toggleFocusClass(false)
                 this.state.hasFocus = false
 

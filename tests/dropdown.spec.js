@@ -329,6 +329,42 @@ test.describe('opening and closing', () => {
         expect((await t.events('dropdown:show', 'dropdown:hide')).map(event => event.type)).toEqual(['dropdown:show', 'dropdown:hide'])
     })
 
+    // each row: the mode, and where the mouse is pressed
+    for (const [mode, pressed] of [[null, t => t.input], ['select', t => t.tags.locator(sel.tagText)]])
+        test(`#1413 a press in the field${mode ? ` in ${mode} mode` : ''} that is released outside it keeps the list and the focus, and the next click outside closes it`, async ({ mount, page }) => {
+            const t = await mount('<input value="a"><button id="outside" onmousedown="event.preventDefault()">bold</button>', (el, mode) => new Tagify(el, { mode, whitelist: ['a', 'b'], dropdown: { enabled: 0 } }), mode)
+
+            await t.run(() => { document.addEventListener('mouseup', e => { window.releasedAt = e.clientX }) })
+            await pressed(t).hover()
+            await page.mouse.down()
+            await t.listReady()
+            await page.mouse.move(700, 500, { steps: 3 })
+            await page.mouse.up()
+
+            expect(await t.run(() => window.releasedAt)).toBe(700)
+            await t.settled(() => {})
+            await expect(t.dropdown).toHaveCount(1)
+            await expect(t.scope).toHaveClass(/tagify--focus/)
+            expect(await t.run(tagify => tagify.DOM.scope.contains(document.activeElement))).toBe(true)
+
+            await page.locator('#outside').click() // leaves the focus in the field, so that only the click can close the list
+            await expect(t.dropdown).toHaveCount(0)
+        })
+
+    // each row: what the user does before the click outside, and the setting. With `focusableTags` the tag gets the focus back
+    for (const [what, focusableTags, rightClicks] of [['', true], [' and a right-click in the tag', false, true]])
+        test(`#1413 a click outside after an edit that changed nothing${what} closes the list`, async ({ mount, page }) => {
+            const t = await mount('<input value="a">', fruit, { a11y: { focusableTags }, dropdown: { enabled: 0 } })
+
+            await t.tag('a').dblclick()
+            await t.listReady()
+            if (rightClicks) await t.tag('a').locator(sel.tagText).click({ button: 'right' })
+            await expect(t.dropdown).toHaveCount(1)
+            await page.mouse.click(700, 500)
+
+            await expect(t.dropdown).toHaveCount(0)
+        })
+
     test('#173 #171 the list is removed once the typed text matches no item', async ({ mount }) => {
         const t = await mount('<input>', fruit, { whitelist: ['Homer'], dropdown: { enabled: 1 } })
 
