@@ -479,17 +479,6 @@ Tagify.prototype = {
 
     events,
 
-    fixFirefoxLastTagNoCaret(){
-        return // seems to be fixed in newer version of FF, so retiring below code (for now)
-        // var inputElm = this.DOM.input
-
-        // if( this.isFirefox && inputElm.childNodes.length && inputElm.lastChild.nodeType == 1 ){
-        //     inputElm.appendChild(document.createTextNode("\u200b"))
-        //     this.setRangeAtStartEnd(true, inputElm)
-        //     return true
-        // }
-    },
-
     /** https://stackoverflow.com/a/59156872/104380
      * @param {Boolean} start indicating where to place it (start or end of the node)
      * @param {Object}  node  DOM node to place the caret at
@@ -673,8 +662,6 @@ Tagify.prototype = {
         if( !isValid ){
             this.removeTagsFromValue(tagElm)
         }
-
-        //this.validateTag(tagData);
 
         toggleClasses.call(this, tagElm, this.settings.classNames.tagNotAllowed, !isValid)
         this.update() // after the class, by which mix mode saves the tag (see "getMixedTagsAsString")
@@ -1283,7 +1270,7 @@ Tagify.prototype = {
      */
     isTagBlacklisted( v ){
         v = this.trim(v.toLowerCase());
-        return this.settings.blacklist.filter(x => (""+x).toLowerCase() == v).length;
+        return this.settings.blacklist.some(x => (""+x).toLowerCase() == v);
     },
 
     /**
@@ -1291,13 +1278,6 @@ Tagify.prototype = {
      */
     isTagWhitelisted( v ){
         return !!this.getWhitelistItem(v)
-        /*
-        return this.settings.whitelist.some(item =>
-            typeof v == 'string'
-                ? sameStr(this.trim(v), (item.value || item))
-                : sameStr(JSON.stringify(item), JSON.stringify(v))
-        )
-        */
     },
 
     /**
@@ -1969,8 +1949,6 @@ Tagify.prototype = {
         if( _s.enforceWhitelist && !this.isTagWhitelisted(tagData.value) )
             return
 
-        // this.input.set.call(this, tagData[_s.tagTextProp] || tagData.value, true)
-
         // place the caret at the end of the input, only if a dropdown option was selected (and not by manually typing another value and clicking "TAB")
         if( this.state.actions.selectOption )
             setTimeout(() => this.setRangeAtStartEnd(false, this.DOM.input))
@@ -1981,9 +1959,6 @@ Tagify.prototype = {
             this.replaceTag(lastTagElm, tagData)
         else
             this.appendTag(tagElm)
-
-        // if( _s.enforceWhitelist )
-        //     this.setContentEditable(false);
 
         this.value[0] = tagData
         this.update()
@@ -2075,7 +2050,6 @@ Tagify.prototype = {
             }
 
             // add the tag to the component's DOM
-            // this.appendTag(tagElm)
             frag.appendChild(tagElm)
             this.postProcessNewTagNode(tagElm, tagData)
             addedTags.push({tagElm, tagData})
@@ -2238,13 +2212,7 @@ Tagify.prototype = {
      * appened (validated) tag to the component's DOM scope
      */
     appendTag(tagElm){
-        var DOM = this.DOM,
-            insertBeforeNode = DOM.input;
-
-        //if( insertBeforeNode === DOM.input )
-            DOM.scope.insertBefore(tagElm, insertBeforeNode)
-        //else
-        //    DOM.scope.appendChild(tagElm)
+        this.DOM.scope.insertBefore(tagElm, this.DOM.input)
     },
 
     /**
@@ -2334,16 +2302,11 @@ Tagify.prototype = {
         if( !templateData.readonly )
             delete templateData.readonly
 
-        // if( this.settings.readonly )
-        //     tagData.readonly = true
-
         tagElm = this.parseTemplate('tag', [templateData, this])
 
         // crucial for proper caret placement when deleting content. if textNodes are allowed as children of a tag element,
         // a browser bug casues the caret to be misplaced inside the tag element (especially affects "readonly" tags)
         removeTextChildNodes(tagElm)
-        // while( tagElm.lastChild.nodeType == 3 )
-        //     tagElm.lastChild.parentNode.removeChild(tagElm.lastChild)
 
         getSetTagData(tagElm, tagData)
         return tagElm
@@ -2539,8 +2502,6 @@ Tagify.prototype = {
                             this.update()
 
                         if( !silent ){
-                            // this.removeValueById(tagData.__uid)
-
                             // while a tag is typed in mix mode, such as "@ke", its open list stays as it is until the next letter: `refilter()`
                             // would take the typed "ke" out of it, and Enter would make no tag (#1800)
                             if( !this.state.tag || this.state.dropdown.query == null )
@@ -2782,8 +2743,6 @@ Tagify.prototype = {
 
                     else if( node.tagName == 'DIV' || node.tagName == 'P' ){
                         result += "\r\n";
-                        //  if( !node.children.length && node.textContent )
-                        //  result += node.textContent;
                         iterateChildren(node)
                     }
                 }

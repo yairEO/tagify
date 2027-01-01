@@ -123,7 +123,6 @@ onInputDOMChange(m) callback
   3. MutationObserver detects BR removal
   4. `onInputDOMChange` checks if last child is a tag
   5. Calls `this.removeTags(lastInputChild)` to sync state
-  6. Calls `fixFirefoxLastTagNoCaret()` for Firefox
 - **Bug Fix**: This is where `lastInputChild` must be defined before mutations
 
 ### Deletion Detection Logic
@@ -163,7 +162,6 @@ onInputDOMChange(m) callback
 **Edge Cases**:
 - What if multiple BRs removed simultaneously?
 - Behavior when tag is readonly but BR is removed?
-- Firefox-specific handling (`fixFirefoxLastTagNoCaret` called but not examined)
 
 **Questions**:
 - Why check `removedNode.nodeName == 'BR'` specifically? What if tag removed directly?
@@ -184,7 +182,6 @@ onInputDOMChange(m) callback
 onInputDOMChange
   ├─ depends on: MutationObserver (bound in binding(), L76-84)
   ├─ calls: removeTags() → updates this.value
-  ├─ calls: fixFirefoxLastTagNoCaret() → Firefox caret fix
   ├─ uses: isNodeTag (helpers.js)
   └─ uses: placeCaretAfterNode (helpers.js)
 ```

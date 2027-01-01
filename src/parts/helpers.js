@@ -44,14 +44,6 @@ export function omit(obj, props){
     return newObj
 }
 
-export function decode( s ) {
-    var el = document.createElement('div');
-    return s.replace(/\&#?[0-9a-z]+;/gi, function(enc){
-        el.innerHTML = enc;
-        return el.innerText
-    })
-}
-
 /**
  * utility method
  * https://stackoverflow.com/a/35385518/104380

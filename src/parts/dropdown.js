@@ -163,7 +163,6 @@ export default {
         // "query" is set from "show" on, also while the list is yet to be drawn
         if( (!isDrawn && this.state.dropdown.query == null) || isManual ) return;
 
-        window.removeEventListener('resize', this.dropdown.position)
         this.dropdown.events.binding.call(this, false) // unbind all events
 
         // if the dropdown is open, and the input (scope) is clicked,

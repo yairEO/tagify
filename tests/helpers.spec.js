@@ -70,23 +70,6 @@ test('omit() gives a copy of an object without the given properties', async ({ p
     }))).toBe(false)
 })
 
-test('decode() turns the HTML entities of a string into their characters', async ({ page }) => {
-    const cases = [
-        [['a &amp; b'], 'a & b'],
-        [['&lt;b&gt;x&lt;/b&gt;'], '<b>x</b>'],
-        [['&quot;q&quot;'], '"q"'],
-        [['it&#039;s'], "it's"],
-        [['&#65;&#x42;'], 'AB'],
-        [['&nbsp;'], ' '],
-        // a name that is no entity is left as it is
-        [['&zzz;'], '&zzz;'],
-        [['no entities'], 'no entities'],
-        [[''], ''],
-    ]
-
-    expect(await call(page, 'decode', cases)).toEqual(expected(cases))
-})
-
 test('minify() removes the white space between tags and around the markup', async ({ page }) => {
     const cases = [
         [['<a>\n    <b> x </b>\n</a>'], '<a><b> x </b></a>'],
