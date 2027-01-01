@@ -11,6 +11,21 @@ index 7ef0ba60..0129449c 100644
  
  Kept around the tags on purpose:
  
+diff --git a/src/parts/events.js b/src/parts/events.js
+index 45482727..71c4602c 100644
+--- a/src/parts/events.js
++++ b/src/parts/events.js
+@@ -1139,6 +1139,10 @@ export default {
+                 _s.keepInvalidTags && !this.state.editing && this.reCheckInvalidTags()
+                 this.update({ withoutChangeEvent:true })
+ 
++                // undo brought tags back, without an "add": the next blur fires "change", also when the text is again what it was
++                if( this.value.length > lastValue.length )
++                    this.state.lastOriginalValueReported = null
++
+                 // the browser removed them (Backspace, Delete, a cut selection): their elements are gone, so the event has no `tag`
+                 this.setStateSelection() // a "remove" listener may inject at the caret (#1366)
+                 lastValue.forEach((data, index) => {
 diff --git a/src/tagify.js b/src/tagify.js
 index e2958031..02dc972f 100644
 --- a/src/tagify.js
@@ -45,7 +60,7 @@ index e2958031..02dc972f 100644
  }
  
 diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
-index f04e2ef8..22f4f6b3 100644
+index f04e2ef8..f3639664 100644
 --- a/tests/mix-mode.spec.js
 +++ b/tests/mix-mode.spec.js
 @@ -7,10 +7,9 @@ const mix = (el, settings) => new Tagify(el, { mode: 'mix', pattern: /@/, whitel
@@ -105,21 +120,30 @@ index f04e2ef8..22f4f6b3 100644
  test('#986 bold and italic keys add no markup to the field and lose no text', async ({ mount, page }) => {
      const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix' }))
  
-@@ -5269,7 +5305,7 @@ test.describe('undo and redo', () => {
-         await expect(t.original).toHaveValue(fieldValue('\nab'))
+@@ -5284,6 +5320,26 @@ test.describe('undo and redo', () => {
+         expect(await t.changes()).toEqual([await t.original.inputValue()])
      })
  
--    test('after undo brought tags back, a blur fires "change" with the restored field', async ({ mount, page, browserName }) => {
-+    test('#1471 after undo brought tags back, a blur fires no "change", since the field is what it was', async ({ mount, page, browserName }) => {
-         test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
-         const t = await mount(FIELD + '<button>outside</button>', mix)
- 
-@@ -5281,7 +5317,7 @@ test.describe('undo and redo', () => {
-         await page.locator('button').focus()
- 
-         await expect(t.original).toHaveValue(fieldValue(RESTORED))
--        expect(await t.changes()).toEqual([await t.original.inputValue()])
-+        expect(await t.changes()).toEqual([])
-     })
- 
++    test('after undo brought tags back, a blur fires "change" also when the last one had the same text', async ({ mount, page, browserName }) => {
++        test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
++        const t = await mount(FIELD + '<button>outside</button>', mix)
++        const outside = page.locator('button')
++
++        await t.caret('end')
++        await page.keyboard.type('x')
++        await expect(t.original).toHaveValue(/x$/)
++        await outside.focus()
++        await t.caret('end')
++        await page.keyboard.press('ControlOrMeta+a')
++        await page.keyboard.press('Delete')
++        await page.keyboard.press(UNDO)
++        await t.expectTags('kenny', 'stan')
++        await outside.focus()
++
++        const value = await t.original.inputValue()
++        expect(await t.changes()).toEqual([value, value])
++    })
++
      test('undo and redo after Backspace removed the tag before the caret leave the text and the tags as they are', async ({ mount, page }) => {
+         const t = await mount('<textarea>hello [[kenny]] end</textarea>', mix)
+ 
