@@ -922,6 +922,7 @@ test.describe('line breaks', () => {
     // each row: how a program puts the caret at the end of the field, which holds a <br> after the last tag
     for (const [how, toEnd] of [
         ['setRangeAtStartEnd()', tagify => tagify.setRangeAtStartEnd(false, tagify.DOM.input)],
+        ['a selection in the <br>', tagify => getSelection().collapse(tagify.DOM.input.lastChild, 0)],
         ['selectAllChildren() and collapseToEnd()', tagify => { getSelection().selectAllChildren(tagify.DOM.input); getSelection().collapseToEnd() }],
     ])
         test(`#1687 with \`backspace: 'edit'\`, Backspace edits the last tag when ${how} put the caret at the end`, async ({ mount, page }) => {

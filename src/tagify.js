@@ -487,7 +487,7 @@ Tagify.prototype = {
         if( !node ) return;
 
         start = typeof start == 'number' ? start : !!start
-        node = node.lastChild || node;
+        node = (start === true ? node.firstChild : node.lastChild) || node;
         var sel = document.getSelection()
 
         // do not take the caret, nor the focus, from an element outside this tagify instance
@@ -496,7 +496,11 @@ Tagify.prototype = {
         }
 
         try{
-            if( sel.rangeCount >= 1 ){
+            // the <br> that ends a mix-mode field: inside it, what is typed or added is lost
+            if( node.nodeName == 'BR' )
+                sel.collapse(node.parentNode, [...node.parentNode.childNodes].indexOf(node))
+
+            else if( sel.rangeCount >= 1 ){
                 ['Start', 'End'].forEach(pos =>
                     sel.getRangeAt(0)["set" + pos](node, start === true ? 0 : start ? start : node.length) // `true` is the start, not the offset 1
                 )

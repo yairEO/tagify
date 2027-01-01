@@ -867,6 +867,24 @@ test('setRangeAtStartEnd() with `true` puts the caret at the start of the input'
     await expect(t.input).toHaveText('Xabc')
 })
 
+// each row: the first argument, the key pressed then, and what the mix-mode field holds
+for (const [start, key, value] of [
+    [false, 'Enter', /^one\n\u200B?\[\[\{"value":"a"\}\]\]\n\u200B?\[\[\{"value":"b"\}\]\]\s*$/],
+    [true, 'X', /^Xone\n/],
+    [true, 'Enter', /^\n\u200B?\[\[\{"value":"b"\}\]\]\sone\n/],
+])
+    test(`in mix mode, setRangeAtStartEnd() with \`${start}\`, then ${key == 'X' ? 'a typed letter goes' : 'a line break and a tag of addMixTags() go'} to the ${start ? 'start' : 'end'} of the text`, async ({ mount, page }) => {
+        const t = await mount('<textarea>one\n[[a]]</textarea>', el => new Tagify(el, { mode: 'mix' }))
+
+        await t.input.focus()
+        await t.run((tagify, start) => { tagify.setRangeAtStartEnd(start, tagify.DOM.input) }, start)
+        await page.keyboard.press(key)
+        await t.settled(() => {})
+        key == 'Enter' && await t.run(tagify => { tagify.addMixTags([{ value: 'b' }]) })
+
+        await expect(t.original).toHaveValue(value)
+    })
+
 test('#550 the hooks `beforeRemoveTag` and `suggestionClick` get the tags, the event and the instance', async ({ mount, page }) => {
     await page.clock.install()
 
