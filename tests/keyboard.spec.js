@@ -763,6 +763,57 @@ test.describe('Tab and Enter with suggestions', () => {
         expect(await inputText(t)).toBe('bar')
     })
 
+    // each row: the mode, the original value, the typed text, and the value once the hook answers
+    for (const [mode, before, typed, after] of [
+        [null, 'yak', 'foo', /"yak".*"foo1"/],
+        ['mix', '[[{"value":"yak"}]] and ', '@foo1', /"yak".* and \[\[\{"value":"foo1","prefix":"@"/],
+    ])
+        test(`#1860 Enter on a suggestion adds it, and keeps a tag opened for an edit before the \`beforeKeyDown\` hook answers, ${mode || 'normal'} mode`, async ({ mount, page }) => {
+            const t = await mountLate(mount, { ...LIST, mode })
+            await t.run((tagify, before) => tagify.loadOriginalValues(before), before)
+
+            await t.caret('end')
+            await page.keyboard.type(typed)
+            await t.listReady()
+            await t.press('Enter')
+            await t.tag('yak').dblclick()
+            await answerKeys(t)
+
+            await expect(t.original).toHaveValue(after)
+            await expect(t.tag('yak').locator(sel.tagText)).toBeFocused()
+        })
+
+    test('#1860 Enter on a suggestion for an edited tag keeps another tag opened for an edit before the `beforeKeyDown` hook answers', async ({ mount, page }) => {
+        const t = await mountLate(mount, LIST)
+        await t.run(tagify => tagify.addTags(['yak', 'zed']))
+
+        await t.tag('zed').dblclick()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('foo')
+        await t.listReady()
+        await page.keyboard.press('Enter')
+        await t.tag('yak').dblclick()
+        await answerKeys(t)
+
+        await expect(t.original).toHaveValue(/"yak".*"foo1"/)
+        await expect(t.tag('yak').locator(sel.tagText)).toBeFocused()
+    })
+
+    test('#1860 in select mode, Enter on a suggestion for the edited value selects it when the `beforeKeyDown` hook answers late', async ({ mount, page }) => {
+        const t = await mountLate(mount, { ...LIST, mode: 'select' })
+        await t.run(tagify => tagify.addTags('yak'))
+
+        await t.tag('yak').click()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('foo')
+        await expect(t.suggestion('foo1')).toHaveClass(active)
+        await t.settled(() => {})
+        await page.keyboard.press('Enter')
+        await answerKeys(t)
+
+        await t.expectTags('foo1')
+    })
+
     test('#1854 text typed after Enter takes the place of a refused text that CSS shows in capitals, when the `beforeKeyDown` hook answers late', async ({ mount, page }) => {
         const t = await mountLate(mount, { createInvalidTags: false, blacklist: ['foo'] })
 
