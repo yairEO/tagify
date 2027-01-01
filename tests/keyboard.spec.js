@@ -1915,6 +1915,7 @@ test.describe('undo and redo', () => {
             await page.keyboard.insertText('abc')
             await t.press('Enter')
             expect(await fired(t)).toContain('invalid')
+            await t.press('End') // the text is selected: this keeps it
             await insert(page)
             await expect(t.input).toHaveText('abcE')
 
@@ -1933,7 +1934,7 @@ test.describe('undo and redo', () => {
             await t.expectTags()
         })
 
-    test('#1792 undo right after a refused text went back to the input leaves the text and the caret, so typing goes on after it', async ({ mount, page }) => {
+    test('#1792 undo right after a refused text went back to the input leaves the text and its selection, so typing replaces it', async ({ mount, page }) => {
         const t = await mount('<input>', el => new Tagify(el, { whitelist: ['x'], enforceWhitelist: true, createInvalidTags: false }))
 
         await t.input.focus()
@@ -1942,9 +1943,10 @@ test.describe('undo and redo', () => {
         expect(await fired(t)).toContain('invalid')
 
         await page.keyboard.press(UNDO)
+        await expect(t.input).toHaveText('abc')
         await page.keyboard.insertText('E')
 
-        await expect(t.input).toHaveText('abcE')
+        await expect(t.input).toHaveText('E')
     })
 
     test('after Enter made a tag, undo and redo change only the text that a program inserts next', async ({ mount, page }) => {

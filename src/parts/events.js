@@ -451,7 +451,9 @@ export default {
                 shouldAddTags = text && !this.state.isRemovingAll && !this.state.actions.selectOption && _s.addTagOnBlur && _s.addTagOn.includes('blur');
                 // do not add a tag if "selectOption" action was just fired (this means a tag was just added from the dropdown)
                 if( shouldAddTags ){
-                    const addTypedText = () => this.addTags(this.input.autocomplete.completed.call(this, text) || text, true, false, true),
+                    // a switch to another window keeps the input focused: a refused text that was selected stays so (#1843), and one that is being typed does not
+                    const selectOrKeep = this.trim(String(window.getSelection())) == text ? 'select' : true,
+                        addTypedText = () => this.addTags(this.input.autocomplete.completed.call(this, text) || text, true, false, selectOrKeep),
                         pick = this.DOM.input.pendingPick
 
                     // a suggestion was chosen for this text (not for one completed with Tab since), and the "suggestionClick" hook has yet
@@ -916,7 +918,7 @@ export default {
                                     // and the blur would add the text that is still in the input once more (#1853)
                                     thingToAdd && this.input.set.call(this)
                                     this.dropdown.hide()
-                                    this.addTags([thingToAdd], true, false, true)
+                                    this.addTags([thingToAdd], true, false, 'select')
                                     this.state.autoCompleteData = null
                                 }
                             })
@@ -973,9 +975,7 @@ export default {
             // if delimiters detected, add tags
             if( _s.delimiters && value.search(_s.delimiters) != -1 ){
                 this.input.set.call(this) // before "addTags", which puts a refused value back ("createInvalidTags: false")
-                this.addTags(value, true, false, true)
-                // typing on replaces the refused value, or it would join the next one. Not when a listener of "add" moved the focus away
-                this.DOM.scope.contains(this.DOM.scope.getRootNode().activeElement) && window.getSelection().selectAllChildren(this.DOM.input)
+                this.addTags(value, true, false, 'select')
             }
 
             else if( _s.dropdown.enabled >= 0 ){
