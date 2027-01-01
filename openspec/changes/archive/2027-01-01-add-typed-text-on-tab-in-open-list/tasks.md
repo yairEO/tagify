@@ -6,3 +6,6 @@
 - [x] 4. A blind outline by another agent: the same design.
 - [x] 5. Take out each condition in turn: a test goes red for each.
 - [x] 6. Reviews of the first version: `/code-review`, and another agent with `tagify-review` and the ponytail review. Both found the two tags of a slow `suggestionClick` hook, now fixed. The rest is under "Recorded, not coded".
+- [x] 7. The same reviews of the second version, by another agent: closing the list before the tag was added let a `dropdown:hide` listener add the text twice. Closing it after the tag was the next try.
+- [x] 8. Another round on that: an `add` listener still added the text twice, which was new in the open list and older with a closed one (#1853). The input is now emptied first, which covers both, with tests.
+- [x] 9. The same reviews of that version: Enter in an empty field, with a late `beforeKeyDown` hook, deleted what was typed meanwhile. The input is now emptied only when there is text to add, with a test.
