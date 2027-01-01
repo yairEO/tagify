@@ -1,0 +1,125 @@
+diff --git a/.agents/skills/tagify-internals/MIX-MODE.md b/.agents/skills/tagify-internals/MIX-MODE.md
+index 7ef0ba60..0129449c 100644
+--- a/.agents/skills/tagify-internals/MIX-MODE.md
++++ b/.agents/skills/tagify-internals/MIX-MODE.md
+@@ -4,7 +4,7 @@ Read before changing a `mode == 'mix'` branch, `parseMixTags`, `getMixedTagsAsSt
+ 
+ ## The DOM is the source
+ 
+-Tags are elements inside the contenteditable `DOM.input`, between text nodes. The field's value is not built from `tagify.value`: `getMixedTagsAsString()` walks the DOM, writing text as text, a `<br>` or a `<div>`/`<p>` as `\r\n`, `<b>`/`<i>`/`<u>` and styled elements as their text, and a tag as `mixTagsInterpolator[0] + JSON + mixTagsInterpolator[1]` (internal `__` properties dropped, tags with `__removed` skipped, a refused tag written as its `prefix` and text, since a reload checks neither `blacklist` nor `validate`; refused means both by its class and by its data, that from before the edit while it is edited, #1682). A field with nothing but the zero-width space of a first tag that is gone, and the last `<br>`, gives an empty string (#1767). So after a DOM change the field is right only once `update()` runs. A silent `removeTags(elm, true)` (a refused tag going away, or with `keepInvalidTags` a kept one removed with its ×) calls it in mix mode only, since in the other modes the refused tag was never in the field.
++Tags are elements inside the contenteditable `DOM.input`, between text nodes. The field's value is not built from `tagify.value`: `getMixedTagsAsString()` walks the DOM, writing text as text, a `<br>` (but the last one of the input, which Tagify keeps there, #1471) or a `<div>`/`<p>` as `\r\n`, `<b>`/`<i>`/`<u>` and styled elements as their text, and a tag as `mixTagsInterpolator[0] + JSON + mixTagsInterpolator[1]` (internal `__` properties dropped, tags with `__removed` skipped, a refused tag written as its `prefix` and text, since a reload checks neither `blacklist` nor `validate`; refused means both by its class and by its data, that from before the edit while it is edited, #1682). A field with nothing but the zero-width space of a first tag that is gone gives an empty string (#1767). So after a DOM change the field is right only once `update()` runs. A silent `removeTags(elm, true)` (a refused tag going away, or with `keepInvalidTags` a kept one removed with its ×) calls it in mix mode only, since in the other modes the refused tag was never in the field.
+ 
+ Kept around the tags on purpose:
+ 
+diff --git a/src/tagify.js b/src/tagify.js
+index e2958031..02dc972f 100644
+--- a/src/tagify.js
++++ b/src/tagify.js
+@@ -1007,7 +1007,6 @@ Tagify.prototype = {
+      * puts the caret after nodes that were just inserted in the mix-mode input, and saves it. First it lets `onInputDOMChange()`
+      * add what belongs around a tag (a zero-width space, the last <br>), which the observer would do only after this call: then
+      * the text typed next would land before the tag, or on a new line (#1723).
+-     * Call it after `update()`, which would save the last <br> as a line break
+      * @param {Array} nodes
+      */
+     placeCaretAfterInsert( nodes ){
+@@ -2723,7 +2722,8 @@ Tagify.prototype = {
+                 if( node.nodeType == 1 ){
+                     const tagData = that.getSavedTagData(node);
+ 
+-                    if( node.tagName == 'BR'  ){
++                    // not the last one, which Tagify itself keeps there (see "onInputDOMChange"): saved, each reload would add a line (#1471)
++                    if( node.tagName == 'BR' && node != that.DOM.input.lastChild ){
+                         result += "\r\n";
+                     }
+ 
+@@ -2753,8 +2753,8 @@ Tagify.prototype = {
+ 
+         iterateChildren(this.DOM.input)
+ 
+-        // nothing but what Tagify itself keeps there: the zero-width space before a first tag that is gone, and the last <br> (#1767)
+-        return result.replaceAll(ZERO_WIDTH_CHAR, '').replace(/\r\n$/, '') && result
++        // nothing but the zero-width space before a first tag that is gone (#1767)
++        return result.replaceAll(ZERO_WIDTH_CHAR, '') && result
+     }
+ }
+ 
+diff --git a/tests/mix-mode.spec.js b/tests/mix-mode.spec.js
+index f04e2ef8..22f4f6b3 100644
+--- a/tests/mix-mode.spec.js
++++ b/tests/mix-mode.spec.js
+@@ -7,10 +7,9 @@ const mix = (el, settings) => new Tagify(el, { mode: 'mix', pattern: /@/, whitel
+ const active = new RegExp(sel.dropdownItemActive.slice(1))
+ const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+ 
+-// the field holds exactly `text`, except that Tagify may add a "\n" at the end (it keeps a <br> at the end of the input
+-// after the first edit) and, with `zws`, a U+200B at the start (when the content starts with a tag).
++// the field holds exactly `text`, except that with `zws` a U+200B may be at the start (when the content starts with a tag).
+ // A tag that Tagify inserts (a chosen suggestion, addTags()) is followed by a no-break space: " " in the expected text
+-const fieldValue = (text, { zws = false } = {}) => new RegExp(`^${zws ? '​?' : ''}${escapeRegExp(text)}\n?$`)
++const fieldValue = (text, { zws = false } = {}) => new RegExp(`^${zws ? '​?' : ''}${escapeRegExp(text)}$`)
+ 
+ // an `init` that creates a mix-mode field inside the shadow root of `<div id="host">`
+ const mixInShadowRoot = (el, settings) => {
+@@ -3299,6 +3298,43 @@ test('#1000 content wrapped in an element by the browser stays in the field', as
+     await expect(t.original).toHaveValue(containing('hello world'))
+ })
+ 
++// each row: the keys pressed at the end of "abc", and what the field then holds
++for (const [keys, value] of [[['d'], 'abcd'], [['Enter'], 'abc\n'], [['Enter', 'd'], 'abc\nd']])
++    test(`#1471 #983 ${keys.join(' and ')} at the end of "abc" saves ${JSON.stringify(value)}, without a line break of Tagify`, async ({ mount, page }) => {
++        const t = await mount('<textarea>abc</textarea>', mix)
++
++        await t.caret('end')
++        for (const key of keys) await page.keyboard.press(key)
++
++        expect(await t.settled(tagify => tagify.DOM.originalInput.value)).toBe(value)
++    })
++
++test('#1471 a field that is loaded from its own value and changed, twice, gets no empty line', async ({ mount }) => {
++    const t = await mount('<textarea>hi [[a]]</textarea>', mix)
++
++    for (const value of ['b', 'c'])
++        await t.run((tagify, value) => {
++            tagify.loadOriginalValues(tagify.DOM.originalInput.value)
++            tagify.replaceTag(tagify.getTagElms()[0], { value })
++        }, value)
++
++    expect(await t.settled(tagify => tagify.DOM.originalInput.value)).toBe('hi [[{"value":"c"}]]')
++})
++
++test('#1471 text that is typed and deleted again fires no "change" on the blur', async ({ mount, page }) => {
++    const t = await mount('<textarea>abc</textarea><button>outside</button>', mix)
++
++    await t.caret('end')
++    await page.keyboard.type('d')
++    // each key is saved 10 ms later
++    await expect(t.original).toHaveValue(/^abcd/)
++    await page.keyboard.press('Backspace')
++    await expect(t.original).toHaveValue(/^abc\n?$/)
++    await page.locator('button').focus()
++
++    expect(await t.changes()).toEqual([])
++})
++
+ test('#986 bold and italic keys add no markup to the field and lose no text', async ({ mount, page }) => {
+     const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix' }))
+ 
+@@ -5269,7 +5305,7 @@ test.describe('undo and redo', () => {
+         await expect(t.original).toHaveValue(fieldValue('\nab'))
+     })
+ 
+-    test('after undo brought tags back, a blur fires "change" with the restored field', async ({ mount, page, browserName }) => {
++    test('#1471 after undo brought tags back, a blur fires no "change", since the field is what it was', async ({ mount, page, browserName }) => {
+         test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
+         const t = await mount(FIELD + '<button>outside</button>', mix)
+ 
+@@ -5281,7 +5317,7 @@ test.describe('undo and redo', () => {
+         await page.locator('button').focus()
+ 
+         await expect(t.original).toHaveValue(fieldValue(RESTORED))
+-        expect(await t.changes()).toEqual([await t.original.inputValue()])
++        expect(await t.changes()).toEqual([])
+     })
+ 
+     test('undo and redo after Backspace removed the tag before the caret leave the text and the tags as they are', async ({ mount, page }) => {
