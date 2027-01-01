@@ -309,6 +309,11 @@ export function getCaretGlobalPosition( scope ){
 
        if( !scope.contains(node) ) return
 
+       // before a <br>: what is before the caret may be a text of several lines. A <br> that the CSS hides has no place
+       const br = node.childNodes[offset]
+       if( br?.nodeName == 'BR' && br.getClientRects().length )
+           return br.getBoundingClientRect()
+
        // the character before the caret or, at the start of a text, the one after it
        if( offset > 0 || node.length ){
            const start = Math.max(offset - 1, 0)

@@ -1729,6 +1729,54 @@ test.describe('where the list is placed', () => {
         expect(Math.abs(distance)).toBeLessThanOrEqual(1)
     })
 
+    test('with `position: \'text\'`, the list of an input whose text was deleted is placed at the input', async ({ mount, page }) => {
+        const t = await mount('<input>', fruit, { whitelist: ['apple'], dropdown: { enabled: 0, position: 'text' } })
+
+        await t.type('a')
+        await t.listReady()
+        await page.keyboard.press('Backspace') // the browser leaves a <br>, which the CSS hides
+        await expect(t.input).toHaveText('')
+        await t.run(tagify => { tagify.dropdown.show() })
+
+        await expect.poll(() => t.run(tagify => {
+            const list = tagify.DOM.dropdown.getBoundingClientRect(), input = tagify.DOM.input.getBoundingClientRect()
+
+            return Math.max(Math.abs(list.left - input.left), Math.abs(list.top - input.bottom))
+        })).toBeLessThanOrEqual(3)
+    })
+
+    for (const [start, what, value] of [
+        [false, 'the end of wrapped text', 'aaaa bbbb cccc dddd eeee ffff gggg hhhh iii'],
+        [false, 'the end of a text with an empty last line', 'hello world again\n'],
+        [true, 'the start of a text of several lines', 'one\ntwo\nthree'],
+    ]) {
+        test(`in mix mode, a list shown after setRangeAtStartEnd() put the caret at ${what} is placed there`, async ({ mount }) => {
+            const t = await mount('<style>.tagify{ width:220px }</style><textarea></textarea>', (el, value) => {
+                el.value = value
+                return new Tagify(el, { mode: 'mix', whitelist: ['foo'], dropdown: { enabled: 0, position: 'text' } })
+            }, value)
+
+            await t.input.focus()
+            await t.run((tagify, start) => {
+                tagify.setRangeAtStartEnd(start, tagify.DOM.input)
+                tagify.dropdown.show('foo')
+            }, start)
+            await t.listReady()
+
+            // the caret is before the first letter, or where the <br> that ends the field is
+            await expect.poll(() => t.run((tagify, start) => {
+                const { firstChild, lastChild } = tagify.DOM.input, letter = document.createRange()
+
+                letter.setStart(firstChild, 0)
+                letter.setEnd(firstChild, 1)
+
+                const list = tagify.DOM.dropdown.getBoundingClientRect(), caret = (start ? letter : lastChild).getBoundingClientRect()
+
+                return Math.max(Math.abs(list.left - caret.left), Math.abs(list.top - caret.bottom))
+            }, start)).toBeLessThanOrEqual(3)
+        })
+    }
+
     test('#1421 in mix mode, the list of a field at the right edge of the viewport does not extend past it', async ({ mount, page }) => {
         const t = await mount('<style>.tagify.right{ margin-left:auto; width:100px }</style><textarea class="right"></textarea>', el => new Tagify(el, {
             mode: 'mix',
