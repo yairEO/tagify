@@ -133,6 +133,9 @@ export default {
                 // the text of the input, read now: Firefox runs the callback below after the key's own action, a deleted character included (#910)
                 const text = this.input.raw.call(this)
 
+                // for "onKeydown": typing may close the list before a late hook answers, and the key is still the list's (#1854)
+                e.isListKey = !isFieldKey
+
                 _s.hooks.beforeKeyDown(e, {tagify:this})
                     .then(result => {
                         if( isFieldKey ) return
@@ -215,7 +218,7 @@ export default {
                                     var value = this.dropdown.getMappedValue(selectedElmData)
 
                                     this.state.autoCompleteData = selectedElmData;
-                                    this.input.autocomplete.set.call(this, value)
+                                    this.input.asOnKey.call(this, text, () => this.input.autocomplete.set.call(this, value))
                                     return false
                                 }
 
@@ -238,7 +241,11 @@ export default {
                                 this.state.actions.selectOption = true;
                                 setTimeout(()=> this.state.actions.selectOption = false, 100)
 
-                                this.dropdown.askSuggestionClick(e, selectedElm, selectedElmData, (pickedData, otherWork) => {
+                                // not when the input is empty: its blur has added the text, and the suggestion is added too
+                                const now = this.input.raw.call(this),
+                                    isTypedSince = !isMixMode && now && now != text
+
+                                const choose = (pickedData, otherWork) => {
                                     if( selectedElm ){
                                         var nextOrPrevOption = includeSelectedTags ? selectedElm : this.dropdown.getNextOrPrevOption(selectedElm, !actionUp);
 
@@ -258,7 +265,10 @@ export default {
 
                                     if( !isMixMode )
                                         this.addTags(this.state.inputText.trim(), true, false, 'select')
-                                })
+                                }
+
+                                this.dropdown.askSuggestionClick(e, selectedElm, selectedElmData, (...picked) =>
+                                    isTypedSince ? this.input.asOnKey.call(this, text, () => choose(...picked)) : choose(...picked))
 
                                 break;
                             }

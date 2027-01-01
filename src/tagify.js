@@ -1068,6 +1068,31 @@ Tagify.prototype = {
         },
 
         /**
+         * Runs a key's action on the input's text from when it was pressed, then puts back what the user typed since, while a late
+         * "beforeKeyDown" hook was waited for (#1854). Nothing is done when that text is gone: added meanwhile, or changed by the user
+         * @param {String} text [the input's text when the key was pressed]
+         */
+        asOnKey( text, act ){
+            const now = this.input.raw.call(this)
+
+            if( this.input.autocomplete.completed.call(this, now) )
+                text = now // an earlier Tab has completed it
+
+            if( !now.startsWith(text) ) return
+
+            const typedSince = now.slice(text.length)
+
+            typedSince && this.input.set.call(this, text)
+            act()
+
+            // it takes the place of a refused text, which is selected (#1843). In select mode the selected value hides the input
+            if( typedSince && !(this.settings.mode == 'select' && this.value.length) ){
+                this.input.set.call(this, (window.getSelection().isCollapsed ? this.input.raw.call(this) : '') + typedSince)
+                !this.state.editing && this.setRangeAtStartEnd(false, this.DOM.input)
+            }
+        },
+
+        /**
          * Marks the tagify's input as "invalid" if the value did not pass "validateTag()"
          */
         validate(){
