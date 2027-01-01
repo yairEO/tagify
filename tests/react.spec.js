@@ -384,6 +384,19 @@ for (const component of ['Tags', 'MixedTags'])
         else await expect(t.input).toHaveText('a')
     })
 
+// React writes the props of its last render to the field again when Tagify fires "change" on it
+test('#1838 in <Tags>, a changed `name` stays that way when the user adds a tag', async ({ page }) => {
+    const render = ({ show, Tags, refs }, name) => show(h(Tags, { tagifyRef: refs[0], name, value: 'a' }))
+    const t = await mountReact(page, render, 'one')
+
+    await rerender(t, render, 'two')
+    await t.type('b')
+    await t.press('Enter')
+    await t.expectTags('a', 'b')
+    await t.settled(() => {})
+    expect(await page.evaluate(() => [...new FormData(document.forms[0]).keys()])).toEqual(['two'])
+})
+
 test('#1564 a changed `className` prop changes the classes, also from none and to none', async ({ page }) => {
     const render = ({ show, Tags, refs }, className) => show(h(Tags, { tagifyRef: refs[0], className: className ?? undefined }))
     const t = await mountReact(page, render)
