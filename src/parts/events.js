@@ -55,7 +55,7 @@ function saveMixKey(target){
 
 // in select mode the input is hidden until the value is removed (#1322), so it gets the focus once the "beforeRemoveTag" hook has
 // answered. Not when the user is by then in another field (#1763)
-function focusInputOnceRemoved(removing){
+export function focusInputOnceRemoved(removing){
     removing?.finally(() => getFocusedField.call(this) || focusAfterRemoval.call(this))
 }
 
