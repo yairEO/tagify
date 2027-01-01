@@ -1,4 +1,5 @@
 import { isObject, escapeHTML, extend, unaccent, logger, isNodeTag, isFieldInTag, getFocusedInside, isInFieldElsewhere, usesArrowKeys, getCaretRange, getSetTagData, hasClasses, toggleClasses } from './helpers'
+import { focusInputOnceRemoved } from './events'
 
 
 // In mix mode, a "typed tag" is the text of a tag that the user is typing, such as `@ban`: `tag` is its `state.tag`, and `start` a Range right after
@@ -283,8 +284,11 @@ export default {
                                     // the tag before the input, which can stand between tags, as in the input's own handler
                                     const tagBefore = this.getTagElmBeforeInput()
 
-                                    if( _s.backspace === true )
-                                        tagBefore && this.removeTags(tagBefore)
+                                    if( _s.backspace === true ){
+                                        const removing = tagBefore && this.removeTags(tagBefore)
+                                        // the focus may be in the text of the value, as after Tab, and would go with it
+                                        isSelectMode && focusInputOnceRemoved.call(this, removing)
+                                    }
                                     else if( _s.backspace == 'edit' )
                                         tagBefore && !tagBefore.hasAttribute('readonly') && setTimeout(this.editTag.bind(this), 0, tagBefore)
                                 }

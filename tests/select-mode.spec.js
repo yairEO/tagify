@@ -1033,9 +1033,7 @@ test.describe('clearing and changing the value with Backspace', () => {
         await t.expectTags()
     })
 
-    test('Backspace with the list open, after reaching the value with Tab, clears the selection', async ({ mount, page, browserName }) => {
-        test.skip(browserName == 'webkit', 'the tag is removed during the keydown, the focus drops to <body>, and Backspace then navigates back')
-
+    test('Backspace with the list open, after reaching the value with Tab, clears the selection, and the text typed next goes to the field', async ({ mount, page }) => {
         const t = await mount('<button>before</button><input value="apple">', select, { whitelist: ['apple', 'banana'] })
 
         await page.getByRole('button', { name: 'before' }).focus()
@@ -1047,6 +1045,10 @@ test.describe('clearing and changing the value with Backspace', () => {
         await t.expectTags()
         expect(await t.events('remove')).toHaveLength(1)
         expect(await t.changes()).toEqual([''])
+
+        await page.keyboard.type('ban')
+        await expect(t.input).toHaveText('ban')
+        await expect(t.suggestions).toHaveText(['banana'])
     })
 
     test('deleting the whole text of the value and leaving the field clears the selection', async ({ mount, page }) => {
@@ -1369,16 +1371,16 @@ test('a long value stays inside the field, on one line, and is cut with an ellip
 test.describe('the frame of the field', () => {
     // The frame (the <tags> element) takes the focus after a click on its edge. Backspace then must never reach the
     // original field, which is the next element: it used to get the focus, and the key then cut its JSON.
-    // each row: the mode, the field, how Tagify is created, its settings, the tags of the field after Backspace, and
-    // what has the focus then. In select mode the frame's focus opens the suggestions, and Backspace in an open list
-    // with nothing typed removes the last tag, as the `backspace` setting says: so the value is removed there, cleanly.
+    // each row: the mode, the field, how Tagify is created, its settings, and the tags of the field after Backspace.
+    // In select mode the frame's focus opens the suggestions, and Backspace in an open list with nothing typed removes
+    // the last tag, as the `backspace` setting says: so the value is removed there, cleanly, and the input gets the focus.
     // In normal mode the frame hands the focus on to the input at once (decision 34), where Backspace removes the last tag
     const fields = [
-        ['select mode, where it removes the value', '<input value="apple">', select, { whitelist: ['apple', 'banana'] }, [], ['remove'], 'scope'],
-        ['normal mode, where the input gets the focus and the key removes the last tag', '<input value="apple,banana">', el => new Tagify(el), undefined, ['apple'], ['remove'], 'input'],
+        ['select mode, where it removes the value', '<input value="apple">', select, { whitelist: ['apple', 'banana'] }, [], ['remove']],
+        ['normal mode, where the input gets the focus and the key removes the last tag', '<input value="apple,banana">', el => new Tagify(el), undefined, ['apple'], ['remove']],
     ]
 
-    for (const [mode, html, init, settings, values, removes, focused] of fields)
+    for (const [mode, html, init, settings, values, removes] of fields)
         test(`Backspace while the frame of the field has the focus never reaches the original field, in ${mode}`, async ({ mount, page }) => {
             const t = await mount(html, init, settings)
 
@@ -1391,7 +1393,7 @@ test.describe('the frame of the field', () => {
             await t.expectTags(...values)
             expect((await t.events('remove')).map(event => event.type)).toEqual(removes)
             await expect(t.original).not.toBeFocused()
-            await expect(t[focused]).toBeFocused()
+            await expect(t.input).toBeFocused()
         })
 })
 
@@ -1722,8 +1724,7 @@ test.describe('the findings of the fuzz run', () => {
         await expect.poll(() => t.run(tagify => tagify.state.dropdown.visible)).toBe(false)
     }
 
-    test('fuzz: Backspace in a field reached with Tab clears a value that was typed in it', async ({ mount, page, browserName }) => {
-        test.skip(browserName == 'webkit', 'the focus drops to <body>, and Backspace then navigates back')
+    test('fuzz: Backspace in a field reached with Tab clears a value that was typed in it', async ({ mount, page }) => {
         const t = await mount('<button>before</button><input>', select, { whitelist: fruits })
 
         // "type": `apple` and Enter
@@ -2088,6 +2089,11 @@ test.describe('#1763 the focus once a slow `beforeRemoveTag` hook answers', () =
             await listListens(t)
             await page.keyboard.press('Backspace')
         }, { enforceWhitelist: true }],
+        ['Backspace after Tab into the field', async (t, page) => {
+            await page.locator('body').press('Tab')
+            await listListens(t)
+            await page.keyboard.press('Backspace')
+        }],
         ['Backspace on the focused ×', async (t, page) => {
             await t.tags.locator(sel.tagX).focus()
             await page.keyboard.press('Backspace')
