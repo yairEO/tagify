@@ -1051,6 +1051,35 @@ test.describe('clearing and changing the value with Backspace', () => {
         await expect(t.suggestions).toHaveText(['banana'])
     })
 
+    // each row: what Backspace does, the keys typed at the end of the text `apple` before it, and the value that shows this text
+    for (const [title, typed, value] of [
+        ['changes nothing', '', { value: 'apple' }],
+        ['changes nothing, with `tagTextProp`', '', { value: '1', name: 'apple' }],
+        ['deletes only the letter that was typed since', 'x', { value: 'apple' }],
+    ])
+        test(`#1865 when a \`beforeRemoveTag\` hook refuses the removal, Backspace after Tab into the field ${title}`, async ({ mount, page }) => {
+            const t = await mount('<button>before</button><input><button>after</button>', (el, value) => new Tagify(Object.assign(el, { value: JSON.stringify([value]) }), {
+                mode: 'select',
+                tagTextProp: 'name',
+                whitelist: [value],
+                hooks: { beforeRemoveTag: () => { window.asked = true; return Promise.reject() } },
+            }), value)
+
+            await page.getByRole('button', { name: 'before' }).focus()
+            await page.keyboard.press('Tab')
+            await t.listReady()
+            await caretAtEndOfValue(t)
+            await page.keyboard.type(typed)
+            await expect(valueText(t)).toHaveText('apple' + typed)
+            await page.keyboard.press('Backspace')
+            await expect.poll(() => page.evaluate(() => window.asked)).toBe(true)
+
+            await expect(valueText(t)).toHaveText('apple')
+            await page.getByRole('button', { name: 'after' }).click()
+            await expect(t.original).toHaveValue(JSON.stringify([value]))
+            expect(await t.events('remove', 'change')).toEqual([])
+        })
+
     test('deleting the whole text of the value and leaving the field clears the selection', async ({ mount, page }) => {
         const t = await mount('<input value="apple">', select, { whitelist: ['apple', 'banana'] })
 
@@ -1082,6 +1111,7 @@ test.describe('clearing and changing the value with Backspace', () => {
 
         await valueText(t).click()
         await caretAtEndOfValue(t)
+        await listListens(t) // its Backspace handler leaves an edited value to the browser
         for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
 
         await expect(valueText(t)).toHaveText('ban')
