@@ -7,6 +7,7 @@ In mix mode `setRangeAtStartEnd()`, a method of the README, puts the caret in th
 ## What Changes
 
 - `false` puts the caret after the last text or tag, and `true` before the first.
+- A list with `position: 'text'` that is shown then opens at that caret.
 - Nothing changes in the other modes while their input holds one text, as it does after typing.
 
 It works when the "in mix mode, setRangeAtStartEnd() ..." tests in `tests/api.spec.js` pass in the three engines. No mark is removed: none recorded this.
@@ -27,6 +28,6 @@ None.
 
 ## Impact
 
-- **Source**: `setRangeAtStartEnd()` in `src/tagify.js`. `dist/` is rebuilt at the next release as usual.
+- **Source**: `setRangeAtStartEnd()` in `src/tagify.js`, and `getCaretGlobalPosition()` in `src/parts/helpers.js`. `dist/` is rebuilt at the next release as usual.
 - **README**: no change: its row already says this.
 - **Issues**: none found.
