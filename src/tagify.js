@@ -2290,7 +2290,7 @@ Tagify.prototype = {
             data = {...tagData, ...extraData},
             escaped = {
                 [this.settings.tagTextProp]: escapeHTML((data[this.settings.tagTextProp] || data.value) + ""),
-                title: escapeHTML((data.title || data.value) + ""),
+                title: escapeHTML((data.title || data[this.settings.tagTextProp] || data.value) + ""),
                 value: escapeHTML(data.value + ""),
                 class: data.class && escapeHTML(data.class + "")
             },

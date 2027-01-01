@@ -278,6 +278,26 @@ test('#381 with `editTags: false` neither a double-click nor a click edits a tag
     expect(await t.events('edit:start')).toEqual([])
 })
 
+test('with `tagTextProp`, the tooltip of a tag is its text, also while it is edited, unless its data has a `title`', async ({ mount, page }) => {
+    const t = await mount('<input>', el => {
+        el.value = JSON.stringify([{ value: '1', name: 'Ann' }, { value: '2', name: 'Bob', title: 'The boss' }])
+        return new Tagify(el, { tagTextProp: 'name' })
+    })
+
+    await expect(t.tags.first()).toHaveAttribute('title', 'Ann')
+    await expect(t.tags.last()).toHaveAttribute('title', 'The boss')
+
+    await t.tags.first().dblclick()
+    await expect(editing(t)).toHaveCount(1)
+    await page.keyboard.press('End')
+    await page.keyboard.type('a')
+    await expect(t.tags.first()).toHaveAttribute('title', 'Anna')
+
+    await page.keyboard.press('Enter')
+    await expect(editing(t)).toHaveCount(0)
+    await expect(t.tags.first()).toHaveAttribute('title', 'Anna')
+})
+
 // Ctrl+B makes no bold text in Playwright's Firefox, so there this passes without the fix too
 for (const mode of [undefined, 'select'])
     test(`#1717 text typed after Ctrl+B in an edit is saved, in ${mode ?? 'normal'} mode`, async ({ mount, page }) => {
