@@ -612,6 +612,233 @@ test.describe('Tab and Enter with suggestions', () => {
         expect(await t.settled(tagify => tagify.DOM.input.textContent)).toBe('abc')
     })
 
+    // Mounts with a `beforeKeyDown` hook that answers Enter and Tab only when `answerKeys()` is called, in the order they were pressed
+    const mountLate = (mount, settings) => mount('<input><button>next</button>', (el, settings) => {
+        window.answers = []
+        return new Tagify(el, { ...settings, hooks: { beforeKeyDown: e => ['Enter', 'Tab'].includes(e.key) ? new Promise(resolve => window.answers.push(resolve)) : Promise.resolve() } })
+    }, settings)
+
+    const answerKeys = async t => {
+        // typing may have closed the list, which counts as open for a moment longer
+        await expect.poll(() => t.run(({ state }) => !!state.dropdown.visible && state.dropdown.query == null)).toBe(false)
+        await t.run(async () => {
+            for (const answer of window.answers) {
+                answer()
+                await new Promise(resolve => setTimeout(resolve, 10))
+            }
+        })
+    }
+
+    const inputText = t => t.settled(tagify => tagify.DOM.input.textContent)
+
+    const LIST = { whitelist: ['foo1'], dropdown: { enabled: 1 } },
+        NO_HIGHLIGHT = { whitelist: ['foo1'], dropdown: { enabled: 1, highlightFirst: false } }
+
+    // each row: the case, the settings, the key, what is typed before the hook answers, the tags, and the text that stays in the input
+    for (const [what, settings, key, typed, tags, left] of [
+        ['', {}, 'Enter', ['b', 'a', 'r'], ['foo'], 'bar'],
+        ['', {}, 'Tab', ['b', 'a', 'r'], ['foo'], 'bar'],
+        [' that has the same word', {}, 'Enter', ['Space', 'f', 'o', 'o'], ['foo'], ' foo'],
+        [' in the open list, with nothing highlighted,', NO_HIGHLIGHT, 'Enter', ['b', 'a', 'r'], ['foo'], 'bar'],
+        [' in the open list, with nothing highlighted,', NO_HIGHLIGHT, 'Tab', ['b', 'a', 'r'], ['foo'], 'bar'],
+        [' on a highlighted suggestion', LIST, 'Enter', ['b', 'a', 'r'], ['foo1'], 'bar'],
+        [' that completes a highlighted suggestion', LIST, 'Tab', ['b', 'a', 'r'], [], 'foo1bar'],
+        [' on a highlighted suggestion, with `clearOnSelect: false`,', { ...LIST, dropdown: { enabled: 1, clearOnSelect: false } }, 'Enter', ['b', 'a', 'r'], ['foo1'], 'foobar'],
+        [' of a refused text, with `createInvalidTags: false`,', { createInvalidTags: false, blacklist: ['foo'] }, 'Enter', ['b', 'a', 'r'], [], 'bar'],
+    ])
+        test(`#1854 text typed after ${key}${what} stays in the input when the \`beforeKeyDown\` hook answers late`, async ({ mount, page }) => {
+            const t = await mountLate(mount, settings)
+
+            await t.type('foo')
+            if (settings.whitelist) await t.listReady()
+            await t.press(key)
+            for (const typedKey of typed) await page.keyboard.press(typedKey)
+            await answerKeys(t)
+
+            await t.expectTags(...tags)
+            expect(await inputText(t)).toBe(left)
+
+            await page.keyboard.type('!')       // the caret is after it
+            expect(await inputText(t)).toBe(left + '!')
+        })
+
+    // each row: the case, the settings, the keys after "foo", the tags, and the text that stays in the input
+    for (const [what, settings, keys, tags, left] of [
+        ['a second Enter leaves what was typed since the first', {}, ['Enter', 'b', 'a', 'r', 'Enter'], ['foo'], 'bar'],
+        ['Enter adds nothing more once a delimiter has added the text', {}, ['Enter', ',', 'b', 'a', 'r'], ['foo'], 'bar'],
+        ['a second Enter at once adds nothing', {}, ['Enter', 'Enter', 'b', 'a', 'r'], ['foo'], 'bar'],
+        ['a second Enter at once keeps the value of select mode', { mode: 'select' }, ['Enter', 'Enter'], ['foo'], ''],
+        ['the space before Enter does not stay in the input', {}, ['Space', 'Enter', 'b', 'a', 'r'], ['foo'], 'bar'],
+        ['Enter after Tab adds the suggestion that Tab completed', LIST, ['Tab', 'Enter'], ['foo1'], ''],
+        ['Enter adds nothing when the user has changed the text since', {}, ['Enter', 'Backspace'], [], 'fo'],
+        ['Enter in select mode leaves nothing in the hidden input', { mode: 'select' }, ['Enter', 'b', 'a', 'r'], ['foo'], ''],
+    ])
+        test(`#1854 with a \`beforeKeyDown\` hook that answers late, ${what}`, async ({ mount, page }) => {
+            const t = await mountLate(mount, settings)
+
+            await t.type('foo')
+            if (settings.whitelist) await t.listReady()
+            for (const key of keys) await page.keyboard.press(key)
+            await answerKeys(t)
+
+            await t.expectTags(...tags)
+            expect(await inputText(t)).toBe(left)
+        })
+
+    test('#1854 with a `beforeKeyDown` hook that answers late, Enter on the "no match" item adds only the text from before the key', async ({ mount, page }) => {
+        const t = await mount('<input>', el => {
+            return new Tagify(el, {
+                whitelist: ['zed'], dropdown: { enabled: 1 },
+                templates: { dropdownItemNoMatch: data => `<div class="tagify__dropdown__item" value="noMatch" role="option">Add ${data.value}</div>` },
+                hooks: { beforeKeyDown: e => e.key == 'Enter' ? new Promise(resolve => { window.answers = [resolve] }) : Promise.resolve() },
+            })
+        })
+
+        await t.type('foo')
+        await t.listReady()
+        await t.press('Enter')
+        await page.keyboard.type('bar')
+        await answerKeys(t)
+
+        await t.expectTags('foo')
+        expect(await inputText(t)).toBe('bar')
+    })
+
+    test('#1854 Enter adds the text when the `beforeKeyDown` hook closes the open list and answers late', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, {
+            whitelist: ['foo1'], dropdown: { enabled: 1 },
+            hooks: { beforeKeyDown: (e, { tagify }) => e.key == 'Enter' ? new Promise(resolve => { tagify.dropdown.hide(); window.answers = [resolve] }) : Promise.resolve() },
+        }))
+
+        await t.type('foo')
+        await t.listReady()
+        await t.press('Enter')
+        await answerKeys(t)
+
+        await t.expectTags('foo')
+    })
+
+    test('#1854 Enter in the open list, with nothing highlighted, finds the whitelist item of a text with a no-break space', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { whitelist: [{ value: 'foo bar', id: 7 }], dropdown: { enabled: 1, highlightFirst: false } }))
+
+        await t.type('foo\u00a0bar')
+        await t.listReady()
+        await t.press('Enter')
+
+        await t.expectTags('foo bar')
+        expect(await t.run(tagify => tagify.value[0].id)).toBe(7)
+    })
+
+    test('#1854 when the text typed before the `suggestionClick` hook answers has taken the suggestion off the list, the text and the caret stay', async ({ mount, page }) => {
+        const t = await mount('<input>', el => new Tagify(el, {
+            whitelist: ['foo1', 'foo2'], dropdown: { enabled: 1 },
+            hooks: { suggestionClick: () => new Promise(resolve => { window.agree = resolve }) },
+        }))
+
+        await t.type('foo')
+        await t.listReady()
+        await t.press('Enter')
+        for (const key of ['2', 'ArrowLeft']) await page.keyboard.press(key)
+        await t.run(() => window.agree())
+        await t.settled(() => {})
+        await page.keyboard.type('Q')
+
+        await t.expectTags()
+        expect(await inputText(t)).toBe('fooQ2')
+    })
+
+    test('#1854 text typed in the input after Enter on a suggestion for an edited tag stays when the `beforeKeyDown` hook answers late', async ({ mount, page }) => {
+        const t = await mountLate(mount, LIST)
+        await t.run(tagify => tagify.addTags('zed'))
+
+        await t.tag('zed').dblclick()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('foo')
+        await t.listReady()
+        await page.keyboard.press('Enter')
+        await t.input.click()
+        await page.keyboard.type('bar')
+        await answerKeys(t)
+
+        expect(await inputText(t)).toBe('bar')
+    })
+
+    test('#1854 text typed after Enter takes the place of a refused text that CSS shows in capitals, when the `beforeKeyDown` hook answers late', async ({ mount, page }) => {
+        const t = await mountLate(mount, { createInvalidTags: false, blacklist: ['foo'] })
+
+        await page.addStyleTag({ content: '.tagify__input{ text-transform: uppercase }' })
+        await t.type('foo')
+        await t.press('Enter')
+        await page.keyboard.type('bar')
+        await answerKeys(t)
+
+        expect(await inputText(t)).toBe('bar')
+    })
+
+    test('#1854 Enter adds the text as a listener of "keydown" has changed it', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el).on('keydown', ({ detail }) => {
+            const input = detail.tagify.DOM.input
+            if (detail.event.key == 'Enter') input.textContent = input.textContent.toUpperCase()
+        }))
+
+        await t.type('foo')
+        await t.press('Enter')
+
+        await t.expectTags('FOO')
+        expect(await inputText(t)).toBe('')
+    })
+
+    test('#1854 in select mode, Enter on a suggestion selects it when the blur has selected the typed text before the `beforeKeyDown` hook answers', async ({ mount, page }) => {
+        const t = await mountLate(mount, { ...LIST, mode: 'select' })
+
+        await t.type('foo')
+        await t.listReady()
+        await t.press('Enter')
+        await page.getByRole('button', { name: 'next' }).focus()
+        await t.expectTags('foo')
+        await answerKeys(t)
+
+        await t.expectTags('foo1')
+    })
+
+    test('#1854 in select mode, a value that a listener of "keydown" selects on Enter stays', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, { mode: 'select' }).on('keydown', ({ detail }) => {
+            if (detail.event.key == 'Enter') detail.tagify.addTags('custom', true)
+        }))
+
+        await t.type('foo')
+        await t.press('Enter')
+        await t.settled(() => {})
+
+        await t.expectTags('custom')
+    })
+
+    test('#1854 Enter adds no second tag when the blur has added the text before the `beforeKeyDown` hook answers', async ({ mount, page }) => {
+        const t = await mountLate(mount, { duplicates: true })
+
+        await t.type('foo')
+        await t.press('Enter')
+        await page.getByRole('button', { name: 'next' }).focus()
+        await t.expectTags('foo')
+        await answerKeys(t)
+
+        expect(await t.settled(tagify => tagify.value.length)).toBe(1)
+    })
+
+    test('#1854 the caret stays in a tag that an "add" listener opens for an edit, and the text typed since Enter in the input', async ({ mount, page }) => {
+        const t = await mountLate(mount, {})
+        await t.run(tagify => { tagify.on('add', e => tagify.editTag(e.detail.tag)) })
+
+        await t.type('foo')
+        await t.press('Enter')
+        await page.keyboard.type('bar')
+        await answerKeys(t)
+        expect(await inputText(t)).toBe('bar')
+        await page.keyboard.type('!')
+
+        expect(await t.settled(tagify => tagify.getTagElms()[0].textContent.trim())).toBe('foo!')
+    })
+
     test('#1814 Tab adds no second tag while a chosen suggestion, no longer highlighted, waits for the `suggestionClick` hook', async ({ mount, page }) => {
         const t = await mount('<input><button>next</button>', el => new Tagify(el, {
             whitelist: ['banana'],

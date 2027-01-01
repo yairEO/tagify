@@ -677,7 +677,10 @@ export default {
 
             this.trigger("keydown", {event:e})
 
-            _s.hooks.beforeKeyDown(e, {tagify:this})
+            const answer = _s.hooks.beforeKeyDown(e, {tagify:this}),
+                textOnKey = this.input.raw.call(this) // after the hook and the listeners of "keydown", which may change it
+
+            answer
                 .then(result => {
                     /**
                      * ONLY FOR MIX-MODE:
@@ -898,12 +901,10 @@ export default {
 
                         case 'Enter' : {
                             // manual suggestion boxes are assumed to always be visible
-                            if( this.state.dropdown.visible && !isManualDropdown && !listIgnoresTab ) return
-
-                            var thingToAdd = this.input.autocomplete.completed.call(this, s) || s;
+                            if( (e.isListKey || this.state.dropdown.visible) && !isManualDropdown && !listIgnoresTab ) return
 
                             // if nothing to add and tab key was pressed, return true (must be before preventDefault)
-                            if(!thingToAdd && e.key === "Tab") return true
+                            if(!s && e.key === "Tab") return true
 
                             e.preventDefault(); // solves Chrome bug - http://stackoverflow.com/a/20398191/104380
                             // because the main "keydown" event is bound before the dropdown events, this will fire first and will not *yet*
@@ -916,10 +917,16 @@ export default {
                                 if( (!this.state.dropdown.visible || isManualDropdown || listIgnoresTab) && !this.state.actions.selectOption && _s.addTagOn.includes(e.key.toLowerCase()) ) {
                                     // before "addTags", which puts a refused value back: a listener of "dropdown:hide" or "add" may move the focus,
                                     // and the blur would add the text that is still in the input once more (#1853)
-                                    thingToAdd && this.input.set.call(this)
-                                    this.dropdown.hide()
-                                    this.addTags([thingToAdd], true, false, 'select')
-                                    this.state.autoCompleteData = null
+                                    this.input.asOnKey.call(this, textOnKey, () => {
+                                        const typed = this.trim(this.input.raw.call(this))
+
+                                        if( s && !typed ) return // a listener has added it. An empty value would clear the field in select mode
+
+                                        typed && this.input.set.call(this)
+                                        this.dropdown.hide()
+                                        this.addTags([this.input.autocomplete.completed.call(this, typed) || typed], true, false, 'select')
+                                        this.state.autoCompleteData = null
+                                    })
                                 }
                             })
                         }
