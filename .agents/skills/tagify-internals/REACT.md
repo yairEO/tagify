@@ -1,6 +1,6 @@
 # The React wrapper
 
-`src/react.tagify.js` creates one Tagify in a **mount effect** and passes later prop changes on in one **update effect** per prop. Nothing in `src/` imports it, and only `tests/react.spec.js` loads it.
+`src/react.tagify.js` creates one Tagify in a **mount effect** and passes later prop changes on in one **update effect** per prop, except `name`, which React gets on every render (#1838). Nothing in `src/` imports it, and only `tests/react.spec.js` loads it.
 
 - **Effects run again.** React can clean up and re-run every effect of a component that stays mounted, with its refs kept: StrictMode in development, `<Activity>` (React 19.2) in production. The mount effect then creates a second Tagify on the same field. Its cleanup resets `mountedRef`, so the update effects apply nothing to the new one: what must survive goes through the mount effect. #1564 lost a tag the user had added here.
 - **Props change without effects.** While `<Activity>` hides the component it renders, but its effects wait. So the mount effect reads the props of the moment, not `inputAttrs`, which holds those of the first render, and the `value` effect compares with `lastValueRef`.
