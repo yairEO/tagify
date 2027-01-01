@@ -423,7 +423,7 @@ test.describe('Tab and Enter with suggestions', () => {
         await t.expectTags()
     })
 
-    test('Tab with no highlighted suggestion adds the typed text and moves to the next field', async ({ mount, page }) => {
+    test('#1814 Tab with no highlighted suggestion adds the typed text and keeps the focus', async ({ mount }) => {
         const t = await mount('<input><button>next</button>', el => new Tagify(el, { whitelist: ['apple', 'banana'], dropdown: { highlightFirst: false } }))
 
         await t.type('ap')
@@ -432,7 +432,8 @@ test.describe('Tab and Enter with suggestions', () => {
         await t.press('Tab')
 
         await t.expectTags('ap')
-        await expect(page.getByRole('button', { name: 'next' })).toBeFocused()
+        await expect(t.input).toBeFocused()
+        expect(await t.events('blur')).toEqual([])
     })
 
     test('#733 Tab on a suggestion with "<" and ">" completes its exact text, and Enter adds it', async ({ mount, page }) => {
@@ -528,6 +529,123 @@ test.describe('Tab and Enter with suggestions', () => {
         await t.press('Tab')
         await t.expectTags('foo', 'bar')
     })
+
+    // each row: what is special, the settings, and what the user does after typing `J`, which opens the list
+    const nothingHighlighted = [
+        ['', {}],
+        [' and a slow `beforeKeyDown` hook', { slowHook: true }],
+        [' and `dropdown.enabled: 0`', { dropdown: { enabled: 0, highlightFirst: false } }],
+        [', once typing on redrew the list without its highlight', {}, async t => {
+            await t.press('ArrowDown')
+            await expect(t.suggestion('Java')).toHaveClass(active)
+            await t.type('a')
+            await expect(t.dropdown.locator(sel.dropdownItemActive)).toHaveCount(0)
+        }, 'Ja'],
+        [', right after Escape closed the list', {}, t => t.press('Escape')],
+    ]
+
+    for (const [how, settings, act, tag = 'J'] of nothingHighlighted)
+        test(`#1814 with \`addTagOn: ["tab"]\` and no suggestion highlighted${how}, Tab adds the typed text, closes the list and keeps the focus`, async ({ mount }) => {
+            const t = await mount('<input><button>next</button>', (el, { slowHook, ...settings }) => new Tagify(el, {
+                addTagOn: ['tab'],
+                whitelist: ['Java', 'JavaScript'],
+                dropdown: { enabled: 1, highlightFirst: false },
+                ...slowHook && { hooks: { beforeKeyDown: () => new Promise(resolve => setTimeout(resolve, 20)) } },
+                ...settings,
+            }), settings)
+
+            await t.type('J')
+            await t.listReady()
+            await act?.(t)
+            await t.press('Tab')
+
+            await t.expectTags(tag)
+            await expect(t.input).toHaveText('')
+            await expect(t.input).toBeFocused()
+            await expect(t.dropdown).toHaveCount(0)
+            expect(await t.events('add', 'invalid', 'blur')).toEqual([{ type: 'add', data: { value: tag } }])
+        })
+
+    test('#1814 on the highlighted "no match" item, Tab adds the typed text and keeps the focus', async ({ mount }) => {
+        const t = await mount('<input><button>next</button>', el => new Tagify(el, {
+            addTagOn: ['tab'],
+            whitelist: ['Java'],
+            dropdown: { enabled: 1 },
+            templates: { dropdownItemNoMatch: ({ value }) => `<div class="tagify__dropdown__item" value="${value}">Add ${value}</div>` },
+        }))
+
+        await t.type('x')
+        await t.listReady()
+        await expect(t.suggestions).toHaveClass(active)
+        await t.press('Tab')
+
+        await t.expectTags('x')
+        await expect(t.input).toBeFocused()
+    })
+
+    // each row: the key, the settings of the list, and the event whose listener moves the focus
+    for (const [key, dropdown, event] of [['Tab', { enabled: 1 }, 'dropdown:hide'], ['Tab', { enabled: 1 }, 'add'], ['Tab', { enabled: false }, 'add'], ['Enter', { enabled: false }, 'add']])
+        test(`#1853 #1814 ${key} ${dropdown.enabled ? 'in the open list' : 'without a list'} adds the typed text once when a listener of \`${event}\` moves the focus`, async ({ mount, page }) => {
+            const t = await mount('<input><button>next</button>', (el, [dropdown, event]) => new Tagify(el, {
+                whitelist: ['Java', 'JavaScript'], duplicates: true, dropdown: { ...dropdown, highlightFirst: false },
+            }).on(event, () => document.querySelector('button').focus()), [dropdown, event])
+
+            await t.type('J')
+            if (dropdown.enabled) await t.listReady()
+            await t.press(key)
+
+            await expect(page.getByRole('button', { name: 'next' })).toBeFocused()
+            await t.expectTags('J')
+        })
+
+    test('#1853 text typed right after Enter in an empty field stays when the `beforeKeyDown` hook answers late', async ({ mount }) => {
+        const t = await mount('<input>', el => new Tagify(el, {
+            hooks: { beforeKeyDown: e => e.key == 'Enter' ? new Promise(resolve => { window.answer = resolve }) : Promise.resolve() },
+        }))
+
+        await t.input.click()
+        await t.press('Enter')
+        await t.type('abc')
+        await t.run(() => window.answer())
+
+        await t.expectTags()
+        expect(await t.settled(tagify => tagify.DOM.input.textContent)).toBe('abc')
+    })
+
+    test('#1814 Tab adds no second tag while a chosen suggestion, no longer highlighted, waits for the `suggestionClick` hook', async ({ mount, page }) => {
+        const t = await mount('<input><button>next</button>', el => new Tagify(el, {
+            whitelist: ['banana'],
+            dropdown: { enabled: 1 },
+            hooks: { suggestionClick: () => new Promise(resolve => { window.agree = resolve }) },
+        }))
+
+        await t.type('ban')
+        await t.listReady()
+        await t.press('Enter')
+        await t.run(tagify => tagify.dropdown.highlightOption())        // as when the pointer leaves the list
+        await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
+        await t.press('Tab')
+        await expect(page.getByRole('button', { name: 'next' })).toBeFocused()
+        await t.run(() => window.agree())
+
+        await t.expectTags('banana')
+    })
+
+    // each row: the key, and the settings with which it leaves the field and adds nothing
+    for (const [key, settings] of [['Shift+Tab', { addTagOn: ['tab'] }], ['Tab', { addTagOn: ['enter'] }], ['Tab', { addTagOn: ['tab'], mode: 'select' }]])
+        test(`#1814 with \`${JSON.stringify(settings)}\` and no suggestion highlighted, ${key} in the open list leaves the field and adds nothing`, async ({ mount, page }) => {
+            const t = await mount('<button>previous</button><input><button>next</button>', (el, settings) => new Tagify(el, {
+                ...settings, whitelist: ['Java', 'JavaScript'], dropdown: { enabled: 1, highlightFirst: false },
+            }), settings)
+
+            await t.type('J')
+            await t.listReady()
+            await t.press(key)
+
+            await expect(page.getByRole('button', { name: key == 'Tab' ? 'next' : 'previous' })).toBeFocused()
+            await t.expectTags()
+            await expect(t.input).toHaveText('J')
+        })
 
     test('#1155 Enter on suggestions that arrived right after the first Enter adds the highlighted one, once', async ({ mount }) => {
         const t = await mount('<input>', el => {

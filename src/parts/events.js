@@ -656,7 +656,12 @@ export default {
                     e.preventDefault() // solves Chrome bug - http://stackoverflow.com/a/20398191/104380
             }
             else {
-                var listHandlesKey = this.state.dropdown.visible && _s.dropdown.position != 'manual';
+                var {ddItemData, ddItemElm, dropdown: {visible}} = this.state,
+                    // the list does nothing on Tab without a highlighted suggestion (one from before the list was redrawn does not count):
+                    // the key then adds the typed text, as with a closed list (#1814). Shift+Tab leaves the field, and so does Tab while a chosen
+                    // suggestion, no longer highlighted, waits for the "suggestionClick" hook: the blur then leaves the text to that suggestion
+                    listIgnoresTab = visible && e.key == 'Tab' && !e.shiftKey && !this.DOM.input.pendingPick && !(ddItemData && this.DOM.dropdown.contains(ddItemElm)),
+                    listHandlesKey = visible && _s.dropdown.position != 'manual' && !listIgnoresTab;
 
                 // in select mode Tab is not held back: the focus moves on, and the blur selects the typed text (#725)
                 if( !listHandlesKey && (e.key == 'Enter' || (e.key == 'Tab' && _s.mode != 'select' && _s.addTagOn.includes('tab') && s)) )
@@ -888,7 +893,7 @@ export default {
 
                         case 'Enter' : {
                             // manual suggestion boxes are assumed to always be visible
-                            if( this.state.dropdown.visible && !isManualDropdown ) return
+                            if( this.state.dropdown.visible && !isManualDropdown && !listIgnoresTab ) return
 
                             var thingToAdd = this.input.autocomplete.completed.call(this, s) || s;
 
@@ -903,7 +908,11 @@ export default {
 
 
                             setTimeout(()=>{
-                                if( (!this.state.dropdown.visible || isManualDropdown) && !this.state.actions.selectOption && _s.addTagOn.includes(e.key.toLowerCase()) ) {
+                                if( (!this.state.dropdown.visible || isManualDropdown || listIgnoresTab) && !this.state.actions.selectOption && _s.addTagOn.includes(e.key.toLowerCase()) ) {
+                                    // before "addTags", which puts a refused value back: a listener of "dropdown:hide" or "add" may move the focus,
+                                    // and the blur would add the text that is still in the input once more (#1853)
+                                    thingToAdd && this.input.set.call(this)
+                                    this.dropdown.hide()
                                     this.addTags([thingToAdd], true, false, true)
                                     this.state.autoCompleteData = null
                                 }
