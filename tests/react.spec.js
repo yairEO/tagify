@@ -120,6 +120,22 @@ test.describe('templates', () => {
     })
 })
 
+test('README: A button that adds a tag to mixed text, where the caret was', async ({ page }) => {
+    const t = await mountReact(page, ({ show, MixedTags, refs }) => {
+        show([
+            h('button', { key: 1, type: 'button', onClick: () => refs[0].current.addMixTags([{ value: 'first name' }]) }, 'Add "first name"'),
+            h(MixedTags, { key: 2, tagifyRef: refs[0], settings: { duplicates: true }, defaultValue: 'Hello and welcome!' }),
+        ])
+    })
+
+    await t.caret({ text: 'Hello ' })
+    await page.getByRole('button', { name: 'Add' }).click()
+    await expect(t.original).toHaveValue(/^Hello \[\[\{"value":"first name"\}\]\]\sand welcome!$/)
+
+    await page.getByRole('button', { name: 'Add' }).click()
+    await t.expectTags('first name', 'first name')
+})
+
 test('#1564 components that share one `settings` object do not change it, nor each other', async ({ page }) => {
     const t = await mountReact(page, ({ show, Tags, MixedTags, refs }) => {
         const Tag = ({ value }, { settings: { classNames } }) => h('tag', { className: classNames.tag }, h('span', { className: classNames.tagText }, value))
