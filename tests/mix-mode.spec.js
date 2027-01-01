@@ -4591,10 +4591,10 @@ test.describe('a value that is no longer typed', () => {
             await expect(t.original).toHaveValue(/^hi \[\[\{"value":"kenny","prefix":"@"\}\]\]\s*$/)
         })
 
-    // a field, and a button that adds the tag "stan", as an app may have. A real click: when a script takes the focus out of the
-    // field, WebKit forgets the caret
+    // a field, and a button that adds the tag "stan", as an app may have. The button is above the field, where the list does not
+    // cover it. A real click: when a script takes the focus out of the field, WebKit forgets the caret
     const mountWithButton = async (mount, settings) => {
-        const t = await mount('<textarea></textarea><button>add</button>', mix, settings)
+        const t = await mount('<button>add</button><textarea></textarea>', mix, settings)
 
         await t.run(tagify => { document.querySelector('button').onclick = () => tagify.addMixTags([{ value: 'stan' }]) })
         await t.caret('end')
@@ -4639,7 +4639,7 @@ test.describe('a value that is no longer typed', () => {
         ['before the `@` of a value, when `pattern` matches the space too', 'hi @ke', { text: 'hi ' }, 'hi ', '@ke', { pattern: '(^|\\s)@' }],
     ])
         test(`addMixTags() adds the tag at the caret and keeps all the text, with the caret ${what}`, async ({ mount, page }) => {
-            const t = await mount('<textarea></textarea><button>add</button>', (el, pattern) => {
+            const t = await mount('<button>add</button><textarea></textarea>', (el, pattern) => {
                 const tagify = new Tagify(el, { mode: 'mix', pattern: pattern ? new RegExp(pattern) : /@/, dropdown: { enabled: 0 } })
 
                 document.querySelector('button').onclick = () => tagify.addMixTags([{ value: 'stan' }])
