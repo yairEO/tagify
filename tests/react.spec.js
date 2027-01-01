@@ -213,6 +213,39 @@ test.describe('the initial value', () => {
             await expect(t.original).toHaveValue(saved)
         })
 
+    // each row: the component, what changes the field, and how (`null`: by keys)
+    for (const [name, change, fn] of [
+        ['MixedTags', 'typing', null],
+        ['MixedTags', 'adding a tag', tagify => { tagify.addTags('c') }],
+        ['MixedTags', 'removing a tag', tagify => { tagify.removeTags('a') }],
+        ['Tags', 'adding a tag', tagify => { tagify.addTags('c') }],
+    ])
+        test(`#1856 a form reset brings the tags of an array in \`value\` of <${name}> in mix mode back after ${change}, without another render`, async ({ page }) => {
+            const t = await mountReact(page, ({ show, Tags, MixedTags, refs }, name) => {
+                window.changes = 0
+                show(h('form', { onChange: () => { changes++ } }, h({ Tags, MixedTags }[name], { tagifyRef: refs[0], settings: { mode: 'mix' }, value: ['a', 'b'] })))
+            }, name)
+            const saved = '[[{"value":"a"}]][[{"value":"b"}]]'
+
+            await expect(t.original).toHaveValue(saved)
+
+            if (fn) await t.run(fn)
+            else {
+                await t.type('typed')
+                await expect(t.original).toHaveValue(/typed/) // it is written 10 ms after a key, and leaving the field sooner fires no "change"
+                await t.input.blur()
+            }
+
+            // React heard the change, and wrote its props to the field again
+            await expect.poll(() => page.evaluate(() => changes)).toBeGreaterThan(0)
+            await expect(t.original).not.toHaveValue(saved)
+
+            await t.run(tagify => { tagify.DOM.originalInput.form.reset() })
+            await expect(t.tags).toHaveText(['a', 'b'])
+            await expect(t.input).toHaveText(/^[\s\u200B]*a[\s\u200B]*b[\s\u200B]*$/)
+            await expect(t.original).toHaveValue(saved)
+        })
+
     // each row: the setting `id`, and the text of the field
     for (const [id, text] of [[undefined, ''], ['saved', 'old']])
         test(`#1836 an empty array in \`value\` of <MixedTags> gives the text "${text}" with the setting \`id: ${id}\`, as an empty string does`, async ({ page }) => {
