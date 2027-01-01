@@ -135,6 +135,12 @@ export default {
                 const text = this.input.raw.call(this),
                     editedTag = this.state.editing.scope // read now: the user may open another tag for an edit before a late hook answers (#1860)
 
+                // Backspace removes the whole value (below). The browser must not delete a letter too: it would be missing when the "beforeRemoveTag" hook
+                // refuses (#1865). Once the user has changed the text, the browser may: otherwise a typo could not be deleted when the hook refuses
+                if( e.key == 'Backspace' && isSelectMode && _s.backspace === true && !isInTag && !text
+                    && this.trim(focusedElm?.textContent) == this.trim(String(this.value[0]?.[_s.tagTextProp] || this.value[0]?.value)) )
+                    e.preventDefault()
+
                 // for "onKeydown": typing may close the list before a late hook answers, and the key is still the list's (#1854)
                 e.isListKey = !isFieldKey
 
