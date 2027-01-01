@@ -1755,16 +1755,31 @@ test.describe('a refused value with `createInvalidTags: false`', () => {
     // each row: how the refused value arrives in an empty field, and what the input holds after `Z` is typed next
     // (null when the input has not the focus)
     const arrivals = [
-        ['confirmed with Enter', async t => {
+        ['confirmed with Enter, selected', async t => {
             await t.type('zz')
             // while the list still counts as open, Enter acts as a typed delimiter
             await expect.poll(() => t.run(tagify => !!tagify.state.dropdown.visible)).toBe(false)
             await t.press('Enter')
-        }, 'zzZ'],
+        }, 'Z'],
         ['when the focus leaves the field', async t => { await t.type('zz'); await t.page.locator('#outside').click() }, null],
         ['pasted', t => t.paste('zz'), 'zzZ'],
         ['followed by a delimiter, selected', t => t.type('zz,'), 'Z'],
     ]
+
+    test('#1843 a refused suggestion chosen with Enter in an empty field is selected, so typing replaces it', async ({ mount, page }) => {
+        const t = await mount('<input>', refusing, { whitelist: ['banana'], blacklist: ['banana'], dropdown: { enabled: 1, highlightFirst: true } })
+
+        await t.type('ban')
+        await t.listReady()
+        await t.press('Enter')
+        await expect(t.input).toHaveText('banana')
+        // typing waits for the guard of the choice to end
+        await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
+
+        await page.keyboard.type('Z')
+        await expect(t.input).toHaveText('Z')
+        await t.expectTags()
+    })
 
     for (const [way, arrive, typed] of arrivals)
         test(`#1589 a refused value stays in the input of an empty field: ${way}`, async ({ mount, page }) => {

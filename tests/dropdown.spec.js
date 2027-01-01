@@ -886,6 +886,20 @@ test.describe('after a selection', () => {
         await expect(t.input).toHaveText('b_2')
     })
 
+    test('#1843 with `clearOnSelect: false`, a key typed after Enter on a suggestion goes to the end of the typed text, wherever the caret was', async ({ mount, page }) => {
+        const t = await mount('<input>', fruit, { whitelist: ['a_1', 'b_1', 'b_2', 'b_3'], dropdown: { enabled: 1, highlightFirst: true, clearOnSelect: false } })
+
+        await t.type('b_')
+        await t.listReady()
+        await t.press('ArrowLeft')
+        await t.press('Enter')
+        await t.expectTags('b_1')
+
+        await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
+        await page.keyboard.type('2')
+        await expect(t.input).toHaveText('b_2')
+    })
+
     test('by default, the typed text is cleared after a click on a suggestion', async ({ mount }) => {
         const t = await mount('<input>', fruit, { whitelist: ['a_1', 'b_1', 'b_2', 'b_3'], dropdown: { enabled: 1 } })
 

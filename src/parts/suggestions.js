@@ -257,7 +257,7 @@ export default {
                                         this.dropdown.hide()
 
                                     if( !isMixMode )
-                                        this.addTags(this.state.inputText.trim(), true, false, true)
+                                        this.addTags(this.state.inputText.trim(), true, false, 'select')
                                 })
 
                                 break;
@@ -612,7 +612,7 @@ export default {
             if( !isMixMode && typeof item == 'string' && _s.whitelist.includes(item) )
                 tagData = _s.enforceWhitelist || _s.mode == 'select' ? {value: item} : item
 
-            this[isMixMode ? "addMixTags" : "addTags"]([tagData ?? typedText], clearOnSelect, false, true)
+            this[isMixMode ? "addMixTags" : "addTags"]([tagData ?? typedText], clearOnSelect, false, 'select')
         }
 
         // the focus and the list are for that now
@@ -646,8 +646,9 @@ export default {
 
             // text can stay in the input after a choice (a refused value, or "clearOnSelect: false"), and "focus()" puts
             // the caret at its start: put it at the end, so typing goes on after it. Not in mix mode, where the caret
-            // is already placed after the new tag, and not into a select-mode element that is not typed into
-            if( isStillEdited || !isMixMode && (_s.mode != 'select' || focusElm.isContentEditable) )
+            // is already placed after the new tag, and not into a select-mode element that is not typed into. Nor when the input
+            // kept the focus: "addTags" has placed the caret there, or selected the refused text (#1843)
+            if( isStillEdited || !isMixMode && !(clearOnSelect && !editedTag && activeElm == focusElm) && (_s.mode != 'select' || focusElm.isContentEditable) )
                 this.setRangeAtStartEnd(false, focusElm)
 
             this.toggleFocusClass(true)

@@ -728,6 +728,128 @@ test('#1562 with `createInvalidTags: false` a refused value does not join the va
     await expect(t.input).toHaveText('')
 })
 
+// each row: how the refused text is confirmed, the settings besides `createInvalidTags: false`, and the keys
+const confirmations = [
+    ['Enter', {}, t => t.press('Enter')],
+    ['Tab', {}, t => t.press('Tab')],
+    ['Enter in the open list, with nothing highlighted', { whitelist: ['redder'], dropdown: { enabled: 1, highlightFirst: false } }, async t => {
+        await t.listReady()
+        await t.press('Enter')
+    }],
+    ['Tab in the open list, with nothing highlighted', { whitelist: ['redder'], dropdown: { enabled: 1, highlightFirst: false } }, async t => {
+        await t.listReady()
+        await t.press('Tab')
+    }],
+    ['Enter on its highlighted suggestion', { whitelist: ['red'], dropdown: { enabled: 1, highlightFirst: true, includeSelectedTags: true } }, async t => {
+        await t.listReady()
+        await t.press('Enter')
+        // typing waits for the guard of the choice to end
+        await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
+    }],
+]
+
+for (const [key, settings, confirm] of confirmations)
+    test(`#1843 with \`createInvalidTags: false\` a value typed after a refused one replaces it, after ${key}`, async ({ mount, page }) => {
+        const t = await mount('<input value="red">', (el, settings) => new Tagify(el, { ...settings, createInvalidTags: false }), settings)
+
+        await t.type('red')
+        await confirm(t)
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await expect(t.input).toHaveText('red')
+
+        await page.keyboard.type('blue')
+        await expect(t.input).toHaveText('blue')
+        await page.keyboard.press('Enter')
+        await t.expectTags('red', 'blue')
+    })
+
+test('#1843 with `createInvalidTags: false` a value typed after a refused one replaces it in a shadow root too', async ({ mount, page }) => {
+    const t = await mount('<div id="host"></div><input>', el => {
+        const root = document.querySelector('#host').attachShadow({ mode: 'open' })
+        root.innerHTML = '<input value="red">'
+        el.remove()
+        return new Tagify(root.firstChild, { createInvalidTags: false })
+    })
+
+    await t.type('red')
+    await t.press('Enter')
+    await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+
+    await page.keyboard.type('blue')
+    await expect(t.input).toHaveText('blue')
+})
+
+test('#1843 a refused text can be corrected after Enter: an arrow key goes to its end', async ({ mount, page }) => {
+    const t = await mount('<input value="red">', el => new Tagify(el, { createInvalidTags: false }))
+
+    await t.type('red')
+    await t.press('Enter')
+    await expect.poll(() => page.evaluate(() => String(getSelection()))).toBe('red')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.type('dish')
+    await page.keyboard.press('Enter')
+
+    await t.expectTags('red', 'reddish')
+})
+
+test('#1843 text left in the input is typed on when a suggestion is chosen for a tag, and a listener of "edit:updated" focuses the input', async ({ mount, page }) => {
+    const t = await mount('<input value="a">', el => new Tagify(el, { addTagOnBlur: false, whitelist: ['banana'], dropdown: { enabled: 1, highlightFirst: true } })
+        .on('edit:updated', ({ detail }) => detail.tagify.DOM.input.focus()))
+
+    await t.type('xyz') // matches no suggestion, so the list opens only for the tag
+    await t.tag('a').dblclick()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('ban')
+    await expect.poll(() => t.run(tagify => tagify.state.dropdown.query)).toBe('ban')
+    await t.listReady()
+    await page.keyboard.press('Enter')
+    await t.expectTags('banana')
+    // typing waits for the guard of the choice to end
+    await expect.poll(() => t.run(tagify => tagify.state.actions.selectOption)).toBe(false)
+    await expect(t.input).toBeFocused()
+
+    await page.keyboard.type('w')
+    await expect(t.input).toHaveText('xyzw')
+})
+
+// each row: what the user types and does before the switch, and what the input holds once `blue` is typed after it
+const refusedAfterEnter = async t => {
+    await t.press('Enter')
+    await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+}
+
+for (const [when, text, settings, before, typed] of [
+    ['a text refused after Enter is still selected', 'red', {}, refusedAfterEnter, 'blue'],
+    ['a refused text that ends with a space is still selected, with `trim: false`', 'bad ', { trim: false, blacklist: ['bad '] }, refusedAfterEnter, 'blue'],
+    ['a text that is still being typed is not selected', 'red', {}, async () => {}, 'redblue'],
+])
+    test(`#1843 with \`createInvalidTags: false\`, after a switch to another window and back, ${when}`, async ({ mount, page }) => {
+        const t = await mount('<input value="red">', (el, settings) => new Tagify(el, { ...settings, createInvalidTags: false }), settings)
+
+        await t.type(text)
+        await before(t)
+        // what the browser fires then: the input stays the active element
+        await t.input.evaluate(input => {
+            input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+            input.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+        })
+        await page.keyboard.type('blue')
+
+        await expect(t.input).toHaveText(typed)
+    })
+
+test('#1843 a refused text leaves the focus where a listener of "invalid" moved it', async ({ mount, page }) => {
+    const t = await mount('<input value="a"><input id="next">', el => new Tagify(el, { createInvalidTags: false }).on('invalid', () => document.querySelector('#next').focus()))
+
+    await t.type('a')
+    await t.press('Enter')
+
+    await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+    await expect(page.locator('#next')).toBeFocused()
+    await page.keyboard.type('Z')
+    await expect(page.locator('#next')).toHaveValue('Z')
+})
+
 test('#1562 a typed delimiter leaves the focus where a listener of "add" moved it', async ({ mount, page }) => {
     const t = await mount('<input><input id="next">', el => new Tagify(el).on('add', () => document.querySelector('#next').focus()))
 

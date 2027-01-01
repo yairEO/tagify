@@ -1990,7 +1990,7 @@ Tagify.prototype = {
      * @param {String/Array} tagsItems   [A string (single or multiple values with a delimiter), or an Array of Objects or just Array of Strings]
      * @param {Boolean}      clearInput  [flag if the input's value should be cleared after adding tags]
      * @param {Boolean}      skipInvalid [do not add, mark & remove invalid tags]
-     * @param {Boolean}      keepInvalidInput [internal: the user gave the value. A refused one goes back to the input with "createInvalidTags: false", and leaves the selected value of select mode in place]
+     * @param {Boolean|'select'} keepInvalidInput [internal: the user gave the value. A refused one goes back to the input with "createInvalidTags: false", and leaves the selected value of select mode in place. 'select': the text that goes back is selected, if the input has the focus]
      * @return {Array} Array of DOM elements (tags)
      */
     addTags( tagsItems, clearInput, skipInvalid, keepInvalidInput ){
@@ -2080,8 +2080,13 @@ Tagify.prototype = {
             this.input.set.call(this, keepInvalidInput && !isInputHidden ? aggregatedInvalidInput.join(delimiter) : '')
 
             // the caret stays in a tag that is being edited
-            if( !isInputHidden && !this.state.editing )
-                this.setRangeAtStartEnd(false, this.DOM.input)
+            if( !isInputHidden && !this.state.editing ){
+                // typing on replaces the refused text, or it would join the next value (#1562, #1843). Not when a listener moved the focus
+                if( keepInvalidInput == 'select' && this.DOM.scope.getRootNode().activeElement == this.DOM.input )
+                    window.getSelection().selectAllChildren(this.DOM.input)
+                else
+                    this.setRangeAtStartEnd(false, this.DOM.input)
+            }
         }
 
         // the user's value was refused and the selected one stays: its text may have been typed over (#1589). It is shown
