@@ -1373,6 +1373,8 @@ Tagify.prototype = {
 
         // exit possible edit-mode. Not when unlocking a field that is not locked: the user may be typing in it
         this.DOM.scope.contains(focusedElm) && (toggle || wasLocked) && focusedElm.blur()
+        // read again: a listener of the "blur" event may have locked the field (#1661)
+        wasLocked = _s.readonly || _s.disabled
         _s[attrribute || 'readonly'] = toggle
         this.DOM.scope[(toggle ? 'set' : 'remove') + 'Attribute'](attrribute || 'readonly', true)
         isLocked = _s.readonly || _s.disabled
