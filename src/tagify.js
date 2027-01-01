@@ -1014,7 +1014,6 @@ Tagify.prototype = {
      * puts the caret after nodes that were just inserted in the mix-mode input, and saves it. First it lets `onInputDOMChange()`
      * add what belongs around a tag (a zero-width space, the last <br>), which the observer would do only after this call: then
      * the text typed next would land before the tag, or on a new line (#1723).
-     * Call it after `update()`, which would save the last <br> as a line break
      * @param {Array} nodes
      */
     placeCaretAfterInsert( nodes ){
@@ -2730,7 +2729,8 @@ Tagify.prototype = {
                 if( node.nodeType == 1 ){
                     const tagData = that.getSavedTagData(node);
 
-                    if( node.tagName == 'BR'  ){
+                    // not the last one, which Tagify itself keeps there (see "onInputDOMChange"): saved, each reload would add a line (#1471)
+                    if( node.tagName == 'BR' && node != that.DOM.input.lastChild ){
                         result += "\r\n";
                     }
 
@@ -2760,8 +2760,8 @@ Tagify.prototype = {
 
         iterateChildren(this.DOM.input)
 
-        // nothing but what Tagify itself keeps there: the zero-width space before a first tag that is gone, and the last <br> (#1767)
-        return result.replaceAll(ZERO_WIDTH_CHAR, '').replace(/\r\n$/, '') && result
+        // nothing but the zero-width space before a first tag that is gone (#1767)
+        return result.replaceAll(ZERO_WIDTH_CHAR, '') && result
     }
 }
 

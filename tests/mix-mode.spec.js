@@ -7,10 +7,9 @@ const mix = (el, settings) => new Tagify(el, { mode: 'mix', pattern: /@/, whitel
 const active = new RegExp(sel.dropdownItemActive.slice(1))
 const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-// the field holds exactly `text`, except that Tagify may add a "\n" at the end (it keeps a <br> at the end of the input
-// after the first edit) and, with `zws`, a U+200B at the start (when the content starts with a tag).
+// the field holds exactly `text`, except that with `zws` a U+200B may be at the start (when the content starts with a tag).
 // A tag that Tagify inserts (a chosen suggestion, addTags()) is followed by a no-break space: " " in the expected text
-const fieldValue = (text, { zws = false } = {}) => new RegExp(`^${zws ? '​?' : ''}${escapeRegExp(text)}\n?$`)
+const fieldValue = (text, { zws = false } = {}) => new RegExp(`^${zws ? '​?' : ''}${escapeRegExp(text)}$`)
 
 // an `init` that creates a mix-mode field inside the shadow root of `<div id="host">`
 const mixInShadowRoot = (el, settings) => {
@@ -3300,6 +3299,43 @@ test('#1000 content wrapped in an element by the browser stays in the field', as
     await expect(t.original).toHaveValue(containing('hello world'))
 })
 
+// each row: the keys pressed at the end of "abc", and what the field then holds
+for (const [keys, value] of [[['d'], 'abcd'], [['Enter'], 'abc\n'], [['Enter', 'd'], 'abc\nd']])
+    test(`#1471 #983 ${keys.join(' and ')} at the end of "abc" saves ${JSON.stringify(value)}, without a line break of Tagify`, async ({ mount, page }) => {
+        const t = await mount('<textarea>abc</textarea>', mix)
+
+        await t.caret('end')
+        for (const key of keys) await page.keyboard.press(key)
+
+        expect(await t.settled(tagify => tagify.DOM.originalInput.value)).toBe(value)
+    })
+
+test('#1471 a field that is loaded from its own value and changed, twice, gets no empty line', async ({ mount }) => {
+    const t = await mount('<textarea>hi [[a]]</textarea>', mix)
+
+    for (const value of ['b', 'c'])
+        await t.run((tagify, value) => {
+            tagify.loadOriginalValues(tagify.DOM.originalInput.value)
+            tagify.replaceTag(tagify.getTagElms()[0], { value })
+        }, value)
+
+    expect(await t.settled(tagify => tagify.DOM.originalInput.value)).toBe('hi [[{"value":"c"}]]')
+})
+
+test('#1471 text that is typed and deleted again fires no "change" on the blur', async ({ mount, page }) => {
+    const t = await mount('<textarea>abc</textarea><button>outside</button>', mix)
+
+    await t.caret('end')
+    await page.keyboard.type('d')
+    // each key is saved 10 ms later
+    await expect(t.original).toHaveValue(/^abcd/)
+    await page.keyboard.press('Backspace')
+    await expect(t.original).toHaveValue(/^abc\n?$/)
+    await page.locator('button').focus()
+
+    expect(await t.changes()).toEqual([])
+})
+
 test('#986 bold and italic keys add no markup to the field and lose no text', async ({ mount, page }) => {
     const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix' }))
 
@@ -5270,7 +5306,7 @@ test.describe('undo and redo', () => {
         await expect(t.original).toHaveValue(fieldValue('\nab'))
     })
 
-    test('after undo brought tags back, a blur fires "change" with the restored field', async ({ mount, page, browserName }) => {
+    test('#1471 after undo brought tags back, a blur fires no "change", since the field is what it was', async ({ mount, page, browserName }) => {
         test.skip(browserName == 'webkit', UNDO_IN_WEBKIT)
         const t = await mount(FIELD + '<button>outside</button>', mix)
 
@@ -5282,7 +5318,7 @@ test.describe('undo and redo', () => {
         await page.locator('button').focus()
 
         await expect(t.original).toHaveValue(fieldValue(RESTORED))
-        expect(await t.changes()).toEqual([await t.original.inputValue()])
+        expect(await t.changes()).toEqual([])
     })
 
     test('undo and redo after Backspace removed the tag before the caret leave the text and the tags as they are', async ({ mount, page }) => {
