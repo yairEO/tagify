@@ -694,8 +694,6 @@ export default {
     selectAll( onlyRendered ){
         this.dropdown.hide()
 
-        this.dropdown.filterListItems('');
-
         var tagsToAdd = this.dropdown.filterListItems('');
 
         if( !onlyRendered )

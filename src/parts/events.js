@@ -1,4 +1,4 @@
-import { decode, extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isInFieldElsewhere, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isSameRange, isAllowed, hasClasses, toggleClasses, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, getRangeBetweenTags, omit } from './helpers'
+import { extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isInFieldElsewhere, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isSameRange, isAllowed, hasClasses, toggleClasses, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, getRangeBetweenTags, omit } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 import DEFAULTS from './defaults'
 
@@ -323,17 +323,9 @@ export default {
             if( isTargetXBtn && !_s.a11y.focusableTags && _s.mode != 'mix' && _s.focusInputOnRemove )
                 focusAfterRemoval.call(this)
 
-            // when focusing within a tag which is in edit-mode, only and specifically on the text-part of the tag node
-            // and not the X button or any other custom element thatmight be there
-            // var tagTextNode = e.target?.closest(this.settings.classNames.tagTextSelector)
-
+            // the focus came from inside a tag, and went to neither a tag nor a ×, for example to the input
             if( nodeTag && isFocused && (!targetIsTagNode) && !isTargetXBtn) {
                 this.toggleFocusClass(this.state.hasFocus = +new Date())
-
-                // only if focused within a tag's text node should the `onEditTagFocus` function be called.
-                // if clicked anywhere else inside a tag, which had triggered an `focusin` event,
-                // the onFocusBlur should be aborted. This part was spcifically written for `select` mode.
-                // tagTextNode && this.events.callbacks.onEditTagFocus.call(this, nodeTag)
             }
 
             var text = e.target ? this.trim(this.DOM.input.textContent) : '', // a string
@@ -405,15 +397,10 @@ export default {
             if( isFocused ){
                 if( !_s.focusable ) return;
 
-                // if( !targetIsTagNode && _s.mode != 'select' ){
-                //     this.DOM.input.focus()
-                // }
-
                 var dropdownCanBeShown = _s.dropdown.enabled === 0 && !this.state.dropdown.visible && !this.state.isListKeptClosed,
                     tagText = this.DOM.scope.querySelector(this.settings.classNames.tagTextSelector)
 
                 this.trigger("focus", eventData)
-                //  e.target.classList.remove('placeholder');
                 if( dropdownCanBeShown && !targetIsTagNode ){  // && _s.mode != "select"
                     this.dropdown.show(this.value.length ? '' : undefined)
 
@@ -711,8 +698,6 @@ export default {
                                         !this.DOM.input.contains(sel.anchorNode) && getCaretRange(this.DOM.scope) || {},
                                     deleteKeyTagDetected = e.key == 'Delete' && caretOffset == (caretNode.length || 0),
                                     isCaretAfterTag = caretNode.nodeType == 1 && !tagBeforeCaret?.data || !caretOffset && caretNode.previousSibling?.nodeType == 1 && caretNode.previousSibling,
-                                    lastInputValue = decode(this.DOM.input.innerHTML),
-                                    //  isCaretInsideTag = sel.anchorNode.parentNode('.' + _s.classNames.tag),
                                     tagElmToBeDeleted;
 
                                 // with no tag right before the caret, or a read-only one, Backspace acts as with `backspace: true` (#1687)
@@ -745,7 +730,6 @@ export default {
                                 else if( isCaretAfterTag instanceof Element )
                                     tagElmToBeDeleted = isCaretAfterTag;
 
-                                // tagElm.hasAttribute('readonly')
                                 if( sel.anchorNode.nodeType == 3 &&   // node at caret location is a Text node
                                     !sel.anchorNode.nodeValue    &&   // has some text
                                     sel.anchorNode.previousElementSibling )  // text node has a Tag node before it
@@ -977,7 +961,6 @@ export default {
 
             // save the value on the input's State object
             this.input.set.call(this, value, false); // update the input with the normalized value and run validations
-            // this.setRangeAtStartEnd(false, this.DOM.input); // fix caret position
 
             // if delimiters detected, add tags
             if( _s.delimiters && value.search(_s.delimiters) != -1 ){
@@ -1216,14 +1199,8 @@ export default {
 
                         showSuggestions = this.state.tag.value.length >= _s.dropdown.enabled
 
-                        // When writing something that might look like a tag (an email address) but isn't one - it is unwanted
-                        // the suggestions dropdown be shown, so the user can close it (in any way), and while continue typing,
-                        // dropdown should stay closed until another tag is typed.
-                        // if( this.state.tag.value.length && this.state.dropdown.visible === false )
-                        //     showSuggestions = false
-
-                        // test for similar flagged tags to the current tag
-
+                        // the typed text may look like a tag but not be one: once its list was closed (`dropdown.hide()` flags the place, the
+                        // prefix and the first letter), the list stays closed while the user types on, until another tag is typed
                         try{
                             matchFlaggedTag = this.state.flaggedTags[this.state.tag.baseOffset]
                             matchFlaggedTag = matchFlaggedTag.prefix   == this.state.tag.prefix &&
@@ -1333,12 +1310,6 @@ export default {
 
             // when clicking on the input itself
             else if( e.target == this.DOM.input ){
-                if( _s.mode == 'mix' ){
-                    // firefox won't show caret if last element is a tag (and not a textNode),
-                    // so an empty textnode should be added
-                    this.fixFirefoxLastTagNoCaret()
-                }
-
                 if( timeDiffFocus > 500 || !_s.focusable ){
                     if( this.state.dropdown.visible )
                         this.dropdown.hide()
@@ -1743,8 +1714,6 @@ export default {
                     // revert back if not specified to keep. A new tag has nothing to go back to, and is removed
                     newTagData = tagElm.isNewTag ? undefined : this.getDataWithoutEdit(tagElm)
             }
-
-            // tagElm.classList.toggle(_s.classNames.tagInvalid, true)
 
             this.onEditTagDone(tagElm, newTagData, focusMovedOn)
         },
