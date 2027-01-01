@@ -691,6 +691,26 @@ const tagifyRef = useRef()
 
 `<MixedTags>` component is a shorthand for `<Tags InputMode="textarea">`
 
+#### A button that adds a tag to mixed text
+
+`addMixTags` adds the tag where the caret is, or was when the field lost the focus, or else at the end of the text. It replaces a value that is being typed after the `pattern` (`@`):
+
+```jsx
+const Editor = () => {
+    const tagifyRef = useRef()
+
+    return (
+        <>
+            <button type="button" onClick={() => tagifyRef.current.addMixTags([{ value: 'first name' }])}>
+                Add "first name"
+            </button>
+
+            <MixedTags tagifyRef={tagifyRef} settings={{ duplicates: true }} defaultValue="Hello and welcome!" />
+        </>
+    )
+}
+```
+
 #### Updating the component's state
 
 The `settings` prop is **only used once** in the initialization process, please do not update it afterwards.
