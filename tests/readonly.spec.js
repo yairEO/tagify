@@ -542,6 +542,26 @@ test.describe('unlocking gives back what locking took', () => {
         await t.expectTags('a', 'b')
     })
 
+    for (const method of ['setReadonly', 'setDisabled'])
+        test(`#1661 ${method}(true) on a focused field whose \`blur\` listener locks it too, then ${method}(false), lets a tag be typed`, async ({ mount }) => {
+            const t = await mount('<input value="a">', (el, method) => {
+                const tagify = new Tagify(el)
+
+                return tagify.on('blur', () => tagify[method](true))
+            }, method)
+
+            await t.input.click()
+            await t.run((tagify, method) => {
+                tagify[method](true)
+                tagify[method](false)
+            }, method)
+            await t.input.click()
+            await t.type('b')
+            await t.press('Enter')
+
+            await t.expectTags('a', 'b')
+        })
+
     test('setDisabled(false) on a field that is only read-only leaves it read-only and reachable with Tab', async ({ mount, page }) => {
         const t = await mount('<button>before</button><input readonly>', el => new Tagify(el, { dropdown: { enabled: 2 } }))
 
