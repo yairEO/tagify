@@ -4061,6 +4061,62 @@ test.describe('where a tag may start', () => {
         await expect(t.original).toHaveValue(fieldValue('onexz [[{"value":"b"}]] two'))
     })
 
+    // each row: the text node and the offset the caret starts at, the keys, the field after them
+    for (const [what, caret, keys, expected] of [
+        ['Backspace deletes the character before the caret', [0, 1], ['ArrowRight', 'Backspace'], `oze [[{"value":"b"}]] two`],
+        ['Delete deletes the character after the caret', [0, 0], ['ArrowRight', 'Delete'], `oze [[{"value":"b"}]] two`],
+        ['Backspace right after a tag leaves the tag', [2, 1], ['ArrowLeft', 'Backspace'], `one [[{"value":"b"}]]z two`],
+        ['Delete right before a tag leaves the tag', [0, 3], ['ArrowRight', 'Delete'], `one z[[{"value":"b"}]] two`],
+    ])
+        test(`#1831 in a shadow root with \`backspace: false\`, ${what}`, async ({ mount, page }) => {
+            const t = await mount('<div id="host"></div><textarea>one [[b]] two</textarea>', mixInShadowRoot, { backspace: false })
+
+            await t.input.focus()
+            await t.run(({ DOM: { input } }, [idx, offset]) => getSelection().collapse(input.childNodes[idx], offset), caret)
+            // an arrow key first: after it Chromium says that the caret is at the host, as for a user, and not after a script
+            for (const key of keys) await page.keyboard.press(key)
+            await page.keyboard.type('z')
+
+            await expect(t.original).toHaveValue(fieldValue(expected))
+        })
+
+    test('#1831 in a shadow root with `backspace: false`, Backspace after a paste right before a tag deletes the last pasted character', async ({ mount, page }) => {
+        const t = await mount('<div id="host"></div><textarea>one [[b]] two</textarea>', mixInShadowRoot, { backspace: false })
+
+        await t.input.focus()
+        await t.run(({ DOM: { input } }) => getSelection().collapse(input.firstChild, 4))
+        await t.paste('new')
+        await page.keyboard.press('Backspace')
+
+        await expect(t.original).toHaveValue(fieldValue('one ne[[{"value":"b"}]] two'))
+    })
+
+    test('with `backspace: false`, Backspace deletes text that was selected backwards up to a tag', async ({ mount, page }) => {
+        const t = await mount('<textarea>one [[b]] two</textarea>', mix, { backspace: false })
+
+        await t.caret({ text: ' two', offset: 2 })
+        for (const key of ['Shift+ArrowLeft', 'Shift+ArrowLeft', 'Backspace']) await page.keyboard.press(key)
+
+        await expect(t.original).toHaveValue(fieldValue('one [[{"value":"b"}]]wo'))
+    })
+
+    test('#1831 in a shadow root, Backspace with a late `beforeKeyDown` hook removes the tag, also when another field has the focus by then', async ({ mount, page }) => {
+        const t = await mount('<div id="host"></div><textarea>one [[b]]</textarea><input id="other">', mixInShadowRoot)
+
+        await t.run(({ settings: { hooks }, DOM: { input } }) => {
+            hooks.beforeKeyDown = () => new Promise(resolve => { window.answerKey = resolve })
+            hooks.beforeRemoveTag = () => Promise.resolve() // so that the browser does not delete the tag itself
+            input.focus()
+            getSelection().collapse(input, 2)
+        })
+        await page.keyboard.press('Backspace')
+        await page.locator('#other').click()
+        await t.run(() => window.answerKey())
+
+        await expect(t.tags).toHaveCount(0)
+        await expect(t.original).toHaveValue(fieldValue('one '))
+    })
+
     test('#1828 Backspace in a field inside a tag, right after a text of the template, deletes in that field', async ({ mount, page }) => {
         const t = await mount('<textarea>one [[b]] two</textarea>', el => new Tagify(el, {
             mode: 'mix',
