@@ -1,7 +1,7 @@
 import { sameStr, removeCollectionProp, omit, isObject, parseHTML, removeTextChildNodes, escapeHTML, extend, concatWithoutDups, getUID, isNodeTag, injectAtCaret, placeCaretAfterNode, getSetTagData, updateElement, updateAttributes, applyDifference, isWebComponent, isAllowed, isAround, isInFieldElsewhere, getCaretRange, fixCaretBetweenTags, getTransitionDuration, isTextLocked, splitClasses, hasClasses, toggleClasses, splitMixText, logger, warnOfHookError, isSameData } from './parts/helpers'
 import DEFAULTS from './parts/defaults'
 import _dropdown, { initDropdown } from './parts/dropdown'
-import { getTypedTag, isTypedTagInText, isCaretInTypedTag } from './parts/suggestions'
+import { getTypedTag, isTypedTagInText, isAtTypedTag } from './parts/suggestions'
 import { getPersistedData, setPersistedData, clearPersistedData } from './parts/persist'
 import TEXTS from './parts/texts'
 import templates from './parts/templates'
@@ -1819,41 +1819,27 @@ Tagify.prototype = {
      * For mixed-mode: replaces a text starting with a prefix with a wrapper element (tag or something)
      * First there *has* to be a "this.state.tag" which is a string that was just typed and is staring with a prefix
      */
-    replaceTextWithNode( newWrapperNode, strToReplace ){
-        if( !this.state.tag && !strToReplace ) return;
+    replaceTextWithNode( newWrapperNode ){
+        const {tag, tagStart} = this.state
 
-        strToReplace = strToReplace || this.state.tag.prefix + this.state.tag.value;
-        var idx, nodeToReplace,
-            {tag, tagStart} = this.state,
-            nodeAtCaret = tagStart.startContainer;
+        if( !tag ) return;
 
-        // a delimiter was typed before the value: `@ jo`
-        if( !isTypedTagInText(getTypedTag(this.state)) ) return true;
+        // ex. replace the typed "#ba" with the tag "bart". The caret may be elsewhere by now:
+        // node:          "foo #ba #ba #ba"
+        const node = tagStart.startContainer,
+            start = tagStart.startOffset - tag.prefix.length;
 
-        // STEP 1: ex. replace #ba with the tag "bart" where "|" is where the caret is:
-        // CURRENT STATE: "foo #ba #ba| #ba"
+        // after it:      "foo #ba #ba", " #ba"
+        node.splitText(tagStart.startOffset + tag.value.length)
 
-        // split the text node at the end of the typed value: the caret may be inside it, or elsewhere
-        nodeAtCaret.splitText(tagStart.startOffset + tag.value.length)
+        // before it:     "foo #ba ", "#ba", " #ba"
+        const nodeToReplace = node.splitText(start)
 
-        // node 0: "foo #ba #ba|"
-        // node 1: " #ba"
-
-        // get index of LAST occurence of "#ba"
-        idx = nodeAtCaret.nodeValue.lastIndexOf(strToReplace)
-
-        if( idx == -1 ) return true;
-
-        nodeToReplace = nodeAtCaret.splitText(idx)
-
-        // node 0: "foo #ba "
-        // node 1: "#ba"    <- nodeToReplace
-
-        newWrapperNode && nodeAtCaret.parentNode.replaceChild(newWrapperNode, nodeToReplace)
+        newWrapperNode && node.parentNode.replaceChild(newWrapperNode, nodeToReplace)
 
         // must NOT normalize contenteditable or it will cause unwanted issues:
         // https://monosnap.com/file/ZDVmRvq5upYkidiFedvrwzSswegWk7
-        // nodeAtCaret.parentNode.normalize()
+        // node.parentNode.normalize()
 
         return true;
     },
@@ -2117,16 +2103,20 @@ Tagify.prototype = {
 
         if( !tagsData.length ) return []
 
-        // flow for creating custom tags which aren't a part of the whitelist
-        const typedTag = getTypedTag(this.state)
+        const typedTag = getTypedTag(this.state),
+            isReplaced = typedTag && isTypedTagInText(typedTag)
+                && (source == 'select' || typedTag.tag.delimiters || isAtTypedTag(this.getMixInsertRange(), typedTag))
 
-        if( typedTag ? source == 'select' || typedTag.tag.delimiters || isCaretInTypedTag(this.getMixInsertRange(), typedTag) : tagsData[0].prefix ){
+        // flow for creating custom tags which aren't a part of the whitelist
+        if( isReplaced || !typedTag && tagsData[0].prefix ){
             return this.prefixedTextToTag(tagsData[0])
         }
 
-        // the typed value stays text: without a list, Enter is a line break again
-        if( this.settings.dropdown.enabled === false )
+        // the typed value stays text. Its list closes, and opens again once the user types on in it
+        if( typedTag ){
             this.state.tag = null
+            this.state.dropdown.visible && this.dropdown.hide()
+        }
 
         var frag = document.createDocumentFragment();
         var addedTags = [];

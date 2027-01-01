@@ -18,15 +18,15 @@ const getTypedTag = state => state.tag && state.tagStart && {tag: state.tag, sta
  * Whether a tag added at `caret` takes the place of the typed tag: the caret is in it or right after it. A value with a space may be
  * a whole sentence, so there only right after it
  */
-function isCaretInTypedTag( caret, typedTag ){
+function isAtTypedTag( caret, typedTag ){
     const {start, tag} = typedTag,
         end = getTypedTagEnd(typedTag)
 
-    return caret?.startContainer == start.startContainer && isTypedTagInText(typedTag)
+    return caret?.startContainer == start.startContainer
         && (caret.startOffset == end || caret.startOffset >= start.startOffset && caret.startOffset < end && !/\s/.test(tag.value))
 }
 
-export { getTypedTag, isTypedTagInText, isCaretInTypedTag }
+export { getTypedTag, isTypedTagInText, isAtTypedTag }
 
 /**
  * Lets `choose` put a tag in the place of a typed tag. The caret, and another tag that is being typed, stay as the user left them (#1787)

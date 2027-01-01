@@ -4657,18 +4657,20 @@ test.describe('a value that is no longer typed', () => {
             expect((await t.original.inputValue()).replace(/[\u200b\u00a0]/g, '')).toBe(`${before}[[{"value":"stan"}]]${after}`)
         })
 
-    test('with the list turned off, Enter breaks the line after addMixTags() added a tag away from the typed value', async ({ mount, page }) => {
-        const t = await mountWithButton(mount, { dropdown: { enabled: false } })
+    for (const [list, dropdown] of [['open', { enabled: 0 }], ['turned off', { enabled: false }], ['drawn by the program', { enabled: 0, position: 'manual' }]])
+        test(`with the list ${list}, Enter breaks the line after addMixTags() added a tag away from the typed value`, async ({ mount, page }) => {
+            const t = await mountWithButton(mount, { dropdown })
 
-        await page.keyboard.type('hi @ke')
-        await t.settled(() => {})
-        for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
-        await t.run(tagify => { tagify.addMixTags([{ value: 'stan' }]) })
-        await t.expectTags('stan')
-        await page.keyboard.press('Enter')
+            await page.keyboard.type('hi @ke')
+            await t.settled(() => {})
+            for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
+            await t.run(tagify => { tagify.addMixTags([{ value: 'stan' }]) })
+            await t.expectTags('stan')
+            await page.keyboard.press('Enter')
 
-        await expect(t.original).toHaveValue(/^hi \[\[\{"value":"stan"\}\]\]\u00a0?\r?\n@ke$/)
-    })
+            await expect(t.original).toHaveValue(/^hi \[\[\{"value":"stan"\}\]\]\u00a0?\r?\n@ke$/)
+            await t.expectTags('stan')
+        })
 
     test('after addMixTags() added a tag before a typed value, typing on in that value opens the list for it', async ({ mount, page }) => {
         const t = await mountWithButton(mount)
@@ -4765,14 +4767,32 @@ test.describe('a value that is no longer typed', () => {
 })
 
 test.describe('#1249 a delimiter typed after a value', () => {
-    test('a delimiter typed right after the pattern character makes no tag of the word after it', async ({ mount, page }) => {
-        const t = await mount('<textarea></textarea>', mix, { delimiters: ' ' })
+    // each row: the delimiter and the typed text, in which the delimiter comes right after the pattern character
+    for (const [delimiters, text] of [[' ', 'hi @ joe'], [',', 'hi @, joe']])
+        test(`"${delimiters}" typed right after the pattern character makes no tag of the word after it`, async ({ mount, page }) => {
+            const t = await mount('<textarea></textarea>', mix, { delimiters })
+
+            await t.caret('end')
+            await page.keyboard.type(text)
+
+            await expect(t.original).toHaveValue(text)
+            await expect(t.input.locator(sel.tag)).toHaveCount(0)
+            expect(await t.run(tagify => tagify.value)).toEqual([])
+            expect(await t.events('add', 'remove')).toEqual([])
+            expect((await t.events('input')).length).toBeGreaterThan(5)
+        })
+
+    test('a tag added after a delimiter was typed right after the pattern character goes to the caret', async ({ mount, page }) => {
+        const t = await mount('<textarea></textarea>', mix, { delimiters: ',' })
 
         await t.caret('end')
-        await page.keyboard.type('hi @ joe')
+        await page.keyboard.type('hi @,')
+        await t.settled(() => {})
+        await t.caret('start')
+        await t.run(tagify => { tagify.addMixTags([{ value: 'stan' }]) })
 
-        await expect(t.original).toHaveValue('hi @ joe')
-        await expect(t.input.locator(sel.tag)).toHaveCount(0)
+        await t.expectTags('stan')
+        await expect(t.original).toHaveValue(/^\u200b?\[\[\{"value":"stan"\}\]\]\u00a0hi @,$/)
     })
 
     // each row: the state of the list, the field, the caret in it, settings, the field afterwards

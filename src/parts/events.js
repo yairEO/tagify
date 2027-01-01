@@ -1,6 +1,7 @@
 import { extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isInFieldElsewhere, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isSameRange, isAllowed, hasClasses, toggleClasses, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, getRangeBetweenTags, omit } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 import DEFAULTS from './defaults'
+import { getTypedTag, isTypedTagInText } from './suggestions'
 
 // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the attributes,
 // which Tagify changes from timers without editing anything (`tagNoAnimation`, `flashTag`), nor the zero-width spaces it
@@ -1198,12 +1199,19 @@ export default {
                         if( matchDelimiters ){
                             this.state.tag.value = this.state.tag.value.replace(_s.delimiters, '')
                             this.state.tag.delimiters = matchDelimiters[0]
-                            this.addTags(this.state.tag.value, _s.dropdown.clearOnSelect)
-                            this.dropdown.hide()
-                            return
+
+                            const isInText = isTypedTagInText(getTypedTag(this.state))
+
+                            isInText && this.addTags(this.state.tag.value, _s.dropdown.clearOnSelect)
+                            this.state.tag = null // also when it was not added, such as `@ jo` with a space as the delimiter
+
+                            if( isInText ){
+                                this.dropdown.hide()
+                                return
+                            }
                         }
 
-                        showSuggestions = this.state.tag.value.length >= _s.dropdown.enabled
+                        showSuggestions = this.state.tag?.value.length >= _s.dropdown.enabled
 
                         // the typed text may look like a tag but not be one: once its list was closed (`dropdown.hide()` flags the place, the
                         // prefix and the first letter), the list stays closed while the user types on, until another tag is typed
