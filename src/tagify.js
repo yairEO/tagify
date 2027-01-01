@@ -2115,7 +2115,8 @@ Tagify.prototype = {
         // the typed value stays text. Its list closes, and opens again once the user types on in it
         if( typedTag ){
             this.state.tag = null
-            this.state.dropdown.visible && this.dropdown.hide()
+            this.state.mixMode.matchedPatternCount = 0 // the tag may split the text, and fewer patterns would keep the list closed
+            this.dropdown.hide()
         }
 
         var frag = document.createDocumentFragment();

@@ -4672,22 +4672,25 @@ test.describe('a value that is no longer typed', () => {
             await t.expectTags('stan')
         })
 
-    test('after addMixTags() added a tag before a typed value, typing on in that value opens the list for it', async ({ mount, page }) => {
-        const t = await mountWithButton(mount)
+    // each row: what is typed. With two values, the new tag splits the text, which then has one pattern character less
+    for (const typed of ['hi @ke', 'hi @zz, @ke'])
+        test(`after addMixTags() added a tag before the last value of "${typed}", typing on in that value opens the list for it`, async ({ mount, page }) => {
+            const t = await mountWithButton(mount)
 
-        await page.keyboard.type('hi @ke')
-        await listShown(t)
-        for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
-        await page.locator('button').click()
-        await t.expectTags('stan')
-        await t.forgetEvents()
-        await t.caret({ text: '@ke' })
-        await page.keyboard.type('n')
-        await listShown(t)
-        await t.suggestion('kenny').click()
+            await page.keyboard.type(typed)
+            await listShown(t)
+            for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
+            await t.run(tagify => { tagify.addMixTags([{ value: 'stan' }]) })
+            await t.expectTags('stan')
+            await listClosed(t)
+            await t.forgetEvents()
+            await t.caret({ text: '@ke' })
+            await page.keyboard.type('n')
+            await listShown(t)
+            await t.suggestion('kenny').click()
 
-        await t.expectTags('stan', 'kenny')
-    })
+            await t.expectTags('stan', 'kenny')
+        })
 
     test('addMixTags() shows its tag when the program took the typed value out of the field', async ({ mount, page }) => {
         const t = await mountWithButton(mount)

@@ -1,7 +1,6 @@
 import { extend, getfirstTextNode, isChromeAndroidBrowser, isNodeTag, isWithinNodeTag, isFieldInTag, getFocusedInside, getFocusedField, isInFieldElsewhere, isAround, usesArrowKeys, injectAtCaret, getSetTagData, fixCaretBetweenTags, getCharBefore, getNodeBeforeCaret, getNodeAfter, getNodeAfterCaret, placeCaretAfterNode, mergeTextNode, getCaretRange, isSameRange, isAllowed, hasClasses, toggleClasses, warnOfHookError, keepPlaceBeforeTag, deleteTextInRange, getRangeBetweenTags, omit } from './helpers'
 import {ZERO_WIDTH_CHAR} from './constants'
 import DEFAULTS from './defaults'
-import { getTypedTag, isTypedTagInText } from './suggestions'
 
 // what the browser's undo history depends on: the text, the tags and the line breaks of the input. Not the attributes,
 // which Tagify changes from timers without editing anything (`tagNoAnimation`, `flashTag`), nor the zero-width spaces it
@@ -1197,18 +1196,17 @@ export default {
                         matchDelimiters = _s.delimiters && this.state.tag.value.match(_s.delimiters)
                         // if a delimeter exists, add the value as tag (exluding the delimiter)
                         if( matchDelimiters ){
-                            this.state.tag.value = this.state.tag.value.replace(_s.delimiters, '')
-                            this.state.tag.delimiters = matchDelimiters[0]
+                            const value = this.state.tag.value.replace(_s.delimiters, '')
 
-                            const isInText = isTypedTagInText(getTypedTag(this.state))
-
-                            isInText && this.addTags(this.state.tag.value, _s.dropdown.clearOnSelect)
-                            this.state.tag = null // also when it was not added, such as `@ jo` with a space as the delimiter
-
-                            if( isInText ){
+                            if( this.state.tag.value.startsWith(value) ){
+                                Object.assign(this.state.tag, {value, delimiters: matchDelimiters[0]})
+                                this.addTags(value, _s.dropdown.clearOnSelect)
+                                this.state.tag = null // also when nothing was added
                                 this.dropdown.hide()
                                 return
                             }
+
+                            this.state.tag = null // `@ jo`, with a space as the delimiter: no value is typed
                         }
 
                         showSuggestions = this.state.tag?.value.length >= _s.dropdown.enabled
