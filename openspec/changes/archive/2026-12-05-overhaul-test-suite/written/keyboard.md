@@ -9,7 +9,7 @@ keyboard 1.6 | with `autoComplete.tabKey: false`, one Tab adds the highlighted s
 keyboard 1.7 | #1348 Tab in a field whose list opened on the click throws nothing
 keyboard 1.8 | with nothing typed, leaves a field whose list is open
 keyboard 1.9 | #638 Tab with no highlighted suggestion and nothing typed adds nothing and moves to the next field
-keyboard 1.10 | Tab with no highlighted suggestion adds the typed text and moves to the next field
+keyboard 1.10 | #1814 Tab with no highlighted suggestion adds the typed text and keeps the focus
 keyboard 1.11 | #733 Tab on a suggestion with "<" and ">" completes its exact text, and Enter adds it
 keyboard 1.12 | #732 with `mapValueTo`, Tab completes the mapped text, and Enter adds the item with its value
 keyboard 1.13 | #1351 with \`autoComplete.rightKey\`, ArrowRight adds the suggestion
