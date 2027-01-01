@@ -3336,6 +3336,43 @@ test('#1471 text that is typed and deleted again fires no "change" on the blur',
     expect(await t.changes()).toEqual([])
 })
 
+// each row: where the tag is, and the text. Tagify puts a zero-width space before such a tag
+for (const [where, text] of [['starts the field', '[[a]] x'], ['starts a line', 'hi\n[[a]] x'], ['follows another tag', 'hi [[a]][[b]] x']])
+    test(`text that is typed and deleted again in a field where a tag ${where} fires no "change" on the blur`, async ({ mount, page }) => {
+        const t = await mount(`<textarea>${text}</textarea><button>outside</button>`, mix)
+
+        await t.caret('end')
+        await page.keyboard.type('d')
+        await expect(t.original).toHaveValue(/ xd$/)
+        await page.keyboard.press('Backspace')
+        await expect(t.original).toHaveValue(/ x$/)
+        await page.locator('button').focus()
+
+        expect(await t.changes()).toEqual([])
+
+        // a letter that stays does fire it
+        await t.caret('end')
+        await page.keyboard.type('d')
+        await expect(t.original).toHaveValue(/ xd$/)
+        await page.locator('button').focus()
+
+        expect(await t.changes()).toEqual([await t.original.inputValue()])
+    })
+
+test('text before a tag that is deleted and typed again fires no "change" on the blur', async ({ mount, page }) => {
+    const t = await mount('<textarea>h [[a]]</textarea><button>outside</button>', mix)
+
+    await t.caret('start')
+    await page.keyboard.press('Delete')
+    await page.keyboard.press('Delete')
+    await expect(t.original).toHaveValue(/^\u200B?\[\[/)
+    await page.keyboard.type('h ')
+    await expect(t.original).toHaveValue(/^h \u200B?\[\[/)
+    await page.locator('button').focus()
+
+    expect(await t.changes()).toEqual([])
+})
+
 test('#986 bold and italic keys add no markup to the field and lose no text', async ({ mount, page }) => {
     const t = await mount('<textarea></textarea>', el => new Tagify(el, { mode: 'mix' }))
 

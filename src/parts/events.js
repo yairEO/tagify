@@ -140,7 +140,9 @@ export function triggerChangeEvent(){
     if( this.settings.mixMode.integrated ) return;
 
     var inputElm = this.DOM.originalInput,
-        changed = this.state.lastOriginalValueReported !== inputElm.value,
+        // mix mode puts zero-width spaces before tags, and saves them: these alone are no change of the text
+        toCompare = text => this.settings.mode == 'mix' ? text?.replaceAll(ZERO_WIDTH_CHAR, '') : text,
+        changed = toCompare(this.state.lastOriginalValueReported) !== toCompare(inputElm.value),
         event = new CustomEvent("change", {bubbles: true}); // must use "CustomEvent" and not "Event" to support IE
 
     if( !changed ) return;

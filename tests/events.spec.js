@@ -253,6 +253,14 @@ test.describe('"change"', () => {
         expect(await t.changes()).toEqual([AB])
     })
 
+    test('a tag replaced by one that differs only by a zero-width space fires "change"', async ({ mount }) => {
+        const t = await mount('<input value="a">', el => new Tagify(el))
+
+        await t.run(tagify => { tagify.replaceTag(tagify.getTagElms()[0], { value: 'a\u200B' }) })
+
+        expect(await t.changes()).toEqual(['[{"value":"a\u200B"}]'])
+    })
+
     test('#514 in mix mode, typing fires no "change", and leaving the field fires it once', async ({ mount, page }) => {
         await page.clock.install()
 
