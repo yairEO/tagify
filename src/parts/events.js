@@ -1143,6 +1143,10 @@ export default {
                 var lastValue = this.value
 
                 this.value = this.getTagElms().filter(isValueTag).map(node => this.getSavedTagData(node))
+
+                // the browser deleted "ann": a second "ann", refused as its duplicate, is allowed now (#1842).
+                // Not while a tag is edited: a refused text typed in it may take it out of the value too
+                _s.keepInvalidTags && !this.state.editing && this.reCheckInvalidTags()
                 this.update({ withoutChangeEvent:true })
 
                 // the browser removed them (Backspace, Delete, a cut selection): their elements are gone, so the event has no `tag`
@@ -1419,6 +1423,7 @@ export default {
                         injectAtCaret(result, range)
                         fixCaretBetweenTags(this.getTagElms())
                         this.updateValueByDOMTags()
+                        _s.keepInvalidTags && this.reCheckInvalidTags() // see the method `injectAtCaret()`
                         this.state.tag = null // the mention being typed before the paste
                     }
                     else {

@@ -957,7 +957,10 @@ Tagify.prototype = {
         })
 
         this.update()
-        this.dropdown.refilter()
+
+        // the open list of a tag that is typed stays as it is, see "removeTags"
+        if( !this.state.tag || this.state.dropdown.query == null )
+            this.dropdown.refilter()
     },
 
     /**
@@ -995,6 +998,8 @@ Tagify.prototype = {
         injectAtCaret(injectedNode, range)
 
         this.updateValueByDOMTags() // updates internal "this.value"
+        // it may have replaced a selected tag, and a duplicate of that one is allowed now (#1842)
+        this.settings.keepInvalidTags && this.reCheckInvalidTags()
         this.update() // updates original input/textarea
         this.placeCaretAfterInsert(insertedNodes)
 
@@ -2342,6 +2347,9 @@ Tagify.prototype = {
             // the text of an open edit is unchecked
             if( isEdited )
                 tagData = this.getDataWithoutEdit(tagElm)
+
+            // only the text typed so far is refused, and `tagInvalid` has the same classes: the user may still correct it (#1842)
+            if( isEdited && _s.mode == 'mix' && isAllowed(tagData) ) return
 
             // refused by the app (see "replaceTag" in the README), for a reason these checks do not know (#1683)
             if( typeof tagData.__isValid == 'string' && !this.state.ownReasons.has(tagData.__isValid) ) return

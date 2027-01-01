@@ -3776,6 +3776,125 @@ test.describe('a refused tag', () => {
             await expect(t.original).toHaveValue(fieldValue(saved))
         })
 
+    // puts the caret right after the first tag
+    const caretAfterFirstTag = async t => {
+        await t.run(tagify => {
+            const tagElm = tagify.getTagElms()[0], range = document.createRange()
+            tagify.DOM.input.focus()
+            range.setStart(tagElm.nextSibling, 0)
+            getSelection().removeAllRanges()
+            getSelection().addRange(range)
+        })
+    }
+
+    // each row: the keys that delete the first tag, the settings, the field's value, the tag that is refused, and the field at the end
+    for (const [what, keys, settings, value, refused, saved] of [
+        ['Backspace, a kept duplicate', ['Backspace'], {}, 'x [[ann]] and ', { value: 'ann', id: 7 }, ' and [[{"value":"ann","id":7}]]'],
+        ['Delete, a kept duplicate', ['ArrowLeft', 'Delete'], {}, 'x [[ann]] and ', { value: 'ann', id: 7 }, ' and [[{"value":"ann","id":7}]]'],
+        ['Backspace, a tag refused by `maxTags`', ['Backspace'], { maxTags: 1 }, 'x [[ann]] and ', { value: 'bob', id: 8 }, ' and [[{"value":"bob","id":8}]]'],
+    ])
+        test(`#1842 after ${what} is allowed, and saved with its data`, async ({ mount, page }) => {
+            const t = await mount(`<textarea>${value}</textarea>`, (el, settings) => new Tagify(el, { mode: 'mix', pattern: /@/, keepInvalidTags: true, ...settings }), settings)
+
+            await t.run((tagify, refused) => { tagify.addTags([refused]) }, refused)
+            await expect(t.invalidTags).toHaveCount(1)
+            await caretAfterFirstTag(t)
+            await t.forgetEvents()
+            for (const key of keys) await page.keyboard.press(key)
+
+            await expect(t.tags).toHaveCount(1)
+            await expect(t.invalidTags).toHaveCount(0)
+            await expect(t.original).toHaveValue(containing(saved))
+            expect(await t.run(tagify => tagify.value.map(({ value, id }) => ({ value, id })))).toEqual([refused])
+            expect(await t.events('remove')).toHaveLength(1)
+            expect(await t.changes()).toEqual([]) // only on the blur, as for other deletions
+        })
+
+    test('#1842 a refused text typed in the first tag leaves the kept duplicate refused, with the same classes for `tagInvalid` and `tagNotAllowed`', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[ann]] and </textarea>', el => new Tagify(el, {
+            mode: 'mix', pattern: /@/, blacklist: ['bad'], keepInvalidTags: true, classNames: { tagNotAllowed: 'red', tagInvalid: 'red' },
+        }))
+
+        await t.run(tagify => {
+            tagify.addTags([{ value: 'ann', id: 7 }])
+            tagify.editTag(tagify.getTagElms()[0])
+            getSelection().selectAllChildren(tagify.getTagTextNode(tagify.getTagElms()[0]))
+        })
+        await page.keyboard.type('bad')
+        await expect(t.tags).toHaveText(['bad', 'ann'])
+        await page.keyboard.press('Escape')
+
+        await expect(t.tags).toHaveText(['ann', 'ann'])
+        await expect(t.original).toHaveValue(containing('x [[{"value":"ann"}]] and ann'))
+    })
+
+    for (const hasFocus of [true, false])
+        test(`#1842 a paste over the first tag, with the focus ${hasFocus ? 'in' : 'outside'} the field, allows the kept duplicate`, async ({ mount }) => {
+            const t = await mount('<textarea>x [[ann]] and </textarea><button>other</button>', (el, hasFocus) => new Tagify(el, {
+                mode: 'mix', pattern: /@/, keepInvalidTags: true,
+                hooks: { beforePaste: async () => { hasFocus || document.querySelector('button').focus() } },
+            }), hasFocus)
+
+            await t.run(tagify => { tagify.addTags([{ value: 'ann', id: 7 }]) })
+            await t.run(tagify => {
+                const range = document.createRange(), clipboardData = new DataTransfer()
+                tagify.DOM.input.focus()
+                range.setStart(tagify.getTagElms()[0].previousSibling, 1)
+                range.setEnd(tagify.getTagElms()[0].nextSibling, 1)
+                getSelection().removeAllRanges()
+                getSelection().addRange(range)
+                clipboardData.setData('text', 'PASTED')
+                const event = new Event('paste', { bubbles: true, cancelable: true })
+                event.clipboardData = clipboardData
+                tagify.DOM.input.dispatchEvent(event)
+            })
+
+            await expect(t.original).toHaveValue(containing('xPASTEDand [[{"value":"ann","id":7}]]'))
+            await expect(t.invalidTags).toHaveCount(0)
+            expect(await t.run(tagify => tagify.value.map(({ id }) => id))).toEqual([7])
+        })
+
+    // with the same classes for both, a tag whose refused edit is open looks like a refused tag
+    test('#1842 Backspace after another tag leaves a refused edit open, with the same classes for `tagInvalid` and `tagNotAllowed`', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[ann]] and [[bob]] end</textarea>', el => new Tagify(el, {
+            mode: 'mix', pattern: /@/, blacklist: ['bad'], keepInvalidTags: true, classNames: { tagNotAllowed: 'red', tagInvalid: 'red' },
+        }))
+
+        await t.run(tagify => {
+            tagify.editTag(tagify.getTagElms()[1])
+            getSelection().selectAllChildren(tagify.getTagTextNode(tagify.getTagElms()[1]))
+        })
+        await page.keyboard.type('bad')
+        await page.keyboard.press('Enter')
+        await expect.poll(async () => (await t.events('invalid')).length).toBe(1)
+        await caretAfterFirstTag(t)
+        await page.keyboard.press('Backspace')
+
+        await expect(t.tags).toHaveText(['bad'])
+        await expect(t.original).toHaveValue(containing(' and [[{"value":"bob"}]] end'))
+        await expect(t.tags).toHaveClass(new RegExp(sel.tagEditing.slice(1)))
+    })
+
+    test('#1842 Delete before a tag while "@ke" is typed leaves the open list as it is, and Enter adds the suggestion', async ({ mount, page }) => {
+        const t = await mount('<textarea>x [[ann]] and </textarea>',
+            el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['kenny', 'kent', 'ann'], keepInvalidTags: true, dropdown: { enabled: 1 } }))
+
+        await t.run(tagify => {
+            tagify.addTags([{ value: 'ann', id: 7 }])
+            tagify.getTagElms()[0].previousSibling.data = 'x '
+            getSelection().collapse(tagify.getTagElms()[0].previousSibling, 2)
+        })
+        await page.keyboard.type('@ke')
+        await listShown(t)
+        const highlighted = await activeSuggestion(t)
+        await page.keyboard.press('Delete')
+        await expect(t.invalidTags).toHaveCount(0)
+        expect(await activeSuggestion(t)).toBe(highlighted)
+        await page.keyboard.press('Enter')
+
+        await expect(t.tags).toHaveText([highlighted, 'ann'])
+    })
+
     test('with `keepInvalidTags`, the remove button of the kept tag takes it out of the field, and fires "change"', async ({ mount, page }) => {
         const t = await mount('<textarea>[[a]] and </textarea>',
             el => new Tagify(el, { mode: 'mix', pattern: /@/, whitelist: ['a', 'b'], keepInvalidTags: true, dropdown: { enabled: 1 } }))
