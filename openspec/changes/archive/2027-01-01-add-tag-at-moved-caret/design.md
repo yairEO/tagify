@@ -12,7 +12,7 @@ The maintainer, on 2027-01-01: "At the cursor. I pass on: at the cursor, but rep
 
 - The typed value is found by `state.tagStart`, a Range right after its prefix that the browser moves along with the text (#1787), and no longer by the caret and a search for the same text.
 - `addMixTags()` takes the caret of `getMixInsertRange()`: that of the moment, or else the saved one. While it is in the typed value or right after it (`isAtTypedTag()`), `prefixedTextToTag()` replaces the value. Otherwise the tag takes the way of any other tag, `appendMixTags()`, which puts it at the same caret.
-- A value with a space may be a whole sentence: after `Hi @all, see you at noon` Tagify counts everything after the `@` as the typed value. Once the caret moved back into such a value, the tag goes to the caret, so no text of the user is deleted. The maintainer's words do not name this case.
+- A value with a space may be a whole sentence: after `Hi @all, see you at noon` Tagify counts everything after the `@` as the typed value. Once the caret moved back into such a value, the tag goes to the caret, so no text of the user is deleted. The maintainer's words do not name this case; the maintainer accepted it on 2027-01-02.
 - A picked suggestion is told by the argument `'select'`, which `selectOption()` already passed and `addMixTags()` ignored. It and a typed delimiter (#1249) replace the value wherever the caret is, as before.
 - `replaceTypedTag()` now hands over the place of its typed tag in `state.tagStart`, no longer in `state.selection`.
 - A tag that goes elsewhere ends the typed value: `state.tag` is `null` and an open list closes. Otherwise Enter would belong to that list, and a suggestion picked from it could look for a text that the new tag has split. `state.tag` is cleared before `hide()`, which would keep the list closed for that value (`state.flaggedTags`), so typing on in it opens the list again. `mixMode.matchedPatternCount` starts again at 0, as after Enter: the new tag may split the text, and a count that went down would keep the list closed for one letter.
@@ -26,8 +26,8 @@ Rejected:
 
 ## Recorded, not coded
 
-- `@jo @jo` or `@jo @ke` with the caret in the first one: only the value typed last is a typed value, so the tag goes at the caret, also in the middle of `@jo`. This case was not put to the maintainer, and the pull request says it.
-- With the caret at the end of `Hi @all, see you at noon`, the tag still replaces everything from the `@` on, as before. The pull request asks the maintainer about it.
+- `@jo @jo` or `@jo @ke` with the caret in the first one: only the value typed last is a typed value, so the tag goes at the caret, also in the middle of `@jo`. The maintainer accepted this on 2027-01-02.
+- With the caret at the end of `Hi @all, see you at noon`, the tag still replaces everything from the `@` on, as before. The maintainer accepted this on 2027-01-02, and asked for no separate fix.
 - When a script takes the focus out of the field (`input.blur()`), WebKit forgets the caret, and the tag goes at the end of the text, as it does for plain text. Before, this threw. A real click on a button keeps the caret in the three engines.
 - A caret that a script puts between the text and the last `<br>` (`setRangeAtStartEnd(false, tagify.DOM.input)`) is not in the text of the value: the tag goes right after it. Before, this threw. The End key, Ctrl+End and a click after the text put the caret in the text, in the three engines.
 - When the focus left the field while the list was open, Tagify keeps the list of that value closed afterwards (`state.flaggedTags`, by its offset in the text). So the user who goes back and types on gets no list, with or without a tag added at the start of the field. This is as before. With the focus kept, or with the tag added right before the value, the list opens.
