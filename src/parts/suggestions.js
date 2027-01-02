@@ -12,12 +12,21 @@ const getTypedTag = state => state.tag && state.tagStart && {tag: state.tag, sta
     isTypedTagInText = ({tag, start}) => {
         const text = start.startContainer.nodeValue ?? ''
         return text.slice(0, start.startOffset).endsWith(tag.prefix) && text.slice(start.startOffset).startsWith(tag.value)
-    },
-    getSelectionAfter = typedTag => {
-        const range = typedTag.start.cloneRange()
-        range.setStart(range.startContainer, getTypedTagEnd(typedTag))
-        return {anchorNode: range.startContainer, anchorOffset: range.startOffset, range}
     }
+
+/**
+ * Whether a tag added at `caret` takes the place of the typed tag: the caret is in it or right after it. A value with a space may be
+ * a whole sentence, so there only right after it
+ */
+function isAtTypedTag( caret, typedTag ){
+    const {start, tag} = typedTag,
+        end = getTypedTagEnd(typedTag)
+
+    return caret?.startContainer == start.startContainer
+        && (caret.startOffset == end || caret.startOffset >= start.startOffset && caret.startOffset < end && !/\s/.test(tag.value))
+}
+
+export { getTypedTag, isTypedTagInText, isAtTypedTag }
 
 /**
  * Lets `choose` put a tag in the place of a typed tag. The caret, and another tag that is being typed, stay as the user left them (#1787)
@@ -38,7 +47,7 @@ function replaceTypedTag( typedTag, isSpaceTyped, otherTypedTag, choose ){
         caret = this.DOM.input.contains(selected?.startContainer) && !isCaretInTypedTag && !isInFieldElsewhere.call(this) && selected,
         otherSelection = this.state.selection
 
-    Object.assign(this.state, {tag: {...tag, isSpaceTyped, keepsCaret: !!caret}, selection: getSelectionAfter(typedTag)})
+    Object.assign(this.state, {tag: {...tag, isSpaceTyped, keepsCaret: !!caret}, tagStart: start})
     choose()
 
     // WebKit loses the caret when its text node is split, and Chromium types elsewhere. Not when a listener has moved the focus
@@ -55,8 +64,7 @@ function replaceTypedTag( typedTag, isSpaceTyped, otherTypedTag, choose ){
     if( this.hasMaxTags() )
         return this.dropdown.hide()
 
-    // `null` once its list was closed: then the caret of the moment counts
-    Object.assign(this.state, {tag: otherTypedTag.tag, selection: otherSelection && getSelectionAfter(otherTypedTag)})
+    Object.assign(this.state, {tag: otherTypedTag.tag, tagStart: otherTypedTag.start, selection: otherSelection})
     this.state.mixMode.matchedPatternCount = 0 // the text before the caret has a typed tag less, which would close the list
 }
 

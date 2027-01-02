@@ -1190,20 +1190,26 @@ export default {
                         this.state.tagStart.setStart(range.startContainer, match.index + match[0].length)
                         this.state.tagStart.collapse(true)
                         this.state.tag.baseOffset = range.endOffset - this.state.tag.value.length
-                        this.setStateSelection() // where the tag goes. One saved earlier is from before the last character (#1249)
+                        this.setStateSelection() // for `getMixInsertRange()`; `tagStart` tells where the typed tag is
 
                         // without the setting "delimiters" is null, and match(null) would look for the word "null"
                         matchDelimiters = _s.delimiters && this.state.tag.value.match(_s.delimiters)
                         // if a delimeter exists, add the value as tag (exluding the delimiter)
                         if( matchDelimiters ){
-                            this.state.tag.value = this.state.tag.value.replace(_s.delimiters, '')
-                            this.state.tag.delimiters = matchDelimiters[0]
-                            this.addTags(this.state.tag.value, _s.dropdown.clearOnSelect)
-                            this.dropdown.hide()
-                            return
+                            const value = this.state.tag.value.replace(_s.delimiters, '')
+
+                            if( this.state.tag.value.startsWith(value) ){
+                                Object.assign(this.state.tag, {value, delimiters: matchDelimiters[0]})
+                                this.addTags(value, _s.dropdown.clearOnSelect)
+                                this.state.tag = null // also when nothing was added
+                                this.dropdown.hide()
+                                return
+                            }
+
+                            this.state.tag = null // `@ jo`, with a space as the delimiter: no value is typed
                         }
 
-                        showSuggestions = this.state.tag.value.length >= _s.dropdown.enabled
+                        showSuggestions = this.state.tag?.value.length >= _s.dropdown.enabled
 
                         // the typed text may look like a tag but not be one: once its list was closed (`dropdown.hide()` flags the place, the
                         // prefix and the first letter), the list stays closed while the user types on, until another tag is typed
